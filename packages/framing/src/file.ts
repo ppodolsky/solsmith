@@ -1,4 +1,4 @@
-import { CODES, FLOOR_USES, SUBJECTS, TIMBER } from '@buildkit/norms';
+import { CODES, FLOOR_USES, SOILS, SUBJECTS, TIMBER, type SoilId } from '@buildkit/norms';
 import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
 import {
   DEFAULT_SETTINGS,
@@ -260,6 +260,7 @@ function readSite(v: unknown): LoadSite {
     terrain: code.site.terrains.find((t) => t === o.terrain) ?? fail(),
     ...(o.place == null ? {} : { place: text(o.place) }),
     ...(TIMBER[code.id].grades.some((g) => g.id === o.timber) ? { timber: text(o.timber) } : {}),
+    ...(SOILS.some((s) => s === o.soil) ? { soil: o.soil as SoilId } : {}),
   };
 }
 

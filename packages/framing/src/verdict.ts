@@ -1,33 +1,48 @@
-import { gradeOf, TIMBER, type Allowed, type Ref, type Report, type Sag, type Section } from '@buildkit/norms';
+import {
+  footingSide,
+  gradeOf,
+  leastDepth,
+  screwPile,
+  TIMBER,
+  type Allowed,
+  type Ref,
+  type Report,
+  type Sag,
+  type Section,
+} from '@buildkit/norms';
 import { solveBeam, type BeamResult } from './beam';
-import { memberFrame, memberLength } from './geometry';
+import { bladeBelow, memberFrame, memberLength } from './geometry';
 import { isWood, type Material, type StickMaterial } from './materials';
 import type { Box, FramingModel, LoadSite, Member } from './model';
 import type { Regulated } from './regulated';
 import type { Vec3 } from './vec3';
+import { itemMass } from './weight';
 
 /**
- * Whether the timber under a roof bears its loads: the load goes from the rafters down through
- * whatever they touch to posts, piles, walls or a container, and every stick on the way is checked
- * under the code of the site. What cannot be judged from a model (soil, clamps, joints, bracing) is
+ * Whether a roof holds: the load goes from the rafters down through whatever they touch to posts,
+ * piles, walls or a container, and every stick on the way is checked under the code of the site,
+ * then the soil around screw piles. What cannot be judged from a model (clamps, joints, bracing) is
  * listed with the force it has to take, never passed over.
  */
 export interface Verdict {
-  /** `go`: all the timber holds. `no`: something does not. `unclear`: not everything could be checked. */
+  /** `go`: all that was checked holds. `no`: something does not. `unclear`: not everything could be checked. */
   readonly state: 'go' | 'no' | 'unclear';
   readonly parts: readonly PartVerdict[];
   readonly doubts: readonly { readonly code: Doubt; readonly ids: readonly string[] }[];
   readonly asks: readonly Ask[];
+  /** Screw piles or footings could be checked if the soil were known. */
+  readonly wantsSoil: boolean;
 }
 
-export type PartKind = 'rafter' | 'beam' | 'post';
-export type CheckKind = 'bending' | 'shear' | 'sag' | 'compression';
+export type PartKind = 'rafter' | 'beam' | 'post' | 'pile';
+/** Of a pile: `soil` presses back on it, `pull` holds it down, `depth` of the blade. */
+export type CheckKind = 'bending' | 'shear' | 'sag' | 'compression' | 'soil' | 'pull' | 'depth';
 
 export interface Check {
   readonly kind: CheckKind;
   /** Of what is allowed: 1 is the limit. */
   readonly use: number;
-  /** MPa, or for `sag` the part of the span it goes down by: 200 for 1/200. */
+  /** MPa; for `sag` the part of the span it goes down by: 200 for 1/200; kN on a pile, mm for `depth`. */
   readonly value: number;
   readonly allowed: number;
   readonly how: string;
@@ -43,28 +58,38 @@ export interface PartVerdict {
   readonly id: string;
   readonly use: number;
   readonly checks: readonly Check[];
-  /** Its longest span, or the free height of a post, mm. */
+  /** Its longest span, the free height of a post, or how deep the blade of a pile is, mm. */
   readonly span: number;
   /** When it fails: the smallest stick of the catalogue that would do under the same forces; null when none would. */
   readonly better?: string | null;
   /** When it fails: rafters no further apart than this, or supports of a beam, mm. */
   readonly closer?: number;
+  /** When a pile fails: how long `better` has to be, and this one, mm, and how many would do instead of `count`. */
+  readonly betterLength?: number;
+  readonly longer?: number;
+  readonly more?: number;
 }
 
 /**
  * `spread`: rafters lean on each other and nothing ties them, so they push the walls apart (this is
  * a no). The rest leave the verdict open. `loose`: rests on fewer than two things. `material`: not
  * timber, or a section or grade the code's tables do not have. `floats`: a post with nothing under
- * it. `stacked`: lies along another beam. `highTie`: ties sit too high to be reckoned with here.
+ * it. `soil`: peat or fill, which no table has. `stacked`: lies along another beam. `highTie`: ties sit too high to be reckoned with here.
  */
-export type Doubt = 'spread' | 'bearers' | 'loose' | 'material' | 'floats' | 'stacked' | 'highTie';
+export type Doubt = 'spread' | 'bearers' | 'loose' | 'material' | 'floats' | 'soil' | 'stacked' | 'highTie';
 
-/** What an engineer, a supplier or a table has to confirm, with the force on the worst one, kN. */
+/**
+ * What is left to others, with the force on the worst one, kN. To choose by its strength: `shaft` of
+ * a pile whose soil holds, a `footing`, `tie`, `joint`, `skin`; `frost` has to stay above the blades.
+ * For an engineer: the rest; `pile` and `ground` when nothing here can tell.
+ */
 export interface Ask {
-  readonly kind: 'pile' | 'ground' | 'box' | 'wall' | 'tie' | 'joint' | 'sway' | 'skin';
+  readonly kind: 'pile' | 'ground' | 'box' | 'wall' | 'sway' | 'shaft' | 'frost' | 'footing' | 'tie' | 'joint' | 'skin';
   readonly count: number;
   readonly down: number;
   readonly up: number;
+  /** Side of a square footing, or the depth of the blades, mm. */
+  readonly size?: number;
 }
 
 type Find = (id: string) => Material | undefined;
@@ -281,7 +306,7 @@ interface Loaded {
 const W = (s: Section) => (s.width * s.height ** 2) / 6;
 const I = (s: Section) => (s.width * s.height ** 3) / 12;
 
-/** Judges the timber that carries a roof or a canopy; null for other surfaces and while the site is not known. */
+/** Judges what carries a roof or a canopy; null for other surfaces and while the site is not known. */
 export function verdict(
   r: Regulated,
   report: Report,
@@ -302,7 +327,7 @@ export function verdict(
     const mat = find(m.material);
     return mat?.kind === 'stick' && !isUpright(m) ? [{ bar: barOf(m, mat), width }] : [];
   });
-  if (!rafters.length) return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], asks: [] };
+  if (!rafters.length) return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], asks: [], wantsSoil: false };
   const shared = rafters.length >= 3 && (r.spacing ?? Infinity) <= 610;
 
   // ---- what 1 kPa of plan does, from the rafters down
@@ -310,6 +335,9 @@ export function verdict(
   const ends = new Map<string, { rest: 'pile' | 'box' | 'wall' | 'ground'; force: number }>();
   const onBars = new Map<Bar, { at: number; force: number }[]>();
   const onPosts = new Map<Post, number>();
+  /** kg of the posts on every pile: the weight of the roof has everything else in it. */
+  const standing = new Map<string, number>();
+  const mass = (m: Member, mat: Material = find(m.material)!) => Object.values(itemMass(m, () => mat)).reduce((a, b) => a + b, 0);
   let [joint, tie] = [0, 0];
   const pass = (rest: Rest, force: number) => {
     if (rest.on === 'bar') onBars.set(rest.bar, [...(onBars.get(rest.bar) ?? []), { at: rest.s, force }]);
@@ -406,6 +434,7 @@ export function verdict(
       const rest = frame.foot(x);
       if (rest) pass(rest, force);
       else doubt('floats', x.m.id);
+      if (rest?.on === 'pile') standing.set(rest.id, (standing.get(rest.id) ?? 0) + mass(x.m));
       const { width, height } = x.mat;
       const length = memberLength(x.m);
       loaded.push({ kind: 'post', m: x.m, mat: x.mat, section: { width, height, shared: false }, beam: null, push: force, cos: 1, length });
@@ -479,8 +508,8 @@ export function verdict(
   const closer = (x: Loaded, checks: readonly Check[], span: number): { closer?: number } => {
     if (x.kind === 'rafter') return r.spacing ? { closer: r.spacing / worstOf(checks) } : {};
     if (x.kind === 'post') return {};
-    const power: Readonly<Record<CheckKind, number>> = { bending: 1 / 2, shear: 1, sag: 1 / 3, compression: 1 };
-    return { closer: span / Math.max(1, ...checks.map((c) => c.use ** power[c.kind])) };
+    const power: Partial<Record<CheckKind, number>> = { bending: 1 / 2, sag: 1 / 3 };
+    return { closer: span / Math.max(1, ...checks.map((c) => c.use ** (power[c.kind] ?? 1))) };
   };
   const order: readonly PartKind[] = ['rafter', 'beam', 'post'];
   const parts = [...groups.values()]
@@ -500,12 +529,92 @@ export function verdict(
     })
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.use - a.use);
 
-  // ---- what is left for others to confirm
+  // ---- piles in the soil
   const kN = (perKPa: number) => ({ down: (perKPa * most) / 1000, up: (perKPa * -up * report.uneven) / 1000 });
+  const { soil } = site;
+  const piles = [...ends].flatMap(([id, e]) => {
+    const m = members.get(id);
+    const mat = m && find(m.material);
+    return e.rest === 'pile' && mat?.kind === 'stick' ? [{ m: m!, mat, ...kN(e.force) }] : [];
+  });
+  type Pile = (typeof piles)[number];
+  /** Of a pile as it is, or `longer` by so many mm, or of another size. */
+  const inSoil = ({ m, mat: own, down, up }: Pile, mat = own, longer = 0): { depth: number; checks: Check[] } | null => {
+    const below = bladeBelow(m, mat);
+    if (!soil || soil === 'bad' || below === null) return null;
+    const depth = below + longer - Math.max(m.start.z, m.end.z);
+    const blade = mat.pile!.helix!.diameter;
+    const weight = ((mass(m, mat) * (1 + longer / memberLength(m)) + (standing.get(m.id) ?? 0)) * 9.81) / 1000;
+    const pull = up - 0.9 * weight;
+    const pile = { blade: blade / 1000, shaft: mat.width / 1000, depth: depth / 1000, count: piles.length, pulled: pull > 0 };
+    const can = screwPile(site.code, soil, pile);
+    if (!can) return null;
+    const least = leastDepth(soil, blade);
+    const against = (kind: CheckKind, value: number, c: typeof can.down): Check => ({ kind, use: value / c.value, value, allowed: c.value, how: c.how, ref: c.ref }); // prettier-ignore
+    return {
+      depth,
+      checks: [
+        against('soil', down + 1.1 * weight, can.down),
+        ...(pull > 0 ? [against('pull', pull, can.up)] : []),
+        { kind: 'depth', use: least / depth, value: depth, allowed: least, how: '', ref: { doc: 'sp24', clause: '7.2.10' } },
+      ],
+    };
+  };
+  const judged = piles.flatMap((p) => {
+    const now = inSoil(p);
+    return now ? [{ p, ...now, use: worstOf(now.checks) }] : [];
+  });
+  for (const material of new Set(judged.map((j) => j.p.m.material))) {
+    const alike = judged.filter((j) => j.p.m.material === material);
+    const { p, checks, depth, use } = alike.reduce((a, b) => (b.use > a.use ? b : a));
+    const holds = (mat: StickMaterial, longer: number) => {
+      const then = inSoil(p, mat, longer);
+      return !!then && worstOf(then.checks) <= 1;
+    };
+    const wider = catalogue
+      .filter((m): m is StickMaterial => m.kind === 'stick' && (m.pile?.helix?.diameter ?? 0) > p.mat.pile!.helix!.diameter)
+      .sort((a, b) => a.pile!.helix!.diameter - b.pile!.helix!.diameter || a.width - b.width);
+    const length = memberLength(p.m);
+    /** The shortest one that holds; much longer ones ask for a machine. */
+    const enough = (mat: StickMaterial) => [length, ...mat.stock].find((l) => l >= length && l <= length + 3000 && holds(mat, l - length));
+    const longer = enough(p.mat);
+    const better = wider.find((m) => enough(m));
+    const strength = Math.max(...checks.filter((c) => c.kind !== 'depth').map((c) => c.use));
+    parts.push({
+      kind: 'pile',
+      material,
+      count: alike.length,
+      id: p.m.id,
+      use,
+      checks,
+      span: depth,
+      ...(use > 1
+        ? {
+            better: better?.id ?? null,
+            ...(better ? { betterLength: enough(better) } : {}),
+            ...(longer ? { longer } : {}),
+            ...(strength > 1 && strength === use ? { more: Math.ceil(alike.length * strength) } : {}),
+          }
+        : {}),
+    });
+  }
+  const open = piles.filter((p) => !judged.some((j) => j.p === p));
+  if (soil === 'bad' && piles.length) doubt('soil');
+
+  // ---- what is left to others
   const asks: Ask[] = [];
-  for (const kind of ['pile', 'ground', 'box', 'wall'] as const) {
+  const worst = (list: readonly { down: number; up: number }[]) => list.reduce((a, b) => (b.down > a.down ? b : a));
+  if (open.length) asks.push({ kind: 'pile', count: open.length, down: worst(open).down, up: worst(open).up });
+  if (judged.length) {
+    const { down, up } = worst(judged.map((j) => j.p));
+    asks.push({ kind: 'shaft', count: judged.length, down, up });
+    asks.push({ kind: 'frost', count: judged.length, down: 0, up: 0, size: Math.min(...judged.map((j) => j.depth)) });
+  }
+  for (const kind of ['ground', 'box', 'wall'] as const) {
     const forces = [...ends.values()].filter((e) => e.rest === kind).map((e) => e.force);
-    if (forces.length)
+    const footing = kind === 'ground' && forces.length && soil ? footingSide(site.code, soil, kN(Math.max(...forces)).down) : null;
+    if (footing) asks.push({ kind: 'footing', count: forces.length, ...kN(Math.max(...forces)), size: Math.ceil(footing.side * 20) * 50 });
+    else if (forces.length)
       asks.push({ kind, count: forces.length, ...kN(kind === 'wall' ? forces.reduce((a, b) => a + b) : Math.max(...forces)) });
   }
   if (tie) asks.push({ kind: 'tie', count: 0, ...kN(tie) });
@@ -519,5 +628,6 @@ export function verdict(
     parts,
     doubts: [...doubts].map(([c, ids]) => ({ code: c, ids: [...ids].filter(Boolean) })),
     asks,
+    wantsSoil: !soil && (piles.some((p) => p.mat.pile?.helix) || [...ends.values()].some((e) => e.rest === 'ground')),
   };
 }

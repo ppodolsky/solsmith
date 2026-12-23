@@ -1,14 +1,14 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LoadSite } from '@buildkit/framing';
-import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
+import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, SOILS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
 import { Section } from '../ui';
-import { setSite, usePresetBase, useSite } from './site';
+import { setSite, usePresetBase, useSite, useSoilMatters } from './site';
 
 /** Where the numbers of the site are looked up. */
 const SOURCE: Readonly<Record<CodeId, DocId>> = { ru: 'sp20', eu: 'en1991-1-3', us: 'asce7-22', ca: 'nbc2020' };
@@ -27,8 +27,8 @@ export function SiteCard() {
           value={site?.code ?? ''}
           onChange={(e) => {
             const code = CODE_IDS.find((c) => c === e.target.value);
-            // units and maps differ, so nothing carries over
-            if (code && code !== site?.code) setSite({ code, ...emptySite(code) });
+            // units and maps differ, so only the soil carries over
+            if (code && code !== site?.code) setSite({ code, ...emptySite(code), ...(site?.soil ? { soil: site.soil } : {}) });
           }}
         >
           {!site && <option value="">{t('site.choose')}</option>}
@@ -48,6 +48,7 @@ export function SiteCard() {
 
 function Place({ site }: { site: LoadSite }) {
   const { t } = useTranslation('loads');
+  const soilMatters = useSoilMatters();
   const spec = CODES[site.code].site;
   const unit = (u: 'kPa' | 'psf' | 'm/s' | 'mph') => (u === 'kPa' ? t('unit.kPa') : u);
   const set = (patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
@@ -163,6 +164,24 @@ function Place({ site }: { site: LoadSite }) {
             placeholder="—"
             onValue={(rain) => set({ rain })}
           />
+        </Field>
+      )}
+      {soilMatters && (
+        <Field label={t('site.soil')} htmlFor="l-soil">
+          <NativeSelect
+            id="l-soil"
+            className="[&>select]:font-sans"
+            value={site.soil ?? ''}
+            onChange={(e) => set({ soil: SOILS.find((s) => s === e.target.value) })}
+          >
+            <option value="">{t('site.choose')}</option>
+            {SOILS.map((s) => (
+              <option key={s} value={s}>
+                {t(`site.soils.${s}`)}
+              </option>
+            ))}
+          </NativeSelect>
+          <p className="text-xs leading-relaxed text-muted-foreground">{t('site.soilHint')}</p>
         </Field>
       )}
       {!known && help}

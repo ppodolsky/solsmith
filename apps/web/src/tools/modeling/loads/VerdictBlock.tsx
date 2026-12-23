@@ -20,13 +20,15 @@ export const VERDICT_LOOK = {
 export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
   const { t } = useTranslation('loads');
   const { Icon, text, box } = VERDICT_LOOK[v.state];
-  const open = v.asks.length + notes.length;
+  const choose = v.asks.filter((a) => TO_CHOOSE.includes(a.kind));
+  const confirm = v.asks.filter((a) => !choose.includes(a));
+  const open = confirm.length + notes.length;
   return (
     <>
       <div role="status" className={cn('flex gap-3 rounded-lg border px-4 py-3', box)}>
         <Icon className={cn('mt-0.5 size-6 shrink-0', text)} />
         <div>
-          <p className="text-base font-semibold">{t(`verdict.${v.state}`)}</p>
+          <p className="text-base font-semibold">{t(titleOf(v))}</p>
           <p className="text-sm">{t(`verdict.hint.${v.state}`)}</p>
         </div>
       </div>
@@ -40,6 +42,13 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
           )}
         </p>
       ))}
+      {v.wantsSoil && (
+        <p className="text-sm">
+          <label htmlFor="l-soil" className={cn(LINK, 'cursor-pointer')}>
+            {t('verdict.wantsSoil')}
+          </label>
+        </p>
+      )}
       {v.parts.length > 0 && (
         <ul>
           {v.parts.map((p) => (
@@ -47,10 +56,17 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
           ))}
         </ul>
       )}
+      <Fold title={t('verdict.choose', { value: String(choose.length) })}>
+        <ul className="list-disc space-y-1 pl-4">
+          {choose.map((a) => (
+            <AskLine key={a.kind} a={a} />
+          ))}
+        </ul>
+      </Fold>
       {open > 0 && (
         <Fold title={t('verdict.asks', { value: String(open) })}>
           <ul className="list-disc space-y-1 pl-4">
-            {v.asks.map((a) => (
+            {confirm.map((a) => (
               <AskLine key={a.kind} a={a} />
             ))}
             <NoteItems notes={notes} />
@@ -60,6 +76,15 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
     </>
   );
 }
+
+/** What has a number to be chosen by; the rest takes an engineer. */
+const TO_CHOOSE: readonly Ask['kind'][] = ['shaft', 'frost', 'footing', 'tie', 'joint', 'skin'];
+
+/** A yes says whether the piles are in it. */
+const titleOf = (v: Verdict) =>
+  v.state === 'go' && v.parts.some((p) => p.kind === 'pile') && !v.asks.some((a) => a.kind === 'pile')
+    ? 'verdict.goPiles'
+    : (`verdict.${v.state}` as const);
 
 const LINK = 'font-medium underline underline-offset-2';
 
@@ -82,8 +107,8 @@ export function VerdictLink() {
   const surfaces = useRegulated();
   const judged = useJudged();
   if (!surfaces.some((r) => r.subject === 'roof' || r.subject === 'canopy')) return null;
-  const states = judged.flatMap((j) => j.v?.state ?? []);
-  const state = (['no', 'unclear', 'go'] as const).find((s) => states.includes(s));
+  const v = (['no', 'unclear', 'go'] as const).flatMap((s) => judged.flatMap((j) => (j.v?.state === s ? [j.v] : [])))[0];
+  const state = v?.state;
   const { Icon, text, box } = VERDICT_LOOK[state ?? 'unclear'];
   return (
     <Link
@@ -91,7 +116,7 @@ export function VerdictLink() {
       className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium', state ? box : 'hover:bg-accent')}
     >
       <Icon className={cn('size-4 shrink-0', state ? text : 'text-muted-foreground')} />
-      <span className="min-w-0 flex-1">{t(state ? `verdict.${state}` : 'verdict.start')}</span>
+      <span className="min-w-0 flex-1">{t(v ? titleOf(v) : 'verdict.start')}</span>
       <ArrowRight className="size-4 shrink-0" />
     </Link>
   );
@@ -128,7 +153,7 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
         <div className="space-y-1 pb-3 text-xs text-muted-foreground">
           <p>
             {t('verdict.count', { value: String(p.count) })},{' '}
-            {t(p.kind === 'post' ? 'verdict.tall' : 'verdict.span', { value: u.len(p.span) })}.{' '}
+            {t(`verdict.${p.kind === 'post' ? 'tall' : p.kind === 'pile' ? 'deep' : 'span'}`, { value: u.len(p.span) })}.{' '}
             <button type="button" className={cn(LINK, 'text-foreground')} onClick={() => show([p.id])}>
               {t('verdict.showWorst')}
             </button>
@@ -143,12 +168,21 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
       {bad && (
         <p className="pb-3">
           {t(`verdict.fails.${worst.kind}`)} <span className="font-medium">{t('verdict.fix')}</span>{' '}
-          {[
-            p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
-            p.closer && t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.len(Math.floor(p.closer / 10) * 10) }),
-          ]
+          {(p.kind === 'pile'
+            ? [
+                p.longer && t('verdict.pile.longer', { value: u.len(p.longer) }),
+                p.more && t('verdict.pile.more', { value: String(p.more) }),
+                p.better && t('verdict.pile.better', { name: name(p.better), value: u.len(p.betterLength ?? 0) }),
+                !p.longer && !p.better && !p.more && t('verdict.pile.none'),
+              ]
+            : [
+                p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
+                p.closer &&
+                  t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.len(Math.floor(p.closer / 10) * 10) }),
+              ]
+          )
             .filter(Boolean)
-            .join(', ')}
+            .join(p.kind === 'pile' ? '; ' : ', ')}
           .
         </p>
       )}
@@ -159,6 +193,8 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
 function CheckLine({ c }: { c: Check }) {
   const { t } = useTranslation('loads');
   const l = useLoadUnits();
+  const u = useUnits();
+  const by = c.kind === 'soil' || c.kind === 'pull' ? l.force : l.stress;
   const part = (v: number) => `1/${v > 9999 ? '9999+' : fmt(v, 0)}`;
   return (
     <li className="grid gap-x-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
@@ -168,29 +204,39 @@ function CheckLine({ c }: { c: Check }) {
       <span className="min-w-0 text-muted-foreground">
         {c.kind === 'sag'
           ? t('verdict.sagLine', { value: part(c.value), allowed: part(c.allowed) })
-          : t('verdict.stressLine', { value: l.stress(c.value), allowed: l.stress(c.allowed) })}
+          : c.kind === 'depth'
+            ? t('verdict.depthLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
+            : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
         <br />
-        <span className="font-mono">
-          {c.kind === 'sag' ? t('verdict.under') : ''} {l.formula(c.how)}
-          {c.kind === 'sag' ? ` ${t('unit.kPa')}` : ''}
-        </span>
-        <br />
+        {c.how && (
+          <>
+            <span className="font-mono">
+              {c.kind === 'sag' ? t('verdict.under') : ''} {l.formula(c.how)}
+              {c.kind === 'sag' ? ` ${t('unit.kPa')}` : c.kind === 'soil' || c.kind === 'pull' ? ` ${t('unit.kN')}` : ''}
+            </span>
+            <br />
+          </>
+        )}
         {DOCS[c.ref.doc].number}, {l.clause(c.ref.clause)}
       </span>
     </li>
   );
 }
 
+/** The others say it themselves, or there is none. */
+const WITH_LIFT: readonly Ask['kind'][] = ['pile', 'ground', 'box', 'wall', 'shaft', 'footing'];
+
 function AskLine({ a }: { a: Ask }) {
   const { t } = useTranslation('loads');
   const l = useLoadUnits();
+  const u = useUnits();
   const by = a.kind === 'skin' ? l.pressure : l.force;
   const lifts = a.up > 0.005;
-  const values = { count: a.count, total: String(a.count), down: by(a.down), up: by(Math.max(0, a.up)) };
+  const values = { count: a.count, total: String(a.count), down: by(a.down), up: by(Math.max(0, a.up)), size: u.len(a.size ?? 0) };
   return (
     <li>
       {t(`verdict.ask.${a.kind}`, values)}
-      {lifts && a.kind !== 'joint' && a.kind !== 'tie' && a.kind !== 'sway' && a.kind !== 'skin' && ` ${t('verdict.andUp', values)}`}
+      {lifts && WITH_LIFT.includes(a.kind) && ` ${t('verdict.andUp', values)}`}
     </li>
   );
 }

@@ -3,12 +3,15 @@ import type { CodeId, Subject } from './types';
 export type DocId =
   | 'sp20'
   | 'sp64'
+  | 'sp22'
+  | 'sp24'
   | 'fz384'
   | 'en1990'
   | 'en1991-1-1'
   | 'en1991-1-3'
   | 'en1991-1-4'
   | 'en1995'
+  | 'en1997'
   | 'en338'
   | 'ibc2024'
   | 'asce7-22'
@@ -35,7 +38,7 @@ export interface NormDoc {
   /** Clauses behind the numbers, by what they regulate. */
   /** `T`: a table, `F`: a figure, in brackets: a formula, bare: a clause. */
   readonly clauses: readonly {
-    readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'law';
+    readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'soil' | 'law';
     readonly clause: string;
   }[];
 }
@@ -76,6 +79,31 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [{ about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10' }],
+  },
+  sp22: {
+    id: 'sp22',
+    code: 'ru',
+    number: 'СП 22.13330.2016',
+    title: { en: 'Soil bases of buildings and structures', ru: 'Основания зданий и сооружений' },
+    edition: { en: 'with amendments 1–5', ru: 'с изменениями 1–5' },
+    url: 'https://docs.cntd.ru/document/456054206',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'soil', clause: '5.3.20, T А.1, T А.2, T Б.2, T Б.3' }],
+  },
+  sp24: {
+    id: 'sp24',
+    code: 'ru',
+    number: 'СП 24.13330',
+    title: { en: 'Pile foundations', ru: 'Свайные фундаменты' },
+    edition: {
+      en: 'read in the 2011 edition with amendments 1–3; of the 2021 edition in force, only part of table 7.10 has been compared, and it is the same',
+      ru: 'читали редакцию 2011 года с изменениями 1–3; с действующей редакцией 2021 года сверена только часть таблицы 7.10, она совпадает',
+    },
+    url: 'https://docs.cntd.ru/document/1200084538',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, T 7.3, T 7.9, T 7.10' }],
   },
   fz384: {
     id: 'fz384',
@@ -173,6 +201,20 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'sag', clause: 'T 3.2, T 7.2' },
     ],
   },
+  en1997: {
+    id: 'en1997',
+    code: 'eu',
+    number: 'EN 1997-1',
+    title: { en: 'Eurocode 7: geotechnical design', ru: 'Еврокод 7: геотехническое проектирование' },
+    edition: {
+      en: 'safety factors are left to each country; here half of the strength of the soil is used, as in the IBC, and 0.4 when a pile is pulled',
+      ru: 'коэффициенты запаса назначает каждая страна; здесь берётся половина прочности грунта, как в IBC, а при выдёргивании 0,4',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-7-geotechnical-design',
+    free: false,
+    use: 'none',
+    clauses: [],
+  },
   en338: {
     id: 'en338',
     code: 'eu',
@@ -188,7 +230,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     id: 'ibc2024',
     code: 'us',
     number: 'IBC 2024',
-    title: { en: 'International Building Code, chapter 16', ru: 'Международный строительный кодекс, глава 16' },
+    title: { en: 'International Building Code, chapters 16 and 18', ru: 'Международный строительный кодекс, главы 16 и 18' },
     edition: { en: '2024; the state or the city may use another year', ru: '2024; в штате или городе может действовать другой год' },
     url: 'https://codes.iccsafe.org/content/IBC2024P1/chapter-16-structural-design',
     free: true,
@@ -198,6 +240,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'roof', clause: 'T 1607.1' },
       { about: 'combination', clause: '1605' },
       { about: 'sag', clause: 'T 1604.3' },
+      { about: 'soil', clause: 'T 1806.2, 1810.3.3.1.9' },
     ],
   },
   'asce7-22': {
@@ -251,6 +294,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     clauses: [
       { about: 'combination', clause: '4.1.3.2' },
       { about: 'sag', clause: 'T 9.4.3.1' },
+      { about: 'soil', clause: '4.2.4.1, T 9.4.4.1' },
       { about: 'floor', clause: 'T 4.1.5.3' },
       { about: 'snow', clause: '4.1.6.2, 4.1.6.9' },
       { about: 'wind', clause: '4.1.7.3' },

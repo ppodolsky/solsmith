@@ -487,6 +487,19 @@ test.describe('loads by building codes', () => {
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeHidden();
     await page.getByText(/^For an engineer to confirm/).click();
     await expect(page.getByText(/^4 piles in your soil: each must bear up to 10\.4 kN/)).toBeVisible();
+    await expect(page.getByText('Choose the soil to check what stands in it')).toBeVisible();
+    // told the soil, the app checks the piles itself
+    await page.getByLabel('Soil').selectOption('firm');
+    await expect(page.getByRole('status').filter({ hasText: 'GO: the timber and the piles hold' })).toBeVisible();
+    await expect(page.getByText(/^4 piles in your soil/)).toHaveCount(0);
+    await page.getByText(/^Choose by strength/).click();
+    await expect(page.getByText(/^The blades are 2\D?[\d ]+ mm deep: frost/)).toBeVisible();
+    await page.getByLabel('Soil').selectOption('soft');
+    await expect(page.getByRole('status').filter({ hasText: 'NO-GO: it does not hold' })).toBeVisible();
+    await expect(page.getByText('They would sink.')).toBeVisible();
+    await page.getByLabel('Soil').selectOption('bad');
+    await expect(page.getByText(/need a soil survey or a test load/)).toBeVisible();
+    await page.getByLabel('Soil').selectOption('firm');
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
     await page.getByText('Loads and calculation').click();
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();

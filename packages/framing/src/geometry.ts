@@ -114,6 +114,16 @@ export function memberSolid(m: Member, mat: StickMaterial): Solid {
   );
 }
 
+/** How far below its head a screw pile's blade starts, mm; null for a pile without one. */
+export function bladeBelow(m: Member, mat: StickMaterial): number | null {
+  const helix = mat.pile?.helix;
+  if (!helix) return null;
+  const length = memberLength(m);
+  const cap = m.cap ? Math.min(CAP_THICKNESS, length / 2) : 0;
+  const cone = mat.pile.tip === 'cone' ? Math.min(mat.width, length / 3) : 0;
+  return Math.max(cap, length - cone - 0.25 * mat.width - helix.pitch);
+}
+
 /** A pile from its head down: the plate, the shaft, the tip and the blade of a screw pile. */
 function pileSolid(m: Member, mat: StickMaterial): Solid {
   const [head, foot] = m.end.z > m.start.z ? [m.end, m.start] : [m.start, m.end];
@@ -130,9 +140,8 @@ function pileSolid(m: Member, mat: StickMaterial): Solid {
   if (tip === 'cone') parts.push(spike(outline, (p) => at(p, length - cone), at([0, 0], length)));
   if (tip === 'point') parts.push(spike(outline, (p) => at(p, length), at([0, 0], length + 0.8 * mat.width)));
   if (helix) {
-    const low = Math.max(helix.pitch + cap, length - cone - 0.25 * mat.width);
     const b = blade(mat.width / 2, helix.diameter / 2, helix.thickness, helix.pitch);
-    parts.push(placed(b, (p) => at([p.x, p.y], low - helix.pitch - helix.thickness + p.z)));
+    parts.push(placed(b, (p) => at([p.x, p.y], bladeBelow(m, mat)! - helix.thickness + p.z)));
   }
   return merge(parts);
 }

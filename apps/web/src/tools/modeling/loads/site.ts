@@ -23,6 +23,17 @@ export function useSite(): LoadSite | null {
 
 export const setSite = (site: LoadSite) => useFraming.getState().change((m) => ({ ...m, site }));
 
+/** Whether the soil can be judged for anything: a screw pile, or a post on the ground. */
+export const useSoilMatters = (): boolean =>
+  useFraming(({ model }) =>
+    model.items.some((i) => {
+      if (i.kind !== 'member') return false;
+      if (i.role === 'post') return Math.min(i.start.z, i.end.z) < 100;
+      const m = i.role === 'pile' ? findIn(model)(i.material) : undefined;
+      return m?.kind === 'stick' && !!m.pile?.helix;
+    }),
+  );
+
 let last: { items: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
 export function useRegulated(): readonly Regulated[] {

@@ -1,4 +1,4 @@
-import type { CodeId, FloorUse, Site, Subject } from '@buildkit/norms';
+import type { CodeId, FloorUse, Site, SoilId, Subject } from '@buildkit/norms';
 import type { Material } from './materials';
 import type { PartId } from './parts';
 import type { PlanLink } from './plan';
@@ -141,6 +141,8 @@ export interface LoadSite extends Site {
   readonly place?: string;
   /** Grade of the structural timber, by the code's own list; its usual one when left out. */
   readonly timber?: string;
+  /** The weakest soil down to the blades of the piles; left out until somebody has looked. */
+  readonly soil?: SoilId;
 }
 
 export interface FramingModel {
