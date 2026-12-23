@@ -9,7 +9,7 @@ import { Section } from '../ui';
 
 /** Totals at a glance, on the way to the order. */
 export function SummaryCard() {
-  const { t } = useTranslation('framing');
+  const { t } = useTranslation(['framing', 'loads']);
   const take = useTakeoff();
   const u = useUnits();
   const pieces = take.sticks.reduce((s, x) => s + x.count, 0) - take.piles;
@@ -19,11 +19,16 @@ export function SummaryCard() {
     <Section
       title={t('summary.title')}
       action={
-        <Button asChild variant="outline" size="sm">
-          <Link to="/modeling/order">
-            {t('summary.order')} <ArrowRight />
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/modeling/loads">{t('loads:open')}</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/modeling/order">
+              {t('summary.order')} <ArrowRight />
+            </Link>
+          </Button>
+        </div>
       }
     >
       <dl className="grid grid-cols-3 gap-2 text-sm">

@@ -56,6 +56,9 @@ importers:
       '@buildkit/mesh':
         specifier: workspace:*
         version: link:../../packages/mesh
+      '@buildkit/norms':
+        specifier: workspace:*
+        version: link:../../packages/norms
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../../packages/pile-field
@@ -168,6 +171,9 @@ importers:
 
   packages/framing:
     dependencies:
+      '@buildkit/norms':
+        specifier: workspace:*
+        version: link:../norms
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../pile-field
@@ -199,6 +205,8 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+
+  packages/norms: {}
 
   packages/pile-field:
     dependencies:

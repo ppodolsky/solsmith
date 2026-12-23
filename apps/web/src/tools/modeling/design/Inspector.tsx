@@ -30,6 +30,7 @@ import { LengthInput } from '../LengthInput';
 import { useMaterialLanguage, useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { findIn, useFraming } from '../model/store';
+import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
 
 const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
@@ -104,6 +105,7 @@ export function Inspector() {
           />
         </label>
       )}
+      {panels.length > 0 && <SubjectFields panels={panels} />}
       {items.length === 1 && first.kind === 'member' && <MemberFields m={first} mat={find(first.material) as StickMaterial | undefined} />}
       {items.length === 1 && first.kind === 'part' && first.length != null && <BoltFields p={first} length={first.length} />}
       {items.length === 1 && first.kind === 'panel' && <PanelFields p={first} mat={find(first.material) as PanelMaterial | undefined} />}

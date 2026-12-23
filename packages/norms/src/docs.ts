@@ -1,0 +1,199 @@
+import type { CodeId, Subject } from './types';
+
+export type DocId =
+  'sp20' | 'fz384' | 'en1990' | 'en1991-1-1' | 'en1991-1-3' | 'en1991-1-4' | 'ibc2024' | 'asce7-22' | 'nbc2020' | 'asnzs1170';
+
+/** Whether its numbers are used here: in full, through published excerpts, or not at all. */
+export type DocUse = 'read' | 'excerpts' | 'none';
+
+/** A document of the library: what it is, where to read it, and what of it is used here. */
+export interface NormDoc {
+  readonly id: DocId;
+  readonly code: CodeId | 'au';
+  readonly number: string;
+  readonly title: { readonly en: string; readonly ru: string };
+  /** Edition and amendments these numbers were taken from. */
+  readonly edition: { readonly en: string; readonly ru: string };
+  readonly url: string;
+  /** Free to read at `url`. */
+  readonly free: boolean;
+  readonly use: DocUse;
+  /** Clauses behind the numbers, by what they regulate. */
+  /** `T`: a table, `F`: a figure, in brackets: a formula, bare: a clause. */
+  readonly clauses: readonly { readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'law'; readonly clause: string }[];
+}
+
+export const DOCS: Readonly<Record<DocId, NormDoc>> = {
+  sp20: {
+    id: 'sp20',
+    code: 'ru',
+    number: 'СП 20.13330.2016',
+    title: { en: 'Loads and actions (updated SNiP 2.01.07-85*)', ru: 'Нагрузки и воздействия (актуализированный СНиП 2.01.07-85*)' },
+    edition: {
+      en: 'with amendments 1–5; amendment 6 (in force since 25 September 2024) has not been checked',
+      ru: 'с изменениями 1–5; изменение № 6 (действует с 25.09.2024) не сверено',
+    },
+    url: 'https://docs.cntd.ru/document/456044318',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'weight', clause: 'T 7.1, 7.3' },
+      { about: 'floor', clause: 'T 8.3, 8.2.7' },
+      { about: 'snow', clause: '10.1–10.12, T Б.1, T К.1' },
+      { about: 'wind', clause: '11.1, 11.2, 11.4' },
+      { about: 'roof', clause: 'T В.3а, T В.3б, T В.12' },
+      { about: 'wall', clause: 'T В.2, T В.12' },
+      { about: 'canopy', clause: 'T В.4' },
+      { about: 'fence', clause: 'T В.1' },
+      { about: 'combination', clause: '(6.1), 6.4' },
+    ],
+  },
+  fz384: {
+    id: 'fz384',
+    code: 'ru',
+    number: '384-ФЗ',
+    title: {
+      en: 'Technical regulation on the safety of buildings and structures',
+      ru: 'Технический регламент о безопасности зданий и сооружений',
+    },
+    edition: { en: '30 December 2009; makes parts of SP 20 mandatory', ru: 'от 30.12.2009; делает часть СП 20 обязательной' },
+    url: 'https://docs.cntd.ru/document/902192610',
+    free: true,
+    use: 'none',
+    clauses: [{ about: 'law', clause: '7, 16' }],
+  },
+  en1990: {
+    id: 'en1990',
+    code: 'eu',
+    number: 'EN 1990:2002+A1',
+    title: { en: 'Eurocode: Basis of structural design', ru: 'Еврокод: основы проектирования конструкций' },
+    edition: {
+      en: 'recommended values; National Annexes may change them',
+      ru: 'рекомендуемые значения; национальные приложения их меняют',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-basis-structural-design',
+    free: false,
+    use: 'read',
+    clauses: [{ about: 'combination', clause: '(6.10), T A1.1, T A1.2(A)' }],
+  },
+  'en1991-1-1': {
+    id: 'en1991-1-1',
+    code: 'eu',
+    number: 'EN 1991-1-1:2002',
+    title: { en: 'Densities, self-weight, imposed loads for buildings', ru: 'Плотности, собственный вес, полезные нагрузки зданий' },
+    edition: {
+      en: 'recommended values; National Annexes may change them',
+      ru: 'рекомендуемые значения; национальные приложения их меняют',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-1-actions-structures',
+    free: false,
+    use: 'read',
+    clauses: [
+      { about: 'floor', clause: 'T 6.2' },
+      { about: 'roof', clause: 'T 6.10' },
+    ],
+  },
+  'en1991-1-3': {
+    id: 'en1991-1-3',
+    code: 'eu',
+    number: 'EN 1991-1-3:2003',
+    title: { en: 'Snow loads', ru: 'Снеговые нагрузки' },
+    edition: {
+      en: 'first generation; the 2025 edition replaces it country by country',
+      ru: 'первое поколение; издание 2025 года вводится по странам',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-1-actions-structures',
+    free: false,
+    use: 'read',
+    clauses: [{ about: 'snow', clause: '(5.1), T 5.2, 5.3.2, 5.3.3' }],
+  },
+  'en1991-1-4': {
+    id: 'en1991-1-4',
+    code: 'eu',
+    number: 'EN 1991-1-4:2005+A1',
+    title: { en: 'Wind actions', ru: 'Ветровые воздействия' },
+    edition: {
+      en: 'recommended values; National Annexes may change them',
+      ru: 'рекомендуемые значения; национальные приложения их меняют',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-1-actions-structures',
+    free: false,
+    use: 'read',
+    clauses: [
+      { about: 'wind', clause: 'T 4.1, (4.8)' },
+      { about: 'wall', clause: 'T 7.1, 7.2.9' },
+      { about: 'roof', clause: 'T 7.2, T 7.3a, T 7.3b, T 7.4a, T 7.4b' },
+      { about: 'canopy', clause: 'T 7.6, T 7.7' },
+      { about: 'fence', clause: 'T 7.9' },
+    ],
+  },
+  ibc2024: {
+    id: 'ibc2024',
+    code: 'us',
+    number: 'IBC 2024',
+    title: { en: 'International Building Code, chapter 16', ru: 'Международный строительный кодекс, глава 16' },
+    edition: { en: '2024; the state or the city may use another year', ru: '2024; в штате или городе может действовать другой год' },
+    url: 'https://codes.iccsafe.org/content/IBC2024P1/chapter-16-structural-design',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'floor', clause: 'T 1607.1' },
+      { about: 'roof', clause: 'T 1607.1' },
+      { about: 'combination', clause: '1605' },
+    ],
+  },
+  'asce7-22': {
+    id: 'asce7-22',
+    code: 'us',
+    number: 'ASCE/SEI 7-22',
+    title: { en: 'Minimum design loads for buildings and other structures', ru: 'Минимальные расчётные нагрузки зданий и сооружений' },
+    edition: {
+      en: 'the standard is sold: coefficients come from the 2002 edition, ICC course material and published calculation sheets',
+      ru: 'стандарт платный: коэффициенты взяты из издания 2002 года, учебных материалов ICC и опубликованных расчётов',
+    },
+    url: 'https://ascehazardtool.org/',
+    free: false,
+    use: 'excerpts',
+    clauses: [
+      { about: 'snow', clause: '7.3, 7.4, 7.6.1' },
+      { about: 'wind', clause: 'T 26.10-1' },
+      { about: 'roof', clause: 'F 27.3-1' },
+      { about: 'wall', clause: 'F 27.3-1' },
+      { about: 'canopy', clause: 'F 27.3-4, F 27.3-5, F 27.3-7' },
+      { about: 'fence', clause: 'F 29.3-1' },
+      { about: 'combination', clause: '2.3.1' },
+    ],
+  },
+  nbc2020: {
+    id: 'nbc2020',
+    code: 'ca',
+    number: 'NBC 2020',
+    title: { en: 'National Building Code of Canada, division B, part 4', ru: 'Национальный строительный кодекс Канады, раздел B, часть 4' },
+    edition: {
+      en: 'second printing; provinces adopt it with changes. Ss, Sr and q for 670 places are in its table C-2',
+      ru: 'второй тираж; провинции принимают его с изменениями. Ss, Sr и q для 670 мест — в его таблице C-2',
+    },
+    url: 'https://nrc.canada.ca/en/certifications-evaluations-standards/codes-canada/codes-canada-publications/national-building-code-canada-2020',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'combination', clause: '4.1.3.2' },
+      { about: 'floor', clause: 'T 4.1.5.3' },
+      { about: 'snow', clause: '4.1.6.2, 4.1.6.9' },
+      { about: 'wind', clause: '4.1.7.3' },
+      { about: 'roof', clause: 'T 4.1.7.6, T 4.1.7.7' },
+      { about: 'wall', clause: 'T 4.1.7.6, T 4.1.7.7' },
+    ],
+  },
+  asnzs1170: {
+    id: 'asnzs1170',
+    code: 'au',
+    number: 'AS/NZS 1170',
+    title: { en: 'Structural design actions', ru: 'Воздействия на конструкции' },
+    edition: { en: 'sold only: none of it is used here', ru: 'только платно: здесь не используется' },
+    url: 'https://store.standards.org.au/product/as-nzs-1170-0-2002',
+    free: false,
+    use: 'none',
+    clauses: [],
+  },
+};

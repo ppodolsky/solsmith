@@ -32,7 +32,7 @@ export const common = {
     },
     shop: { name: 'Shop', description: 'Parts for container sites.' },
   },
-  modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog', order: 'Order', print: '3D print' },
+  modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog', order: 'Order', loads: 'Loads', print: '3D print' },
   error: {
     title: 'This screen ran into a problem',
     description:

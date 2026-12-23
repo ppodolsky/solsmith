@@ -28,6 +28,13 @@ pnpm build && pnpm e2e   # production build + browser tests (desktop + phone)
 Local browser tests can use an installed Google Chrome: `PW_CHANNEL=chrome pnpm e2e`
 (otherwise `pnpm --filter @buildkit/web exec playwright install chromium` once).
 
+- **Loads** — `packages/norms`: a surface is a roof, a canopy, a wall, a floor or a fence, and a code turns that and
+  the site into loads. Built in: SP 20.13330 (Russia), Eurocode (recommended values), IBC with ASCE 7 (USA) and NBC
+  (Canada). Every load carries its formula and its table or clause; `docs.ts` is the library of the documents, with
+  the edition used and what was read first-hand. `framing/src/regulated.ts` finds the surfaces in the model, weighs
+  them and shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
+  To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`.
+
 ## Repository layout
 
 ```
@@ -47,6 +54,8 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
   framing/                    timber frames and roofs: sticks, surfaces and boxes made of catalogue
                               materials, standard sizes by country, roof and house generators,
                               quantities, cutting plan, order list
+  norms/                      building codes: loads of snow, wind, people and own weight on a surface, the
+                              library of the documents behind them
   mesh/                       triangle meshes for 3D printing: STL / OBJ / 3MF in and out, checks,
                               transforms, solid operations (Manifold, WebAssembly)
 apps/web/                     the React app
@@ -63,6 +72,7 @@ apps/web/                     the React app
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
     modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
     modeling/order/           Order mode — cutting plan, order list, prices, CSV
+    modeling/loads/           Loads mode — site, loads on every surface and post, library of codes
     modeling/print/           3D print mode — open, check, edit and save models
   e2e/                        Playwright tests (desktop + phone)
 ```
@@ -146,7 +156,7 @@ as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 
 ## 3D modeling
 
-`tools/modeling` calculates **quantities, not strength**: it never says that a section, a spacing or a
+`tools/modeling` calculates **quantities and loads, not strength**: it never says that a section, a spacing or a
 joint is strong enough, and the pages say so. An engineer or the local span tables decide that.
 
 - **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a

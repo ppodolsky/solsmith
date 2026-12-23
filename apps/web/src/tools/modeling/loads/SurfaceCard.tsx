@@ -1,0 +1,185 @@
+import { Crosshair } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import type { LoadSite, Regulated } from '@buildkit/framing';
+import { DOCS, loadsOn, type Design, type Load } from '@buildkit/norms';
+import { Button } from '@/components/ui/button';
+import { fmt } from '@/lib/format';
+import { useUnits } from '../model/derived';
+import { useEditor } from '../model/editor';
+import { Section } from '../ui';
+import { useLoadUnits } from './site';
+
+/** One regulated surface: what to design for first, how it came about on demand. */
+export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
+  const { t } = useTranslation('loads');
+  const u = useUnits();
+  const l = useLoadUnits();
+  const navigate = useNavigate();
+  const report = loadsOn(r.surface, site.code, site);
+  const of = (kind: Design['kind']) => report.designs.find((d) => d.kind === kind);
+  const [down, up, edge] = [of('down'), of('up'), of('edge')];
+  const level = r.plan > 0; // roofs and floors: down and up; walls and fences: in and out
+  /** All of it at once; walls stand on different sides of the wind, so theirs do not add up. */
+  const inAll = (kPa: number) => (level ? t('design.inAll', { value: l.force(kPa * r.plan) }) : '');
+  const show = (ids: readonly string[]) => {
+    useEditor.getState().select(ids);
+    void navigate('/modeling/design');
+  };
+  const { subject } = r;
+  const step = r.spacing;
+  const posts = r.supports.filter((s) => s.kind === 'post');
+  const worst = posts.reduce<(typeof posts)[number] | null>((a, b) => (!a || b.area > a.area ? b : a), null);
+  const box = r.supports.filter((s) => s.kind === 'box').reduce((s, x) => s + x.area, 0);
+  const lifts = up && up.value < 0;
+
+  return (
+    <Section
+      title={
+        <>
+          {t(`subject.${subject}`)}{' '}
+          <span className="font-normal text-muted-foreground">
+            {[
+              u.area(r.area),
+              level && r.surface.slope >= 1 ? t('slope', { value: fmt(r.surface.slope, 1) }) : '',
+              subject === 'floor' ? t(`use.${r.surface.use}`) : t('top', { value: u.len(r.surface.top * 1000) }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </>
+      }
+      action={
+        <Button variant="ghost" size="sm" onClick={() => show(r.ids)} aria-label={t('show')} title={t('show')}>
+          <Crosshair /> <span className="max-sm:sr-only">{t('show')}</span>
+        </Button>
+      }
+    >
+      {report.designs.length > 0 ? (
+        <>
+          <p className="text-xs text-muted-foreground">{t('design.hint')}</p>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {down && <Figure name={t(level ? 'design.down' : 'design.in')} value={l.pressure(down.value)} more={inAll(down.value)} />}
+            {up && (
+              <Figure
+                name={t(level ? 'design.up' : 'design.out')}
+                value={l.pressure(-up.value)}
+                more={lifts ? inAll(-up.value) : t('design.noLift')}
+              />
+            )}
+            {edge && <Figure name={t('design.edge')} value={l.pressure(-edge.value)} more={t('design.edgeHint')} />}
+          </dl>
+          {step != null && down && (
+            <Line title={t('bearer.title', { step: u.len(step) })}>
+              {t(level ? 'bearer.down' : 'bearer.in', { value: l.line((down.value * step) / 1000) })}
+              {lifts && `, ${t(level ? 'bearer.up' : 'bearer.out', { value: l.line((-up.value * step) / 1000) })}`}
+            </Line>
+          )}
+          {subject === 'fence' && down && (
+            <Line title={t('fence.title')}>
+              {t('fence.force', { value: l.line(down.value * r.surface.top) })},{' '}
+              {t('fence.moment', { value: l.moment((down.value * r.surface.top ** 2) / 2) })}
+            </Line>
+          )}
+          {(worst || box > 0) && down && up && (
+            <Line
+              title={t('posts.title')}
+              hint={t('posts.hint', { value: fmt(report.uneven, 2) })}
+              action={
+                worst && (
+                  <Button variant="link" size="sm" className="h-auto p-0" onClick={() => show(worst.ids)}>
+                    {t('posts.show')}
+                  </Button>
+                )
+              }
+            >
+              {worst && (
+                <span className="block">
+                  {t('posts.one', { total: String(posts.length), area: u.area(worst.area) })}:{' '}
+                  <strong className="font-semibold">
+                    {t('posts.down', { value: l.force(down.value * worst.area * report.uneven) })},{' '}
+                    {lifts ? t('posts.up', { value: l.force(-up.value * worst.area * report.uneven) }) : t('posts.noLift')}
+                  </strong>
+                </span>
+              )}
+              {box > 0 && (
+                <span className="block">
+                  {t('posts.box', { area: u.area(box) })}:{' '}
+                  <strong className="font-semibold">
+                    {t('posts.down', { value: l.force(down.value * box) })},{' '}
+                    {lifts ? t('posts.up', { value: l.force(-up.value * box) }) : t('posts.noLift')}
+                  </strong>
+                </span>
+              )}
+            </Line>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t('site.missing')}</p>
+      )}
+      {report.notes.length > 0 && (
+        <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+          {report.notes.map((x) => (
+            <li key={x}>{t(`note.${x}`)}</li>
+          ))}
+        </ul>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">{t('details')}</summary>
+        <ul className="mt-2 divide-y">
+          {report.loads.map((x) => (
+            <Row key={x.kind} name={t(`kind.${x.kind === 'live' && subject !== 'floor' ? 'liveRoof' : x.kind}`)} x={x} />
+          ))}
+          {report.designs.map((x) => (
+            <Row
+              key={`= ${x.kind}`}
+              strong
+              name={t(`design.${x.kind === 'edge' ? 'edge' : level ? x.kind : x.kind === 'down' ? 'in' : 'out'}`)}
+              x={x}
+            />
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">{t('basis')}</p>
+      </details>
+    </Section>
+  );
+}
+
+function Figure({ name, value, more }: { name: string; value: string; more: string }) {
+  return (
+    <div className="rounded-lg bg-muted/60 px-3 py-2">
+      <dt className="text-xs text-muted-foreground">{name}</dt>
+      <dd className="font-mono text-lg font-semibold">{value}</dd>
+      {more && <dd className="text-xs text-muted-foreground">{more}</dd>}
+    </div>
+  );
+}
+
+function Line({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="space-y-0.5 border-t pt-3 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+        {action}
+      </div>
+      <p>{children}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function Row({ name, x, strong = false }: { name: string; x: Load | Design; strong?: boolean }) {
+  const l = useLoadUnits();
+  return (
+    <li className="grid gap-x-3 py-1.5 sm:grid-cols-[11rem_6rem_minmax(0,1fr)]">
+      <span className={strong ? 'font-semibold' : undefined}>{name}</span>
+      <span className={`font-mono ${strong ? 'font-semibold' : ''}`}>{l.pressure(x.value).replace('-', '−')}</span>
+      <span className="min-w-0 text-xs text-muted-foreground">
+        <span className="font-mono">{l.formula(x.how)}</span>
+        <br />
+        {DOCS[x.ref.doc].number}, {l.clause(x.ref.clause)}
+      </span>
+    </li>
+  );
+}

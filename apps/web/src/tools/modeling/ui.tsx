@@ -10,12 +10,12 @@ import { grouped } from './model/groups';
 import { find } from './model/store';
 
 /** Said wherever quantities are shown: this tool counts, it does not check strength. */
-export function NotStructural({ className }: { className?: string }) {
+export function NotStructural({ className, children }: { className?: string; children?: ReactNode }) {
   const { t } = useTranslation('framing');
   return (
     <div role="note" className={cn('flex gap-2 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-xs leading-relaxed', className)}>
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
-      <p>{t('notStructural')}</p>
+      <p>{children ?? t('notStructural')}</p>
     </div>
   );
 }

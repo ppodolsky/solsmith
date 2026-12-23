@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@buildkit/norms": "workspace:*",
     "@buildkit/pile-field": "workspace:*",
     "earcut": "^3.3.0"
   }

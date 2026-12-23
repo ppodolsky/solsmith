@@ -1,5 +1,16 @@
+import { CODES, FLOOR_USES, SUBJECTS } from '@buildkit/norms';
 import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
-import { DEFAULT_SETTINGS, PRICE_UNITS, ROLES, type FramingModel, type Group, type Item, type Price, type TakeoffSettings } from './model';
+import {
+  DEFAULT_SETTINGS,
+  PRICE_UNITS,
+  ROLES,
+  type FramingModel,
+  type Group,
+  type Item,
+  type LoadSite,
+  type Price,
+  type TakeoffSettings,
+} from './model';
 import { PART_IDS, turnBy } from './parts';
 import type { PlanBox, PlanLink, PlanPile } from './plan';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
@@ -7,8 +18,8 @@ import { LENGTH_UNITS } from './units';
 import { vec, type Vec3 } from './vec3';
 
 export const FILE_KIND = 'buildkit.framing';
-/** 3: steel, piles, hardware and the link to a 2D drawing; 2: presets; 1 had a `region` in their place. */
-export const FILE_VERSION = 3;
+/** 4: what surfaces are under building codes, and the site; 3: steel, piles, hardware and the link to a 2D drawing; 2: presets; 1 had a `region` in their place. */
+export const FILE_VERSION = 4;
 
 /** Why a file cannot be opened. */
 export type FileProblem = 'notJson' | 'otherKind' | 'newer' | 'damaged';
@@ -49,6 +60,7 @@ export function readModel(raw: unknown): FramingModel {
     groups: list(raw.groups).map(readGroup),
     customMaterials,
     settings: readSettings(raw.settings),
+    ...(raw.site == null ? {} : { site: readSite(raw.site) }),
   };
 }
 
@@ -115,7 +127,17 @@ function readItem(v: unknown): Item {
   }
   const role = ROLES.find((r) => r === o.role) ?? fail();
   const material = text(o.material);
-  if (o.kind === 'panel') return { ...base, kind: 'panel', role, material, points: ring(o.points), holes: list(o.holes).map(ring) };
+  if (o.kind === 'panel')
+    return {
+      ...base,
+      kind: 'panel',
+      role,
+      material,
+      points: ring(o.points),
+      holes: list(o.holes).map(ring),
+      ...(o.is == null ? {} : { is: ([...SUBJECTS, 'none'] as const).find((s) => s === o.is) ?? fail() }),
+      ...(o.use == null ? {} : { use: FLOOR_USES.find((u) => u === o.use) ?? fail() }),
+    };
   if (o.kind !== 'member') return fail();
   const cut = (c: unknown) => (Math.abs(number(c)) < 89 ? number(c) : fail());
   return {
@@ -224,6 +246,20 @@ function readMaterial(v: unknown): Material {
       return fail();
   }
   return invalidFields(m).length ? fail() : m;
+}
+
+function readSite(v: unknown): LoadSite {
+  const o = object(v);
+  const code = Object.values(CODES).find((c) => c.id === o.code) ?? fail();
+  const load = (n: unknown, max = 0) => (n == null ? null : number(n) >= 0 && number(n) <= max ? number(n) : fail());
+  return {
+    code: code.id,
+    snow: load(o.snow, code.site.snow.max),
+    rain: load(o.rain, code.site.rain?.max),
+    wind: load(o.wind, code.site.wind.max),
+    terrain: code.site.terrains.find((t) => t === o.terrain) ?? fail(),
+    ...(o.place == null ? {} : { place: text(o.place) }),
+  };
 }
 
 function readSettings(v: unknown): TakeoffSettings {

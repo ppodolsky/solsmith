@@ -1,3 +1,4 @@
+import type { CodeId, FloorUse, Site, Subject } from '@buildkit/norms';
 import type { Material } from './materials';
 import type { PartId } from './parts';
 import type { PlanLink } from './plan';
@@ -58,6 +59,10 @@ export interface Panel extends ItemBase {
   readonly material: string;
   readonly points: readonly Vec3[];
   readonly holes: readonly (readonly Vec3[])[];
+  /** What building codes should take it for; worked out from its place when left out (see `regulated`). */
+  readonly is?: Subject | 'none';
+  /** What a floor is used for; a home when left out. */
+  readonly use?: FloorUse;
 }
 
 /** Something that is already there (a container): drawn and snapped to, never ordered. */
@@ -129,6 +134,13 @@ export interface Price {
   readonly per: PriceUnit;
 }
 
+/** Where the thing will stand, and the code that says what that means. */
+export interface LoadSite extends Site {
+  readonly code: CodeId;
+  /** Name of the town the snow was taken for. */
+  readonly place?: string;
+}
+
 export interface FramingModel {
   /** Whose sizes and habits it uses. An own preset travels inside, so a file opens the same anywhere. */
   readonly preset: BuiltInId | OwnPreset;
@@ -136,6 +148,8 @@ export interface FramingModel {
   readonly groups: readonly Group[];
   readonly customMaterials: readonly Material[];
   readonly settings: TakeoffSettings;
+  /** Left out until the user has opened the loads. */
+  readonly site?: LoadSite;
 }
 
 export const DEFAULT_SETTINGS: TakeoffSettings = {

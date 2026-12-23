@@ -32,7 +32,7 @@ export const common: Translation<typeof en> = {
     },
     shop: { name: 'Магазин', description: 'Детали для площадок с контейнерами.' },
   },
-  modes: { design: 'Проект', fieldwork: 'Разбивка', catalog: 'Каталог', order: 'Заказ', print: '3D-печать' },
+  modes: { design: 'Проект', fieldwork: 'Разбивка', catalog: 'Каталог', order: 'Заказ', loads: 'Нагрузки', print: '3D-печать' },
   error: {
     title: 'На этом экране произошла ошибка',
     description:

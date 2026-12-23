@@ -352,3 +352,43 @@ test('works offline once opened, solid modelling included', async ({ page, conte
   await page.getByRole('button', { name: 'Cut in two' }).click();
   await expect(page.getByText('2 models on the bed')).toBeVisible({ timeout: 15_000 });
 });
+
+test.describe('loads by building codes', () => {
+  test('a roof gets snow and wind of the place, its posts their share, and a surface can be renamed', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.getByRole('link', { name: 'Loads', exact: true }).first().click();
+    await expect(page.getByText('Set snow and wind')).toBeVisible();
+    await expect(page.getByText('These are loads, not proof of strength')).toBeVisible();
+    await page.getByLabel(/^Snow/).selectOption('Ярославль');
+    await page.getByLabel(/^Wind/).selectOption('I');
+    await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
+    await expect(page.getByText(/The most loaded of 12 carries/)).toBeVisible();
+    // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
+    await page.getByText('How it was calculated').click();
+    await expect(page.getByText('1 × 1 × 1 × 1.8')).toBeVisible();
+    await expect(page.getByText(/СП 20\.13330\.2016, \(10\.1\), table Б\.1/)).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.reload();
+    await expect(page.getByLabel(/^Snow/)).toHaveValue('Ярославль');
+
+    // the user's word goes over the guess
+    await page.getByRole('button', { name: 'Show in the model' }).click();
+    await page.getByLabel('Under building codes it is').selectOption('roof');
+    expect((await model(page)).items.filter((i: { is?: string }) => i.is === 'roof').length).toBeGreaterThan(0);
+    await page.goto('./#/modeling/loads');
+    await expect(page.getByRole('heading', { name: /^Roof/ })).toBeVisible();
+  });
+
+  test('another code asks for its own numbers and starts from none', async ({ page }) => {
+    await fresh(page, '/modeling/loads');
+    await expect(page.getByText('There is nothing to load yet')).toBeVisible();
+    await page.getByLabel('Building code').selectOption('ca');
+    await expect(page.getByLabel(/^Rain in the snow/)).toHaveValue('');
+    await expect(page.getByRole('link', { name: 'Open NBC 2020' }).filter({ visible: true })).toHaveAttribute('href', /nrc\.canada\.ca/);
+    await page.getByLabel(/^Snow on the ground/).fill('2');
+    await page.getByLabel('Building code').selectOption('eu');
+    await expect(page.getByLabel(/^Snow on the ground/)).toHaveValue('');
+    await noHorizontalOverflow(page);
+  });
+});
