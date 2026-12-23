@@ -141,6 +141,7 @@ export const framing: Translation<typeof en> = {
     failed: 'Из этих точек не выходит поверхность: они лежат на одной линии.',
   },
   layer: {
+    land: 'Участок',
     label: 'Показать',
     existing: 'Контейнеры',
     frame: 'Каркас',

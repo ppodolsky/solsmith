@@ -14,7 +14,7 @@ export interface PileLoad {
   readonly up: number;
   readonly weight: number;
   readonly rests: number;
-  /** Level of the ground round it, mm. */
+  /** Level of the soil that holds it, mm: fresh fill is not that. */
   readonly ground: number;
 }
 export interface PileSite {

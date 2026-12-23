@@ -1,12 +1,13 @@
 # Solsmith
 
-The workshop of **Martian Forge Company**: browser tools for building sites. **2D drawing** makes
-dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
+A simulator of a building site by **Martian Forge Company**: draw what is to be built, stand it on the real land,
+and see beforehand what the builders would meet — whether it holds, how deep the piles go, how much soil is moved,
+what to order. It runs in the browser. **2D drawing** makes dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 **3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
-presets (roof, house frame, container, piles), and turns it into volumes, a cutting plan and an order list. It also
-opens, edits and saves models for 3D printing.
+presets (roof, house frame, container, piles), puts it on a survey of the land, checks it under snow and wind by the
+code of the country, and turns it into volumes, a cutting plan and an order list. It also opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
 
@@ -35,6 +36,10 @@ Local browser tests can use an installed Google Chrome: `PW_CHANNEL=chrome pnpm 
   them and shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
   To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`, and write
   `timber/<id>.ts` with its grades, strengths and limits of sagging.
+- **Land** — `packages/terrain` turns a survey (points, grids, LandXML, DXF, scans) into a grid of levels;
+  `Land.at/turn/zero` say which spot of it is 0, 0, 0 of the project. Without one the ground is level 0. Everything
+  asks `groundOf(model)` (or `firmGroundOf`, which leaves out fresh fill) for the ground: loads, piles, posts. A level
+  place (`Land.pad`) is dug and filled with banks; `earthworkOf` counts the soil. `stands.ts` fits piles and posts.
 - **Verdict** — `framing/src/verdict.ts` follows the load of a roof from battens to rafters, beams, posts, walls, a
   container and piles (`bearing.ts` finds what rests on what), checks timber and steel, screw piles in the soil and
   against frost (`pile-check.ts`), and says go, no-go or, when a part could not be checked, neither. `margin` of the site
@@ -80,6 +85,7 @@ apps/web/                     the React app
     drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
     modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
+    modeling/site/            Site mode — the land from a survey, piles fitted to it, a level place
     modeling/order/           Order mode — cutting plan, order list, prices, CSV
     modeling/loads/           Loads mode — site, loads on every surface and post, library of codes
     modeling/print/           3D print mode — open, check, edit and save models

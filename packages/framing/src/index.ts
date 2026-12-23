@@ -29,6 +29,7 @@ export * from './order';
 export * from './weight';
 export * from './regulated';
 export * from './ground';
+export * from './stands';
 export * from './strength';
 export * from './edit';
 export * from './infer';

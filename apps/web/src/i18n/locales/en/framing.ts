@@ -141,6 +141,7 @@ export const framing = {
     roofing: 'Roofing',
     sheathing: 'Sheets',
     insulation: 'Membrane and insulation',
+    land: 'Land',
   },
   menu: { copy: 'Copy', only: 'Only this: {{name}}', delete: 'Delete' },
   inspect: {

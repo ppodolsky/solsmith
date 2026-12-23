@@ -56,7 +56,7 @@ export function useBackgrounds(): readonly BackgroundDrawing[] {
   return useMemo(() => (model ? [model, ...own] : own), [own, model]);
 }
 /** Whether there is anything of the 3D model to draw under the drawing. */
-export const useHasModel = (): boolean => useProject((s) => modelBelow(s.model) !== null);
+export const useHasModel = (): boolean => useProject((s) => !!s.model.land || modelBelow(s.model) !== null);
 
 /** Snap targets of the visible background drawings, and their extent for fitting views. */
 export function useBackgroundGeometry() {

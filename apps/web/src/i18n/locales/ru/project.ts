@@ -87,7 +87,9 @@ export const project: Translation<typeof en> = {
       settings: 'Настройки заказа',
       price: 'Цены',
       site: 'Участок',
-      land: 'Рельеф',
+      land: 'Участок земли',
+      levelPlace: 'Ровная площадка',
+      fitToGround: 'Подогнано к земле',
       rename: 'Название проекта',
       load: 'Другой проект',
       // чертёж

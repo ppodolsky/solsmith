@@ -8,7 +8,10 @@ import {
   landSize,
   levelAt,
   levelRange,
+  levelsUnder,
   makeLand,
+  naturalGround,
+  shifted,
   type Survey,
 } from './index';
 
@@ -22,7 +25,41 @@ const plot = (step = 1): Survey => {
 };
 const land = makeLand(plot(), { name: 'Plot', unit: 1000 });
 
+describe('a level place on the land', () => {
+  const pad = { min: { x: -3000, y: -2000 }, max: { x: 3000, y: 2000 }, level: 0, bank: 2 };
+  const ground = groundUnder({ ...land, pad });
+
+  it('is flat, with banks down to the ground there was', () => {
+    expect([ground(0, 0), ground(-3000, 2000)]).toEqual([0, 0]);
+    expect(naturalGround(land)(-3000, -2000)).toBeCloseTo(-400, 0);
+    expect(ground(-3200, -2000)).toBeCloseTo(-100); // 1 down for 2 out
+    expect(ground(-8000, 0)).toBeCloseTo(-800, 0);
+  });
+
+  it('is drawn', () => {
+    const { positions } = landMesh({ ...land, pad });
+    let inside = 0;
+    for (let i = 0; i < positions.length; i += 3)
+      if (Math.abs(positions[i]!) < 2900 && Math.abs(positions[i + 1]!) < 1900) {
+        inside++;
+        expect(positions[i + 2]).toBeCloseTo(0);
+      }
+    expect(inside).toBeGreaterThan(100);
+  });
+
+  it('knows the levels under it', () => {
+    const { highest, lowest, average } = levelsUnder(naturalGround(land), pad);
+    expect([highest, lowest, average].map(Math.round)).toEqual([400, -400, 0]);
+  });
+});
+
 describe('land', () => {
+  it('is moved and turned under a building that stays', () => {
+    const [house, spot] = [{ x: 4000, y: 1000 }, { x: -2000, y: 500 }]; // prettier-ignore
+    const there = levelAt(land, spot)!;
+    for (const turn of [0, 30, -120]) expect(levelAt(shifted(land, house, spot, turn), house)).toBeCloseTo(there, 3);
+  });
+
   it('keeps the size, the levels and the shape of a survey', () => {
     expect(landSize(land)).toEqual({ x: 20_000, y: 10_000 });
     expect(land.step).toBe(200);

@@ -4,6 +4,15 @@ export interface Place {
   readonly y: number;
 }
 
+/** A level place made on the land, in the project: its sides along X and Y, mm. */
+export interface Pad {
+  readonly min: Place;
+  readonly max: Place;
+  readonly level: number;
+  /** Its banks go out so far for every metre up or down. */
+  readonly bank: number;
+}
+
 /**
  * Levels of the ground on a square grid, and how the project lies on it. The survey keeps its own
  * levels; `at`, `turn` and `zero` say which point and which level of it are 0, 0, 0 of the project.
@@ -23,6 +32,7 @@ export interface Land {
   readonly turn: number;
   /** The surveyed level that is 0 of the project. */
   readonly zero: number;
+  readonly pad?: Pad;
 }
 
 /** Level of the ground under a point of the project, mm. */
@@ -58,14 +68,33 @@ function surveyed(l: Land, { x, y }: Place): number | null {
   return s >= t ? a + (b - a) * s + (c - b) * t : a + (b - a) * t + (c - b) * s;
 }
 
-/** Level of the ground in the project, or null where the survey has none. */
+/** Surveyed level in the project, or null where the survey has none. */
 export function levelAt(land: Land, p: Place): number | null {
   const z = surveyed(land, toLand(land, p));
   return z === null ? null : z - land.zero;
 }
 
-/** The ground under a project; past the edges of the survey it goes on as at the nearest measured spot. */
+/** How far a point is from a level place. */
+export const awayFrom = ({ min, max }: Pick<Pad, 'min' | 'max'>, { x, y }: Place): number =>
+  Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.y - y, 0, y - max.y));
+
+/** What is left of a level of the ground once a place is levelled: flat inside, banks round it. */
+export function levelled(pad: Pad, p: Place, z: number): number {
+  const out = awayFrom(pad, p);
+  if (!out) return pad.level;
+  const rise = pad.bank > 0 ? out / pad.bank : Infinity;
+  return Math.min(pad.level + rise, Math.max(pad.level - rise, z));
+}
+
+/** The ground under a project, with the place that is levelled on it. */
 export function groundUnder(land: Land): Ground {
+  const natural = naturalGround(land);
+  const { pad } = land;
+  return pad ? (x, y) => levelled(pad, { x, y }, natural(x, y)) : natural;
+}
+
+/** The ground as surveyed; past the edges of the survey it goes on as at the nearest measured spot. */
+export function naturalGround(land: Land): Ground {
   const nearest = (p: Place): number => {
     let [best, far] = [land.zero, Infinity];
     for (let j = 0; j < land.rows; j++)
@@ -82,6 +111,19 @@ export function groundUnder(land: Land): Ground {
   };
 }
 
+/** The land moved and turned so that the point of the project `from` stands where `to` was. */
+export function shifted(land: Land, from: Place, to: Place, turn = land.turn): Land {
+  const [spot, off] = [toLand(land, to), turned(from, -turn)];
+  return { ...land, turn, at: { x: spot.x - off.x, y: spot.y - off.y } };
+}
+
+/** The highest, the lowest and the mean level of the ground under a rectangle. */
+export function levelsUnder(ground: Ground, { min, max }: Pick<Pad, 'min' | 'max'>): { highest: number; lowest: number; average: number } {
+  const steps = Array.from({ length: 13 }, (_, k) => k / 12);
+  const z = steps.flatMap((i) => steps.map((j) => ground(min.x + (max.x - min.x) * i, min.y + (max.y - min.y) * j)));
+  return { highest: Math.max(...z), lowest: Math.min(...z), average: z.reduce((a, b) => a + b, 0) / z.length };
+}
+
 export function levelRange(l: Land): { min: number; max: number } {
   let [min, max] = [Infinity, -Infinity];
   for (const z of l.levels)
@@ -92,25 +134,29 @@ export function levelRange(l: Land): { min: number; max: number } {
   return { min, max };
 }
 
-/** Its triangles in the project, and lines of equal level `interval` apart, as pairs of points. */
+/** Its triangles in the project with the levelled place made, and lines of equal level `interval` apart, as pairs of points. */
 export function landMesh(land: Land, interval = 0): { positions: Float64Array; triangles: Uint32Array; contours: Float64Array } {
   const { columns, rows, step } = land;
   const positions = new Float64Array(columns * rows * 3);
   const triangles: number[] = [];
   const contours: number[] = [];
-  const known = (k: number) => land.levels[k] != null;
+  const levels = land.levels.slice(); // as surveyed, but for the levelled place
+  const known = (k: number) => levels[k] != null;
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < columns; i++) {
       const p = fromLand(land, { x: i * step, y: j * step });
-      positions.set([p.x, p.y, (node(land, i, j) ?? land.zero) - land.zero], (j * columns + i) * 3);
+      const k = j * columns + i;
+      const z = levels[k] ?? null;
+      if (z !== null && land.pad) levels[k] = levelled(land.pad, p, z - land.zero) + land.zero;
+      positions.set([p.x, p.y, (levels[k] ?? land.zero) - land.zero], k * 3);
     }
   /** Where the plane of a level cuts a triangle. */
   const cut = (t: readonly [number, number, number]) => {
-    const z = t.map((k) => land.levels[k]!);
+    const z = t.map((k) => levels[k]!);
     for (let level = Math.ceil(Math.min(...z) / interval) * interval; level <= Math.max(...z); level += interval) {
       const ends = t.flatMap((a, e) => {
         const b = t[(e + 1) % 3]!;
-        const [za, zb] = [land.levels[a]!, land.levels[b]!];
+        const [za, zb] = [levels[a]!, levels[b]!];
         if (za < level === zb < level) return [];
         const s = (level - za) / (zb - za);
         return [0, 1, 2].map((k) => positions[a * 3 + k]! + s * (positions[b * 3 + k]! - positions[a * 3 + k]!));

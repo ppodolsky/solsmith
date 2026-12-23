@@ -407,6 +407,63 @@ test.describe('3D modeling', () => {
   });
 });
 
+test.describe('Site', () => {
+  const card = (page: Page, title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title }) });
+
+  test('piles fit the land, which can be levelled and taken away again', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.goto('./#/modeling/site');
+    await expect(page.getByText('All of them fit the ground')).toBeVisible();
+    await page.getByRole('button', { name: 'Try an example' }).click();
+    await expect(page.getByText(/40 × 30 m, 3\.\d+ m from the lowest/)).toBeVisible();
+    await expect(page.getByText(/^\d of 4 do(es)? not fit the ground$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Fit to the ground' }).click();
+    await expect(page.getByText('All of them fit the ground')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Level the place' }).click();
+    await expect(card(page, 'Level place')).toContainText(/To dig out\s*\d+(\.\d+)? m³/);
+    await expect(card(page, 'Level place')).toContainText('What is dug out fills the low side.');
+    await noHorizontalOverflow(page);
+    // everything is a step of the one history
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: 'Level the place' })).toBeVisible();
+    await page.getByRole('button', { name: 'Remove the land' }).click();
+    await expect(page.getByText('The ground is level until you add your land.')).toBeVisible();
+    expect((await model(page)).land).toBeUndefined();
+  });
+
+  test('a survey is opened from a file or pasted, and says what is wrong with it', async ({ page }) => {
+    await fresh(page, '/modeling/site');
+    const upload = (name: string, text: string) =>
+      page.locator('input[type=file][accept*=landxml]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+    await upload('notes.txt', 'nothing to see here');
+    await expect(page.getByRole('alert')).toHaveText('No points with heights were found in it.');
+    await upload('My plot.csv', 'name,x,y,z\n1,0,0,100\n2,30,0,101\n3,30,20,103\n4,0,20,102\n');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('30 × 20 m, heights 100 to 103 m');
+    await dialog.getByRole('button', { name: 'Use it' }).click();
+    await expect(card(page, 'Your land')).toContainText('My plot: 30 × 20 m, 3 m from the lowest');
+    expect((await model(page)).land.name).toBe('My plot');
+
+    await page.getByRole('button', { name: 'Remove the land' }).click();
+    await page.getByText('Paste points').click();
+    await page.getByRole('textbox', { name: 'Paste points' }).fill('0 0 5\n10 0 5.5\n10 10 6');
+    await page.getByRole('button', { name: 'Use these points' }).click();
+    await expect(dialog).toContainText('10 × 10 m, heights 5 to 6 m');
+  });
+
+  test('fits a narrow phone in Russian', async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    await page.setViewportSize({ width: 360, height: 760 });
+    await fresh(page, '/modeling/site', 'ru');
+    await page.getByRole('button', { name: 'Попробовать пример' }).click();
+    await page.getByRole('button', { name: 'Выровнять площадку' }).click();
+    await expect(page.getByText('Подсыпать', { exact: true })).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+});
+
 test('links from before it was the 3D tool still work', async ({ page }) => {
   await fresh(page, '/framing/frame');
   await expect(page).toHaveURL(/#\/modeling\/design$/);

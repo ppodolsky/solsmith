@@ -90,6 +90,8 @@ export const design = {
     pile: 'Pile',
     depth: 'Below ground, mm',
     above: 'Head above ground, mm',
+    depthZero: 'Below level 0, mm',
+    aboveZero: 'Head above level 0, mm',
     sold: 'Length {{length}} mm, ordered as {{sold}} m.',
     tooLong: 'Length {{length}} mm: longer than this pile is made.',
     noHead: 'A concrete pile has no plate: the head drawn here is only a mark',

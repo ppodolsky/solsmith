@@ -50,10 +50,3 @@ export async function readSurvey(fileName: string, data: Uint8Array): Promise<Re
   if (['csv', 'txt', 'xyz', 'pts', 'asc', ''].includes(extension)) return readPoints(text);
   throw new SurveyError('format');
 }
-
-/** For files whose first column goes north. */
-export function swapped(s: Survey): Survey {
-  const points = new Float64Array(s.points.length);
-  for (let i = 0; i < points.length; i += 3) points.set([s.points[i + 1]!, s.points[i]!, s.points[i + 2]!], i);
-  return { points, triangles: s.triangles };
-}

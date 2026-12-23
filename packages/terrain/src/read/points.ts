@@ -1,10 +1,12 @@
 import { METRE, SurveyError, type ReadSurvey } from './types';
 
 type Axis = 'x' | 'y' | 'z';
+/** A whole word, with a unit after it or not: "Y", "East (m)", "z_m", but not the "name" or "number" of a point. */
+const headed = (words: string) => new RegExp(`^(${words})([^a-zа-я].*)?$`, 'i');
 const HEADS: Readonly<Record<Axis, RegExp>> = {
-  x: /^(x|e|east|easting|восток)/i,
-  y: /^(y|n|north|northing|север)/i,
-  z: /^(z|h|height|elev|elevation|level|alt|отметка|высота)/i,
+  x: headed('x|e|east|easting|восток'),
+  y: headed('y|n|north|northing|север'),
+  z: headed('z|h|height|elev|elevation|level|alt|altitude|отметка|высота'),
 };
 
 const cellsOf = (line: string, by: RegExp) => line.trim().split(by).map((c) => c.trim().replace(/^"|"$/g, '')); // prettier-ignore
@@ -54,7 +56,7 @@ export function readPoints(text: string): ReadSurvey {
   const isHead = parse(lines[0]!).filter(Number.isFinite).length < 3;
   const body = isHead ? lines.slice(1) : lines;
   const sample = body.slice(0, 200).map(parse).filter((r) => r.filter(Number.isFinite).length >= 3); // prettier-ignore
-  if (!sample.length) throw new SurveyError('format');
+  if (!sample.length) throw new SurveyError('empty');
   const { x, y, z } = columnsOf(isHead ? cellsOf(lines[0]!, by) : null, sample);
   const points = new Float64Array(body.length * 3);
   let n = 0;

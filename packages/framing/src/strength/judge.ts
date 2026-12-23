@@ -1,5 +1,5 @@
 import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type KnownSoil, type Report } from '@buildkit/norms';
-import { groundOf } from '../ground';
+import { firmGroundOf } from '../ground';
 import { containerKind } from '../iso-container';
 import type { Material, StickMaterial } from '../materials';
 import type { Box, FramingModel, LoadSite, Member } from '../model';
@@ -270,7 +270,7 @@ class Structure {
   }
 
   private piles(): PileLoad[] {
-    const ground = groundOf(this.model);
+    const ground = firmGroundOf(this.model);
     return this.ends('pile').flatMap((e): PileLoad[] => {
       const own = this.member(e.id);
       const weight = ((this.flows[0].standing.get(e.id) ?? 0) * G) / 1000;

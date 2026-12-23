@@ -9,6 +9,13 @@ export interface Survey {
   readonly triangles: Uint32Array | null;
 }
 
+/** For files whose first column goes north. */
+export function swapped(s: Survey): Survey {
+  const points = new Float64Array(s.points.length);
+  for (let i = 0; i < points.length; i += 3) points.set([s.points[i + 1]!, s.points[i]!, s.points[i + 2]!], i);
+  return { points, triangles: s.triangles };
+}
+
 export class LandError extends Error {
   constructor(readonly code: 'fewPoints' | 'line' | 'huge') {
     super(code);

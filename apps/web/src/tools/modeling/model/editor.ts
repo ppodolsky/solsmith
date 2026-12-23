@@ -5,7 +5,7 @@ import { useProject } from '@/project/store';
 export type FrameTool = 'select' | 'stick' | 'surface' | 'move' | 'copy';
 
 /** Parts of the drawing that can be hidden to see what is under them. */
-export const LAYERS = ['existing', 'frame', 'fixings', 'piles', 'battens', 'roofing', 'sheathing', 'insulation'] as const;
+export const LAYERS = ['existing', 'frame', 'fixings', 'piles', 'battens', 'roofing', 'sheathing', 'insulation', 'land'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 export function layerOf(role: Role | 'box' | 'part'): Layer {

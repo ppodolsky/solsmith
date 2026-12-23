@@ -7,7 +7,7 @@ import { Stage, type Carry, type Grid, type GuideLine, type Point3, type Shape, 
 export interface StageViewProps {
   readonly label: string;
   readonly shapes: readonly Shape[];
-  readonly grid: Grid;
+  readonly grid: Grid | null;
   readonly guides?: readonly GuideLine[];
   readonly marker?: Point3 | null;
   readonly onTap?: (e: TapEvent, stage: Stage) => void;

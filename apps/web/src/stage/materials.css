@@ -10,6 +10,7 @@
   --mat-fixing: oklch(0.63 0.14 45);
   --mat-concrete: oklch(0.78 0.01 95);
   --mat-print: oklch(0.72 0.07 205);
+  --mat-ground: oklch(0.74 0.07 130);
 }
 
 .dark {
@@ -23,4 +24,5 @@
   --mat-fixing: oklch(0.64 0.14 45);
   --mat-concrete: oklch(0.68 0.01 95);
   --mat-print: oklch(0.66 0.07 205);
+  --mat-ground: oklch(0.5 0.06 130);
 }

@@ -20,6 +20,7 @@ export * from './soil';
 export * from './frost';
 export * from './steel';
 export * from './joints';
+export * from './earth';
 
 export const CODES: Readonly<Record<CodeId, Code>> = { ru, eu, us, ca };
 export const CODE_IDS = Object.keys(CODES) as readonly CodeId[];

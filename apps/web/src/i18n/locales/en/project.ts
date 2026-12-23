@@ -75,6 +75,8 @@ export const project = {
       price: 'Prices',
       site: 'Site',
       land: 'Land',
+      levelPlace: 'Level place',
+      fitToGround: 'Fitted to the ground',
       rename: 'Project name',
       load: 'Another project',
       // the drawing

@@ -17,7 +17,7 @@ export const common = {
     to2d: 'Flat, from above (2D)',
     to3d: 'In space (3D)',
     container: 'Container',
-    model: '3D model',
+    model: '3D model and land',
     skipped_one: '{{count}} container stands at an angle and is not shown: here they stand along X or Y.',
     skipped_other: '{{count}} containers stand at an angle and are not shown: here they stand along X or Y.',
   },
@@ -29,15 +29,15 @@ export const common = {
     },
     modeling: {
       name: '3D modeling',
-      description: 'Build anything in 3D from standard materials, or start from a roof, house or container — then order or print it.',
+      description: 'Build it in 3D from standard materials, stand it on your land, see if it holds — then order or print it.',
     },
     shop: { name: 'Shop', description: 'Parts for container sites.' },
   },
-  modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog', order: 'Order', loads: 'Loads', print: '3D print' },
+  modes: { design: 'Design', site: 'Site', fieldwork: 'Field work', catalog: 'Catalog', order: 'Order', loads: 'Loads', print: '3D print' },
   error: {
     title: 'This screen ran into a problem',
     description:
-      'Your work is still saved on this device. Try again, or open another sketch from the top bar. The backup file has everything saved here.',
+      'Your work is still saved on this device. Try again, or open another project from the top bar. The backup file has everything saved here.',
     retry: 'Try again',
     backup: 'Download a backup',
   },

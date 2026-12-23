@@ -59,6 +59,7 @@ export function PileTypeCard() {
   const usual = useProject((s) => usualPile(s.model));
   const { setDefaults } = drawing;
   const { piles } = useDesign();
+  const hasLand = useProject((s) => !!s.model.land);
   if (!piles.length) return null;
   const pile: PileMaterial = sheetPile(defaults, usual);
   const [depth, above] = [defaults.depth ?? PILE_DEPTH, defaults.above ?? PILE_ABOVE];
@@ -70,10 +71,10 @@ export function PileTypeCard() {
         <PileSelect id="pile-type" value={pile.id} onValue={(id) => setDefaults({ pile: id })} />
       </Field>
       <FieldRow cols={2}>
-        <Field label={t('pileType.depth')} htmlFor="pile-depth">
+        <Field label={t(hasLand ? 'pileType.depthZero' : 'pileType.depth')} htmlFor="pile-depth">
           <NumberInput id="pile-depth" value={depth} min={100} max={60_000} onValue={(v) => v != null && setDefaults({ depth: v })} />
         </Field>
-        <Field label={t('pileType.above')} htmlFor="pile-above">
+        <Field label={t(hasLand ? 'pileType.aboveZero' : 'pileType.above')} htmlFor="pile-above">
           <NumberInput id="pile-above" value={above} min={0} max={10_000} onValue={(v) => v != null && setDefaults({ above: v })} />
         </Field>
       </FieldRow>

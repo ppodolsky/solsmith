@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { levelAt, makeLand } from '../index';
-import { readPoints, readSurvey, swapped } from './index';
+import { levelAt, makeLand, swapped } from '../index';
+import { readPoints, readSurvey } from './index';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const points = async (name: string, text: string) => [...(await readSurvey(name, bytes(text))).survey.points];
@@ -13,6 +13,9 @@ describe('reading surveys', () => {
     // named by its header, in another order
     expect(await points('a.csv', 'Point;Northing;Easting;Elevation\nA;20,0;10,0;5,0\nB;20;30;6\nC;40;10;7')).toEqual(THREE);
     expect(await points('a.csv', '№;Север;Восток;Отметка\n1;20;10;5\n2;20;30;6\n3;40;10;7')).toEqual(THREE);
+    // words that only start like an axis
+    expect(await points('a.csv', 'name,elev (m),x_m,y_m\n1,5,10,20\n2,6,30,20\n3,7,10,40')).toEqual(THREE);
+    expect(await points('a.csv', 'number,x,y,z\n1,10,20,5\n2,30,20,6\n3,10,40,7')).toEqual(THREE);
     // numbered points with codes and no header
     expect(await points('a.txt', '1 10 20 5 grass\n2 30 20 6 grass\n3 10 40 7 edge')).toEqual(THREE);
     // decimal commas between spaces, comments, a broken line
@@ -83,7 +86,7 @@ describe('reading surveys', () => {
 
   it('says what it cannot read', async () => {
     await expect(readSurvey('a.dwg', bytes('AC1032'))).rejects.toThrow('format');
-    await expect(readSurvey('a.csv', bytes('name,price\nx,1'))).rejects.toThrow('format');
+    await expect(readSurvey('a.csv', bytes('name,price\nx,1'))).rejects.toThrow('empty');
     await expect(readSurvey('a.csv', bytes(''))).rejects.toThrow('empty');
   });
 });

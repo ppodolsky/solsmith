@@ -1,6 +1,6 @@
 import { ScriptError } from '@buildkit/script';
 import { CODE_IDS, emptySite, SOILS, type CodeId } from '@buildkit/norms';
-import { readLand, readMaterial, readPreset, readSettings, readSite } from '../file';
+import { readMaterial, readPreset, readSettings, readSite } from '../file';
 import type { FramingModel, LoadSite, Price } from '../model';
 import { isBuiltIn, type BuiltInId, type OwnPreset } from '../presets';
 import { withPreset } from '../swap';
@@ -8,7 +8,7 @@ import { modelOf } from '../world';
 import { checked, oneOf, optionsOf, textOf } from './read';
 import { change, type Verbs } from './state';
 
-/** Verbs about the project as a whole: its land, code, materials and prices. */
+/** Verbs about the project as a whole: its code, materials and prices. */
 
 /** The code that goes with the sizes of a preset. */
 export function usualCode(preset: FramingModel['preset']): CodeId {
@@ -69,17 +69,6 @@ export const PROJECT = {
       const { soil, frost, cargo, margin } = old;
       const start = old.code === code ? old : { code, ...emptySite(code), soil, frost, cargo, margin };
       return change(p, { site: checked(() => readSite({ ...start, ...o, code })) });
-    },
-  },
-  land: {
-    says: 'the surveyed ground: a grid of levels, or only what changes of it: `at` is the point of the land under 0, 0 of the project, `turn` degrees, `zero` the surveyed level that is z 0. null makes it level again',
-    takes: '{ name, step, columns, rows, levels, at: { x, y }, turn, zero } | null',
-    example: 'land({ turn: 15 })',
-    run: (p, [given]) => {
-      const { land: old, ...rest } = p.model;
-      if (given === null) return { ...p, model: rest };
-      const o = optionsOf(given, ['name', 'step', 'columns', 'rows', 'levels', 'at', 'turn', 'zero']);
-      return { ...p, model: { ...rest, land: checked(() => readLand({ ...old, ...o })) } };
     },
   },
   rename: {

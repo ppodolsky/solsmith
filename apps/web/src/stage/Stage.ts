@@ -14,6 +14,8 @@ export interface ShapeGeometry {
   /** x, y, z per point. */
   readonly positions: ArrayLike<number>;
   readonly triangles: ArrayLike<number>;
+  /** Lines drawn on it, as pairs of points. */
+  readonly lines?: ArrayLike<number>;
 }
 
 export interface Shape {
@@ -27,6 +29,8 @@ export interface Shape {
   /** Outline sharp edges (meshes with many triangles look better without). */
   readonly edges?: boolean;
   readonly selected?: boolean;
+  /** What the shapes stand on: it is not fitted into the view when there are any, nor picked by a tap. */
+  readonly backdrop?: boolean;
 }
 
 export interface Grid {
@@ -75,6 +79,7 @@ interface Drawn {
   source: object;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   outline: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> | null;
+  backdrop: boolean;
 }
 
 /**
@@ -245,21 +250,26 @@ export class Stage {
    * `reach` pixels: a stick can be thinner than a fingertip.
    */
   hit(clientX: number, clientY: number, reach = 0): { id: string; point: Point3 } | null {
-    const exact = this.hitAt(clientX, clientY);
+    const exact = this.hitAt(clientX, clientY, false);
     if (exact || !reach) return exact;
     for (const r of [reach / 2, reach])
       for (let i = 0; i < 8; i++) {
-        const near = this.hitAt(clientX + r * Math.cos((i * Math.PI) / 4), clientY + r * Math.sin((i * Math.PI) / 4));
+        const near = this.hitAt(clientX + r * Math.cos((i * Math.PI) / 4), clientY + r * Math.sin((i * Math.PI) / 4), false);
         if (near) return near;
       }
     return null;
   }
 
-  private hitAt(clientX: number, clientY: number): { id: string; point: Point3 } | null {
+  /** Where the line of sight ends: on a shape, or on what they stand on. */
+  surface(clientX: number, clientY: number): Point3 | null {
+    return this.hitAt(clientX, clientY, true)?.point ?? null;
+  }
+
+  private hitAt(clientX: number, clientY: number, backdrop: boolean): { id: string; point: Point3 } | null {
     this.aim(clientX, clientY);
     const hits = this.raycaster.intersectObjects(
       // what is on its way is not something to put it on
-      [...this.drawn].filter(([id]) => !this.carried.has(id)).map(([, d]) => d.mesh),
+      [...this.drawn].filter(([id, d]) => !this.carried.has(id) && (backdrop || !d.backdrop)).map(([, d]) => d.mesh),
       false,
     );
     const first = hits[0];
@@ -292,7 +302,7 @@ export class Stage {
 
   private render(): void {
     const distance = this.camera.position.distanceTo(this.controls.target);
-    const reach = this.bounds().getBoundingSphere(new THREE.Sphere()).radius;
+    const reach = this.bounds(true).getBoundingSphere(new THREE.Sphere()).radius;
     this.camera.near = Math.max(0.1, distance / 200);
     this.camera.far = distance * 4 + reach * 6;
     this.camera.updateProjectionMatrix();
@@ -325,11 +335,14 @@ export class Stage {
     mesh.name = s.id;
     this.scene.add(mesh);
     let outline: Drawn['outline'] = null;
-    if (s.edges) {
+    if (g.lines) {
+      const lines = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from(g.lines), 3));
+      outline = new THREE.LineSegments(lines, new THREE.LineBasicMaterial());
+    } else if (s.edges) {
       outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial());
-      this.scene.add(outline);
     }
-    return { source: s.source, mesh, outline };
+    if (outline) this.scene.add(outline);
+    return { source: s.source, mesh, outline, backdrop: !!s.backdrop };
   }
 
   private paint(d: Drawn, s: Shape): void {
@@ -440,9 +453,12 @@ export class Stage {
     return c;
   }
 
-  private bounds(): THREE.Box3 {
+  /** `all`: with what the shapes stand on. */
+  private bounds(all = false): THREE.Box3 {
     const box = new THREE.Box3();
-    for (const d of this.drawn.values()) {
+    const drawn = [...this.drawn.values()];
+    const shapes = all ? drawn : drawn.filter((d) => !d.backdrop);
+    for (const d of shapes.length ? shapes : drawn) {
       d.mesh.geometry.computeBoundingBox();
       box.union(d.mesh.geometry.boundingBox!);
     }

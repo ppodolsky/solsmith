@@ -1,13 +1,5 @@
-import type { Ground } from './land';
+import { awayFrom, levelsUnder, type Ground, type Pad } from './land';
 
-/** A level place to be made: its sides along X and Y, mm. */
-export interface Pad {
-  readonly min: { readonly x: number; readonly y: number };
-  readonly max: { readonly x: number; readonly y: number };
-  readonly level: number;
-  /** Its banks go out so far for every metre up or down. */
-  readonly bank: number;
-}
 /** m³ of soil as it lies, before it is loosened; the ground it takes, banks and all, m². */
 export interface Earthwork {
   readonly cut: number;
@@ -28,7 +20,7 @@ export function earthwork(ground: Ground, pad: Pad): Earthwork {
   /** Adds the ring of cells `k` away from the place; the place itself is ring 0. Tells whether a bank reaches it. */
   const add = (i: number, j: number): boolean => {
     const [x, y] = [pad.min.x + (i + 0.5) * dx, pad.min.y + (j + 0.5) * dy];
-    const out = Math.hypot(Math.max(pad.min.x - x, 0, x - pad.max.x), Math.max(pad.min.y - y, 0, y - pad.max.y));
+    const out = awayFrom(pad, { x, y });
     const off = ground(x, y) - pad.level;
     const left = Math.abs(off) - (pad.bank > 0 ? out / pad.bank : out > 0 ? Infinity : 0);
     if (left <= 0) return false;
@@ -52,14 +44,7 @@ export function earthwork(ground: Ground, pad: Pad): Earthwork {
 
 /** The level at which what is dug out fills what is low, so nothing is carted in or away. */
 export function balancedLevel(ground: Ground, pad: Omit<Pad, 'level'>): number {
-  const [x, y] = [
-    [pad.min.x, pad.max.x],
-    [pad.min.y, pad.max.y],
-  ] as const;
-  const levels = Array.from({ length: 81 }, (_, k) =>
-    ground(x[0]! + ((x[1]! - x[0]!) * (k % 9)) / 8, y[0]! + ((y[1]! - y[0]!) * Math.floor(k / 9)) / 8),
-  );
-  let [low, high] = [Math.min(...levels), Math.max(...levels)];
+  let { lowest: low, highest: high } = levelsUnder(ground, pad);
   for (let i = 0; i < 14 && high - low > 1; i++) {
     const level = (low + high) / 2;
     const { cut, fill } = earthwork(ground, { ...pad, level });

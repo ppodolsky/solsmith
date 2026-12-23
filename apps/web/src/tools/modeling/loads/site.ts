@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { judge, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
+import { groundOf, judge, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
 import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useMaterials, usePreset } from '../model/derived';
@@ -35,9 +35,13 @@ export function useMatters(): { soil: boolean; box: boolean } {
   const model = useProject((s) => s.model);
   return useMemo(() => {
     const box = model.items.some((i) => i.kind === 'box');
+    const ground = groundOf(model);
     const soil = model.items.some((i) => {
       if (i.kind !== 'member') return false;
-      if (i.role === 'post' || i.role === 'stud') return Math.min(i.start.z, i.end.z) < 100;
+      if (i.role === 'post' || i.role === 'stud') {
+        const foot = i.start.z < i.end.z ? i.start : i.end;
+        return foot.z < ground(foot.x, foot.y) + 100;
+      }
       const m = i.role === 'pile' ? findIn(model)(i.material) : undefined;
       return m?.kind === 'stick' && !!m.pile?.helix;
     });

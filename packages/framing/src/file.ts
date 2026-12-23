@@ -1,5 +1,5 @@
 import { CODES, FLOOR_USES, SOILS, SUBJECTS, TIMBER, type SoilId } from '@buildkit/norms';
-import type { Land } from '@buildkit/terrain';
+import type { Land, Pad } from '@buildkit/terrain';
 import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
 import {
   DEFAULT_SETTINGS,
@@ -284,7 +284,16 @@ export function readLand(v: unknown): Land {
     at: { x: number(spot.x), y: number(spot.y) },
     turn: number(o.turn),
     zero: number(o.zero),
+    ...(o.pad == null ? {} : { pad: readPad(o.pad) }),
   };
+}
+
+function readPad(v: unknown): Pad {
+  const o = object(v);
+  const place = (p: unknown) => ({ x: number(object(p).x), y: number(object(p).y) });
+  const [min, max, bank] = [place(o.min), place(o.max), number(o.bank)];
+  if (!(max.x > min.x && max.y > min.y && bank >= 0 && bank <= 20)) return fail();
+  return { min, max, level: number(o.level), bank };
 }
 
 export function readSettings(v: unknown): TakeoffSettings {

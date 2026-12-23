@@ -164,3 +164,80 @@ describe('the history of a project', () => {
     expect(new Timeline(BUILDING).at(back)).toEqual(state);
   });
 });
+
+describe('on the land', () => {
+  /** Falls 1 in 10 to the west, 40 × 20 m, its middle at 0, 0. */
+  const slope = {
+    name: 'Slope',
+    step: 1000,
+    columns: 41,
+    rows: 21,
+    levels: Array.from({ length: 41 * 21 }, (_, k) => 50_000 + (k % 41) * 100),
+    at: { x: 20_000, y: 10_000 },
+    turn: 0,
+    zero: 52_000,
+  };
+  const built = run('container({ size: "20", at: [0, 0, 300] }); piles({ columns: 2, rows: 1, stepX: 5000, at: [0, 0, 300] })').state;
+  const ON = { ...built, model: { ...built.model, land: slope } };
+
+  it('level 0 is where the ground under the building says', () => {
+    const zero = (z: string) => run(`land({ zero: "${z}" })`, ON).state.model.land!.zero;
+    // the container is 6058 long
+    expect([zero('lowest'), zero('highest'), zero('average')]).toEqual([52_000, 52_606, 52_303]);
+    expect(says('land({ zero: "top" })', ON)).toContain('"highest"');
+    expect(says('land({ zero: "highest" })')).toContain('no land yet');
+    expect(says('levelPlace({})')).toContain('no land yet');
+  });
+
+  it('piles go as deep as they have to, and keep their heads', () => {
+    const { state } = run('land({ zero: "highest" }); fitToGround("all", { depth: 2000 })', ON);
+    const { value } = run('standing()', state);
+    expect(value).toMatchObject([
+      { kind: 'pile', above: 906 },
+      { kind: 'pile', above: 406 },
+    ]);
+    for (const s of value as { depth: number }[]) expect(s.depth).toBeGreaterThanOrEqual(2000);
+    // the same once more: nothing is left to do
+    expect(run('fitToGround()', run('fitToGround()', ON).state).state).toEqual(run('fitToGround()', ON).state);
+  });
+
+  it('fresh fill holds no pile', () => {
+    const p = run('levelPlace({ level: 500, margin: 1000 }); fitToGround("pile", { depth: 2000 }); standing()', ON);
+    for (const s of p.value as { at: [number, number]; ground: number; depth: number; needs: number }[]) {
+      expect(s.ground).toBe(500);
+      const fill = 500 - s.at[0] / 10; // from the land as it was
+      expect(s.depth).toBeGreaterThanOrEqual(2000 + fill);
+      expect(s.needs).toBeCloseTo(2200 + fill, 0);
+    }
+  });
+
+  it('tells which piles are not sold long enough', () => {
+    expect(run('fitToGround("pile", { depth: 30000 })', ON).value).toHaveLength(2);
+    expect(says('fitToGround("pile", { depth: -5 })', ON)).toContain('100 mm');
+  });
+
+  it('a post reaches the ground, but one on a pile or a container does not', () => {
+    const p = run(
+      `add({ role: "post", material: "ru-150x150", from: [-10000, 0, 0], to: [-10000, 0, 2500] })
+       add({ role: "post", material: "ru-150x150", from: [0, 0, 300], to: [0, 0, 2500] })
+       fitToGround("post"); find("post").map((x) => x.length)`,
+      ON,
+      2,
+    );
+    expect(p.value).toEqual([3500, 2200]);
+  });
+
+  it('a level place takes as much as it gives', () => {
+    const p = run('levelPlace({ margin: 1000 }); earthwork()', ON);
+    const e = p.value as { cut: number; fill: number; level: number };
+    expect(e.level).toBeCloseTo(303, -1);
+    expect(e.cut).toBeGreaterThan(5);
+    expect(Math.abs(e.cut - e.fill)).toBeLessThan(0.5);
+    expect(run('ground([0, 0]) == ground([6000, 2000])', p.state).value).toBe(true);
+    // lower means more to dig; the place stays where it is
+    const low = run('levelPlace({ level: 0 }); earthwork()', p.state);
+    expect((low.value as { cut: number }).cut).toBeGreaterThan(e.cut);
+    expect(low.state.model.land!.pad).toMatchObject({ min: p.state.model.land!.pad!.min, bank: 2 });
+    expect(run('levelPlace(null)', low.state).state.model.land).toEqual(slope);
+  });
+});

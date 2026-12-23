@@ -19,6 +19,7 @@ import { useDrawingOps } from '../model/ops';
 import { Inspector } from './Inspector';
 import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
+import { LandLayer } from './LandLayer';
 import { LayersCard } from './LayersCard';
 import { PresetsCard } from './PresetsCard';
 
@@ -174,7 +175,12 @@ export default function DesignMode() {
           fitKey={`${projectId}/${canvas}`}
           showConstraints={showConstraints}
           ghostSize={head}
-          background={<BackgroundLayer drawings={backgrounds} />}
+          background={
+            <>
+              <LandLayer />
+              <BackgroundLayer drawings={backgrounds} />
+            </>
+          }
           reference={reference}
           elements={<PileLayer />}
         />

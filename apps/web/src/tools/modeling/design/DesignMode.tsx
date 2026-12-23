@@ -69,7 +69,7 @@ export default function DesignMode() {
         anchors: snaps,
         from: s.picked.at(-1) ?? null,
         lock: s.lock,
-        surface: roundPoint(stage.hit(e.clientX, e.clientY)?.point),
+        surface: roundPoint(stage.surface(e.clientX, e.clientY) ?? undefined),
         level: s.level,
         grid: s.grid,
       });
