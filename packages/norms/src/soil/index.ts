@@ -1,4 +1,4 @@
-import { EN1997, FEEL, IBC2024, NBC2020, RU_FROST, SP22, SP24 } from '../library';
+import { EN1997, FEEL, IBC2024, NBC2020, SP22, SP24 } from '../library';
 import { interpolate, n, PSF, RAD, rowAt } from '../math';
 import type { Allowed, CodeId, KnownSoil, Ref, SoilId } from '../types';
 
@@ -117,14 +117,6 @@ export function underFooting(code: CodeId, soil: SoilId): { kPa: number; ref: Re
 }
 
 // ---- frost
-
-/** How deep the soil freezes under something not heated, m, in a town of the Russian list; null when the code wants more than a formula. */
-export function frostDepth(town: string | undefined, soil: SoilId): number | null {
-  const index = town === undefined ? undefined : RU_FROST.get(town);
-  if (index === undefined) return null;
-  const usual = SP22.frostBySoil.value[soil] * Math.sqrt(index);
-  return usual > SP22.frostLimit.value ? null : SP22.frostUnheated.value * usual;
-}
 
 /** Frost lifting a steel pile by its shaft, kN; none in gravel. */
 export function heave(soil: KnownSoil, shaft: number, frozen: number): Allowed {

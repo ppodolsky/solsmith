@@ -88,7 +88,7 @@ export interface Design {
 export const NOTES = [
   'steepCanopy', // steeper than the code's table of open roofs
   'monoRoof', // the code has no table for a closed roof with one slope
-  'valley', // closed roofs falling to a valley collect snow: not covered
+  'valley', // roofs falling to a valley collect snow: not covered
   'blocked', // the code's canopies are open underneath, this one is not
   'noEdge', // the code gives edge suction in charts that are not here
   'borrowed', // coefficient taken from another code

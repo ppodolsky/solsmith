@@ -1,79 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { emptySite, loadsOn, type CodeId } from '@buildkit/norms';
-import {
-  containerBox,
-  emptyModel,
-  footprintOf,
-  generateHouse,
-  generateRoof,
-  PRESETS,
-  regulated,
-  vec,
-  verdict,
-  type BuiltInId,
-  type FramingModel,
-  type HouseSpec,
-  type Item,
-  type LoadSite,
-  type Member,
-  type RoofSpec,
-  type Verdict,
-} from './index';
-
-const box = containerBox('c', '20', 'standard', vec(0, 0, 0));
-const finder = (id: BuiltInId) => (m: string) => PRESETS[id].materials.find((x) => x.id === m);
-const roof = (id: BuiltInId, patch: Partial<RoofSpec> = {}) => {
-  const d = PRESETS[id].defaults;
-  const spec: RoofSpec = {
-    shape: 'canopy',
-    base: footprintOf(box),
-    ground: 0,
-    pitch: 10,
-    fall: 'back',
-    canopySpan: 2438,
-    inset: null,
-    eaves: 300,
-    sides: 300,
-    rafter: d.rafter,
-    rafterSpacing: d.rafterSpacing,
-    rafterRun: 'continuous',
-    beam: d.beam,
-    post: d.post,
-    postSpacing: 2100,
-    ridge: d.rafter,
-    tie: d.rafter,
-    counterBatten: d.counterBatten,
-    batten: d.batten,
-    battenSpacing: d.battenSpacing,
-    sheathing: null,
-    membrane: d.membrane,
-    insulation: null,
-    fascia: d.fascia,
-    covering: d.covering,
-    mount: { by: 'top', bottom: 0 },
-    piles: { material: d.pile, length: 2500, cap: null },
-    ...patch,
-  };
-  return generateRoof(spec, finder(id), 'r', 'Roof').items;
-};
-const SITES: Readonly<Record<CodeId, Partial<LoadSite>>> = {
-  ru: { snow: 1.8, wind: 0.23 },
-  eu: { snow: 1.5, wind: 25 },
-  us: { snow: 40, wind: 115 },
-  ca: { snow: 2, wind: 0.4, rain: 0.4 },
-};
-const judge = (id: BuiltInId, items: readonly Item[], patch: Partial<LoadSite> = {}): Verdict | null => {
-  const code: CodeId = id === 'uk' || id === 'au' ? 'eu' : id;
-  const site: LoadSite = { code, ...emptySite(code), ...SITES[code], ...patch };
-  const model: FramingModel = { ...emptyModel(id), items };
-  const r = regulated(model, finder(id)).find((x) => x.subject === 'roof' || x.subject === 'canopy')!;
-  return verdict(r, loadsOn(r.surface, code, site), model, site, finder(id), PRESETS[id].materials);
-};
-const part = (v: Verdict | null, kind: string) => v!.parts.find((p) => p.kind === kind)!;
-const ask = (v: Verdict | null, kind: string) => v!.asks.find((a) => a.kind === kind);
-const need = (v: Verdict | null, kind: string) => v!.needs.find((a) => a.kind === kind);
-const check = (v: Verdict | null, kind: string, of: string) => part(v, kind).checks.find((c) => c.kind === of)!;
-const codes = (v: Verdict | null) => v!.doubts.map((d) => d.code);
+import { emptySite, loadsOn } from '@buildkit/norms';
+import { emptyModel, generateHouse, PRESETS, regulated, vec, type HouseSpec, type LoadSite, type Member, type RoofSpec } from '../index';
+import { ask, box, check, codes, finder, judgeOne as judge, need, part, roofItems as roof } from './fixture';
+import { judge as judgeAll } from './judge';
 
 describe('verdict on a roof', () => {
   it('follows the load of a canopy on a container down to its piles', () => {
@@ -101,7 +30,7 @@ describe('verdict on a roof', () => {
         const [r] = regulated(model, finder('eu'));
         const site: LoadSite = { code: 'eu', ...emptySite('eu'), snow: 1.5, wind: 0.01 };
         const report = loadsOn(r!.surface, 'eu', site);
-        const v = verdict(r!, report, model, site, finder('eu'), [])!;
+        const v = judgeAll(model, site, finder('eu'), []).find((x) => x.r.id === r!.id)!.v!;
         // 'pile' tells the worst one, so add up what the container and the piles can get at most
         const down = report.designs.find((d) => d.kind === 'down')!.value * r!.plan;
         const got = (ask(v, 'box')?.down ?? 0) + (ask(v, 'pile') ? ask(v, 'pile')!.down * ask(v, 'pile')!.count : 0);

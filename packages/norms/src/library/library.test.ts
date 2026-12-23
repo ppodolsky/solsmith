@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOCS, FEEL, LIBRARY, type Entry } from './index';
+import { DOCS, FEEL, FROST_CURVE, LIBRARY, type Entry } from './index';
 
 const isData = (v: unknown): boolean =>
   typeof v === 'string' ||
@@ -8,7 +8,7 @@ const isData = (v: unknown): boolean =>
   (typeof v === 'object' && v !== null && Object.values(v).every(isData));
 
 describe('the dictionaries', () => {
-  const all = [...Object.entries(LIBRARY), ['feel', FEEL] as const].flatMap(([doc, of]) =>
+  const all = [...Object.entries(LIBRARY), ['feel', FEEL] as const, ['frost', FROST_CURVE] as const].flatMap(([doc, of]) =>
     Object.entries(of as Record<string, Entry<unknown>>).map(([key, e]) => ({ at: `${doc}.${key}`, e })),
   );
 

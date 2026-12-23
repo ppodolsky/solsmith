@@ -111,6 +111,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
   let down = 0;
   let up = 0;
+  if (s.shape === 'valley') notes.push('valley');
   if (s.subject === 'canopy') {
     if (s.slope > (s.shape === 'valley' ? 20 : 30)) notes.push('steepCanopy');
     const c = canopyCoefficients(s);
@@ -120,7 +121,6 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     up = wind('windUp', c.up, clause);
     alone('edge', wind('edge', c.edge, clause));
   } else {
-    if (s.shape === 'valley') notes.push('valley');
     const run = s.shape === 'mono' ? s.depth : s.depth / 2;
     let [pull, press, tip, clause] = [0, 0, 0, ''];
     if (s.slope < 5) {

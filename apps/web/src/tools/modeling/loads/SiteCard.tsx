@@ -1,7 +1,24 @@
 import { ExternalLink } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FULL_CONTAINER, type LoadSite } from '@buildkit/framing';
-import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, SOILS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
+import type { LoadSite } from '@buildkit/framing';
+import {
+  CODE_IDS,
+  CODES,
+  DOCS,
+  emptySite,
+  gradeOf,
+  ISO1496,
+  frostPlaces,
+  frostSource,
+  RU_TOWNS,
+  SOILS,
+  TIMBER,
+  type CodeId,
+  type DocId,
+  type Frost,
+  type FrostPlace,
+} from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
@@ -77,7 +94,7 @@ function Place({ site }: { site: LoadSite }) {
         max={5 / metre}
         digits={2}
         allowEmpty
-        placeholder={frost == null ? '—' : shown(frost, metre)}
+        placeholder={frost == null ? '—' : shown(frost.depth, metre)}
         onValue={(v) => set({ frost: v == null ? undefined : v * metre })}
       />
       {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
@@ -218,6 +235,10 @@ function Place({ site }: { site: LoadSite }) {
           <p className="text-xs leading-relaxed text-muted-foreground">{t('site.soilHint')}</p>
         </Field>
       )}
+      {asksFrost && site.code !== 'ru' && <FrostPlaces site={site} />}
+      {asksFrost && frost && site.frost == null && (
+        <FrostNote frost={frost} depth={`${shown(frost.depth, metre)} ${feet ? 'ft' : t('unit.m')}`} />
+      )}
       {frost == null && frostField}
       <Field label={t('site.margin')} htmlFor="l-margin">
         <NativeSelect
@@ -276,7 +297,7 @@ function Place({ site }: { site: LoadSite }) {
               max={40 / tonne}
               digits={1}
               allowEmpty
-              placeholder={shown(FULL_CONTAINER, tonne)}
+              placeholder={shown(ISO1496.rating.value, tonne)}
               onValue={(v) => set({ cargo: v == null ? undefined : v * tonne })}
             />
           </Field>
@@ -284,5 +305,57 @@ function Place({ site }: { site: LoadSite }) {
         {known && help}
       </Fold>
     </>
+  );
+}
+
+/** The nearest place whose frost is known, by region. */
+function FrostPlaces({ site }: { site: LoadSite }) {
+  const { t } = useTranslation('loads');
+  const regions = useMemo(() => {
+    const by = new Map<string, FrostPlace[]>();
+    for (const p of frostPlaces(site.code)) by.set(p.region, [...(by.get(p.region) ?? []), p]);
+    return [...by];
+  }, [site.code]);
+  return (
+    <Field label={t('site.nearest')} htmlFor="l-nearest">
+      <NativeSelect
+        id="l-nearest"
+        className="[&>select]:font-sans"
+        value={site.place ?? ''}
+        onChange={(e) => setSite({ ...site, place: e.target.value || undefined, frost: undefined })}
+      >
+        <option value="">{t('site.choose')}</option>
+        {regions.map(([region, places]) => (
+          <optgroup key={region} label={region}>
+            {places.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name === '*' ? t('site.wholeRegion', { name: region }) : p.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </NativeSelect>
+    </Field>
+  );
+}
+
+/** How deep it freezes at the place chosen, and who says so. */
+function FrostNote({ frost, depth }: { frost: Frost; depth: string }) {
+  const { t } = useTranslation('loads');
+  const source = frostSource(frost.source);
+  return (
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {t('site.freezes', { value: depth })}
+      {frost.station && ` ${t('site.station', { name: frost.station, value: frost.km === undefined ? '?' : fmt(frost.km, 0) })}`}{' '}
+      <a
+        href={source.url}
+        target="_blank"
+        rel="noreferrer"
+        title={source.title}
+        className="font-medium text-foreground underline underline-offset-2"
+      >
+        {t(`site.frostBy.${frost.by}`)}
+      </a>
+    </p>
   );
 }

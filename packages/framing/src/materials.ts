@@ -192,9 +192,6 @@ export const sheetMass = (m: PanelMaterial): number | undefined =>
 export const boardFeet = (m: StickMaterial, length: number): number =>
   m.nominal ? ((m.nominal.thickness * m.nominal.width) / 12) * (length / 304.8) : (sectionArea(m) * length) / 1e9 / BOARD_FOOT;
 
-export const isStick = (m: Material | undefined): m is StickMaterial => m?.kind === 'stick';
-export const isPanelMaterial = (m: Material | undefined): m is PanelMaterial => !!m && m.kind !== 'stick';
-
 /** Problems with a material typed in by the user, as field names; empty when it is usable. */
 export function invalidFields(m: Material): string[] {
   const bad: string[] = [];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS } from './presets';
-import type { StickMaterial } from './materials';
+import { PRESETS } from '../presets';
+import type { StickMaterial } from '../materials';
 import { shapeOf } from './shape';
 
 const stick = (patch: Partial<StickMaterial>): StickMaterial => ({
@@ -33,5 +33,13 @@ describe('shapes', () => {
   it('has sane numbers for every section on sale', () => {
     for (const p of Object.values(PRESETS))
       for (const m of p.materials) if (m.kind === 'stick') for (const v of Object.values(shapeOf(m))) expect(v).toBeGreaterThan(0);
+  });
+
+  it('takes the weakest axis of an angle, which runs across its corner', () => {
+    const angle = PRESETS.ru.materials.find((m): m is StickMaterial => m.id === 'ru-angle-50x5')!;
+    // EN 10056-1, 50 × 50 × 5: i = 15.1 mm over a side, 9.7 mm at the least
+    expect(shapeOf(angle).r).toBeCloseTo(15.2, 0);
+    expect(shapeOf(angle).rMin).toBeGreaterThan(9.3);
+    expect(shapeOf(angle).rMin).toBeLessThan(10.1);
   });
 });

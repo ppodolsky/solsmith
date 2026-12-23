@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { regulated, verdict, type FramingModel, type LoadSite, type Regulated, type Verdict } from '@buildkit/framing';
-import { emptySite, frostDepth, loadsOn, PSF, type CodeId, type Report } from '@buildkit/norms';
+import { judge, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
+import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useMaterials, usePreset } from '../model/derived';
 import { findIn, useFraming } from '../model/store';
@@ -38,48 +38,25 @@ export function useMatters(): { soil: boolean; box: boolean } {
   }, [model]);
 }
 
-/** Depth of frost worked out for the town, m; null where the user has to say it. */
-export const frostOf = (site: LoadSite): number | null => (site.code === 'ru' && site.soil ? frostDepth(site.place, site.soil) : null);
+/** Frost at the place chosen, with where that comes from; null where the user has to say it. */
+export const frostOf = (site: LoadSite): Frost | null => (site.soil ? frostDepth(site.code, site.place, site.soil) : null);
 
-let last: { items: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
+let last: { items: unknown; land: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
 export function useRegulated(): readonly Regulated[] {
   const m = useFraming((s) => s.model);
-  if (!last || last.items !== m.items || last.custom !== m.customMaterials || last.preset !== m.preset)
-    last = { items: m.items, custom: m.customMaterials, preset: m.preset, value: regulated(m, findIn(m)) };
+  if (!last || last.items !== m.items || last.land !== m.land || last.custom !== m.customMaterials || last.preset !== m.preset)
+    last = { items: m.items, land: m.land, custom: m.customMaterials, preset: m.preset, value: regulated(m, findIn(m)) };
   return last.value;
 }
 
-export interface Judged {
-  readonly r: Regulated;
-  readonly report: Report;
-  /** Null for what gets no verdict, and until snow and wind are known. */
-  readonly v: Verdict | null;
-  /** A wall whose studs and side wind are in the verdict of the roof on it. */
-  readonly withRoof: boolean;
-}
-
-/** Every regulated surface with its loads and, for roofs, whether the timber bears them. */
+/** Every regulated surface with its loads and, for roofs, whether what carries them holds. */
 export function useJudged(): readonly Judged[] {
   const site = useSite();
   const surfaces = useRegulated();
   const catalogue = useMaterials();
   const model = useFraming((s) => s.model);
-  return useMemo(
-    () =>
-      site
-        ? surfaces
-            .map((r) => ({ r, report: loadsOn(r.surface, site.code, site) }))
-            .map(({ r, report }, _, all) => {
-              const onWalls = all.flatMap((x) =>
-                x.r.subject === 'wall' ? x.report.designs.map((d) => (d.kind === 'edge' ? 0 : Math.abs(d.value))) : [],
-              );
-              return { r, report, v: verdict(r, report, model, site, findIn(model), catalogue, Math.max(0, ...onWalls)) };
-            })
-            .map((x, _, all) => ({ ...x, withRoof: x.r.subject === 'wall' && all.some((o) => o.v?.parts.some((p) => p.kind === 'wall')) }))
-        : [],
-    [site, surfaces, catalogue, model],
-  );
+  return useMemo(() => (site ? judge(model, site, findIn(model), catalogue, surfaces) : []), [site, surfaces, catalogue, model]);
 }
 
 const LBF = 224.809; // in a kN

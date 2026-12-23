@@ -1,5 +1,5 @@
-import { substanceOf, type StickMaterial } from './materials';
-import { section, type Flat } from './solid';
+import { substanceOf, type StickMaterial } from '../materials';
+import { section, type Flat } from '../solid';
 
 /** What a cross-section is worth to a beam or a column, as it lies. Millimetres. */
 export interface Shape {
@@ -9,7 +9,7 @@ export interface Shape {
   readonly I: number;
   /** What takes the shear. */
   readonly web: number;
-  /** Radii of gyration: over the level axis, and the smaller of the two. */
+  /** Radii of gyration: over the level axis, and over whichever axis is the weakest, level or not. */
   readonly r: number;
   readonly rMin: number;
 }
@@ -28,6 +28,18 @@ function moments(ring: readonly Flat[], of: 0 | 1): [number, number, number] {
   return [a * sign, s * sign, i * sign];
 }
 
+/** The product of inertia of a ring: an angle bends easiest over an axis across its corner. */
+function product(ring: readonly Flat[]): number {
+  let [sum, a] = [0, 0];
+  ring.forEach((p, k) => {
+    const q = ring[(k + 1) % ring.length]!;
+    const cross = p[0] * q[1] - q[0] * p[1];
+    a += cross;
+    sum += ((p[0] * q[1] + 2 * p[0] * p[1] + 2 * q[0] * q[1] + q[0] * p[1]) * cross) / 24;
+  });
+  return sum * (Math.sign(a) || 1);
+}
+
 /** `turned`: lies on its side. */
 export function shapeOf(m: StickMaterial, turned = false): Shape {
   const { outline, holes } = section(m);
@@ -36,7 +48,7 @@ export function shapeOf(m: StickMaterial, turned = false): Shape {
     const middle = s / a;
     const far = Math.max(...outline.map((p) => Math.abs(p[of] - middle)));
     const I = i - a * middle ** 2;
-    return { a, I, W: I / far, r: Math.sqrt(I / a) };
+    return { a, middle, I, W: I / far, r: Math.sqrt(I / a) };
   };
   const [level, upright] = turned ? [axis(0), axis(1)] : [axis(1), axis(0)];
   const height = turned ? m.width : m.height;
@@ -51,7 +63,9 @@ export function shapeOf(m: StickMaterial, turned = false): Shape {
           : (p?.shape === 'channel' || p?.shape === 'beam') && !turned
             ? p.web * height
             : (2 * level.a) / 3;
-  return { area: level.a, W: level.W, I: level.I, web, r: level.r, rMin: Math.min(level.r, upright.r) };
+  const mixed = holes.reduce((t, h) => t - product(h), product(outline)) - level.a * level.middle * upright.middle;
+  const least = (level.I + upright.I) / 2 - Math.hypot((level.I - upright.I) / 2, mixed);
+  return { area: level.a, W: level.W, I: level.I, web, r: level.r, rMin: Math.sqrt(least / level.a) };
 }
 
 /** A shaft that has lost a millimetre to rust. */

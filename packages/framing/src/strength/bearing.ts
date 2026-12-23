@@ -1,7 +1,10 @@
-import { memberFrame, memberLength } from './geometry';
-import type { Material, StickMaterial } from './materials';
-import type { Box, FramingModel, Member } from './model';
-import type { Vec3 } from './vec3';
+import { isUpright, memberFrame, memberLength } from '../geometry';
+import type { Ground } from '@buildkit/terrain';
+import { groundOf } from '../ground';
+import type { Material, StickMaterial } from '../materials';
+import type { Box, FramingModel, Member } from '../model';
+import type { Vec3 } from '../vec3';
+import { RAIL } from './assumed';
 
 /** What every stick of a model rests on, worked out from where things touch. */
 export type Find = (id: string) => Material | undefined;
@@ -36,13 +39,13 @@ export type Rest =
   | { readonly on: 'bar'; readonly bar: Bar; readonly s: number }
   | { readonly on: 'post'; readonly post: Post }
   | { readonly on: 'pile' | 'box' | 'wall' | 'ground'; readonly id: string }
+  /** The roof of a container away from its rails, which bears nothing. */
+  | { readonly on: 'sheet'; readonly id: string }
   | { readonly on: 'peak' };
 export interface Contact {
   readonly t: number;
   readonly rest: Rest;
 }
-
-export const isUpright = (m: Member): boolean => Math.abs(m.end.z - m.start.z) > 0.98 * memberLength(m);
 
 export function barOf(m: Member, mat: StickMaterial): Bar {
   const [a, b] = m.start.z <= m.end.z ? [m.start, m.end] : [m.end, m.start];
@@ -73,13 +76,23 @@ const touches = (gap: number) => gap > -TOUCH.over && gap < TOUCH.under;
 export const within = (t: number, b: Bar, by: number) => t > -by && t < b.run + by;
 const clamp = (t: number, b: Bar) => Math.min(b.run, Math.max(0, t));
 
+/** How far inside each of the four sides of a container a point is, mm. */
+const sidesOf = ({ origin: o, size }: Box, p: { x: number; y: number }): readonly number[] => [
+  p.x - o.x,
+  o.x + size.x - p.x,
+  p.y - o.y,
+  o.y + size.y - p.y,
+];
+
 /** Finds what every stick rests on. */
 export class Frame {
   private readonly bars: Bar[] = [];
   private readonly posts: Post[] = [];
   private readonly boxes: readonly Box[];
+  private readonly ground: Ground;
 
-  constructor(model: Pick<FramingModel, 'items'>, find: Find) {
+  constructor(model: Pick<FramingModel, 'items' | 'land'>, find: Find) {
+    this.ground = groundOf(model);
     for (const m of model.items) {
       if (m.kind !== 'member') continue;
       const mat = find(m.material);
@@ -99,11 +112,12 @@ export class Frame {
   bed(b: Bar): Rest | 'stacked' | null {
     // a short end past the support is held by the rest of the stick
     const free = Math.max(0.1 * b.run, Math.min(0.25 * b.run, 3 * b.height));
-    const ends = [free, b.run - free];
+    const n = Math.max(1, Math.ceil((b.run - 2 * free) / 400));
+    const spots = Array.from({ length: n + 1 }, (_, i) => free + ((b.run - 2 * free) * i) / n);
     const place = (t: number) => ({ x: b.at.x + b.dir.x * t, y: b.at.y + b.dir.y * t });
     const along = this.bars.filter((o) => o !== b && Math.abs(o.dir.x * b.dir.y - o.dir.y * b.dir.x) < 0.05);
-    // the plates of a wall are pieced together, so each end may lie on another one
-    const lying = ends.map((t) =>
+    // the plates of a wall are pieced together, so each spot may lie on another one
+    const lying = spots.map((t) =>
       along.find((o) => {
         const p = locate(o, place(t));
         return within(p.t, o, SIDE) && p.off < (o.width + b.width) / 2 - 10 && touches(under(b, t) - over(o, p.t));
@@ -117,10 +131,10 @@ export class Frame {
     if (Math.abs(b.slope) > FLAT) return null;
     for (const x of this.boxes) {
       if (!touches(under(b, 0) - (x.origin.z + x.size.z))) continue;
-      const edge = (p: { x: number; y: number }) =>
-        Math.min(...[p.x - x.origin.x, x.origin.x + x.size.x - p.x, p.y - x.origin.y, x.origin.y + x.size.y - p.y]);
-      // only the rails and the corner fittings of a container bear; its roof sheet does not
-      if (ends.every((t) => edge(place(t)) > -b.width && edge(place(t)) < 200)) return { on: 'box', id: x.id };
+      const at = spots.map((t) => sidesOf(x, place(t)));
+      // it has to lie along one and the same rail, not reach over the roof from one to another
+      const railed = [0, 1, 2, 3].some((k) => at.every((d) => d[k]! > -b.width && d[k]! < RAIL.reach && Math.min(...d) > -b.width));
+      if (railed) return { on: 'box', id: x.id };
     }
     return null;
   }
@@ -191,15 +205,8 @@ export class Frame {
       const { t, off } = locate(b, p.foot);
       if (off < b.width / 2 + 30 && within(t, b, SIDE) && touches(p.foot.z - over(b, t))) return { on: 'bar', bar: b, s: clamp(t, b) };
     }
-    const box = this.boxes.find(
-      (x) =>
-        touches(p.foot.z - x.origin.z - x.size.z) &&
-        p.foot.x > x.origin.x - SIDE &&
-        p.foot.x < x.origin.x + x.size.x + SIDE &&
-        p.foot.y > x.origin.y - SIDE &&
-        p.foot.y < x.origin.y + x.size.y + SIDE,
-    );
-    if (box) return { on: 'box', id: box.id };
-    return p.foot.z < 100 ? { on: 'ground', id: p.m.id } : null;
+    const box = this.boxes.find((x) => touches(p.foot.z - x.origin.z - x.size.z) && Math.min(...sidesOf(x, p.foot)) > -SIDE);
+    if (box) return { on: Math.min(...sidesOf(box, p.foot)) < RAIL.reach ? 'box' : 'sheet', id: box.id };
+    return p.foot.z < this.ground(p.foot.x, p.foot.y) + 100 ? { on: 'ground', id: p.m.id } : null;
   }
 }

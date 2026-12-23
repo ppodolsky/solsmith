@@ -247,6 +247,8 @@ function AskLine({ a }: { a: Ask }) {
   );
 }
 
+const ON_SOIL: readonly Need['kind'][] = ['footing', 'strip'];
+
 /** What a joint or a footing has to be; the model does not show them. */
 function NeedLine({ n }: { n: Need }) {
   const { t } = useTranslation('loads');
@@ -266,6 +268,7 @@ function NeedLine({ n }: { n: Need }) {
   return (
     <li>
       <span className="font-medium">{t(`verdict.need.${n.kind}.name`)}</span> {t(`verdict.need.${n.kind}.text`, values)}
+      {ON_SOIL.includes(n.kind) && n.up > 0.005 && ` ${t('verdict.andUp', values)}`}
       {n.kind === 'corner' && cargo == null ? `, ${t('verdict.full')}` : ''}
       {n.deep ? `, ${t('verdict.deeper', { value: u.len(n.deep) })}` : ''}
       {n.kind === 'sheet' && n.size ? `, ${t('verdict.every', { value: u.len(n.size) })}` : ''}

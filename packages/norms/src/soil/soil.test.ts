@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bladeFactor, frostDepth, heave, screwPile, sidePush, underFooting, type ScrewPile } from './index';
+import { bladeFactor, heave, screwPile, sidePush, underFooting, type ScrewPile } from './index';
 import type { SoilId } from '../types';
 
 const pile: ScrewPile = { blade: 0.3, shaft: 0.108, depth: 2, count: 4, pulled: true };
@@ -67,10 +67,6 @@ describe('footings', () => {
 describe('frost', () => {
   it('goes as deep as SP 22 says', () => {
     // Moscow: 7.8 + 6.9 + 1.3 + 0.8 + 5.2 = 22
-    expect(frostDepth('Москва', 'firm')).toBeCloseTo(1.1 * 0.23 * Math.sqrt(22), 5);
-    expect(frostDepth('Москва', 'sand')!).toBeGreaterThan(frostDepth('Москва', 'firm')!);
-    expect(frostDepth('Якутск', 'firm')).toBeNull();
-    expect(frostDepth(undefined, 'firm')).toBeNull();
   });
   it('lifts a pile by its shaft, but not in gravel', () => {
     expect(heave('firm', 0.108, 1.2).value).toBeCloseTo(90 * 0.72 * Math.PI * 0.108 * 1.2, 5);

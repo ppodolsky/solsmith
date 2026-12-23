@@ -1,5 +1,6 @@
 import type { FloorUse, Subject, Surface } from '@buildkit/norms';
-import { areaVector, itemPoints, memberLength, panelArea, boundsOf, type Bounds } from './geometry';
+import { groundOf } from './ground';
+import { areaVector, isUpright, itemPoints, memberLength, panelArea, boundsOf, type Bounds } from './geometry';
 import type { Material } from './materials';
 import type { Box, FramingModel, Item, Member, Panel } from './model';
 import { dot, sub, unit, vec, type Vec3 } from './vec3';
@@ -8,7 +9,7 @@ import { itemMass } from './weight';
 /**
  * What of a model building codes regulate, and as what: panels that make one surface become one
  * `Regulated`, described the way `@buildkit/norms` wants it. The user says what a surface is
- * (`Panel.is`); where nobody has, its place says it. The ground is at level 0.
+ * (`Panel.is`); where nobody has, its place says it.
  */
 export interface Regulated {
   /** The same for the same panels. */
@@ -41,7 +42,7 @@ export interface Support {
 }
 
 type Find = (id: string) => Material | undefined;
-type Part = Pick<FramingModel, 'items'>;
+type Part = Pick<FramingModel, 'items' | 'land'>;
 
 const NEAR = 700; // mm between things that belong together
 const SAME_WAY = 0.9995; // cosine: 1.8°
@@ -163,7 +164,6 @@ const inside = (p: { x: number; y: number }, ring: readonly { x: number; y: numb
 };
 
 const median = (v: readonly number[]): number | null => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]! : null);
-const isUpright = (m: Member): boolean => Math.abs(m.end.z - m.start.z) > 0.98 * memberLength(m);
 /** Runs along the surface, not through it: short packing pieces and ties do not. */
 const lies = (m: Member, normal: Vec3): boolean => memberLength(m) >= 500 && Math.abs(dot(unit(sub(m.end, m.start))!, normal)) < 0.03;
 /** How long two parallel sticks run side by side. */
@@ -242,6 +242,8 @@ export function regulated(model: Part, find: Find): Regulated[] {
     const bounds = parts.map((p) => p.bounds).reduce(joined);
     const sizes = parts.map((p, k) => extent(faces[k]!.flatMap((q) => q.points), axes(p.normal).along)); // prettier-ignore
     const [top, bottom] = [Math.max(...points.map((p) => p.z)), Math.min(...points.map((p) => p.z))];
+    // wind grows with the height: it counts from the lowest ground under the surface
+    const base = lowestGround(model, bounds);
     const bearers = things.filter((i): i is Member => i.kind === 'member' && BEARERS.includes(i.role));
     const across = (m: Member) => {
       const d = unit(sub(m.end, m.start))!;
@@ -286,8 +288,8 @@ export function regulated(model: Part, find: Find): Regulated[] {
         use: c.use,
         shape,
         slope: flat ? slope : 90,
-        top: Math.max(0.1, top / 1000),
-        mid: Math.max(0.1, (top + bottom) / 2000),
+        top: Math.max(0.1, (top - base) / 1000),
+        mid: Math.max(0.1, (top + bottom - 2 * base) / 2000),
         length: Math.min(...sizes) / 1000,
         depth: flat ? extent(points, up) / 1000 : 0,
         blocked: boxes.some((b) => {
@@ -300,6 +302,12 @@ export function regulated(model: Part, find: Find): Regulated[] {
   }
   const order: readonly Subject[] = ['roof', 'canopy', 'wall', 'floor', 'fence'];
   return result.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject) || b.area - a.area);
+}
+
+function lowestGround(model: Part, { min, max }: Bounds): number {
+  const ground = groundOf(model);
+  const steps = [0, 1, 2, 3, 4].map((k) => k / 4);
+  return Math.min(...steps.flatMap((i) => steps.map((j) => ground(min.x + (max.x - min.x) * i, min.y + (max.y - min.y) * j))));
 }
 
 /** Shares a roof out: every spot of its plan goes to the post, or the beam on a container, nearest to it. */

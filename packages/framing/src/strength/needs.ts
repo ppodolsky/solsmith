@@ -1,0 +1,102 @@
+import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type CodeId, type Entry, type KnownSoil } from '@buildkit/norms';
+import type { Box, FramingModel } from '../model';
+import { UNEVEN, WALL_WEIGHT } from './assumed';
+import { most, worstOf, type Check, type Force, type Need, type PartVerdict } from './types';
+
+const G = 9.81;
+/** Two braces at 45° take a push. */
+const HALF = Math.SQRT1_2;
+
+/** What the joints and footings of a structure have to hold, kN. */
+export interface Loads {
+  /** The worst rafter on its beam, and the worst beam on its post; null when there are none. */
+  readonly rafter: Force | null;
+  readonly beam: Force | null;
+  readonly tie: { readonly force: number; readonly thinner: number; readonly thicker: number } | null;
+  /** On one batten where it crosses a rafter; null without battens. */
+  readonly batten: number | null;
+  /** Pressing and lifting a roof sheet, kPa, and how far apart battens hold it, mm. */
+  readonly sheet: Force & { readonly step: number | null };
+  /** From the side on all of it. */
+  readonly sideways: number;
+  /** It stands on nothing but its posts. */
+  readonly onPosts: boolean;
+  readonly boxes: readonly (Force & { readonly box: Box })[];
+  readonly feet: readonly Force[];
+  /** Walls: on all of them, and how long they are, m. */
+  readonly walls: (Force & { readonly run: number }) | null;
+}
+
+interface On {
+  readonly code: CodeId;
+  readonly grade: string;
+  readonly soil: KnownSoil | null;
+  /** m; null when not known. */
+  readonly frost: number | null;
+  /** Of a container with what is in it, t. */
+  readonly cargo: number;
+  readonly margin: number;
+}
+
+const roundUp = (mm: number, step = 50) => Math.ceil(mm / step - 1e-6) * step;
+const pieces = (force: number, each: number, least: number) => Math.max(least, Math.ceil(force / each - 1e-9));
+
+/** What the model does not show, worked out. */
+export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): Need[] {
+  const { code, grade, soil, frost, margin } = on;
+  const bolt = (a: number, b: number) => boltPasses(a, b).value;
+  const needs: Need[] = [];
+  if (l.rafter) needs.push({ kind: 'screws', ...l.rafter, pieces: pieces(l.rafter.up, screwHolds(code, grade, SCREWS.frame).value, 2) });
+  if (l.beam && l.beam.up > 0) needs.push({ kind: 'straps', ...l.beam, pieces: pieces(l.beam.up, 2 * bolt(100, 100), 1) });
+  if (l.tie) needs.push({ kind: 'ties', down: l.tie.force, up: 0, pieces: pieces(l.tie.force, bolt(l.tie.thinner, l.tie.thicker), 2) });
+  if (l.batten !== null) needs.push({ kind: 'battens', down: 0, up: l.batten, pieces: pieces(l.batten, screwHolds(code, grade, SCREWS.batten).value, 1) }); // prettier-ignore
+  if (l.boxes.length) {
+    const clamps = model.items.filter((i) => i.kind === 'part' && i.part === 'corner-clamp').length;
+    const up = l.boxes.reduce((s, b) => s + b.up, 0);
+    if (clamps) needs.push({ kind: 'clamps', down: (l.sideways / clamps) * UNEVEN, up: (up / clamps) * UNEVEN, pieces: clamps });
+    else needs.push({ kind: 'anchor', down: l.sideways, up });
+  }
+  if (l.onPosts) needs.push({ kind: 'braces', down: l.sideways * HALF, up: 0, pieces: pieces(l.sideways * HALF, bolt(45, 100), 1) });
+
+  const bears = soil && underFooting(code, soil);
+  if (bears) {
+    const deep = frost === null ? {} : { deep: frost * 1000 };
+    const square = (force: number) => Math.max(200, roundUp(Math.sqrt(force / bears.kPa) * 1000));
+    if (l.feet.length) {
+      const down = Math.max(...l.feet.map((f) => f.down));
+      needs.push({ kind: 'footing', down, up: Math.max(...l.feet.map((f) => f.up)), size: square(down), ...deep });
+    }
+    if (l.walls) {
+      const down = (l.walls.down / l.walls.run) * UNEVEN + WALL_WEIGHT * 1.1 * margin;
+      needs.push({ kind: 'strip', down, up: l.walls.up / l.walls.run, size: Math.max(200, roundUp((down / bears.kPa) * 1000)), ...deep });
+    }
+    if (l.boxes.length) {
+      const corner = (on.cargo * G * 1.2 * margin + most(l.boxes, (b) => b.down).down * UNEVEN) / 4;
+      needs.push({ kind: 'corner', down: corner, up: 0, size: square(corner), ...deep });
+    }
+  }
+  needs.push({ kind: 'sheet', down: l.sheet.down, up: l.sheet.up, ...(l.sheet.step ? { size: l.sheet.step } : {}) });
+  return needs;
+}
+
+/** A container under a roof, by the tests every one of them has passed. */
+export function containerPart({ box, down }: Force & { readonly box: Box }, sideways: number, cargo: number): PartVerdict {
+  const { cornerPost, racking } = ISO1496;
+  const { sheet, stress } = EN1993.containerWall.value;
+  const tested = ({ value, clause }: Pick<Entry<{ test: number; spare: number }>, 'value' | 'clause'>) => ({
+    allowed: value.test / value.spare,
+    how: `${value.test} / ${value.spare}`,
+    ref: { doc: 'iso1496', clause } as const,
+  });
+  const of = (kind: Check['kind'], value: number, c: Pick<Check, 'allowed' | 'how' | 'ref'>): Check => ({ kind, use: value / c.allowed, value, ...c }); // prettier-ignore
+  const checks = [
+    of('corner', (cargo * G + down * UNEVEN) / 4, tested(cornerPost)),
+    of('wall', down / (Math.max(box.size.x, box.size.y) / 1000), {
+      allowed: sheet * stress,
+      how: `${sheet} × ${stress}`,
+      ref: { doc: 'en1993', clause: EN1993.containerWall.clause },
+    }),
+    of('sway', sideways, tested(racking)),
+  ];
+  return { kind: 'box', material: '', count: 1, id: box.id, use: worstOf(checks), checks, span: 0 };
+}

@@ -1,4 +1,5 @@
 import type { CodeId, FloorUse, Site, SoilId, Subject } from '@buildkit/norms';
+import type { Land } from '@buildkit/terrain';
 import type { Material } from './materials';
 import type { PartId } from './parts';
 import type { PlanLink } from './plan';
@@ -160,6 +161,8 @@ export interface FramingModel {
   readonly settings: TakeoffSettings;
   /** Left out until the user has opened the loads. */
   readonly site?: LoadSite;
+  /** The surveyed ground it stands on; level at 0 when left out. */
+  readonly land?: Land;
 }
 
 export const DEFAULT_SETTINGS: TakeoffSettings = {

@@ -47,7 +47,14 @@ function clean(raw: Raw): ProjectData | null {
   const defaults = isObject(d.defaults) ? d.defaults : {};
   const design: DesignState = {
     backgrounds: list(d.backgrounds).filter(
-      (b) => str(b.id) && Array.isArray(b.shapes) && isObject(b.offset) && num(b.offset.x) && num(b.offset.y) && num(b.rotation),
+      (b) =>
+        str(b.id) &&
+        Array.isArray(b.shapes) &&
+        b.shapes.every(isObject) &&
+        isObject(b.offset) &&
+        num(b.offset.x) &&
+        num(b.offset.y) &&
+        num(b.rotation),
     ) as unknown as DesignState['backgrounds'],
     doc,
     defaults: {
@@ -78,7 +85,9 @@ function cleanDoc(raw: Raw): PileDesign | null {
   return {
     points,
     lines: list(raw.lines).filter((l) => str(l.id) && has(l.a) && has(l.b)),
-    constraints: list(raw.constraints).filter((c) => str(c.id) && constraintPoints(c as unknown as CadConstraint).every(has)),
+    constraints: list(raw.constraints).filter(
+      (c) => str(c.id) && (c.d === undefined || num(c.d)) && constraintPoints(c as unknown as CadConstraint).every(has),
+    ),
     elements: list(raw.elements)
       .filter((e) => str(e.id) && has(e.point))
       .flatMap((e) => {

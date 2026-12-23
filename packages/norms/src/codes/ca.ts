@@ -85,6 +85,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
   let down = 0;
   let up = 0;
+  if (s.shape === 'valley') notes.push('valley');
   if (s.subject === 'canopy') {
     notes.push('borrowed');
     if (s.slope > (s.shape === 'valley' ? 20 : 30)) notes.push('steepCanopy');
@@ -95,7 +96,6 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     up = wind('windUp', GUST * c.up, `${GUST} × ${n(c.up)}`, clause);
     alone('edge', wind('edge', GUST * c.edge, `${GUST} × ${n(c.edge)}`, clause));
   } else {
-    if (s.shape === 'valley') notes.push('valley');
     const [, c2, , end] = rowAt(NBC2020.across.value, s.slope) as [number, number, number, number];
     const press = Math.max(0, interpolate(NBC2020.pressed.value, s.slope), c2);
     down = press > 0.005 ? wind('windDown', press + INSIDE.pull, `(${n(press)} + ${INSIDE.pull})`, 'T 4.1.7.6, T 4.1.7.7') : 0;

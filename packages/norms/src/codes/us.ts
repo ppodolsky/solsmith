@@ -130,6 +130,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   let down = 0;
   let up = 0;
   notes.push('noEdge');
+  if (s.shape === 'valley') notes.push('valley');
   if (s.subject === 'canopy') {
     if (s.slope > (s.shape === 'mono' ? 30 : 45)) notes.push('steepCanopy');
     const c = halves(s);
@@ -138,7 +139,6 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     down = wind('windDown', GUST * c.down, clause, `${GUST} × ${n(c.down)}`, LEAST);
     up = wind('windUp', GUST * c.up, clause, `${GUST} × ${n(c.up)}`, LEAST);
   } else {
-    if (s.shape === 'valley') notes.push('valley');
     const by = (row: readonly number[], ratio: number) =>
       interpolate(
         [

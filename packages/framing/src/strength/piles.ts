@@ -1,10 +1,10 @@
 import { bladeStrength, heave, leastDepth, screwPile, sidePush, steel, type CodeId, type SoilId } from '@buildkit/norms';
-import { bladeBelow, memberLength } from './geometry';
-import type { Material, StickMaterial } from './materials';
-import type { Member } from './model';
+import { bladeBelow, memberLength } from '../geometry';
+import type { Material, StickMaterial } from '../materials';
+import type { Member } from '../model';
 import { rusted, shapeOf } from './shape';
-import type { Check, CheckKind, PartVerdict } from './verdict';
-import { itemMass } from './weight';
+import { worstOf, type Check, type CheckKind, type PartVerdict } from './types';
+import { itemMass } from '../weight';
 
 /** A pile and what stands on it, kN: design loads, the posts, and the part of the roof that never leaves. */
 export interface PileLoad {
@@ -14,6 +14,8 @@ export interface PileLoad {
   readonly up: number;
   readonly weight: number;
   readonly rests: number;
+  /** Level of the ground round it, mm. */
+  readonly ground: number;
 }
 export interface PileSite {
   readonly code: CodeId;
@@ -29,7 +31,6 @@ export interface PileSite {
 const MORE = 6000; // mm
 /** More piles share these. */
 const SHARED: readonly CheckKind[] = ['soil', 'pull', 'shaft', 'blade', 'side'];
-const worstOf = (checks: readonly Check[]) => Math.max(0, ...checks.map((c) => c.use));
 
 /** Screw piles with one blade: the soil round them, the frost in it, and their own steel. Others are left out of `checked`. */
 export function checkPile(
@@ -39,14 +40,14 @@ export function checkPile(
 ): { parts: PartVerdict[]; checked: ReadonlySet<string> } {
   /** As it is, or `longer` by so many mm, or of another size. */
   const check = (
-    { m, mat: own, down, up, weight: posts, rests }: PileLoad,
+    { m, mat: own, down, up, weight: posts, rests, ground }: PileLoad,
     mat = own,
     longer = 0,
   ): { depth: number; checks: Check[] } | null => {
     const below = bladeBelow(m, mat);
     if (below === null || !mat.pile?.helix) return null;
     const { diameter, thickness } = mat.pile.helix;
-    const head = Math.max(m.start.z, m.end.z);
+    const head = Math.max(m.start.z, m.end.z) - ground;
     const depth = below + longer - head;
     const [blade, shaft] = [diameter / 1000, mat.width / 1000];
     const kg = Object.values(itemMass(m, () => mat)).reduce((a, b) => a + b, 0) * (1 + longer / memberLength(m));

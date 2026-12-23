@@ -1,0 +1,280 @@
+import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type KnownSoil, type Report } from '@buildkit/norms';
+import { groundOf } from '../ground';
+import { containerKind } from '../iso-container';
+import type { Material, StickMaterial } from '../materials';
+import type { Box, FramingModel, LoadSite, Member } from '../model';
+import { regulated, type Regulated } from '../regulated';
+import { RUB, UNEVEN } from './assumed';
+import { Frame, type Find } from './bearing';
+import { follow, type Flow } from './flow';
+import { containerPart, needsOf } from './needs';
+import { checkPile, type PileLoad } from './piles';
+import { StickChecks, type Brought } from './sticks';
+import { most, type Ask, type Doubt, type Force, type PartKind, type Verdict } from './types';
+import { racking, studs, wallLines } from './walls';
+
+type Model = Pick<FramingModel, 'items' | 'land'>;
+
+export interface Judged {
+  readonly r: Regulated;
+  readonly report: Report;
+  /** Null for what gets no verdict, and until snow and wind are known. */
+  readonly v: Verdict | null;
+  /** Its verdict is with that of a roof: walls under it, or another roof on the same posts. */
+  readonly withRoof: boolean;
+}
+
+interface Roof {
+  readonly r: Regulated;
+  readonly report: Report;
+}
+
+/** Depth of frost for the pile and footing checks, m: what the user typed, else that of the town; null when neither is known. */
+export const frostAt = (site: LoadSite): number | null =>
+  site.soil === 'gravel' ? 0 : (site.frost ?? (site.soil ? (frostDepth(site.code, site.place, site.soil)?.depth ?? null) : null));
+
+/** Every regulated surface with its loads, and for roofs whether what carries them holds. */
+export function judge(
+  model: Model,
+  site: LoadSite,
+  find: Find,
+  catalogue: readonly Material[],
+  surfaces: readonly Regulated[] = regulated(model, find),
+): Judged[] {
+  const all = surfaces.map((r): Roof => ({ r, report: loadsOn(r.surface, site.code, site) }));
+  const wallWind = Math.max(
+    0,
+    ...all.flatMap(({ r, report }) =>
+      r.subject === 'wall' ? report.designs.flatMap((d) => (d.kind === 'edge' ? [] : [Math.abs(d.value)])) : [],
+    ),
+  );
+  const roofs = all.filter(
+    ({ r, report }) =>
+      (r.subject === 'roof' || r.subject === 'canopy') && ['down', 'up'].every((k) => report.designs.some((d) => d.kind === k)),
+  );
+  const frame = new Frame(model, find);
+  const verdicts = new Map<Roof, Verdict>();
+  const later = new Set<Roof>();
+  for (const together of structures(roofs, frame, model, find)) {
+    verdicts.set(together[0]!, new Structure(together, frame, model, site, find, catalogue, wallWind).verdict());
+    together.slice(1).forEach((x) => later.add(x));
+  }
+  const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
+  return all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) }));
+}
+
+/** Roofs that share a post, a beam, a wall or a container have to be judged as one. */
+function structures(roofs: readonly Roof[], frame: Frame, model: Model, find: Find): Roof[][] {
+  const groups: { roofs: Roof[]; ids: Set<string> }[] = [];
+  for (const roof of roofs) {
+    const flow = follow(frame, model, find, [{ r: roof.r, q: 1 }]);
+    const ids = new Set([...flow.sticks.map((s) => s.m.id), ...flow.ends.map((e) => e.id)]);
+    const [first, ...more] = groups.filter((g) => [...ids].some((id) => g.ids.has(id)));
+    if (!first) {
+      groups.push({ roofs: [roof], ids });
+      continue;
+    }
+    for (const g of [{ roofs: [roof], ids }, ...more]) {
+      first.roofs.push(...g.roofs);
+      g.ids.forEach((id) => first.ids.add(id));
+    }
+    for (const g of more) groups.splice(groups.indexOf(g), 1);
+  }
+  return groups.map((g) => g.roofs);
+}
+
+const G = 9.81;
+const ORDER: readonly PartKind[] = ['batten', 'rafter', 'beam', 'post', 'stud', 'wall', 'box', 'pile'];
+
+/** What one roof brings under every way it can be loaded, kPa of plan. */
+interface Cases extends Brought {
+  readonly up: number;
+  /** Own weight that is always there, taken low. */
+  readonly rests: number;
+  /** kN from the side. */
+  readonly sideways: number;
+}
+
+/** Roofs on common supports, from the battens to the soil. */
+class Structure {
+  private readonly margin: number;
+  private readonly cases: ReadonlyMap<string, Cases>;
+  /** The load pressing, lifting, and only its own weight. */
+  private readonly flows: readonly [down: Flow, up: Flow, rests: Flow];
+  private readonly sideways: number;
+
+  constructor(
+    private readonly roofs: readonly Roof[],
+    private readonly frame: Frame,
+    private readonly model: Model,
+    private readonly site: LoadSite,
+    private readonly find: Find,
+    private readonly catalogue: readonly Material[],
+    /** Wind on the walls of the building, kPa, safety factors included. */
+    private readonly wallWind: number,
+  ) {
+    this.margin = 1 + (site.margin ?? 0);
+    this.cases = new Map(roofs.map((x) => [x.r.id, this.casesOf(x)]));
+    const grain = site.code === 'eu' ? 30 : 0; // the Eurocode lets the grain past a support help, 6.1.5
+    const flow = (of: (c: Cases) => number) =>
+      follow(this.frame, model, find, roofs.map(({ r }) => ({ r, q: of(this.cases.get(r.id)!) })), grain); // prettier-ignore
+    this.flows = [flow((c) => c.q), flow((c) => c.up), flow((c) => c.rests)];
+    this.sideways = [...this.cases.values()].reduce((s, c) => s + c.sideways, 0);
+  }
+
+  private casesOf({ r, report }: Roof): Cases {
+    const { margin } = this;
+    const load = (kind: Report['loads'][number]['kind']) => Math.abs(report.loads.find((l) => l.kind === kind)?.value ?? 0);
+    const [down, up] = (['down', 'up'] as const).map((k) => report.designs.find((d) => d.kind === k)!.value * margin) as [number, number];
+    const wind = windFactor(this.site.code) * margin;
+    // the windward edge gets more of the wind than an even share
+    const windy = 1 + (report.uneven - 1) * Math.min(1, (wind * load('windDown')) / down);
+    const service = { dead: load('dead') * margin, snow: Math.max(load('snow'), load('drift')) * margin };
+    const slope = (r.surface.slope * Math.PI) / 180;
+    // what of the wind on the roof is level, and a little for rubbing along it
+    const level = (Math.sin(slope) + RUB) / Math.cos(slope);
+    return {
+      q: down * windy,
+      up: up < 0 ? up * report.uneven : up,
+      rests: 0.9 * load('dead'),
+      service,
+      deadShare: Math.min(1, (1.4 * service.dead) / down),
+      sideways: wind * Math.max(load('windDown'), load('windUp')) * r.plan * level,
+    };
+  }
+
+  private force(of: (f: Flow) => number): Force {
+    const [down, up] = [of(this.flows[0]) / 1000, of(this.flows[1]) / 1000];
+    return { down: Math.max(0, down, up), up: Math.max(0, -down, -up) };
+  }
+  private ends(on: Flow['ends'][number]['on']): (Force & { id: string; rests: number })[] {
+    return this.flows[0].ends.flatMap((e, i) =>
+      e.on === on ? [{ id: e.id, ...this.force((f) => f.ends[i]!.force), rests: this.flows[2].ends[i]!.force / 1000 }] : [],
+    );
+  }
+  private member(id: string): { m: Member; mat: StickMaterial } | null {
+    const m = this.model.items.find((i): i is Member => i.kind === 'member' && i.id === id);
+    const mat = m && this.find(m.material);
+    return m && mat?.kind === 'stick' ? { m, mat } : null;
+  }
+  /** The worst joint of a kind. */
+  private joint(kind: 'rafter' | 'beam'): Force | null {
+    const all = this.flows[0].meetings.flatMap((j, i) =>
+      j.kind === kind && (kind === 'rafter' || j.on === 'post' || j.on === 'pile') ? [this.force((f) => f.meetings[i]!.force)] : [],
+    );
+    return all.length ? { down: Math.max(...all.map((f) => f.down)), up: Math.max(...all.map((f) => f.up)) } : null;
+  }
+
+  verdict(): Verdict {
+    const { site, model, find, margin, flows, sideways, roofs, catalogue } = this;
+    const [pressing, lifting] = flows;
+    if (roofs.every(({ r }) => !r.bearers.length))
+      return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], needs: [], asks: [], wants: [] };
+    const doubts = new Map<Doubt, Set<string>>();
+    const doubt = (code: Doubt, id = '') => doubts.set(code, (doubts.get(code) ?? new Set()).add(id));
+    pressing.doubts.forEach((d) => doubt(d.code, d.id));
+
+    // ---- sticks, and the walls they stand on
+    const grade = gradeOf(site.code, site.timber);
+    const spacing = roofs[0]!.r.spacing;
+    const checks = new StickChecks(site.code, grade, this.cases, catalogue);
+    const lines = wallLines(model, find, [pressing.ends, lifting.ends]);
+    const wallWind = this.wallWind * margin;
+    const wall = studs(model, find, lines, wallWind);
+    wall.doubts.forEach((d) => doubt(d.code, d.id));
+    const { parts, unknown } = checks.parts([...pressing.sticks.map((x, i) => [x, lifting.sticks[i]!]), ...wall.sticks], spacing);
+    // thin boards are not in the tables of every code: roofing makers give the spans of theirs
+    unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.m.id));
+    if (lines.length) {
+      const rack = racking(model, find, lines, { code: site.code, sideways, wallWind });
+      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id: lines[0]!.plates[0]!.m.id, use: rack.use, checks: [rack], span: 0 });
+      else doubt('openSide', lines[0]!.plates[0]!.m.id);
+    }
+
+    // ---- what it stands on
+    const soil = site.soil && site.soil !== 'bad' ? (site.soil satisfies KnownSoil) : null;
+    const frost = soil ? frostAt(site) : null;
+    const cargo = site.cargo ?? ISO1496.rating.value;
+    const [piles, feet, boxEnds] = [this.piles(), this.ends('ground'), this.ends('box')];
+    const boxes = boxEnds.flatMap((e) => {
+      const box = model.items.find((i): i is Box => i.kind === 'box' && i.id === e.id)!;
+      return containerKind(box) ? [{ ...e, box }] : [];
+    });
+    parts.push(...boxes.map((b) => containerPart(b, sideways, cargo)));
+    const onPosts = !boxEnds.length && !lines.length;
+    const posts = piles.length + feet.length;
+    const side = onPosts && piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
+    const inSoil = soil && checkPile(piles, { code: site.code, soil, frost, side, margin }, catalogue);
+    parts.push(...(inSoil ? inSoil.parts : []));
+
+    const walls = lines.length
+      ? {
+          ...this.force((f) => f.ends.reduce((s, e) => s + (e.on === 'wall' ? e.force : 0), 0)),
+          run: lines.reduce((s, l) => s + l.run, 0) / 1000,
+        }
+      : null;
+    const stands = piles.length > 0 || feet.length > 0 || boxes.length > 0 || !!walls;
+    if (site.soil === 'bad' && stands) doubt('soil');
+    if (site.frost == null && stands && neverThaws(site.code, site.place)) doubt('permafrost');
+    if (roofs.some((x) => x.report.notes.includes('valley'))) doubt('valley');
+
+    // ---- what the model does not show, and what only others can tell
+    const known = parts.some((p) => p.kind === 'batten');
+    const { battenStep, thrusts } = pressing;
+    const designs = (kind: 'down' | 'up' | 'edge') =>
+      roofs.map((x) => (x.report.designs.find((d) => d.kind === kind)?.value ?? 0) * margin);
+    const edge = Math.max(0, ...designs('edge').map((v) => -v), ...designs('up').map((v) => -v));
+    const strongest = thrusts.map((t, i) => ({ ...t, force: Math.max(Math.abs(t.force), Math.abs(lifting.thrusts[i]!.force)) / 1000 }));
+    const needs = needsOf(
+      {
+        rafter: this.joint('rafter'),
+        beam: this.joint('beam'),
+        tie: strongest.length ? most(strongest, (t) => t.force) : null,
+        batten: battenStep && spacing && edge ? (edge * battenStep * spacing) / 1e6 : null,
+        sheet: { down: Math.max(...designs('down')), up: edge, step: known ? battenStep : null },
+        sideways,
+        onPosts: onPosts && pressing.sticks.some((s) => s.kind === 'post'),
+        boxes,
+        feet,
+        walls,
+      },
+      model,
+      { code: site.code, grade, soil, frost, cargo, margin },
+    );
+    const asks: Ask[] = [];
+    const ask = (kind: Ask['kind'], list: readonly Force[]) => {
+      if (!list.length) return;
+      const { down } = most(list, (f) => f.down);
+      asks.push({ kind, count: list.length, down, up: Math.max(...list.map((f) => f.up)) });
+    };
+    ask('pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))); // prettier-ignore
+    if (!soil) {
+      ask('ground', feet);
+      ask('wall', walls ? [walls] : []);
+    }
+    ask('box', boxEnds.filter((e) => !soil || !boxes.some((b) => b.id === e.id))); // prettier-ignore
+
+    const screwed = piles.some((p) => p.mat.pile?.helix);
+    const asksSoil = screwed || feet.length > 0 || !!walls || boxes.length > 0;
+    const wants = !asksSoil || site.soil === 'bad' ? [] : !site.soil ? (['soil'] as const) : frost === null ? (['frost'] as const) : [];
+    parts.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.use - a.use);
+    const failed = parts.some((p) => p.use > 1) || doubts.has('spread');
+    return {
+      state: failed ? 'no' : doubts.size ? 'unclear' : 'go',
+      parts,
+      doubts: [...doubts].map(([c, ids]) => ({ code: c, ids: [...ids].filter(Boolean) })),
+      needs,
+      asks,
+      wants,
+    };
+  }
+
+  private piles(): PileLoad[] {
+    const ground = groundOf(this.model);
+    return this.ends('pile').flatMap((e): PileLoad[] => {
+      const own = this.member(e.id);
+      const weight = ((this.flows[0].standing.get(e.id) ?? 0) * G) / 1000;
+      return own ? [{ ...own, down: e.down, up: e.up, rests: e.rests, weight, ground: ground(own.m.start.x, own.m.start.y) }] : [];
+    });
+  }
+}

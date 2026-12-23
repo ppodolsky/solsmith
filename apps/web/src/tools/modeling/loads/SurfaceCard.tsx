@@ -2,6 +2,7 @@ import { Crosshair } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import type { Judged } from '@buildkit/framing';
 import { DOCS, type Design, type Load, type NoteCode } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { Section } from '../ui';
-import { useLoadUnits, type Judged } from './site';
+import { useLoadUnits } from './site';
 import { Notes, VerdictBlock } from './VerdictBlock';
 
 /** One regulated surface: whether it holds, what acts on it, and on demand how that came about. */
@@ -28,7 +29,7 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
     void navigate('/modeling/design');
   };
   const { subject } = r;
-  const needsVerdict = subject === 'roof' || subject === 'canopy';
+  const needsVerdict = (subject === 'roof' || subject === 'canopy') && !withRoof;
   // the verdict follows every force to its support; only without one is it shared out by distance
   const followed = !!v && v.doubts.length === 0;
   const step = r.spacing;
@@ -41,7 +42,7 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
   // what makes the verdict less sure goes to the list for the engineer
   const ofLoads = (x: NoteCode) => !v || x === 'strength' || x === 'noEdge' || x === 'blocked';
   const plain = report.notes.filter(ofLoads);
-  const doubtful = report.notes.filter((x) => !ofLoads(x));
+  const doubtful = report.notes.filter((x) => !ofLoads(x) && x !== 'valley'); // that one is a doubt of the verdict itself
   const figures = (
     <dl className="grid gap-3 sm:grid-cols-3">
       {down && <Figure name={t(level ? 'design.down' : 'design.in')} value={l.pressure(down.value)} more={inAll(down.value)} />}

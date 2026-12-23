@@ -37,6 +37,7 @@ export function rollFor(dir: Vec3, want: Vec3): number {
 }
 
 export const memberLength = (m: Pick<Member, 'start' | 'end'>): number => dist(m.start, m.end);
+export const isUpright = (m: Pick<Member, 'start' | 'end'>): boolean => Math.abs(m.end.z - m.start.z) > 0.98 * memberLength(m);
 
 /** Length of the blank to cut a member from: its long edge, tip to tip, when the ends are cut at an angle. */
 export function cutLength(m: Member, mat: StickMaterial): number {

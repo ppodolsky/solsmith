@@ -115,6 +115,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
   let down = 0;
   let up = 0;
+  if (s.shape === 'valley') notes.push('valley');
   if (s.subject === 'canopy') {
     const open = SP20.openRoofs.value;
     if (s.slope > 30) notes.push('steepCanopy');
@@ -147,7 +148,6 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     const edge = wind('edge', Math.min(tip, eu?.edge ?? 0), 1, 1, 'T В.4, (11.10)');
     alone('edge', edge);
   } else {
-    if (s.shape === 'valley') notes.push('valley');
     if (s.shape === 'mono' && s.slope >= 5) notes.push('monoRoof');
     const run = s.shape === 'mono' ? s.depth : s.depth / 2;
     const [F, G, H, I, J] = rowAt(SP20.roofAcrossUp.value, s.slope) as [number, number, number, number, number];
