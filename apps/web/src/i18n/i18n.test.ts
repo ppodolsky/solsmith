@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STRINGS } from '@/tools/framing/strings';
+import { STRINGS } from '@/tools/modeling/strings';
 import { en as shell } from './locales/en';
 import { ru as shellRu } from './locales/ru';
 

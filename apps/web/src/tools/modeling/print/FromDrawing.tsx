@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Switch } from '@/components/ui/switch';
 import { useEditor } from '../model/editor';
 import { drawingMeshes } from '../model/export3d';
-import { itemLayer } from '../frame/scene';
+import { itemLayer } from '../design/scene';
 import { useFraming } from '../model/store';
 import { kernel } from './kernel';
 

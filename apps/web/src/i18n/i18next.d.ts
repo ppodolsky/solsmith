@@ -1,5 +1,5 @@
 import 'i18next';
-import type { STRINGS } from '@/tools/framing/strings';
+import type { STRINGS } from '@/tools/modeling/strings';
 import type { en } from './locales/en';
 
 declare module 'i18next' {

@@ -9,8 +9,8 @@ import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
 import { RoofDialog } from './RoofDialog';
 
-/** Ready-made things: a container to build on, a roof, a house frame. */
-export function AddCard() {
+/** Ready-made starts: a container to build on, a roof, a house frame. */
+export function PresetsCard() {
   const { t } = useTranslation('framing');
   const [open, setOpen] = useState<'container' | 'roof' | 'house' | null>(null);
   const [notes, setNotes] = useState<readonly Note[]>([]);
@@ -18,6 +18,7 @@ export function AddCard() {
   const close = () => setOpen(null);
   return (
     <Section title={t('add.title')}>
+      <p className="text-sm text-muted-foreground">{t('add.description')}</p>
       <div className="grid grid-cols-3 gap-2">
         <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('roof')}>
           <Triangle /> {t('add.roof')}

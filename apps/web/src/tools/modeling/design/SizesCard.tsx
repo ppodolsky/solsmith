@@ -25,7 +25,7 @@ import { PresetDialog } from './PresetDialog';
 type Ref = BuiltInId | OwnPreset;
 
 /** Whose standard sizes the project uses: a country's, or the user's own version of one. */
-export function PresetCard() {
+export function SizesCard() {
   const { t } = useTranslation('framing');
   const lang = useMaterialLanguage();
   const model = useFraming((s) => s.model);

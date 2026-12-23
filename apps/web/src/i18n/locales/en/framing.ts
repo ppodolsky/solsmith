@@ -1,4 +1,4 @@
-/** Frame & roof strings (English — the source): 3D model, generators, presets, order. */
+/** 3D modeling strings (English — the source): drawing, presets, standard sizes, order. */
 export const framing = {
   mm: 'mm',
   none: 'None',
@@ -138,7 +138,8 @@ export const framing = {
     thickness: 'thickness',
   },
   add: {
-    title: 'Add',
+    title: 'Presets',
+    description: 'Ready-made starts. Put one in, then change any part of it.',
     roof: 'Roof',
     house: 'House frame',
     container: 'Container',
@@ -258,14 +259,14 @@ export const framing = {
   preset: {
     title: 'Standard sizes',
     builtIn: 'By country',
-    mine: 'My presets',
+    mine: 'My sizes',
     basedOn: 'based on {{name}}',
     grade: 'timber grade',
     units: { mm: 'millimetres', ftin: 'feet and inches' },
     edit: 'Change…',
-    saveAs: 'Save as my preset',
+    saveAs: 'Save as my sizes',
     delete: 'Delete',
-    confirmDelete: 'Delete the preset “{{name}}” from this device? Projects that use it keep their copy.',
+    confirmDelete: 'Delete the sizes “{{name}}” from this device? Projects that use it keep their copy.',
     copyName: '{{name}} — mine',
     isDefault: 'New projects start with this one.',
     makeDefault: 'Start new projects with this one',
@@ -290,10 +291,10 @@ export const framing = {
       joistSpacing: 'Joist spacing',
     },
     dialog: {
-      title: 'My preset',
+      title: 'My sizes',
       description: 'Based on {{name}}. Saved on this device and inside every project that uses it.',
       save: 'Save',
-      needsName: 'Give the preset a name.',
+      needsName: 'Give these sizes a name.',
       general: 'General',
       name: 'Name',
       units: 'Shown in',
@@ -348,8 +349,8 @@ export const framing = {
   summary: { title: 'In total', order: 'Order list', pieces: 'Sticks', net: 'Timber in place', bought: 'Timber to buy' },
   order: {
     title: 'Order list',
-    empty: 'Nothing to order yet. Add a roof or a frame, or draw something.',
-    toModel: 'To the model',
+    empty: 'Nothing to order yet. Draw something, or start from a preset.',
+    toModel: 'To the design',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy',
@@ -400,7 +401,7 @@ export const framing = {
     new: 'New project',
     name: 'Name of this project',
     asFile: 'Project file (.json)',
-    as3d: 'Save the frame in 3D, life size, mm',
+    as3d: 'Save the model in 3D, life size, mm',
     pieces_one: '{{count}} part',
     pieces_other: '{{count}} parts',
     notJson: 'This is not a project file.',

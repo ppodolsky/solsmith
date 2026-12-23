@@ -8,7 +8,7 @@ import { drawWith, useEditor } from './editor';
 import { startPreset } from './presets';
 import { useFraming } from './store';
 
-/** Library tool id of framing projects. */
+/** Library tool id of 3D projects: the first name of the tool, so that earlier ones are still found. */
 export const TOOL_ID = 'framing';
 
 /** A stored model checked field by field, or null when it cannot be trusted. */

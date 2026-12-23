@@ -4,14 +4,16 @@ The workshop of **Martian Forge Company**: browser tools for building sites. **2
 dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
-**Frame & roof** models timber frames and roofs in 3D from the standard sizes of a country and turns them into
-volumes, a cutting plan and an order list; it also opens, edits and saves models for 3D printing.
+**3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
+presets (roof, house frame, container), and turns it into volumes, a cutting plan and an order list. It also
+opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
 
 > Formerly Buildkit. Saved data, project files and package names keep the old `buildkit` identifiers, so
 > existing sketches and files still open. Don't rename them. For the same reason sketches of the drawing
-> tool are stored under its first name, `piles`, and `#/piles/…` links lead to `#/drawing/…`.
+> tool are stored under its first name, `piles`, and `#/piles/…` links lead to `#/drawing/…`;
+> likewise 3D projects are stored as `framing`, and `#/framing/…` leads to `#/modeling/…`.
 
 ## Quick start
 
@@ -59,9 +61,9 @@ apps/web/                     the React app
     drawing/piles/            pile layers (heads, marks, set-out lines) and card diagrams
     drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
-    framing/frame/            Model mode — draw sticks and surfaces, roof / house / container dialogs
-    framing/order/            Order mode — cutting plan, order list, prices, CSV
-    framing/print/            3D print mode — open, check, edit and save models
+    modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
+    modeling/order/           Order mode — cutting plan, order list, prices, CSV
+    modeling/print/           3D print mode — open, check, edit and save models
   e2e/                        Playwright tests (desktop + phone)
 ```
 
@@ -142,9 +144,9 @@ messages are translated in `i18n/interop.ts`, where a test finds any that lacks 
 To add a language: add it to `LANGUAGES` in `i18n/index.ts`, copy `locales/en` to `locales/<code>`
 as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 
-## Frame and roof
+## 3D modeling
 
-`tools/framing` calculates **quantities, not strength**: it never says that a section, a spacing or a
+`tools/modeling` calculates **quantities, not strength**: it never says that a section, a spacing or a
 joint is strong enough, and the pages say so. An engineer or the local span tables decide that.
 
 - **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a

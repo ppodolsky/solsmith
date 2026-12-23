@@ -7,7 +7,7 @@ const KEY = 'buildkit/framing/v1';
 
 /** Opens `route` on a clean device in English; the Russian browser still gets Russian sizes first. */
 const fresh = async (page: Page, route: string, language = 'en') => {
-  await page.goto('./#/framing/order');
+  await page.goto('./#/modeling/order');
   await page.evaluate((l) => {
     localStorage.clear();
     localStorage.setItem('buildkit/language', l);
@@ -28,9 +28,9 @@ const buildRoof = async (page: Page) => {
   await expect(page.getByText('In total')).toBeVisible();
 };
 
-test.describe('frame and roof', () => {
+test.describe('3D modeling', () => {
   test('a roof over a container becomes an order list with volumes, prices and CSV', async ({ page }) => {
-    await fresh(page, '/framing/frame');
+    await fresh(page, '/modeling/design');
     await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
     await expect(page.getByText('It does not check strength')).toBeVisible();
     await buildRoof(page);
@@ -57,7 +57,7 @@ test.describe('frame and roof', () => {
   });
 
   test('every part can be drawn and typed, copied in a row and undone', async ({ page }) => {
-    await fresh(page, '/framing/frame');
+    await fresh(page, '/modeling/design');
     await page.getByRole('radio', { name: 'Draw a stick' }).click();
     const canvas = page.locator('canvas');
     await canvas.scrollIntoViewIfNeeded();
@@ -89,7 +89,7 @@ test.describe('frame and roof', () => {
   });
 
   test('changing the country asks about parts, shows what gets smaller, and can be undone', async ({ page }) => {
-    await fresh(page, '/framing/frame');
+    await fresh(page, '/modeling/design');
     await buildRoof(page);
     const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
     const materials = async () => new Set<string>((await model(page)).items.map((i: { material?: string }) => i.material ?? 'box'));
@@ -114,8 +114,8 @@ test.describe('frame and roof', () => {
   });
 
   test('an own preset is kept on the device and travels in the project file', async ({ page }) => {
-    await fresh(page, '/framing/frame');
-    await page.getByRole('button', { name: 'Save as my preset' }).click();
+    await fresh(page, '/modeling/design');
+    await page.getByRole('button', { name: 'Save as my sizes' }).click();
     await page.getByLabel('Name', { exact: true }).fill('My sawmill');
     await page.getByLabel('Rafters', { exact: true }).selectOption({ label: 'Board 50×150' });
     await page.getByLabel('Rafter spacing, mm').fill('500');
@@ -132,7 +132,7 @@ test.describe('frame and roof', () => {
     };
     const file = await saved(page, () => menu('Project file (.json)'));
     // another device: nothing saved there
-    await fresh(page, '/framing/frame');
+    await fresh(page, '/modeling/design');
     await expect(sizes).toHaveValue('ru');
     await page
       .locator('input[type=file][accept*=json]')
@@ -149,17 +149,24 @@ test.describe('frame and roof', () => {
   test('fits a narrow phone in Russian', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone layout');
     await page.setViewportSize({ width: 360, height: 740 });
-    await fresh(page, '/framing/frame', 'ru');
+    await fresh(page, '/modeling/design', 'ru');
     await noHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Крыша', exact: true }).click();
     await noHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Построить крышу' }).click();
-    for (const mode of ['order', 'print', 'frame']) {
-      await page.goto(`./#/framing/${mode}`);
+    for (const mode of ['order', 'print', 'design']) {
+      await page.goto(`./#/modeling/${mode}`);
       await expect(page.getByRole('heading').first()).toBeVisible();
       await noHorizontalOverflow(page);
     }
   });
+});
+
+test('links from before it was the 3D tool still work', async ({ page }) => {
+  await fresh(page, '/framing/frame');
+  await expect(page).toHaveURL(/#\/modeling\/design$/);
+  await page.goto('./#/framing/order');
+  await expect(page).toHaveURL(/#\/modeling\/order$/);
 });
 
 /** An ASCII STL named "box"; `open` leaves one triangle out. */
@@ -179,7 +186,7 @@ test.describe('models for 3D printing', () => {
     page.locator('input[type=file][accept*=".stl"]').setInputFiles({ name, mimeType: 'model/stl', buffer });
 
   test('opens a model, resizes it, drills a hole and saves it', async ({ page }) => {
-    await fresh(page, '/framing/print');
+    await fresh(page, '/modeling/print');
     await open(page, 'block.stl', boxStl([40, 30, 20]));
     await expect(page.getByText('Closed: ready to print')).toBeVisible();
     await expect(page.getByText('24 cm³')).toBeVisible();
@@ -213,7 +220,7 @@ test.describe('models for 3D printing', () => {
   });
 
   test('says when a mesh is broken, and before saving it', async ({ page }) => {
-    await fresh(page, '/framing/print');
+    await fresh(page, '/modeling/print');
     await open(page, 'broken.stl', boxStl([10, 10, 10], true));
     await expect(page.getByText('Not closed: a slicer may print it wrong')).toBeVisible();
     await expect(page.getByText('3 open edges — there are holes in the surface')).toBeVisible();
@@ -226,10 +233,10 @@ test.describe('models for 3D printing', () => {
   });
 
   test('takes the drawn frame to the bed as one closed scale model', async ({ page }) => {
-    await fresh(page, '/framing/frame');
+    await fresh(page, '/modeling/design');
     await buildRoof(page);
-    await page.goto('./#/framing/print');
-    await page.getByRole('button', { name: 'From the frame' }).click();
+    await page.goto('./#/modeling/print');
+    await page.getByRole('button', { name: 'From the design' }).click();
     await page.getByRole('button', { name: 'Put on the bed' }).click();
     await expect(page.getByText('1 model on the bed')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Closed: ready to print')).toBeVisible();
@@ -238,7 +245,7 @@ test.describe('models for 3D printing', () => {
 
 test('works offline once opened, solid modelling included', async ({ page, context }) => {
   test.setTimeout(60_000);
-  await page.goto('./#/framing/print');
+  await page.goto('./#/modeling/print');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.waitForFunction(async () =>
     (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url))))

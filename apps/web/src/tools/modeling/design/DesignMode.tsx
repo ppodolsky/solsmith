@@ -9,10 +9,10 @@ import { useUnits } from '../model/derived';
 import { useEditor, type FrameTool } from '../model/editor';
 import { findIn, useFraming } from '../model/store';
 import { NotStructural } from '../ui';
-import { AddCard } from './AddCard';
+import { PresetsCard } from './PresetsCard';
 import { Inspector } from './Inspector';
 import { MaterialsCard } from './MaterialsCard';
-import { PresetCard } from './PresetCard';
+import { SizesCard } from './SizesCard';
 import { itemLayer, shapesOf } from './scene';
 import { SummaryCard } from './SummaryCard';
 import { Toolbar } from './Toolbar';
@@ -24,7 +24,7 @@ const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
 
 /** The model in 3D: draw, generate, select and change; the order list follows by itself. */
-export default function FrameMode() {
+export default function DesignMode() {
   const { t } = useTranslation('framing');
   const model = useFraming((s) => s.model);
   const { tool, selection, picked, hover, lock, level, hidden, message } = useEditor();
@@ -177,8 +177,8 @@ export default function FrameMode() {
       </section>
       <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
         <Inspector />
-        <PresetCard />
-        <AddCard />
+        <PresetsCard />
+        <SizesCard />
         <SummaryCard />
         <MaterialsCard />
         <NotStructural />

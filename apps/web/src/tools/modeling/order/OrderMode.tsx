@@ -32,7 +32,7 @@ export default function OrderMode() {
       <div className="mx-auto max-w-xl space-y-3 p-6 text-center">
         <p className="text-sm text-muted-foreground">{t('order.empty')}</p>
         <Button asChild>
-          <Link to="/framing/frame">{t('order.toModel')}</Link>
+          <Link to="/modeling/design">{t('order.toModel')}</Link>
         </Button>
       </div>
     );
@@ -114,7 +114,7 @@ export default function OrderMode() {
           {take.oversize.length > 0 && (
             <p role="alert" className="rounded-lg border border-err/50 bg-err/10 px-3 py-2 text-xs">
               {t('order.oversize', { count: take.oversize.length })}. {t('order.oversizeHint')}{' '}
-              <Link to="/framing/frame" className="font-medium underline" onClick={() => useEditor.getState().select(take.oversize)}>
+              <Link to="/modeling/design" className="font-medium underline" onClick={() => useEditor.getState().select(take.oversize)}>
                 {t('order.show')}
               </Link>
             </p>

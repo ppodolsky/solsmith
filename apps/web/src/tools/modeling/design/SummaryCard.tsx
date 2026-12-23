@@ -19,7 +19,7 @@ export function SummaryCard() {
       title={t('summary.title')}
       action={
         <Button asChild variant="outline" size="sm">
-          <Link to="/framing/order">
+          <Link to="/modeling/order">
             {t('summary.order')} <ArrowRight />
           </Link>
         </Button>

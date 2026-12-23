@@ -15,10 +15,13 @@ export const common: Translation<typeof en> = {
   nav: { mode: 'Режим', sections: 'Разделы' },
   tools: {
     drawing: { name: '2D-чертёж', description: 'Планы с размерами: фигуры, контейнеры и сваи — и разбивка свай на участке рулеткой.' },
-    framing: { name: 'Каркас и крыша', description: 'Каркас и крыша из стандартных материалов: чертёж в 3D, объёмы и список заказа.' },
+    modeling: {
+      name: '3D-модель',
+      description: 'Всё что угодно в 3D из стандартных материалов или заготовки: крыша, дом, контейнер. Потом — заказ или печать.',
+    },
     shop: { name: 'Магазин', description: 'Детали для площадок с контейнерами.' },
   },
-  modes: { design: 'Проект', fieldwork: 'Разбивка', catalog: 'Каталог', frame: 'Модель', order: 'Заказ', print: '3D-печать' },
+  modes: { design: 'Проект', fieldwork: 'Разбивка', catalog: 'Каталог', order: 'Заказ', print: '3D-печать' },
   error: {
     title: 'На этом экране произошла ошибка',
     description:
