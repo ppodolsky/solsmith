@@ -132,10 +132,39 @@ describe('no work is lost', () => {
     older.startAutosave();
     first.doing.now('container', { size: '40' });
     first.saveCurrent();
-    older.hear('pagehide');
+    const seen = older.state();
+    older.hear('pagehide'); // too late to show anything else
+    expect(older.state()).toBe(seen);
+    older.hear('storage');
     expect(older.state().model.items.filter((i) => i.kind === 'box')).toHaveLength(3); // the example has one
     expect(names(older)).toEqual(['Shed']);
     expect(older.state().model).toEqual(first.state().model);
+  });
+
+  it('when the data of the browser is cleared under an open project', async () => {
+    const app = await appWith({});
+    app.startAutosave();
+    app.doing.now('rename', 'Shed');
+    app.saveCurrent();
+    app.kept.clear();
+    app.hear('storage');
+    app.hear('pagehide');
+    expect(app.state().name).toBe('Shed');
+    expect(app.kept.size).toBe(0); // what was cleared does not come back by itself
+    app.doing.now('container', { size: '20' });
+    app.saveCurrent();
+    expect(names(app)).toEqual(['Shed']);
+  });
+
+  it('but one deleted in another tab goes from this one', async () => {
+    const app = await appWith({});
+    app.startAutosave();
+    app.doing.now('rename', 'Shed');
+    app.saveCurrent();
+    app.removeProject(app.state().id);
+    app.hear('storage');
+    expect(app.state().name).toBe('');
+    expect(names(app)).toEqual([]);
   });
 
   it('when two tabs change the same project: both stay', async () => {
@@ -179,6 +208,16 @@ describe('no work is lost', () => {
     app.saveCurrent();
     app.doing.now('rename', 'Barn');
     expect(app.trouble()).toBe(false);
+  });
+
+  it('and what an earlier version left open is taken over once, not at every change of view', async () => {
+    const app = await appWith({ [MODEL_KEY]: { state: { id: 'f1', name: 'Garage', model } } });
+    const stop = app.startAutosave();
+    app.doing.now('container', { size: '20' });
+    stop();
+    app.startAutosave();
+    expect(names(app)).toEqual(['Garage']);
+    expect(app.state().model.items).toHaveLength(2);
   });
 
   it('of an earlier version that the library has in another state', async () => {

@@ -91,7 +91,8 @@ function save(p: OpenProject): void {
   if (library.foreign(p.id)) return;
   const there = library.meta(p.id);
   if (!there) {
-    if (p.from && !p.edited) return showNew(); // deleted elsewhere
+    // deleted elsewhere; if all was cleared, what is on the screen stays there
+    if (p.from && !p.edited) return library.isBegun() ? showNew() : undefined;
     return isUntouched(p) ? undefined : put(p);
   }
   if (there.updatedAt === p.from) return put(p);
@@ -105,6 +106,8 @@ function save(p: OpenProject): void {
 }
 /** Writes the open project to the library, if it changed. False when there is no room. */
 export const saveCurrent = (): boolean => writing('library', () => save(useProject.getState()));
+/** The page is going away: too late to open something else in it. */
+const saveLast = () => void (useProject.getState().edited && saveCurrent());
 
 function show(p: OpenProject): void {
   useProject.getState().load(p);
@@ -169,9 +172,15 @@ function reload(id: string): void {
   else openStored(id);
 }
 
-/** Both projects that were open while the drawing and the model were apart go to the library, once. */
+/** Earlier sessions that are not in the library yet. */
+let waiting: readonly OpenProject[] | null = null;
+/** Both projects that were open while the drawing and the model were apart go to the library, each once. */
 function keepEarlier(): void {
-  earlierProjects().forEach(save);
+  waiting ??= earlierProjects();
+  while (waiting.length) {
+    save(waiting[0]!);
+    waiting = waiting.slice(1);
+  }
   // the open one is in its new place before the old ones go
   useProject.setState((s) => ({ id: s.id }));
   if (!localStorage.getItem(PROJECT_KEY)) return;
@@ -210,12 +219,12 @@ export function startAutosave(): () => void {
   writing('earlier projects', keepEarlier);
   leaveForeign();
   saveCurrent();
-  window.addEventListener('pagehide', saveCurrent);
+  window.addEventListener('pagehide', saveLast);
   // another tab wrote to the library
   window.addEventListener('storage', saveCurrent);
   return () => {
     clearTimeout(timer);
-    window.removeEventListener('pagehide', saveCurrent);
+    window.removeEventListener('pagehide', saveLast);
     window.removeEventListener('storage', saveCurrent);
     saveCurrent();
     stops.forEach((stop) => stop());

@@ -90,6 +90,7 @@ function account(): SyncedLibrary | null {
 export const library = {
   list: (tool: string): SketchMeta[] => local.entries(tool).filter(visible),
   has: (id: string): boolean => visible(local.meta(id)),
+  isBegun: (): boolean => local.isBegun,
   meta: (id: string): SketchMeta | null => [local.meta(id)].find(visible) ?? null,
   /** True if it belongs to an account other than the one signed in. */
   foreign: (id: string): boolean => {

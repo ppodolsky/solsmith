@@ -42,6 +42,11 @@ const ITEM = (id: string) => `${INDEX}/${id}`;
 export class LocalLibrary {
   constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {}
 
+  /** False when the browser's data was cleared, or nothing was ever saved: then a missing entry was not deleted by anybody. */
+  get isBegun(): boolean {
+    return this.storage.getItem(INDEX) !== null;
+  }
+
   /** Every entry of a tool, deletion markers included, newest first. */
   entries(tool: string): SketchMeta[] {
     return this.index()

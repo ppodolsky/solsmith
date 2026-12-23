@@ -6,15 +6,14 @@ test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '
 const KEY = 'buildkit/project/v1';
 
 /** Opens `route` on a clean device in English; the Russian browser still gets Russian sizes first. */
+/** Opens the app as on a new device. The storage is cleared from a page where the app does not run and cannot write to it. */
 const fresh = async (page: Page, route: string, language = 'en') => {
-  await page.goto('./#/modeling/order');
-  await page.getByRole('button', { name: /^(Project menu|Меню проекта)$/ }).waitFor(); // it saves the open project once it is there
+  await page.goto('./icon.svg');
   await page.evaluate((l) => {
     localStorage.clear();
     localStorage.setItem('buildkit/language', l);
   }, language);
   await page.goto(`./#${route}`);
-  await page.reload();
 };
 const noHorizontalOverflow = async (page: Page) =>
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
