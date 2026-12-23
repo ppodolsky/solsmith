@@ -1,5 +1,5 @@
 import './strings';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isPileMaterial, type MaterialKind } from '@buildkit/framing';
@@ -29,6 +29,19 @@ export function Section({ title, action, children }: { title: ReactNode; action?
       </div>
       {children}
     </section>
+  );
+}
+
+/** Something not everybody needs, one tap away. */
+export function Fold({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group text-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 font-medium [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">{title}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 pt-2 pb-1">{children}</div>
+    </details>
   );
 }
 

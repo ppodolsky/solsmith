@@ -2,14 +2,14 @@ import { Crosshair } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { DOCS, type Design, type Load } from '@buildkit/norms';
+import { DOCS, type Design, type Load, type NoteCode } from '@buildkit/norms';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { Section } from '../ui';
+import { Fold, Section } from '../ui';
 import { useLoadUnits, type Judged } from './site';
-import { VerdictBlock } from './VerdictBlock';
+import { Notes, VerdictBlock } from './VerdictBlock';
 
 /** One regulated surface: whether it holds, what acts on it, and on demand how that came about. */
 export function SurfaceCard({ r, report, v }: Judged) {
@@ -36,6 +36,25 @@ export function SurfaceCard({ r, report, v }: Judged) {
   const box = r.supports.filter((s) => s.kind === 'box').reduce((s, x) => s + x.area, 0);
   const lifts = up && up.value < 0;
 
+  const known = report.designs.length > 0;
+  // what makes the verdict less sure goes to the list for the engineer
+  const ofLoads = (x: NoteCode) => !v || x === 'strength' || x === 'noEdge';
+  const plain = report.notes.filter(ofLoads);
+  const doubtful = report.notes.filter((x) => !ofLoads(x));
+  const figures = (
+    <dl className="grid gap-3 sm:grid-cols-3">
+      {down && <Figure name={t(level ? 'design.down' : 'design.in')} value={l.pressure(down.value)} more={inAll(down.value)} />}
+      {up && (
+        <Figure
+          name={t(level ? 'design.up' : 'design.out')}
+          value={l.pressure(-up.value)}
+          more={lifts ? inAll(-up.value) : t('design.noLift')}
+        />
+      )}
+      {edge && <Figure name={t('design.edge')} value={l.pressure(-edge.value)} more={t('design.edgeHint')} />}
+    </dl>
+  );
+
   return (
     <Section
       title={
@@ -45,7 +64,7 @@ export function SurfaceCard({ r, report, v }: Judged) {
             {[
               u.area(r.area),
               level && r.surface.slope >= 1 ? t('slope', { value: fmt(r.surface.slope, 1) }) : '',
-              subject === 'floor' ? t(`use.${r.surface.use}`) : t('top', { value: u.len(r.surface.top * 1000) }),
+              subject === 'floor' ? t(`use.${r.surface.use}`) : '',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -53,31 +72,17 @@ export function SurfaceCard({ r, report, v }: Judged) {
         </>
       }
       action={
-        <Button variant="ghost" size="sm" onClick={() => show(r.ids)} aria-label={t('show')} title={t('show')}>
-          <Crosshair /> <span className="max-sm:sr-only">{t('show')}</span>
+        <Button variant="ghost" size="icon-sm" onClick={() => show(r.ids)} aria-label={t('show')} title={t('show')}>
+          <Crosshair />
         </Button>
       }
     >
-      {v ? (
-        <VerdictBlock v={v} show={show} />
-      ) : (
-        report.designs.length > 0 && !needsVerdict && <p className="text-xs text-muted-foreground">{t('verdict.onlyRoofs')}</p>
-      )}
-      {report.designs.length > 0 ? (
-        <>
-          {v && <h3 className="pt-2 text-sm font-semibold">{t('open')}</h3>}
-          <p className="text-xs text-muted-foreground">{t('design.hint')}</p>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            {down && <Figure name={t(level ? 'design.down' : 'design.in')} value={l.pressure(down.value)} more={inAll(down.value)} />}
-            {up && (
-              <Figure
-                name={t(level ? 'design.up' : 'design.out')}
-                value={l.pressure(-up.value)}
-                more={lifts ? inAll(-up.value) : t('design.noLift')}
-              />
-            )}
-            {edge && <Figure name={t('design.edge')} value={l.pressure(-edge.value)} more={t('design.edgeHint')} />}
-          </dl>
+      {!known && <p className="text-sm">{t('site.missing')}</p>}
+      {v ? <VerdictBlock v={v} notes={doubtful} show={show} /> : known && figures}
+      {known && !needsVerdict && <p className="text-xs text-muted-foreground">{t('verdict.onlyRoofs')}</p>}
+      {known && (
+        <Fold title={t(v ? 'loadsAndHow' : 'details')}>
+          {v && figures}
           {step != null && down && (
             <Line title={t('bearer.title', { step: u.len(step) })}>
               {t(level ? 'bearer.down' : 'bearer.in', { value: l.line((down.value * step) / 1000) })}
@@ -122,34 +127,25 @@ export function SurfaceCard({ r, report, v }: Judged) {
               )}
             </Line>
           )}
-        </>
-      ) : (
-        <p className="text-sm">{t('site.missing')}</p>
+          {plain.length > 0 && <Notes notes={plain} />}
+          <ul className="divide-y">
+            {report.loads.map((x) => (
+              <Row key={x.kind} name={t(`kind.${x.kind === 'live' && subject !== 'floor' ? 'liveRoof' : x.kind}`)} x={x} />
+            ))}
+            {report.designs.map((x) => (
+              <Row
+                key={`= ${x.kind}`}
+                strong
+                name={t(`design.${x.kind === 'edge' ? 'edge' : level ? x.kind : x.kind === 'down' ? 'in' : 'out'}`)}
+                x={x}
+              />
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            {t('design.hint')} {t('basis')}
+          </p>
+        </Fold>
       )}
-      {report.notes.length > 0 && (
-        <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-          {report.notes.map((x) => (
-            <li key={x}>{t(`note.${x}`)}</li>
-          ))}
-        </ul>
-      )}
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium">{t('details')}</summary>
-        <ul className="mt-2 divide-y">
-          {report.loads.map((x) => (
-            <Row key={x.kind} name={t(`kind.${x.kind === 'live' && subject !== 'floor' ? 'liveRoof' : x.kind}`)} x={x} />
-          ))}
-          {report.designs.map((x) => (
-            <Row
-              key={`= ${x.kind}`}
-              strong
-              name={t(`design.${x.kind === 'edge' ? 'edge' : level ? x.kind : x.kind === 'down' ? 'in' : 'out'}`)}
-              x={x}
-            />
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">{t('basis')}</p>
-      </details>
     </Section>
   );
 }

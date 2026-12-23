@@ -6,7 +6,7 @@ import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
-import { Section } from '../ui';
+import { Fold, Section } from '../ui';
 import { setSite, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
@@ -52,12 +52,9 @@ function Place({ site }: { site: LoadSite }) {
   const set = (patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
   const terrains = t(`site.terrains.${site.code}`, { returnObjects: true }) as Record<string, string>;
   const named = (load: 'snow' | 'wind') => (
-    <>
-      {t(`site.${load}.${site.code}`)}{' '}
-      <span className="font-normal text-muted-foreground">
-        {spec[load].symbol}, {unit(spec[load].unit)}
-      </span>
-    </>
+    <span>
+      {t(`site.${load}.${site.code}`)} <span className="font-normal text-muted-foreground">{unit(spec[load].unit)}</span>
+    </span>
   );
   const choice = (load: 'snow' | 'wind') => {
     const { districts, max } = spec[load];
@@ -116,6 +113,26 @@ function Place({ site }: { site: LoadSite }) {
     );
   };
   const source = DOCS[SOURCE[site.code]];
+  const { grades } = TIMBER[site.code];
+  const grade = gradeOf(site.code, site.timber);
+  const gradeName = (id: string) => {
+    const name = grades.find((g) => g.id === id)?.name ?? id;
+    return site.code === 'ru' ? t('site.grade', { name }) : name;
+  };
+  const known = site.snow != null && site.wind != null;
+  const help = (
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {t(`site.help.${site.code}`)}{' '}
+      <a
+        href={source.url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
+      >
+        {t('site.where')} <ExternalLink className="size-3" />
+      </a>
+    </p>
+  );
   return (
     <>
       <FieldRow cols={2}>
@@ -130,10 +147,7 @@ function Place({ site }: { site: LoadSite }) {
         <Field
           label={
             <>
-              {t('site.rain')}{' '}
-              <span className="font-normal text-muted-foreground">
-                {spec.rain.symbol}, {unit(spec.rain.unit)}
-              </span>
+              {t('site.rain')} <span className="font-normal text-muted-foreground">{unit(spec.rain.unit)}</span>
             </>
           }
           htmlFor="l-rain"
@@ -150,46 +164,43 @@ function Place({ site }: { site: LoadSite }) {
           />
         </Field>
       )}
-      <Field label={t('site.terrain')} htmlFor="l-terrain">
-        <NativeSelect
-          id="l-terrain"
-          className="[&>select]:font-sans"
-          value={site.terrain}
-          onChange={(e) => set({ terrain: e.target.value })}
-        >
-          {spec.terrains.map((x) => (
-            <option key={x} value={x}>
-              {terrains[x]}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {t(`site.help.${site.code}`)}{' '}
-        <a
-          href={source.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
-        >
-          {t('site.where')} <ExternalLink className="size-3" />
-        </a>
-      </p>
-      <Field label={t('site.timber')} htmlFor="l-timber">
-        <NativeSelect
-          id="l-timber"
-          className="[&>select]:font-sans"
-          value={gradeOf(site.code, site.timber)}
-          onChange={(e) => set({ timber: e.target.value })}
-        >
-          {TIMBER[site.code].grades.map((g) => (
-            <option key={g.id} value={g.id}>
-              {site.code === 'ru' ? t('site.grade', { name: g.name }) : g.name}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
-      <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
+      {!known && help}
+      <Fold
+        title={
+          <>
+            {t('site.more')}{' '}
+            <span className="font-normal text-muted-foreground">
+              {terrains[site.terrain]} · {gradeName(grade)}
+            </span>
+          </>
+        }
+      >
+        <Field label={t('site.terrain')} htmlFor="l-terrain">
+          <NativeSelect
+            id="l-terrain"
+            className="[&>select]:font-sans"
+            value={site.terrain}
+            onChange={(e) => set({ terrain: e.target.value })}
+          >
+            {spec.terrains.map((x) => (
+              <option key={x} value={x}>
+                {terrains[x]}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={t('site.timber')} htmlFor="l-timber">
+          <NativeSelect id="l-timber" className="[&>select]:font-sans" value={grade} onChange={(e) => set({ timber: e.target.value })}>
+            {grades.map((g) => (
+              <option key={g.id} value={g.id}>
+                {gradeName(g.id)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
+        {known && help}
+      </Fold>
     </>
   );
 }

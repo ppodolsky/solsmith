@@ -1,13 +1,13 @@
-import { ArrowRight, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Ask, Check, PartVerdict, Verdict } from '@buildkit/framing';
-import { DOCS } from '@buildkit/norms';
-import { Button } from '@/components/ui/button';
+import { DOCS, type NoteCode } from '@buildkit/norms';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '../model/store';
+import { Fold } from '../ui';
 import { useJudged, useLoadUnits, useRegulated } from './site';
 
 export const VERDICT_LOOK = {
@@ -16,53 +16,64 @@ export const VERDICT_LOOK = {
   unclear: { Icon: CircleHelp, text: 'text-warn', box: 'border-warn/50 bg-warn/10', bar: 'bg-warn' },
 } as const;
 
-/** Go or no-go for the timber of a roof, why, what to change, and what somebody else has to confirm. */
-export function VerdictBlock({ v, show }: { v: Verdict; show: (ids: readonly string[]) => void }) {
+/** Go or no-go for the timber of a roof, one line for each kind of part, and what somebody else has to confirm. */
+export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
   const { t } = useTranslation('loads');
   const { Icon, text, box } = VERDICT_LOOK[v.state];
-  const worst = v.parts.reduce<PartVerdict | null>((a, p) => (!a || p.use > a.use ? p : a), null);
+  const open = v.asks.length + notes.length;
   return (
-    <div className="space-y-4">
+    <>
       <div role="status" className={cn('flex gap-3 rounded-lg border px-4 py-3', box)}>
         <Icon className={cn('mt-0.5 size-6 shrink-0', text)} />
-        <div className="space-y-0.5">
+        <div>
           <p className="text-base font-semibold">{t(`verdict.${v.state}`)}</p>
-          <p className="text-sm">
-            {v.state === 'go' && worst && t('verdict.goHint', { use: percent(worst.use) })}
-            {v.state === 'no' && t('verdict.noHint')}
-            {v.state === 'unclear' && t('verdict.unclearHint')}
-          </p>
+          <p className="text-sm">{t(`verdict.hint.${v.state}`)}</p>
         </div>
       </div>
       {v.doubts.map((d) => (
-        <div key={d.code} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-          <p className="min-w-0 flex-1 basis-64">{t(`verdict.doubt.${d.code}`)}</p>
+        <p key={d.code} className="text-sm">
+          {t(`verdict.doubt.${d.code}`)}{' '}
           {d.ids.length > 0 && (
-            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => show(d.ids)}>
+            <button type="button" className={LINK} onClick={() => show(d.ids)}>
               {t('verdict.show')}
-            </Button>
+            </button>
           )}
-        </div>
+        </p>
       ))}
       {v.parts.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul>
           {v.parts.map((p) => (
             <Part key={`${p.kind} ${p.material}`} p={p} show={show} />
           ))}
         </ul>
       )}
-      {v.asks.length > 0 && (
-        <div className="space-y-1.5">
-          <h3 className="text-sm font-semibold">{t('verdict.asks')}</h3>
-          <ul className="list-disc space-y-1 pl-4 text-sm">
+      {open > 0 && (
+        <Fold title={t('verdict.asks', { value: String(open) })}>
+          <ul className="list-disc space-y-1 pl-4">
             {v.asks.map((a) => (
               <AskLine key={a.kind} a={a} />
             ))}
+            <NoteItems notes={notes} />
           </ul>
-        </div>
+        </Fold>
       )}
-    </div>
+    </>
   );
+}
+
+const LINK = 'font-medium underline underline-offset-2';
+
+export function Notes({ notes }: { notes: readonly NoteCode[] }) {
+  return (
+    <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+      <NoteItems notes={notes} />
+    </ul>
+  );
+}
+
+function NoteItems({ notes }: { notes: readonly NoteCode[] }) {
+  const { t } = useTranslation('loads');
+  return notes.map((x) => <li key={x}>{t(`note.${x}`)}</li>);
 }
 
 /** One line for the Design tab: the worst verdict in the model, or what it takes to get one. */
@@ -98,49 +109,49 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
   const worst = p.checks.reduce((a, c) => (c.use > a.use ? c : a));
   const bad = p.use > 1;
   return (
-    <li className="space-y-1.5 py-3 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p>
-          <span className="font-semibold">{t(`verdict.part.${p.kind}`)}</span>{' '}
-          <span className="text-muted-foreground">
-            {name(p.material)} · {t('verdict.count', { value: String(p.count) })} ·{' '}
-            {t(p.kind === 'post' ? 'verdict.tall' : 'verdict.span', { value: u.len(p.span) })}
+    <li className="text-sm">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 py-2 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{t(`verdict.part.${p.kind}`)}</span>{' '}
+            <span className="text-muted-foreground">{name(p.material)}</span>
           </span>
-        </p>
-        <p className={cn('font-mono font-semibold', bad && 'text-err')}>{percent(p.use)} %</p>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div
-          className={cn('h-full rounded-full', VERDICT_LOOK[bad ? 'no' : p.use > 0.9 ? 'unclear' : 'go'].bar)}
-          style={{ width: `${Math.min(100, p.use * 100)}%` }}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t(`verdict.${bad ? 'fails' : 'limits'}.${worst.kind}`)}{' '}
-        <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => show([p.id])}>
-          {t('verdict.showWorst')}
-        </button>
-      </p>
+          <span className="h-1.5 overflow-hidden rounded-full bg-muted max-sm:order-last max-sm:w-full sm:w-2/5" aria-hidden>
+            <span
+              className={cn('block h-full rounded-full', VERDICT_LOOK[bad ? 'no' : p.use > 0.9 ? 'unclear' : 'go'].bar)}
+              style={{ width: `${Math.min(100, p.use * 100)}%` }}
+            />
+          </span>
+          <span className={cn('w-14 text-right font-mono font-semibold', bad && 'text-err')}>{percent(p.use)} %</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-1 pb-3 text-xs text-muted-foreground">
+          <p>
+            {t('verdict.count', { value: String(p.count) })},{' '}
+            {t(p.kind === 'post' ? 'verdict.tall' : 'verdict.span', { value: u.len(p.span) })}.{' '}
+            <button type="button" className={cn(LINK, 'text-foreground')} onClick={() => show([p.id])}>
+              {t('verdict.showWorst')}
+            </button>
+          </p>
+          <ul className="divide-y">
+            {p.checks.map((c) => (
+              <CheckLine key={c.kind} c={c} />
+            ))}
+          </ul>
+        </div>
+      </details>
       {bad && (
-        <p>
-          <span className="font-medium">{t('verdict.fix')}</span>{' '}
+        <p className="pb-3">
+          {t(`verdict.fails.${worst.kind}`)} <span className="font-medium">{t('verdict.fix')}</span>{' '}
           {[
             p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
             p.closer && t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.len(Math.floor(p.closer / 10) * 10) }),
           ]
             .filter(Boolean)
-            .join('; ')}
+            .join(', ')}
           .
         </p>
       )}
-      <details className="text-xs">
-        <summary className="cursor-pointer text-muted-foreground">{t('details')}</summary>
-        <ul className="mt-1 divide-y">
-          {p.checks.map((c) => (
-            <CheckLine key={c.kind} c={c} />
-          ))}
-        </ul>
-      </details>
     </li>
   );
 }

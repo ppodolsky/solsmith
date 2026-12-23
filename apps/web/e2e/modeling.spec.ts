@@ -370,14 +370,17 @@ test.describe('loads by building codes', () => {
     await buildRoof(page);
     await page.getByRole('link', { name: 'Loads', exact: true }).first().click();
     await expect(page.getByText('Set snow and wind')).toBeVisible();
-    await expect(page.getByText('The verdict is about sawn timber')).toBeVisible();
+    await expect(page.getByText('Have an engineer check the design before you build.')).toBeVisible();
     await page.getByLabel(/^Snow/).selectOption('Ярославль');
     await page.getByLabel(/^Wind/).selectOption('I');
-    await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'GO: the timber holds' })).toBeVisible();
+    // everything but the verdict is a tap away
+    await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeHidden();
+    await page.getByText(/^For an engineer to confirm/).click();
     await expect(page.getByText(/^4 piles in your soil: each must bear up to 10\.4 kN/)).toBeVisible();
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
-    await page.getByText('How it was calculated').last().click();
+    await page.getByText('Loads and calculation').click();
+    await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
     await expect(page.getByText('1 × 1 × 1 × 1.8')).toBeVisible();
     await expect(page.getByText(/СП 20\.13330\.2016, \(10\.1\), table Б\.1/)).toBeVisible();
     await noHorizontalOverflow(page);
@@ -414,7 +417,8 @@ test.describe('loads by building codes', () => {
     await expect(page.getByText('There is nothing to load yet')).toBeVisible();
     await page.getByLabel('Building code').selectOption('ca');
     await expect(page.getByLabel(/^Rain in the snow/)).toHaveValue('');
-    await expect(page.getByRole('link', { name: 'Open NBC 2020' }).filter({ visible: true })).toHaveAttribute('href', /nrc\.canada\.ca/);
+    await page.getByText('Where the numbers come from').click();
+    await expect(page.getByRole('link', { name: 'Open NBC 2020' })).toHaveAttribute('href', /nrc\.canada\.ca/);
     await page.getByLabel(/^Snow on the ground/).fill('2');
     await page.getByLabel('Building code').selectOption('eu');
     await expect(page.getByLabel(/^Snow on the ground/)).toHaveValue('');

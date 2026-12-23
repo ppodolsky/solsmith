@@ -1,7 +1,10 @@
 /** Loads tab of 3D modeling (English — the source): what surfaces are under building codes, and what acts on them. */
 export const loads = {
+  engineer: 'Have an engineer check the design before you build.',
+  notCounted: 'What is not counted',
+  loadsAndHow: 'Loads and calculation',
   about:
-    'The verdict is about sawn timber under a roof, dry and sound, with its full section: notches, holes, joints, clamps, the container, piles and soil are not checked. Snow sliding or drifting from a higher roof next door, ice, earthquakes and bracing against sway are not counted. Have an engineer check the design before you build.',
+    'The verdict is about sawn timber under a roof, dry and sound, with its full section: notches, holes, joints, clamps, the container, piles and soil are not checked. Snow sliding or drifting from a higher roof next door, ice, earthquakes and bracing against sway are not counted.',
   empty: 'There is nothing to load yet: loads act on surfaces. Add a roof or a house, or draw a surface, then come back.',
   toModel: 'Go to the model',
   open: 'Loads',
@@ -44,6 +47,7 @@ export const loads = {
     },
     where: 'Open the source',
     missing: 'Set snow and wind to get the loads on the roof and the verdict.',
+    more: 'More:',
     timber: 'Grade of the timber',
     grade: 'Grade {{name}}',
     timberHint: 'It is stamped or written on the timber. Not sure? Take a lower one.',
@@ -69,17 +73,18 @@ export const loads = {
   },
   subject: { roof: 'Roof', canopy: 'Open roof', wall: 'Walls', floor: 'Floor', fence: 'Fence' },
   slope: 'slope {{value}}°',
-  top: 'top at {{value}}',
   show: 'Show in the model',
   verdict: {
     start: 'Will the roof hold? Set snow and wind',
     go: 'GO: the timber holds',
     no: 'NO-GO: it does not hold',
     unclear: 'No verdict yet',
-    goHint: 'The hardest worked part is at {{use}} % of its limit. The points below still need a yes from others.',
-    noHint: 'Do not build it like this. What fails, and what would do, is below.',
-    unclearHint: 'Some parts could not be checked, so do not take this as a yes.',
-    onlyRoofs: 'There is a verdict for roofs so far; for this you get the loads only.',
+    hint: {
+      go: 'Only the timber is checked. An engineer must confirm the rest.',
+      no: 'Do not build it like this.',
+      unclear: 'Some parts could not be checked: this is not a yes.',
+    },
+    onlyRoofs: 'Loads only: there is no verdict for this yet.',
     show: 'Show them',
     showWorst: 'Show the worst one',
     part: { rafter: 'Rafters', beam: 'Beams', post: 'Posts' },
@@ -87,12 +92,6 @@ export const loads = {
     span: 'up to {{value}} between supports',
     tall: '{{value}} tall',
     check: { bending: 'Bending', shear: 'Shear', sag: 'Sagging', compression: 'Buckling' },
-    limits: {
-      bending: 'Bending comes first.',
-      shear: 'Shear at the supports comes first.',
-      sag: 'Sagging comes first.',
-      compression: 'Buckling comes first.',
-    },
     fails: {
       bending: 'It would break in bending.',
       shear: 'It would split at the supports.',
@@ -115,7 +114,7 @@ export const loads = {
       stacked: 'Some beams lie on top of each other along their length. How they work together is not checked.',
       highTie: 'The ties are too high above the lower ends of the rafters to be checked here.',
     },
-    asks: 'Before you build, get a yes on these',
+    asks: 'For an engineer to confirm: {{value}}',
     andUp: 'and hold {{up}} upwards',
     ask: {
       pile_one: '{{total}} pile in your soil: it must bear {{down}}',
@@ -195,8 +194,7 @@ export const loads = {
     strength: 'Snow and wind from these maps already hold their safety factors.',
   },
   docs: {
-    title: 'Library of codes',
-    hint: 'What the numbers come from.',
+    title: 'Where the numbers come from',
     others: 'Other codes',
     free: 'free to read',
     paid: 'sold',

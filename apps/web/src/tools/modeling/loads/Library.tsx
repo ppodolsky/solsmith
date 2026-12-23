@@ -3,23 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { DOCS, type CodeId, type NormDoc } from '@buildkit/norms';
 import { Badge } from '@/components/ui/badge';
 import { useMaterialLanguage } from '../model/derived';
-import { Section } from '../ui';
+import { Fold } from '../ui';
 import { useLoadUnits } from './site';
 
 /** The documents behind the numbers: of the chosen code first, the rest folded away. */
-export function LibraryCard({ code }: { code: CodeId | null }) {
+export function Library({ code }: { code: CodeId | null }) {
   const { t } = useTranslation('loads');
   const all = Object.values(DOCS);
   const mine = all.filter((d) => d.code === (code ?? 'au'));
   return (
-    <Section title={t('docs.title')}>
-      <p className="text-xs text-muted-foreground">{t('docs.hint')}</p>
+    <Fold title={t('docs.title')}>
       <List docs={mine} />
-      <details>
-        <summary className="cursor-pointer text-sm font-medium">{t('docs.others')}</summary>
+      <Fold title={t('docs.others')}>
         <List docs={all.filter((d) => !mine.includes(d))} />
-      </details>
-    </Section>
+      </Fold>
+    </Fold>
   );
 }
 
