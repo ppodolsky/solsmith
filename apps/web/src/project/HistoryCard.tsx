@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAKERS, things, type FramingModel } from '@buildkit/framing';
+import { isPile } from '@buildkit/pile-field';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { FoldCard } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { historyScript, manualText, runOnProject } from '../model/assistant';
-import { history, useFraming } from '../model/store';
-import { useTitle } from './selection';
+import { useGroupName, useTitle, wholeOf } from '@/tools/modeling/design/selection';
+import '@/tools/modeling/strings';
+import { historyScript, manualText, runOnProject } from './assistant';
+import type { VerbName, Whole } from './language';
+import { history, useProject } from './store';
 
 /** Verbs whose first value says which things. */
 const ABOUT_THINGS: readonly string[] = ['move', 'copy', 'spread', 'turn', 'set', 'split', 'flip', 'ungroup', 'remove', 'remake'];
@@ -16,12 +19,12 @@ const LISTED = 50;
 
 /** Everything done to the project, a tap from going back to it; and scripts, which do the same. */
 export function HistoryCard() {
-  const { t } = useTranslation('framing');
-  const log = useFraming((s) => s.log);
-  const go = useFraming((s) => s.go);
+  const { t } = useTranslation('project');
+  const log = useProject((s) => s.log);
+  const go = useProject((s) => s.go);
   const from = Math.max(0, log.steps.length - LISTED);
   return (
-    <FoldCard title={t('history.title')} note={log.at ? t('history.steps', { count: log.at }) : undefined}>
+    <FoldCard title={t('history.title')} note={log.at ? t('history.steps', { count: log.at }) : undefined} lazy>
       <ol className="max-h-60 overflow-y-auto" aria-label={t('history.title')}>
         {log.steps
           .slice(from)
@@ -29,7 +32,7 @@ export function HistoryCard() {
           .reverse()
           .map(({ commands, place }) => (
             <Place key={place} here={place === log.at} undone={place > log.at} onClick={() => go(place)}>
-              <StepName commands={commands} before={history.at(log, place - 1).model} />
+              <StepName commands={commands} before={history.at(log, place - 1)} />
             </Place>
           ))}
         <Place here={log.at === 0} undone={false} onClick={() => go(0)}>
@@ -61,18 +64,19 @@ function Place({ here, undone, onClick, children }: { here: boolean; undone: boo
 }
 
 /** "Moved · Roof" */
-function StepName({ commands, before }: { commands: readonly Command[]; before: FramingModel }) {
-  const { t } = useTranslation('framing');
+function StepName({ commands, before }: { commands: readonly Command[]; before: Whole }) {
+  const { t } = useTranslation('project');
   const [first] = commands;
-  const picked = pickedBy(first!, before);
+  const picked = pickedBy(first!, before.model);
   const title = useTitle(picked);
-  const group = before.groups.find((g) => g.id === picked[0]?.group);
-  const whole = group && picked.length > 1 && picked.every((i) => i.group === group.id) ? group.name : null;
+  const groupName = useGroupName();
+  const group = picked.length > 1 ? wholeOf(picked, before.model) : undefined;
+  const whole = group && groupName(group);
   const parts = picked.length > 1 ? t('history.parts', { count: picked.length }) : title;
-  const about = nameIn(first!) ?? whole ?? parts;
+  const about = nameIn(first!) ?? pileIn(first!, before) ?? whole ?? parts;
   return (
     <>
-      {t(`history.did.${first!.do as 'move'}`)}
+      {t(`history.did.${first!.do as VerbName}`)}
       {about && ` · ${about}`}
       {commands.length > 1 && t('history.more', { count: commands.length - 1 })}
     </>
@@ -87,6 +91,9 @@ function pickedBy({ do: verb, args }: Command, model: FramingModel) {
     return [];
   }
 }
+/** The label of the pile that a command of the drawing is about. */
+const pileIn = ({ args: [id] }: Command, { design }: Whole): string | null =>
+  design.doc.elements.find((e) => isPile(e) && (e.id === id || e.label === id))?.label ?? null;
 /** The name something new was given. */
 function nameIn({ do: verb, args: [given] }: Command): string | null {
   if (verb === 'rename') return typeof given === 'string' ? given : null;
@@ -96,7 +103,7 @@ function nameIn({ do: verb, args: [given] }: Command): string | null {
 }
 
 function Script() {
-  const { t } = useTranslation('framing');
+  const { t } = useTranslation('project');
   const [source, setSource] = useState('');
   const [said, setSaid] = useState<{ text: string; wrong: boolean } | null>(null);
   const run = async () => {

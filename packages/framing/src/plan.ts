@@ -85,6 +85,9 @@ export function modelSheet(items: readonly Item[], sheet: string, find: (id: str
   return { piles, boxes };
 }
 
+/** What the group of the drawing's piles and containers is called; one name in every language, for scripts. */
+export const PLAN_NAME = 'Plan';
+
 export interface NewBox {
   readonly name: string;
   readonly height: number;
@@ -95,7 +98,7 @@ export interface NewBox {
  * stays as it is in 3D, also when it was moved or deleted there; what it did, follows the drawing.
  * A roof or clamps on a container go along with it.
  */
-export function applySheet(model: FramingModel, sheet: string, name: string, now: PlanSheet, box: NewBox): FramingModel {
+export function applySheet(model: FramingModel, sheet: string, now: PlanSheet, box: NewBox): FramingModel {
   const group = planGroupId(sheet);
   const old = model.groups.find((g) => g.id === group);
   const last = old?.plan?.last ?? EMPTY;
@@ -145,7 +148,7 @@ export function applySheet(model: FramingModel, sheet: string, name: string, now
       size: vec(b.length, b.width, known?.size.z ?? box.height),
     });
   }
-  const g: Group = { ...old, id: group, name, plan: { sheet, last: now } };
+  const g: Group = { ...old, id: group, name: PLAN_NAME, plan: { sheet, last: now } };
   return { ...model, items: [...items.values()], groups: old ? model.groups.map((x) => (x.id === group ? g : x)) : [...model.groups, g] };
 }
 
@@ -176,7 +179,6 @@ export function sheetChanges(model: FramingModel, sheet: string, find: (id: stri
 export function settle(
   model: FramingModel,
   sheet: string,
-  name: string,
   now: PlanSheet,
   box: NewBox,
   find: (id: string) => Material | undefined,
@@ -184,12 +186,12 @@ export function settle(
   const id = planGroupId(sheet);
   const plan = { sheet, last: modelSheet(model.items, sheet, find) };
   const old = model.groups.find((g) => g.id === id);
-  const group: Group = { ...old, id, name, plan };
+  const group: Group = { ...old, id, name: PLAN_NAME, plan };
   // one drawing at a time: links to others are dropped
   const others = model.groups.filter((g) => g.id !== id).map(({ plan: _, ...g }) => g);
   const levels = Object.fromEntries(Object.entries(plan.last.boxes).map(([k, b]) => [k, { ...b, z: now.boxes[k]?.z ?? b.z }]));
   const linked = { ...group, plan: { sheet, last: { ...plan.last, boxes: levels } } };
-  return applySheet({ ...model, groups: [...others, linked] }, sheet, name, now, box);
+  return applySheet({ ...model, groups: [...others, linked] }, sheet, now, box);
 }
 
 /** Convex hull of points seen from above, anticlockwise; for the outline of a part in a plan. */

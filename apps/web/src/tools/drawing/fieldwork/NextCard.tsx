@@ -7,7 +7,8 @@ import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MiniMap } from '../piles/cards';
 import { pileLabel, useFieldwork } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 import { focusReading, pairKind } from './helpers';
 
 /** "What to measure next": one pair at a time, why, and progress. */
@@ -25,7 +26,7 @@ export function NextCard() {
   const action = () => {
     if (next.kind === 'done') return;
     if (next.measurementId) return focusReading(next.measurementId);
-    focusReading(useProject.getState().addMeasurement(next.a, next.b));
+    focusReading(drawing.addMeasurement(next.a, next.b));
   };
 
   return (

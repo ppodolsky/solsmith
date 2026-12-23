@@ -13,7 +13,8 @@ import { BackgroundLayer, DrawingUnderlay } from '@/cad';
 import { PileHead, PileMark } from '../piles/layers';
 import { useBackgroundGeometry, useBackgrounds, useFieldwork } from '../model/derived';
 import { useCadEditor } from '@/cad';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 
 /** The field as measured: actual stakes, arrows to their design positions, move order. */
 function PlanLayers() {
@@ -108,7 +109,7 @@ export function PlanCard() {
   const { extent } = useBackgroundGeometry();
   const doc = useProject((s) => s.design.doc);
   const view = useProject((s) => s.view);
-  const setView = useProject.getState().setView;
+  const setView = drawing.setView;
   const content = useMemo(() => {
     const pts = [...piles, ...extent, ...documentExtent(doc)];
     return expandBox(pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 6000, maxY: 2400 }, 300);

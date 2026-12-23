@@ -1,9 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { Box, ClipboardList, DraftingCompass, Printer, Wind } from 'lucide-react';
 import type { ToolDescriptor } from '@/app/registry';
-
-// loaded with the tool, so the rest of the app does not carry its catalogue
-const LazyMenu = lazy(() => import('./ProjectMenu').then((m) => ({ default: m.ProjectMenu })));
+import { ProjectMenu } from '@/project/menu';
 
 /** 3D modeling: draw anything from sticks and sheets, start from roof, house and container presets, order the material, see what loads building codes put on it. */
 export const modelingTool: ToolDescriptor = {
@@ -19,9 +17,5 @@ export const modelingTool: ToolDescriptor = {
     { id: 'loads', name: 'Loads', icon: Wind, element: lazy(() => import('./loads/LoadsMode')) },
     { id: 'print', name: '3D print', icon: Printer, element: lazy(() => import('./print/PrintMode')) },
   ],
-  ProjectMenu: () => (
-    <Suspense>
-      <LazyMenu />
-    </Suspense>
-  ),
+  ProjectMenu,
 };

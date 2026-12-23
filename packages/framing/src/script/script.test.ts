@@ -1,9 +1,9 @@
-import { ScriptError, writeScript } from '@buildkit/script';
+import { manual, ScriptError, Timeline, writeScript } from '@buildkit/script';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
 import { emptyModel } from '../model';
 import { fromFile, toFile } from '../world';
-import { act, BUILDING, buildingManual, projectHistory, type Project } from './index';
+import { ABOUT_BUILDING, act, BUILDING, type Project } from './index';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
 const run = (source: string, on = EMPTY, step = 1) => runScript(source, on, BUILDING, { step });
@@ -37,7 +37,7 @@ describe('the language of the building site', () => {
       const on =
         name === 'split' ? run('add({ role: "ridge", material: "50x200", from: [0, 0, 0], to: [4000, 0, 0] })', ready, 5).state : ready;
       expect(() => run(w.example, on, 9), `${name}: ${w.example}`).not.toThrow();
-      expect(buildingManual()).toContain(w.example);
+      expect(manual(BUILDING, ABOUT_BUILDING)).toContain(w.example);
     }
   });
 
@@ -151,7 +151,7 @@ describe('the world as text', () => {
 
 describe('the history of a project', () => {
   it('undoes, redoes and is stored', () => {
-    const t = projectHistory();
+    const t = new Timeline(BUILDING);
     let log = t.begin(EMPTY);
     log = t.do(log, [act('container', { size: '20' })]).log;
     const { log: done, state } = t.do(log, [act('roof', { name: 'Cover' }), act('move', 'Cover', [0, 0, 5])]);
@@ -159,8 +159,8 @@ describe('the history of a project', () => {
     expect(t.at(undone).model.items).toHaveLength(1);
     expect(t.at(t.go(undone, undone.at + 1))).toEqual(state);
     const stored = JSON.parse(JSON.stringify(done)) as unknown;
-    const back = projectHistory().restore(stored, state, (raw) => raw as Project);
+    const back = new Timeline(BUILDING).restore(stored, state, (raw) => raw as Project);
     expect(back.steps).toHaveLength(2);
-    expect(projectHistory().at(back)).toEqual(state);
+    expect(new Timeline(BUILDING).at(back)).toEqual(state);
   });
 });

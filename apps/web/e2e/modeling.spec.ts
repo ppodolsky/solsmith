@@ -3,11 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
-const KEY = 'buildkit/framing/v1';
+const KEY = 'buildkit/project/v1';
 
 /** Opens `route` on a clean device in English; the Russian browser still gets Russian sizes first. */
 const fresh = async (page: Page, route: string, language = 'en') => {
   await page.goto('./#/modeling/order');
+  await page.getByRole('button', { name: /^(Project menu|Меню проекта)$/ }).waitFor(); // it saves the open project once it is there
   await page.evaluate((l) => {
     localStorage.clear();
     localStorage.setItem('buildkit/language', l);
@@ -242,7 +243,7 @@ test.describe('3D modeling', () => {
       await page.getByRole('button', { name: 'Project menu' }).click();
       await page.getByRole('menuitem', { name: item }).click();
     };
-    const file = await saved(page, () => menu('Project file (.json)'));
+    const file = await saved(page, () => menu('Save as file'));
     // another device: nothing saved there
     await fresh(page, '/modeling/design');
     await expect(sizes).toHaveValue('ru');
@@ -255,7 +256,7 @@ test.describe('3D modeling', () => {
     await page
       .locator('input[type=file][accept*=json]')
       .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
-    await expect(page.getByText('This file belongs to another tool.')).toBeVisible();
+    await expect(page.getByText('It belongs to another program.')).toBeVisible();
   });
 
   test('steel, piles and clamps go into the order next to timber', async ({ page }) => {
@@ -326,6 +327,39 @@ test.describe('3D modeling', () => {
     await expect(page).toHaveURL(/#\/modeling\/design$/);
     await page.waitForTimeout(500);
     expect(await piles()).toBe(8);
+  });
+
+  test('both views share one history, and a script does what a hand does', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/drawing/design');
+    const history = page.getByRole('list', { name: 'History and scripts' });
+    const script = async (text: string) => {
+      await page.getByRole('textbox', { name: 'Script' }).fill(text);
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+    };
+    await page.getByText('History and scripts').click();
+    await script('for (const p of pileList()) setPile(p.id, { above: 500 })');
+    await expect(history.getByRole('button')).toHaveText(['Pile changed · C1 and 5 more', 'Opened']);
+    await expect(page.getByRole('status').filter({ hasText: 'Done' })).toBeVisible();
+
+    await page.getByRole('radio', { name: 'In space (3D)' }).click();
+    await expect(page.locator('canvas')).toBeVisible();
+    const heads = async () => (await model(page)).items.filter((i: { role?: string }) => i.role === 'pile').map((p: { start: { z: number } }) => p.start.z); // prettier-ignore
+    expect(await heads()).toEqual(Array(6).fill(500));
+    await page.getByText('History and scripts').click();
+    await script('container({ size: "20", at: [0, 5000, 0] })\nremove("nothing like this")');
+    await expect(page.getByText(/^Line 2: /)).toBeVisible();
+    await expect(history.getByRole('button')).toHaveCount(2); // all of a script or nothing
+    await script('spread("pile", { times: 2 })');
+    await noHorizontalOverflow(page);
+
+    // back over both, from here
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(heads).toEqual(Array(6).fill(300));
+    await page.reload();
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect.poll(heads).toEqual(Array(6).fill(500));
   });
 
   test('a container carries the roof unless told otherwise; one switch leads to the plan', async ({ page, isMobile }) => {

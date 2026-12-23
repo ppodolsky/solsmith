@@ -1,5 +1,5 @@
 import type { Made } from '@buildkit/framing';
-import { useFraming } from '../model/store';
+import { useProject } from '@/project/store';
 import { HouseDialog } from './HouseDialog';
 import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
@@ -8,7 +8,7 @@ const DIALOGS = { roof: RoofDialog, house: HouseDialog, piles: PilesDialog } as 
 
 /** The choices something was made with, to change them. */
 export function MadeDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const group = useFraming((s) => s.model.groups.find((g) => g.id === id));
+  const group = useProject((s) => s.model.groups.find((g) => g.id === id));
   const Dialog = group?.made && DIALOGS[group.made.by];
   return Dialog ? <Dialog group={group} onClose={onClose} /> : null;
 }

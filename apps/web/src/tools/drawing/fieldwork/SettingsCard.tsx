@@ -5,14 +5,15 @@ import { NumberInput } from '@/components/number-input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFieldwork } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 
 /** Tolerance and how set-out piles are handled. */
 export function SettingsCard() {
   const { t } = useTranslation(['fieldwork', 'common']);
   const fw = useProject((s) => s.fieldwork);
   const { piles } = useFieldwork();
-  const { setTolerance, setParametric } = useProject.getState();
+  const { setTolerance, setParametric } = drawing;
   const params = piles.filter((p) => p.setout === 'derive').length;
   const measuredCount = piles.length - params;
   return (

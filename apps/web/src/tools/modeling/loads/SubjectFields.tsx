@@ -3,12 +3,12 @@ import { guessSubject, subjectOf, type Panel } from '@buildkit/framing';
 import { FLOOR_USES, SUBJECTS, type FloorUse, type Subject } from '@buildkit/norms';
 import { Choice } from '../design/form';
 import { setItems } from '../model/actions';
-import { findIn, useFraming } from '../model/store';
+import { findIn, useProject } from '@/project/store';
 
 /** What the picked surfaces are to a building code, and what a floor is for. */
 export function SubjectFields({ panels }: { panels: readonly Panel[] }) {
   const { t } = useTranslation('loads');
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const find = findIn(model);
   const ids = panels.map((p) => p.id);
   const guesses = new Set(panels.map((p) => guessSubject(p, model, find)).filter((g) => g != null));

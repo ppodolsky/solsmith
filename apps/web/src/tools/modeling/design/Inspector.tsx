@@ -28,19 +28,20 @@ import { deleteSelection, setItems, splitInHalf, turnSelection } from '../model/
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { doing, findIn, useFraming } from '../model/store';
+import { doing, findIn, useProject } from '@/project/store';
 import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
 import { MadeDialog } from './MadeDialog';
-import { alikeIn, useTitle, wholeOf } from './selection';
+import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 
 const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
 
 /** What is selected, and everything about it that can be typed. */
 export function Inspector() {
   const { t } = useTranslation('framing');
+  const groupName = useGroupName();
   const u = useUnits();
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const { selection, select } = useEditor();
   const items = useMemo(() => {
     const ids = new Set(selection);
@@ -123,7 +124,7 @@ export function Inspector() {
         {group && (
           <>
             <Button variant="outline" size="sm" onClick={() => select(group.ids)}>
-              {t('inspect.whole', { name: group.name })}
+              {t('inspect.whole', { name: groupName(group) })}
             </Button>
             {group.made && (
               <Button variant="outline" size="sm" onClick={() => setRemaking(group.id)}>

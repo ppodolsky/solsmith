@@ -1,7 +1,7 @@
 import { itemSolid, materialName, partName, type FramingModel, type Item } from '@buildkit/framing';
 import { writeMeshFile, type Mesh, type MeshFormat, type NamedMesh } from '@buildkit/mesh';
 import i18n from '@/i18n';
-import { findIn } from './store';
+import { findIn } from '@/project/store';
 
 /** Drawn items as closed meshes in millimetres, at real size; containers are not part of the frame. */
 export function drawingMeshes(model: FramingModel, items: readonly Item[] = model.items): NamedMesh[] {

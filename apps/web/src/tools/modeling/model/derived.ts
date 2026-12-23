@@ -18,7 +18,7 @@ import {
   type Takeoff,
 } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
-import { findIn, useFraming } from './store';
+import { findIn, useProject } from '@/project/store';
 
 let last: { items: unknown; settings: unknown; custom: unknown; preset: unknown; value: Takeoff } | null = null;
 
@@ -31,7 +31,7 @@ export function takeoffOf(m: FramingModel): Takeoff {
   return last.value;
 }
 
-export const useTakeoff = (): Takeoff => takeoffOf(useFraming((s) => s.model));
+export const useTakeoff = (): Takeoff => takeoffOf(useProject((s) => s.model));
 
 /** Language of material names. */
 export function useMaterialLanguage(): Language {
@@ -41,13 +41,13 @@ export function useMaterialLanguage(): Language {
 
 /** The preset of the project, own changes applied. */
 export function usePreset(): Preset {
-  const preset = useFraming((s) => s.model.preset);
+  const preset = useProject((s) => s.model.preset);
   return useMemo(() => presetOf(preset), [preset]);
 }
 
 /** Currency of the prices: typed in the project, else the preset's. */
 export function useCurrency(): string {
-  const own = useFraming((s) => s.model.settings.currency);
+  const own = useProject((s) => s.model.settings.currency);
   const { currency } = usePreset();
   return own || currency;
 }
@@ -111,7 +111,7 @@ function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2
 
 export function useOrderLines(): OrderLine[] {
   const { t } = useTranslation('framing');
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const lang = useMaterialLanguage();
   const { units } = usePreset();
   const fastener = {
@@ -125,7 +125,7 @@ export function useOrderLines(): OrderLine[] {
 
 /** Materials on offer: the preset's and the project's own. */
 export function useMaterials(): readonly Material[] {
-  const preset = useFraming((s) => s.model.preset);
-  const customMaterials = useFraming((s) => s.model.customMaterials);
+  const preset = useProject((s) => s.model.preset);
+  const customMaterials = useProject((s) => s.model.customMaterials);
   return useMemo(() => offered({ preset, customMaterials }), [preset, customMaterials]);
 }

@@ -16,7 +16,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { find, useFraming } from '../model/store';
+import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 
@@ -30,7 +30,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   const { t } = useTranslation('framing');
   const tried = useTrial();
   const u = useUnits();
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const { preset } = model;
   const usual = useMemo(() => usualRoof(model, find), [model]);
   const bases = useMemo(
@@ -69,7 +69,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   const create = () => {
     if (!made) return;
     if (!group) remembered = { preset, said: difference(usual, choice) };
-    useFraming.getState().do([command]);
+    useProject.getState().do([command]);
     useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();

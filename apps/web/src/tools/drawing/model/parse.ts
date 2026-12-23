@@ -1,4 +1,4 @@
-import { constraintPoints, isPile, type CadConstraint, type Measurement, type PileDesign } from './deps';
+import { isConstraint, isPile, type Measurement, type PileDesign } from './deps';
 import { migrateV2, migrateV3, migrateV4 } from './migrate';
 import { newProject, type DesignState, type FieldworkState, type ProjectData, type ViewState } from './project';
 
@@ -73,6 +73,7 @@ function clean(raw: Raw): ProjectData | null {
       exaggeration: num(view.exaggeration) ? view.exaggeration : base.view.exaggeration,
       showLines: view.showLines !== false,
       showConstraints: view.showConstraints !== false,
+      showModel: view.showModel !== false,
     } satisfies ViewState,
   };
 }
@@ -85,9 +86,7 @@ function cleanDoc(raw: Raw): PileDesign | null {
   return {
     points,
     lines: list(raw.lines).filter((l) => str(l.id) && has(l.a) && has(l.b)),
-    constraints: list(raw.constraints).filter(
-      (c) => str(c.id) && (c.d === undefined || num(c.d)) && constraintPoints(c as unknown as CadConstraint).every(has),
-    ),
+    constraints: list(raw.constraints).filter((c) => isConstraint(c, has)),
     elements: list(raw.elements)
       .filter((e) => str(e.id) && has(e.point))
       .flatMap((e) => {

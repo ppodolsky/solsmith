@@ -69,7 +69,7 @@ function account(): SyncedLibrary | null {
       library: syncedLibrary(local, cloudLibrary(supabase), {
         owner: id,
         newId: () => uid('s'),
-        copyName: (name) => i18n.t('project:sketch.copyName', { name }),
+        copyName: (name) => i18n.t('project:copyName', { name }),
         same: (a, b) => [...tools.values()].some((t) => t.same?.(a, b)) || sameJson(a, b),
         flush: () => owner() === id && tools.forEach((t) => t.flush?.()),
         onAdopted: (sketch) => tools.forEach((t) => t.onAdopted?.(sketch)),

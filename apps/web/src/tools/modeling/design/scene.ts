@@ -1,7 +1,7 @@
 import { itemSolid, materialOf, substanceOf, type FramingModel, type Item } from '@buildkit/framing';
 import type { Shape } from '@/stage/Stage';
 import { layerOf, type Layer } from '../model/editor';
-import { findIn } from '../model/store';
+import { findIn } from '@/project/store';
 
 const COLOURS: Readonly<Record<Layer, string>> = {
   existing: '--mat-container',

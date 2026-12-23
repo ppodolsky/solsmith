@@ -405,7 +405,7 @@ describe('a 2D drawing and a 3D model of the same piles', () => {
   });
   const sheet: PlanSheet = { piles: { a: pile(0, 0), b: pile(2000, 0) }, boxes: { k: { x: 0, y: 0, z: 300, length: 6058, width: 2438 } } };
   const box = { name: '20′', height: 2591 };
-  const first = applySheet(emptyModel('ru'), 's1', 'Field', sheet, box);
+  const first = applySheet(emptyModel('ru'), 's1', sheet, box);
   const move = (m: FramingModel, id: string, x: number): FramingModel => ({
     ...m,
     items: m.items.map((i) => (i.id === id && i.kind === 'member' ? { ...i, start: { ...i.start, x }, end: { ...i.end, x } } : i)),
@@ -416,19 +416,19 @@ describe('a 2D drawing and a 3D model of the same piles', () => {
     expect(first.items.map((i) => i.id)).toEqual([id('a'), id('b'), id('k')]);
     expect(modelSheet(first.items, 's1', find)).toEqual(sheet);
     expect(sheetChanges(first, 's1', find)).toBeNull();
-    expect(applySheet(first, 's1', 'Field', sheet, box)).toEqual(first);
+    expect(applySheet(first, 's1', sheet, box)).toEqual(first);
   });
 
   it('a change on one side does not undo one on the other', () => {
     const in3d = move(first, id('a'), 500);
-    const both = applySheet(in3d, 's1', 'Field', { ...sheet, piles: { ...sheet.piles, b: pile(2100, 0) } }, box);
+    const both = applySheet(in3d, 's1', { ...sheet, piles: { ...sheet.piles, b: pile(2100, 0) } }, box);
     expect(sheetChanges(both, 's1', find)).toEqual({ piles: { a: pile(500, 0) }, boxes: {}, removed: [] });
     expect(modelSheet(both.items, 's1', find).piles.b!.x).toBe(2100);
   });
 
   it('additions and deletions go both ways', () => {
     const { a: _, ...rest } = sheet.piles;
-    const less = applySheet(first, 's1', 'Field', { ...sheet, piles: rest }, box);
+    const less = applySheet(first, 's1', { ...sheet, piles: rest }, box);
     expect(less.items.some((i) => i.id === id('a'))).toBe(false);
     const more = {
       ...first,
@@ -441,7 +441,7 @@ describe('a 2D drawing and a 3D model of the same piles', () => {
 
   it('keep the height a container was given in 3D', () => {
     const high = { ...first, items: first.items.map((i) => (i.kind === 'box' ? { ...i, size: { ...i.size, z: 2896 } } : i)) };
-    const moved = applySheet(high, 's1', 'Field', { ...sheet, boxes: { k: { ...sheet.boxes.k!, x: 50 } } }, box);
+    const moved = applySheet(high, 's1', { ...sheet, boxes: { k: { ...sheet.boxes.k!, x: 50 } } }, box);
     expect(moved.items.find((i) => i.kind === 'box')).toMatchObject({ origin: { x: 50 }, size: { z: 2896 } });
   });
 

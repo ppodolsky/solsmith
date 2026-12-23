@@ -17,7 +17,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { fmt } from '@/lib/format';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useDesign } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 
 const PileSelect = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileSelect })));
 
@@ -27,7 +28,7 @@ export function Inspector({ ops }: { ops: CadOps }) {
   const touch = useCoarsePointer();
   const { doc, piles, status, labelOf } = useDesign();
   const { selection, constraint, select } = useCadEditor();
-  const { updatePile, addPileOn, updateElement, updateLine } = useProject.getState();
+  const { updatePile, addPileOn, updateElement, updateLine } = drawing;
   const row = (c: (typeof doc.constraints)[number]) => (
     <ConstraintRow key={c.id} c={c} points={doc.points} labelOf={labelOf} ops={ops} conflict={status.conflicts.has(c.id)} />
   );

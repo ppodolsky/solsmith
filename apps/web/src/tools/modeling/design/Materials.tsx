@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { fmt } from '@/lib/format';
 import { useMaterials, useUnits } from '../model/derived';
-import { doing } from '../model/store';
+import { doing } from '@/project/store';
 import { grouped } from '../model/groups';
 import { MaterialDialog } from './MaterialDialog';
 

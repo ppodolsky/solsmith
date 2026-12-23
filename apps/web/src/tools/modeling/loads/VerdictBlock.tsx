@@ -7,7 +7,7 @@ import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
-import { find } from '../model/store';
+import { find } from '@/project/store';
 import { useJudged, useLoadUnits, useRegulated, useSite } from './site';
 
 export const VERDICT_LOOK = {

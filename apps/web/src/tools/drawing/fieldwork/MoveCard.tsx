@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MiniMap, MoveDiagram } from '../piles/cards';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 import { sideNames } from './helpers';
 
 /** Where one measured pile is and how to move it, with a tick for when it is done. */
@@ -27,7 +28,7 @@ export function MoveCard({
   const { t } = useTranslation(['fieldwork', 'common']);
   const pinned = useProject((s) => s.fieldwork.pinned.includes(pile.id));
   const moved = useProject((s) => s.fieldwork.moved?.includes(pile.id) ?? false);
-  const { togglePin, toggleMoved } = useProject.getState();
+  const { togglePin, toggleMoved } = drawing;
   const moving = c ? needsMove(c.offset, tol) : false;
   // sides are named after the measured piles at the field's edges (not a pile set out beyond them)
   const sides = sideNames(measured);

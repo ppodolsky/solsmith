@@ -3,7 +3,7 @@ import { distance } from '@buildkit/geometry';
 import { fmt } from '@/lib/format';
 import { MiniMap } from '../piles/cards';
 import { pileLabel, useFieldwork } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
 import { pairKind } from './helpers';
 import { useFieldworkUi } from './ui';
 

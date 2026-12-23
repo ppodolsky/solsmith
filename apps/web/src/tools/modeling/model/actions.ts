@@ -1,12 +1,12 @@
 import { AXES, at, memberFrame, v3, vec, whatOf, type Member, type Vec3 } from '@buildkit/framing';
 import { useEditor } from './editor';
-import { doing, find, useFraming } from './store';
+import { doing, find, useProject } from '@/project/store';
 
 /** What is done by hand in the 3D editor, as commands. */
 
 const selected = () => useEditor.getState().selection;
 /** Things in the words of a command. */
-const named = (ids: readonly string[]) => whatOf(useFraming.getState().model, ids);
+const named = (ids: readonly string[]) => whatOf(useProject.getState().model, ids);
 
 /** A new stick between two points; the picked line is its bottom, centre or top. */
 export function addStick(from: Vec3, to: Vec3, material: string): string | null {

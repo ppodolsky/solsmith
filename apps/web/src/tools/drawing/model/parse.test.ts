@@ -18,13 +18,33 @@ describe('parseProject', () => {
     expect(sameJson(parseProject(JSON.parse(JSON.stringify(p))), p)).toBe(true);
   });
 
+  it('keeps every kind of relation, and drops those that make no sense', () => {
+    const p = newProject();
+    const [a, b, c, d] = p.design.doc.points.map((x) => x.id);
+    const good = [
+      { id: 'k1', kind: 'parallel', a, b, c, d },
+      { id: 'k2', kind: 'equal', a, b, c, d },
+      { id: 'k3', kind: 'distance', a, b, d: 3000 },
+      { id: 'k4', kind: 'angle', a, b, angle: 30, ref: null },
+      { id: 'k5', kind: 'fix', p: a, x: 0, y: 0 },
+    ];
+    const bad = [
+      { id: 'x1', kind: 'distance', a, b, d: 'far' },
+      { id: 'x2', kind: 'parallel', a, b, c, d: 3000 },
+      { id: 'x3', kind: 'love', a, b },
+      { id: 'x4', kind: 'dx', a, b: 'gone', d: 1 },
+    ];
+    const raw = { ...p, design: { ...p.design, doc: { ...p.design.doc, constraints: [...good, ...bad] } } };
+    expect(parseProject(raw)!.design.doc.constraints).toEqual(good);
+  });
+
   it('opens version 4 (library entries of the previous release), measurements still attached', () => {
     const p = parseProject({ design: { template, edited: false }, fieldwork, view })!;
     expect(p.design.backgrounds).toHaveLength(1);
     expect(p.design.doc.elements).toHaveLength(6);
     expect(p.fieldwork.measurements).toHaveLength(1);
     expect(p.fieldwork.tolerance).toBe(5);
-    expect(p.view).toEqual(view);
+    expect(p.view).toEqual({ ...view, showModel: true });
     // the same every time, or it would look like a change
     expect(sameJson(p, parseProject({ design: { template, edited: false }, fieldwork, view }))).toBe(true);
   });

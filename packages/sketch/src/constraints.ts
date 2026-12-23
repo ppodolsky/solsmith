@@ -158,3 +158,29 @@ export function measure(kind: 'distance' | 'dx' | 'dy' | 'angle', a: Vec2, b: Ve
     }
   }
 }
+
+const AB = ['a', 'b'] as const;
+const ABCD = ['a', 'b', 'c', 'd'] as const;
+/** Which fields of each kind are ids of points, and which are numbers. */
+const FIELDS: Readonly<Record<ConstraintKind, { readonly points: readonly string[]; readonly numbers?: readonly string[] }>> = {
+  fix: { points: ['p'], numbers: ['x', 'y'] },
+  distance: { points: AB, numbers: ['d'] },
+  dx: { points: AB, numbers: ['d'] },
+  dy: { points: AB, numbers: ['d'] },
+  horizontal: { points: AB },
+  vertical: { points: AB },
+  angle: { points: AB, numbers: ['angle'] },
+  ratio: { points: ['p', ...AB], numbers: ['t'] },
+  onLine: { points: ['p', ...AB] },
+  coincident: { points: AB },
+  parallel: { points: ABCD },
+  perpendicular: { points: ABCD },
+  equal: { points: ABCD },
+};
+
+/** Whether something from outside is a constraint between points there are. */
+export function isConstraint(v: Readonly<Record<string, unknown>>, has: (point: unknown) => boolean): boolean {
+  if (typeof v.id !== 'string' || typeof v.kind !== 'string' || !Object.hasOwn(FIELDS, v.kind)) return false;
+  const { points, numbers = [] } = FIELDS[v.kind as ConstraintKind];
+  return points.every((k) => has(v[k])) && numbers.every((k) => Number.isFinite(v[k])) && (v.ref == null || has(v.ref));
+}

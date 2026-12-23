@@ -4,7 +4,7 @@ import { judge, regulated, type FramingModel, type Judged, type LoadSite, type R
 import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useMaterials, usePreset } from '../model/derived';
-import { doing, findIn, useFraming } from '../model/store';
+import { doing, findIn, useProject } from '@/project/store';
 
 const BY_PRESET: Readonly<Record<string, CodeId | null>> = { ru: 'ru', eu: 'eu', uk: 'eu', us: 'us', ca: 'ca', au: null };
 
@@ -13,8 +13,8 @@ export const baseOf = (preset: FramingModel['preset']): string => (typeof preset
 
 /** The site as the user set it, else an empty one under the code of the project's preset. */
 export function useSite(): LoadSite | null {
-  const site = useFraming((s) => s.model.site);
-  const preset = useFraming((s) => s.model.preset);
+  const site = useProject((s) => s.model.site);
+  const preset = useProject((s) => s.model.preset);
   return useMemo(() => {
     const code = site?.code ?? BY_PRESET[baseOf(preset)] ?? null;
     return site ?? (code && { code, ...emptySite(code) });
@@ -23,7 +23,7 @@ export function useSite(): LoadSite | null {
 
 /** Takes over what was changed about the site, as a command that says only that. */
 export function setSite(site: LoadSite): void {
-  const old: Partial<LoadSite> = useFraming.getState().model.site ?? {};
+  const old: Partial<LoadSite> = useProject.getState().model.site ?? {};
   const start = old.code === site.code ? old : {};
   const names = [...new Set([...Object.keys(old), ...Object.keys(site)])] as (keyof LoadSite)[];
   const said = names.filter((k) => site[k] !== start[k] && (site[k] != null || old[k] != null)).map((k) => [k, site[k] ?? null] as const);
@@ -32,7 +32,7 @@ export function setSite(site: LoadSite): void {
 
 /** What of the site matters to this model: the soil under what stands in or on it, the weight of a container. */
 export function useMatters(): { soil: boolean; box: boolean } {
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   return useMemo(() => {
     const box = model.items.some((i) => i.kind === 'box');
     const soil = model.items.some((i) => {
@@ -51,7 +51,7 @@ export const frostOf = (site: LoadSite): Frost | null => (site.soil ? frostDepth
 let last: { items: unknown; land: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
 export function useRegulated(): readonly Regulated[] {
-  const m = useFraming((s) => s.model);
+  const m = useProject((s) => s.model);
   if (!last || last.items !== m.items || last.land !== m.land || last.custom !== m.customMaterials || last.preset !== m.preset)
     last = { items: m.items, land: m.land, custom: m.customMaterials, preset: m.preset, value: regulated(m, findIn(m)) };
   return last.value;
@@ -62,7 +62,7 @@ export function useJudged(): readonly Judged[] {
   const site = useSite();
   const surfaces = useRegulated();
   const catalogue = useMaterials();
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   return useMemo(() => (site ? judge(model, site, findIn(model), catalogue, surfaces) : []), [site, surfaces, catalogue, model]);
 }
 
@@ -100,4 +100,4 @@ export function useLoadUnits(): LoadUnits {
   };
 }
 
-export const usePresetBase = (): string => baseOf(useFraming((s) => s.model.preset));
+export const usePresetBase = (): string => baseOf(useProject((s) => s.model.preset));

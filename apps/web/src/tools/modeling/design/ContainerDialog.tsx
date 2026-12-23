@@ -4,7 +4,7 @@ import { at as pointAt, containerBox, freeSpot, type ContainerHeight } from '@bu
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { doing, find, useFraming } from '../model/store';
+import { doing, find, useProject } from '@/project/store';
 import { Choice, FormDialog, Len, Part } from './form';
 
 export function ContainerDialog({ onClose }: { onClose: () => void }) {
@@ -12,7 +12,7 @@ export function ContainerDialog({ onClose }: { onClose: () => void }) {
   const u = useUnits();
   const [type, setType] = useState<ContainerType>('20');
   const [height, setHeight] = useState<ContainerHeight>('standard');
-  const [at, setAt] = useState(() => freeSpot(useFraming.getState().model.items, find));
+  const [at, setAt] = useState(() => freeSpot(useProject.getState().model.items, find));
   const [clamps, setClamps] = useState<'none' | 'top' | 'all'>('none');
   const add = () => {
     const { name } = containerBox('', type, height, at);

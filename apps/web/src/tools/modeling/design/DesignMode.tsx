@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { anchors, pick, planLinkOf, v3, type Snap, type Vec3 } from '@buildkit/framing';
+import { anchors, pick, v3, type Snap, type Vec3 } from '@buildkit/framing';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
+import { useAssistant } from '@/project/assistant';
+import { HistoryCard } from '@/project/HistoryCard';
+import { findIn, useProject } from '@/project/store';
+import { isTyping, useHistoryKeys } from '@/project/historyKeys';
 import { AXIS_COLOURS, type GuideLine, type Stage, type TapEvent } from '@/stage/Stage';
 import { StageView } from '@/stage/StageView';
 import { addStick, addSurface, copySelection, deleteSelection, moveSelection } from '../model/actions';
 import { useUnits } from '../model/derived';
-import { ASSISTANT } from '../model/assistant';
 import { useEditor, type FrameTool } from '../model/editor';
-import { findIn, redo, undo, useFraming } from '../model/store';
 import { NotStructural } from '../ui';
 import { PresetsCard } from './PresetsCard';
-import { HistoryCard } from './HistoryCard';
 import { Inspector } from './Inspector';
 import { SizesCard } from './SizesCard';
 import { itemLayer, shapesOf } from './scene';
@@ -24,32 +25,21 @@ import { ToolOptions } from './ToolOptions';
 import { reachOf, take, useCarry } from './useCarry';
 
 const GRID = { min: { x: -4000, y: -4000 }, max: { x: 12_000, y: 10_000 }, step: 1000 };
-const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
+const selectedIds = () => useEditor.getState().selection;
 
 /** The model in 3D: draw, generate, select and change; the order list follows by itself. */
 export default function DesignMode() {
   const { t } = useTranslation('framing');
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const { tool, selection, picked, hover, lock, level, hidden, message } = useEditor();
-  const seen = useFraming((s) => s.seen);
+  const seen = useProject((s) => s.seen);
   const { preset, customMaterials } = model;
   const find = useMemo(() => findIn({ preset, customMaterials }), [preset, customMaterials]);
   const u = useUnits();
   const touch = useCoarsePointer();
 
-  // its 2D drawing may have been changed since
-  const isLinked = !!planLinkOf(model);
-  useEffect(() => {
-    if (isLinked) void import('@/tools/bridge/sync').then((s) => s.refresh3d());
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the editor opens
-  }, []);
-
-  // for an assistant that works in the page
-  useEffect(() => {
-    window.solsmith = ASSISTANT;
-    return () => void delete window.solsmith;
-  }, []);
+  useHistoryKeys();
+  useAssistant(selectedIds);
 
   // an undo can take selected items away
   useEffect(() => {
@@ -140,15 +130,13 @@ export default function DesignMode() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e)) return;
       const s = useEditor.getState();
       const key = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
-        if (key === 'z') (e.shiftKey ? redo : undo)();
-        else if (key === 'y') redo();
-        else if (key === 'a')
+        if (key === 'a')
           s.select(
-            useFraming
+            useProject
               .getState()
               .model.items.filter((i) => !s.hidden.includes(itemLayer(i)))
               .map((i) => i.id),

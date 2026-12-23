@@ -10,7 +10,8 @@ import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pileLabel, useFieldwork } from '../model/derived';
 import { useCadEditor } from '@/cad';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 import { focusReading } from './helpers';
 import { MoveCard } from './MoveCard';
 import { Note } from './Note';
@@ -85,7 +86,7 @@ function AfterMoving() {
       <Button
         className="max-sm:w-full"
         onClick={() => {
-          useProject.getState().startRemeasuring();
+          drawing.startRemeasuring();
           focusReading(stale[0]!.id);
         }}
       >

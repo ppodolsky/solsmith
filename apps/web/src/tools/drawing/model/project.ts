@@ -44,6 +44,8 @@ export interface ViewState {
   readonly showLines: boolean;
   /** Show constraint glyphs on the design drawing. */
   readonly showConstraints: boolean;
+  /** Show posts, beams and rafters of the 3D model under the drawing. */
+  readonly showModel: boolean;
 }
 
 export interface ProjectData {
@@ -81,6 +83,6 @@ export function newProject(): ProjectData {
   return {
     design: designFromContainers(DEFAULT_TEMPLATE.containers, { head: DEFAULT_TEMPLATE.head, inset: DEFAULT_TEMPLATE.inset }),
     fieldwork: { measurements: [], tolerance: 3, pinned: [], parametric: 'derived', moved: [] },
-    view: { exaggeration: 10, showLines: true, showConstraints: true },
+    view: { exaggeration: 10, showLines: true, showConstraints: true, showModel: true },
   };
 }

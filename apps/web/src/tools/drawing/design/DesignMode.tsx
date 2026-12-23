@@ -8,29 +8,25 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
-import { ViewSwitch } from '@/tools/bridge/ViewSwitch';
+import { useAssistant } from '@/project/assistant';
+import { useProject } from '@/project/store';
+import { HistoryButtons } from '@/project/HistoryButtons';
+import { isTyping, useHistoryKeys } from '@/project/historyKeys';
+import { ViewSwitch } from '@/project/ViewSwitch';
 import { useBackgroundGeometry, useBackgrounds, useDesign } from '../model/derived';
-import { isTyping, useHistoryKeys } from '../model/history';
+import { drawing } from '../model/actions';
 import { useDrawingOps } from '../model/ops';
-import { useProject } from '../model/store';
-import { HistoryButtons } from '../ui/HistoryButtons';
 import { Inspector } from './Inspector';
 import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
 import { LayersCard } from './LayersCard';
 import { PresetsCard } from './PresetsCard';
 
-/** Loaded on its own: it brings the materials library along. */
+// loaded on their own: they bring the catalogue and its texts along
 const PileTypeCard = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileTypeCard })));
+const HistoryCard = lazy(() => import('@/project/HistoryCard').then((m) => ({ default: m.HistoryCard })));
 
-/** Whether the 3D project open on this device names the drawing. */
-function mayBeIn3d(sheet: string): boolean {
-  try {
-    return !!localStorage.getItem('buildkit/framing/v1')?.includes(`"sheet":"${sheet}"`);
-  } catch {
-    return false;
-  }
-}
+const selectedIds = () => useCadEditor.getState().selection.map((r) => r.id);
 
 /** Drawing tools; the name is `mode.tools.<id>` in the `design` namespace. */
 const TOOLS = [
@@ -80,14 +76,11 @@ export default function DesignMode() {
     corner,
     setCorner,
   } = useCadEditor();
-  const sketchId = useProject((s) => s.sketch.id);
+  const projectId = useProject((s) => s.id);
   const touch = useCoarsePointer();
   useHistoryKeys();
-  useEffect(() => restart(), [sketchId, restart]);
-  useEffect(() => {
-    // the open 3D project may show this drawing: only then is the 3D side loaded
-    if (mayBeIn3d(useProject.getState().sketch.id)) void import('@/tools/bridge/sync').then((s) => s.refresh2d());
-  }, []);
+  useEffect(() => restart(), [projectId, restart]);
+  useAssistant(selectedIds);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -162,9 +155,9 @@ export default function DesignMode() {
               </TooltipTrigger>
               <TooltipContent>{t('mode.multiSelectHint')}</TooltipContent>
             </Tooltip>
-            <HistoryButtons className="flex" />
+            <HistoryButtons />
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Switch checked={showConstraints} onCheckedChange={(v) => useProject.getState().setView({ showConstraints: v })} />{' '}
+              <Switch checked={showConstraints} onCheckedChange={(v) => drawing.setView({ showConstraints: v })} />{' '}
               {t('mode.showConstraints')}
             </label>
             <SelectionToolbar model={model} ops={ops} />
@@ -178,7 +171,7 @@ export default function DesignMode() {
           model={model}
           ops={ops}
           extent={extent}
-          fitKey={`${sketchId}/${canvas}`}
+          fitKey={`${projectId}/${canvas}`}
           showConstraints={showConstraints}
           ghostSize={head}
           background={<BackgroundLayer drawings={backgrounds} />}
@@ -195,6 +188,9 @@ export default function DesignMode() {
             <PileTypeCard />
           </Suspense>
           <PileList />
+          <Suspense>
+            <HistoryCard />
+          </Suspense>
         </>
       }
     />

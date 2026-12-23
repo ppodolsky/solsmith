@@ -19,7 +19,9 @@ const section = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click();
 };
 
-const PROJECT_KEY = 'buildkit/pile-field/v2';
+const PROJECT_KEY = 'buildkit/project/v1';
+/** Where versions with a separate drawing kept the open one. */
+const DRAWING_KEY = 'buildkit/pile-field/v2';
 /** The project as saved in this browser right now. */
 const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, PROJECT_KEY);
 
@@ -340,30 +342,30 @@ test.describe('2D drawing without piles', () => {
   });
 });
 
-test('keeps a library of named sketches', async ({ page }) => {
+test('keeps a library of named projects', async ({ page }) => {
   await fresh(page, '/drawing/design');
   await page.getByRole('button', { name: 'Project menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sketches…' }).click();
-  await page.getByLabel('This sketch').fill('Garage');
-  await page.getByRole('button', { name: 'New sketch' }).click();
-  await page.getByLabel('This sketch').fill('Shed');
+  await page.getByRole('menuitem', { name: 'Projects…' }).click();
+  await page.getByLabel('Name of this project').fill('Garage');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByLabel('Name of this project').fill('Shed');
   await expect(page.getByText('Garage')).toBeVisible();
   await page.getByRole('button', { name: 'Open Garage' }).click();
   await page.getByRole('button', { name: 'Project menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sketches…' }).click();
-  await expect(page.getByLabel('This sketch')).toHaveValue('Garage');
+  await page.getByRole('menuitem', { name: 'Projects…' }).click();
+  await expect(page.getByLabel('Name of this project')).toHaveValue('Garage');
   await page.reload();
   await page.getByRole('button', { name: 'Project menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sketches…' }).click();
-  await expect(page.getByLabel('This sketch')).toHaveValue('Garage');
+  await page.getByRole('menuitem', { name: 'Projects…' }).click();
+  await expect(page.getByLabel('Name of this project')).toHaveValue('Garage');
   await expect(page.getByText('Shed')).toBeVisible();
 });
 
-test('exports DXF and opens it again as a new sketch', async ({ page, isMobile }) => {
+test('exports DXF and opens it again as a new project', async ({ page, isMobile }) => {
   test.skip(isMobile, 'file round trip covered on desktop');
   await fresh(page, '/drawing/design');
   await page.getByRole('button', { name: 'Project menu' }).click();
-  await page.getByRole('menuitem', { name: 'Export as' }).click();
+  await page.getByRole('menuitem', { name: 'Drawing for other CAD' }).click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /AutoCAD DXF/ }).click()]);
   const path = await download.path();
   // DXF keeps geometry only — the app says what was dropped
@@ -372,8 +374,8 @@ test('exports DXF and opens it again as a new sketch', async ({ page, isMobile }
   await page.locator('input[type=file]').setInputFiles({ name: 'plan.dxf', mimeType: 'image/vnd.dxf', buffer: readFileSync(path) });
   await expect(page.getByText('Piles (6)')).toBeVisible();
   await page.getByRole('button', { name: 'Project menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sketches…' }).click();
-  await expect(page.getByLabel('This sketch')).toHaveValue('plan');
+  await page.getByRole('menuitem', { name: 'Projects…' }).click();
+  await expect(page.getByLabel('Name of this project')).toHaveValue('plan');
 });
 
 test('speaks Russian: menus, plurals and numbers', async ({ page }) => {
@@ -517,7 +519,7 @@ test.describe('nothing gets lost', () => {
     view: { exaggeration: 10, showLines: true, showConstraints: true },
   };
 
-  test('opens a library sketch saved by the previous version', async ({ page }) => {
+  test('opens a library drawing saved by the previous version', async ({ page }) => {
     await fresh(page, '/drawing/fieldwork');
     await page.evaluate((data) => {
       const meta = { id: 'old', tool: 'piles', name: 'Old house', updatedAt: 1700000000000, summary: '6 piles · 1 readings' };
@@ -526,7 +528,7 @@ test.describe('nothing gets lost', () => {
     }, oldItem);
     await page.reload();
     await page.getByRole('button', { name: 'Project menu' }).click();
-    await page.getByRole('menuitem', { name: 'Sketches…' }).click();
+    await page.getByRole('menuitem', { name: 'Projects…' }).click();
     await page.getByRole('button', { name: 'Open Old house' }).click();
     await expect(page.locator('[data-reading]').first()).toHaveValue('5858');
     // opening isn't editing: its date stays
@@ -544,21 +546,22 @@ test.describe('nothing gets lost', () => {
     await open('bad.json', { kind: 'buildkit.pile-field', version: 9, design: { something: 'else' } });
     await expect(page.getByText('Could not open bad.json')).toBeVisible();
     await page.getByRole('button', { name: 'OK' }).click();
-    await expect(page.locator('[data-reading]').first()).toHaveValue('5858'); // still the sketch from before
+    await expect(page.locator('[data-reading]').first()).toHaveValue('5858'); // still the project from before
   });
 
   test('recovers a session with broken content instead of a blank page', async ({ page }) => {
     await fresh(page, '/drawing/design');
-    await page.evaluate(([key, item]) => localStorage.setItem(key as string, JSON.stringify({ version: 5, state: item })), [
-      PROJECT_KEY,
-      { ...oldItem, sketch: { id: 's1', name: 'Broken' } },
-    ] as const);
+    const instead = (key: string, state: unknown) =>
+      page.evaluate(([k, v]) => (localStorage.clear(), localStorage.setItem(k, v)), [key, JSON.stringify({ version: 1, state })] as const);
+    await instead(DRAWING_KEY, { ...oldItem, sketch: { id: 's1', name: 'Broken' } });
     await page.reload();
     await expect(page.getByText('Piles (6)')).toBeVisible();
-    await page.evaluate(([key]) => localStorage.setItem(key!, JSON.stringify({ version: 5, state: { design: 5 } })), [PROJECT_KEY]);
-    await page.reload();
-    await expect(page.getByText('Piles (6)')).toBeVisible(); // a new sketch …
-    expect(await page.evaluate(([key]) => localStorage.getItem(`${key}/unreadable`), [PROJECT_KEY])).toContain('"design":5'); // … and the old bytes kept
+    for (const key of [DRAWING_KEY, PROJECT_KEY]) {
+      await instead(key, { design: 5 });
+      await page.reload();
+      await expect(page.getByText('Piles (6)')).toBeVisible(); // a new project …
+      expect(await page.evaluate((k) => localStorage.getItem(`${k}/unreadable`), key)).toContain('"design":5'); // … and the old bytes kept
+    }
   });
 
   test('starting from a preset removes readings of the piles it replaces; undo restores them', async ({ page }) => {

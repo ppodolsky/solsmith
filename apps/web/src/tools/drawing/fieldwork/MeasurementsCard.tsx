@@ -11,9 +11,10 @@ import { Switch } from '@/components/ui/switch';
 import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useFieldwork } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 import { MiniMap } from '../piles/cards';
-import { HistoryButtons } from '../ui/HistoryButtons';
+import { HistoryButtons } from '@/project/HistoryButtons';
 import { focusReading } from './helpers';
 import { useFieldworkUi } from './ui';
 
@@ -31,7 +32,7 @@ function CorrectionField({ m, end, pile }: { m: Measurement; end: 'A' | 'B'; pil
   const value = m[key];
   const measurements = useProject((s) => s.fieldwork.measurements);
   const suggestion = value == null && pile ? knownCorrection(measurements, pile.id, m.id) : null;
-  const set = (v: number | null) => useProject.getState().updateMeasurement(m.id, { [key]: v });
+  const set = (v: number | null) => drawing.updateMeasurement(m.id, { [key]: v });
   return (
     <span className="inline-flex items-center gap-1">
       {t('measurements.correction.at')} <span className="font-mono font-semibold text-foreground">{pile?.label ?? '?'}</span>
@@ -72,7 +73,7 @@ function Row({
   corrections: boolean;
 }) {
   const { t } = useTranslation('fieldwork');
-  const { updateMeasurement, deleteMeasurement } = useProject.getState();
+  const { updateMeasurement, deleteMeasurement } = drawing;
   const a = piles.find((p) => p.id === m.a);
   const b = piles.find((p) => p.id === m.b);
   const len = correctedLength(m);
@@ -173,7 +174,7 @@ export function MeasurementsCard() {
   const [asked, setAsked] = useState(false);
   const filled = measurements.some((m) => m.correctionA || m.correctionB);
   const corrections = asked || filled;
-  const { fillDesignReadings, fillDemoReadings } = useProject.getState();
+  const { fillDesignReadings, fillDemoReadings } = drawing;
   // the demo must never overwrite real readings
   const untouched = piles.length > 1 && measurements.every((m) => m.reading == null && m.previous == null);
   const derived = new Set(plan.derived.map((p) => p.id));
@@ -182,7 +183,7 @@ export function MeasurementsCard() {
       next && (next.kind === 'fix' || next.kind === 'check') && !next.measurementId
         ? next
         : { a: plan.measured[0]?.id ?? piles[0]!.id, b: plan.measured[1]?.id ?? piles[1]!.id };
-    focusReading(useProject.getState().addMeasurement(pair.a, pair.b));
+    focusReading(drawing.addMeasurement(pair.a, pair.b));
   };
   return (
     <Card className="gap-3 py-4">

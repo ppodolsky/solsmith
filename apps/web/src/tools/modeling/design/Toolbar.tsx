@@ -1,13 +1,13 @@
-import { Copy, Eye, Move3d, MousePointer2, PenLine, Redo2, Square, SquareDashedMousePointer, Undo2 } from 'lucide-react';
+import { Copy, Eye, Move3d, MousePointer2, PenLine, Square, SquareDashedMousePointer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ViewSwitch } from '@/tools/bridge/ViewSwitch';
+import { HistoryButtons } from '@/project/HistoryButtons';
+import { ViewSwitch } from '@/project/ViewSwitch';
 import { LAYERS, useEditor, type FrameTool } from '../model/editor';
-import { redo, undo, useFraming } from '../model/store';
 import { TOOL_KEYS } from './tools';
 
 const ICONS = { select: MousePointer2, stick: PenLine, surface: Square, move: Move3d, copy: Copy } as const;
@@ -15,7 +15,6 @@ const ICONS = { select: MousePointer2, stick: PenLine, surface: Square, move: Mo
 export function Toolbar() {
   const { t } = useTranslation('framing');
   const { tool, setTool, multi, patch, hidden, toggleLayer } = useEditor();
-  const log = useFraming((s) => s.log);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ViewSwitch value="3d" />
@@ -56,14 +55,7 @@ export function Toolbar() {
         </TooltipTrigger>
         <TooltipContent>{t('tool.multiHint')}</TooltipContent>
       </Tooltip>
-      <div className="flex">
-        <Button variant="ghost" size="icon" onClick={undo} disabled={!log.at} aria-label={t('undo')}>
-          <Undo2 />
-        </Button>
-        <Button variant="ghost" size="icon" onClick={redo} disabled={log.at === log.steps.length} aria-label={t('redo')}>
-          <Redo2 />
-        </Button>
-      </div>
+      <HistoryButtons />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="h-9" aria-label={t('layer.label')}>

@@ -16,8 +16,7 @@ import {
 import { applyRigid } from '@buildkit/geometry';
 import { drawingTransform, removeEntities, setPointPosition, type BackgroundDrawing, type Shape } from '@buildkit/cad';
 import { containerShapes, containerTemplateName, isPile, pilesOf, type PileDesign, type PileElement } from '@buildkit/pile-field';
-import { uid } from '@/lib/id';
-import type { DesignState } from '../drawing/model/project';
+import type { DesignState } from '@/tools/drawing/model/project';
 
 /** Usual numbers for a pile the drawing says nothing about, mm: below ground, and its head above it. */
 export const PILE_DEPTH = 2200;
@@ -83,14 +82,20 @@ export function planSheetOf(design: DesignState, usual: string): { sheet: PlanSh
 }
 
 /** The drawing with what was changed in 3D: piles and containers moved, added, changed or gone. */
-export function withChanges(design: DesignState, c: SheetChanges, usual: string, label: (doc: PileDesign) => string): DesignState {
+export function withChanges(
+  design: DesignState,
+  c: SheetChanges,
+  usual: string,
+  label: (doc: PileDesign) => string,
+  newId: () => string,
+): DesignState {
   let { doc, backgrounds } = design;
   const removed = new Set(c.removed);
   doc = removeEntities(doc, { elements: doc.elements.filter((e) => isPile(e) && removed.has(e.id)).map((e) => e.id) });
   for (const [id, p] of Object.entries(c.piles)) {
     const known = doc.elements.find((e): e is PileElement => isPile(e) && e.id === id);
     const at = { x: p.x, y: p.y };
-    const point = known?.point ?? uid('pt');
+    const point = known?.point ?? newId();
     if (!known) {
       const pile: PileElement = { id, type: 'pile', point, label: label(doc), head: p.cap ?? design.defaults.head, setout: 'measure' };
       doc = { ...doc, points: [...doc.points, { id: point, ...at }], elements: [...doc.elements, pile] };
@@ -141,9 +146,9 @@ function putBox(all: readonly BackgroundDrawing[], id: string, b: PlanBox): read
 
 /** The rest of the model seen from above, to draw piles under: posts, beams, rafters. */
 export const REFERENCE_ID = 'bg-3d';
-export function reference(model: FramingModel, find: (id: string) => Material | undefined, name: string): BackgroundDrawing | null {
+export function reference(items: FramingModel['items'], find: (id: string) => Material | undefined): BackgroundDrawing | null {
   const seen = new Set<string>();
-  const shapes = model.items.flatMap((i): Shape[] => {
+  const shapes = items.flatMap((i): Shape[] => {
     if (i.kind !== 'member' || !FRAME.has(i.role) || isPileMaterial(find(i.material))) return [];
     const points = hull(itemPoints(i, find)).map((p) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }));
     const key = JSON.stringify(points);
@@ -152,13 +157,6 @@ export function reference(model: FramingModel, find: (id: string) => Material | 
     return [{ kind: 'polyline', points, closed: true, style: i.role === 'post' ? 'outline' : 'detail' }];
   });
   if (!shapes.length) return null;
-  return { id: REFERENCE_ID, name, shapes, offset: { x: 0, y: 0 }, rotation: 0, visible: true, locked: true };
+  return { id: REFERENCE_ID, name: '', shapes, offset: { x: 0, y: 0 }, rotation: 0, visible: true, locked: true };
 }
 const FRAME: ReadonlySet<string> = new Set(['post', 'beam', 'plate', 'rafter', 'stick', 'stud', 'joist']);
-
-/** The background drawings with the reference to the model put in, replaced or taken out. */
-export const withReference = (all: readonly BackgroundDrawing[], r: BackgroundDrawing | null): readonly BackgroundDrawing[] => {
-  const old = all.find((b) => b.id === REFERENCE_ID);
-  const rest = all.filter((b) => b.id !== REFERENCE_ID);
-  return r ? [...rest, { ...r, visible: old?.visible ?? true }] : rest;
-};

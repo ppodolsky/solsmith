@@ -23,7 +23,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useCadEditor } from '@/cad';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 import {
   builtInTemplates,
   deleteTemplate,
@@ -100,7 +101,6 @@ export function PresetsCard() {
   const run = (entry: TemplateEntry, mode: 'use' | 'add') => {
     const content = instantiate(entry, options);
     if (!content) return;
-    const store = useProject.getState();
     // the sizes just chosen are the ones to go on with
     const used =
       entry.kind === 'grid'
@@ -108,11 +108,8 @@ export function PresetsCard() {
         : entry.kind === 'builtin' && options.piles
           ? { ...defaults, head: options.grid.head, inset: options.inset }
           : defaults;
-    if (mode === 'use') store.useTemplate(content, used);
-    else {
-      store.addTemplate(content);
-      store.setDefaults(used);
-    }
+    if (mode === 'use') drawing.startFrom(content, used);
+    else drawing.addPreset(content, used);
     useCadEditor.getState().restart();
     setPending(null);
   };
@@ -137,7 +134,7 @@ export function PresetsCard() {
           aria-label={t('presets.addName', { name: entry.name })}
           onClick={() => (hasOptions(entry) ? (setOptions(initial()), setPending({ entry, mode: 'add' })) : run(entry, 'add'))}
         >
-          <Plus className="size-3.5" /> {t('presets.add')}
+          <Plus className="size-3.5" /> <span className="max-sm:sr-only">{t('presets.add')}</span>
         </Button>
       )}
       {entry.kind === 'user' && (

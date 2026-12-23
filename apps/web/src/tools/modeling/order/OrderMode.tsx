@@ -12,7 +12,7 @@ import { decimalSeparator, fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
 import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { doing, useFraming } from '../model/store';
+import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
 import { CuttingList } from './CuttingList';
 import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
@@ -23,7 +23,7 @@ export default function OrderMode() {
   const { t } = useTranslation('framing');
   const take = useTakeoff();
   const lines = useOrderLines();
-  const name = useFraming((s) => s.name);
+  const name = useProject((s) => s.name);
   const currency = useCurrency();
   const u = useUnits();
   const grade = usePreset().grade[useMaterialLanguage()];

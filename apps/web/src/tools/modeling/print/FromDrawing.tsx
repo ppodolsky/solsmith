@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { useEditor } from '../model/editor';
 import { drawingMeshes } from '../model/export3d';
 import { itemLayer } from '../design/scene';
-import { useFraming } from '../model/store';
+import { useProject } from '@/project/store';
 import { kernel } from './kernel';
 
 /** Brings the drawn frame to the print bed as a scale model. */
@@ -26,8 +26,8 @@ export function FromDrawing({
   const [scale, setScale] = useState(50);
   const [merge, setMerge] = useState(true);
   const [busy, setBusy] = useState(false);
-  const model = useFraming((s) => s.model);
-  const name = useFraming((s) => s.name);
+  const model = useProject((s) => s.model);
+  const name = useProject((s) => s.name);
   const hidden = useEditor((s) => s.hidden);
   const items = model.items.filter((i) => i.kind !== 'box' && !hidden.includes(itemLayer(i)));
 

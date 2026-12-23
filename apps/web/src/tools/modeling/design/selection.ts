@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { partName, type FramingModel, type Item } from '@buildkit/framing';
+import { partName, type FramingModel, type Group, type Item } from '@buildkit/framing';
 import { useMaterialLanguage } from '../model/derived';
 
 /** What the picked things are called: "Rafter", or how many there are. */
@@ -14,14 +14,17 @@ export function useTitle(items: readonly Item[]): string {
   return t(`role.${first.role}`);
 }
 
+/** What a group is called; piles and containers of the drawing are one, named by the app. */
+export function useGroupName(): (g: Pick<Group, 'name' | 'plan'>) => string {
+  const { t } = useTranslation('framing');
+  return (g) => (g.plan ? t('inspect.plan') : g.name);
+}
+
 /** The roof, house or the like that all of the picked things belong to. */
-export function wholeOf(
-  picked: readonly Item[],
-  model: FramingModel,
-): { id: string; name: string; made: boolean; ids: string[] } | undefined {
+export function wholeOf(picked: readonly Item[], model: FramingModel): (Group & { readonly ids: readonly string[] }) | undefined {
   const id = picked[0]?.group;
   const group = id && picked.every((i) => i.group === id) ? model.groups.find((g) => g.id === id) : undefined;
-  return group && { id: group.id, name: group.name, made: !!group.made, ids: model.items.filter((i) => i.group === id).map((i) => i.id) };
+  return group && { ...group, ids: model.items.filter((i) => i.group === id).map((i) => i.id) };
 }
 
 /** Things of the same purpose and material. */

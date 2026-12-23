@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { dragFrom, madeTogether, type Vec3 } from '@buildkit/framing';
 import type { Stage, TapEvent } from '@/stage/Stage';
 import { useEditor } from '../model/editor';
-import { useFraming } from '../model/store';
+import { useProject } from '@/project/store';
 import { isCarrying } from './tools';
 
 /** How close a tap or a press has to be to a thing, pixels. */
@@ -11,7 +11,7 @@ export const reachOf = (e: TapEvent): number => (e.touch ? 14 : 5);
 /** Selects a thing with all that was made together with it, or with `add` puts it in or out of the selection. */
 export function take(id: string, add: boolean): void {
   const s = useEditor.getState();
-  const whole = madeTogether(useFraming.getState().model.items, id);
+  const whole = madeTogether(useProject.getState().model.items, id);
   if (!add) s.select(whole);
   else if (s.selection.includes(id)) s.select(s.selection.filter((x) => !whole.includes(x)));
   else s.select([...new Set([...s.selection, ...whole])]);

@@ -6,7 +6,7 @@ import { isPileMaterial, type MaterialKind } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { useMaterials, useUnits } from './model/derived';
 import { grouped } from './model/groups';
-import { find } from './model/store';
+import { find } from '@/project/store';
 
 /** Said wherever quantities are shown: this tool counts, an engineer says whether it is strong enough. */
 export function NotStructural() {

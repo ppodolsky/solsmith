@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { presetOf, type Axis, type Note, type FramingModel, type Role, type Snap, type Vec3 } from '@buildkit/framing';
-import { useFraming } from './store';
+import { useProject } from '@/project/store';
 
 export type FrameTool = 'select' | 'stick' | 'surface' | 'move' | 'copy';
 
@@ -85,7 +85,7 @@ export const useEditor = create<EditorState>()((set) => ({
   level: 0,
   align: 'bottom',
   copies: 1,
-  ...drawWith(useFraming.getState().model.preset),
+  ...drawWith(useProject.getState().model.preset),
   hidden: [],
   message: null,
   notes: [],

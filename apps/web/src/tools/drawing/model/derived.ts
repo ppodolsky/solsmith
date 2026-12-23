@@ -1,4 +1,6 @@
 import { useDeferredValue, useMemo } from 'react';
+import type { BackgroundDrawing } from '@buildkit/cad';
+import type { FramingModel } from '@buildkit/framing';
 import {
   computePlan,
   drawingExtent,
@@ -15,7 +17,8 @@ import {
   type Suggestion,
 } from './deps';
 import type { FieldworkState } from './project';
-import { useProject } from './store';
+import { reference } from '@/project/above';
+import { findIn, useProject } from '@/project/store';
 
 export interface DesignView {
   readonly doc: PileDesign;
@@ -44,10 +47,16 @@ const designView = once((doc: PileDesign): DesignView => {
 /** The plan with its solver status (conflicts, which points are fully determined). */
 export const useDesign = (): DesignView => designView(useProject((s) => s.design.doc));
 
-/** Background drawings of the design (container outlines …). */
-export function useBackgrounds() {
-  return useProject((s) => s.design.backgrounds);
+const modelBelow = once(({ items, preset, customMaterials }: FramingModel) => reference(items, findIn({ preset, customMaterials })));
+
+/** What is drawn under the drawing: its backgrounds (container outlines …), and posts, beams and rafters of the 3D model. */
+export function useBackgrounds(): readonly BackgroundDrawing[] {
+  const own = useProject((s) => s.design.backgrounds);
+  const model = useProject((s) => (s.view.showModel ? modelBelow(s.model) : null));
+  return useMemo(() => (model ? [model, ...own] : own), [own, model]);
 }
+/** Whether there is anything of the 3D model to draw under the drawing. */
+export const useHasModel = (): boolean => useProject((s) => modelBelow(s.model) !== null);
 
 /** Snap targets of the visible background drawings, and their extent for fitting views. */
 export function useBackgroundGeometry() {

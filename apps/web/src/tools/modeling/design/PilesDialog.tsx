@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { act, at, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
 import { useEditor } from '../model/editor';
-import { find, useFraming } from '../model/store';
+import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 
@@ -10,7 +10,7 @@ import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
   const tried = useTrial();
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const usual = (group?.made?.with as PileFieldSpec | undefined) ?? usualPiles(model, find);
   const [spec, setSpec] = useState(usual);
   const set = (patch: Partial<PileFieldSpec>) => setSpec((s) => ({ ...s, ...patch }));
@@ -21,7 +21,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const { made, error } = tried(command);
   const add = () => {
     if (!made) return;
-    useFraming.getState().do([command]);
+    useProject.getState().do([command]);
     useEditor.getState().select([]);
     onClose();
   };

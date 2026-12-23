@@ -7,12 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { LengthInput } from '../LengthInput';
 import { usePreset } from '../model/derived';
-import { doing, useFraming } from '../model/store';
+import { doing, useProject } from '@/project/store';
 
 /** What the take-off assumes. */
 export function SettingsCard() {
   const { t } = useTranslation('framing');
-  const s = useFraming((x) => x.model.settings);
+  const s = useProject((x) => x.model.settings);
   const set = (patch: Partial<TakeoffSettings>) => void doing.typed('settings', patch);
   const { currency, units } = usePreset();
   const named = (label: string) => (units === 'mm' ? `${label}, ${t('mm')}` : label);

@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { fmt } from '@/lib/format';
-import type { ImportedDesign, PointList } from './model/interop';
+import type { ImportedDesign, PointList } from '@/tools/drawing/model/interop';
 
 interface Props {
   readonly points: { readonly file: string; readonly list: PointList } | null;

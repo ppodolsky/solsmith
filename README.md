@@ -60,6 +60,8 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
   framing/                    timber frames and roofs: sticks, surfaces and boxes made of catalogue
                               materials, standard sizes by country, roof and house generators,
                               quantities, cutting plan, order list
+  script/                     commands, their history, and scripts that give them
+  terrain/                    the surface of the land from a survey: levels, contours, cut and fill
   norms/                      building codes: loads of snow, wind, people and own weight on a surface, the
                               library of the documents behind them
   mesh/                       triangle meshes for 3D printing: STL / OBJ / 3MF in and out, checks,
@@ -71,8 +73,9 @@ apps/web/                     the React app
   src/components/             app-level form helpers (NumberInput, NativeSelect)
   src/drawing/                drawing kit: world-mm viewport (pan/zoom/pinch/fit), primitives
   src/stage/                  3D view (three.js, loaded only when a 3D mode opens)
+  src/project/                the open project, seen in 2D and in 3D: its language, history, library, menu
   src/tools/<tool>/           one folder per tool (feature): model, drawing, modes
-    drawing/model/            project types, parsing of saved data, store (persist + undo), derived hooks
+    drawing/model/            types of the drawing, parsing of saved data, actions, derived hooks
     drawing/piles/            pile layers (heads, marks, set-out lines) and card diagrams
     drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
@@ -122,15 +125,27 @@ apps/web/                     the React app
   or by swinging two tapes from its constraint partners / nearest placed piles. `suggestNext()` picks
   the most useful next pair to measure.
 
-## State
+## State: one project, one language, one history
 
-`tools/drawing/model/store.ts` is one Zustand store with two slices — `design` and `fieldwork` —
-plus view settings. It is saved to `localStorage` (versioned; sessions from the first single-file
-version are migrated by `parseProject()`, the one way saved data of any version gets in: it is checked
-there, and what can't be read is kept under a separate key instead of being overwritten) and has undo/redo (zundo; typing is grouped into one step). Derived data
-(`useDesign`, `useFieldwork`) is memoised from the slices. UI-only state (selection, current
-tool) lives in `src/cad/editor.ts` and is neither saved nor undoable. Projects can be exported to /
-opened from a JSON file.
+`src/project` holds the open project (`Whole`): what stands on the site in 3D, and its drawing from above with the
+relations and field measurements that only a drawing has. Piles and containers are in both; `language.ts` brings the
+other side in step after every command (`above.ts` says how a drawing maps to the model and back).
+
+- **Every change is a command** — `store.do([act('move', …)])`. `tools/*/model/actions.ts` turn what hands do into
+  commands; the verbs are in `packages/framing/src/script` (building) and `project/drawing.ts` (drawing, field work).
+- **Undo goes along the log** (`packages/script`, `Timeline`): the state at any step is made again from the
+  commands. Typing and dragging join into one step. Only the 3D print bed keeps an undo of its own: its meshes are
+  too big for a log.
+- **Scripts** are a small, safe subset of JavaScript (`packages/script/src/run.ts`; nothing is `eval`ed) with the same
+  verbs: `spread("beam", { times: 2 })`. People run them under "History and scripts", an assistant through
+  `window.solsmith` (`run`, `help`, `history`, `undo`, `redo`). `projectManual()` writes the manual out of the verbs.
+- **As text** — `writeProject()` gives the project in plain words and numbers, `readFile()` reads that and the files of
+  all earlier versions.
+- It is saved to `localStorage`. What cannot be read is kept under `<key>/unreadable` instead of being overwritten;
+  `sessions.ts` takes over what versions with a separate drawing and model left open.
+
+Derived data (`useDesign`, `useFieldwork`, `useTakeoff`) is memoised from the store. UI-only state (selection, current
+tool) lives in `src/cad/editor.ts` and `tools/modeling/model/editor.ts` and is neither saved nor undoable.
 
 ## Sketch library and accounts
 
@@ -145,6 +160,7 @@ can sign in, and `syncedLibrary()` keeps the device and their rows of the `sketc
 - a deleted sketch leaves a marker (`summary = '#deleted'`), so other devices don't bring it back;
 - sketches of another account on the same device are hidden and never uploaded.
 
+Projects are saved by `project/library.ts`, under the tool ids `framing` (also for new ones) and `piles` (older drawings).
 A tool saves with `library.save()` and joins the sync with `registerSync()` (`app/sketches.ts`).
 
 ## Languages
@@ -174,8 +190,8 @@ covered, and the pages say so: an engineer has to check the design before anybod
   concrete piles by Russian and US standards (`presets/piles.ts`), clamps for container corner fittings, rail
   brackets and bolts (`parts.ts`). A roof over a container lies on it, tied down
   to those clamps, or stands beside it on long posts; canopy posts stand on piles.
-- **2D ⇄ 3D** — `tools/bridge`: the switch above the drawing takes piles and containers from the plan to the model and
-  back. `plan.ts` keeps what only one side knows (levels and pile lengths in 3D, constraints in 2D).
+- **2D ⇄ 3D** — one project seen two ways, see "State". `plan.ts` keeps what only one side knows (levels and pile
+  lengths in 3D, relations in 2D).
 - **Standard sizes** — `packages/framing/src/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
   material names its source, or is marked as typical. No prices are built in. A size that people add,
   or a whole preset of their own, travels inside the project file. Material ids are saved in projects:

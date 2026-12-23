@@ -11,9 +11,9 @@ import { PlanCard } from './PlanCard';
 import { ResidualsCard } from './ResidualsCard';
 import { SettingsCard } from './SettingsCard';
 import { MeasuringStrip } from './MeasuringStrip';
-import { useHistoryKeys } from '../model/history';
-import { useProject } from '../model/store';
-import { HistoryButtons } from '../ui/HistoryButtons';
+import { useProject } from '@/project/store';
+import { HistoryButtons } from '@/project/HistoryButtons';
+import { useHistoryKeys } from '@/project/historyKeys';
 import { useFieldworkUi } from './ui';
 
 /** Field work is about piles: a drawing without any has nothing to set out yet. */

@@ -5,7 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pileLabel, useFieldwork } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
 
 /** Measured (corrected) vs design distance for every used reading. */
 export function ResidualsCard() {

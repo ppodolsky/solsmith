@@ -19,7 +19,7 @@ import { uid } from '@/lib/id';
 import { useCurrency, useMaterialLanguage, usePreset, useUnits } from '../model/derived';
 import { drawWith, useEditor } from '../model/editor';
 import { idOf, nameOf, presetById, startPreset, usePresets } from '../model/presets';
-import { doing, useFraming } from '../model/store';
+import { doing, useProject } from '@/project/store';
 import { Section } from '../ui';
 import { Materials } from './Materials';
 import { PresetDialog } from './PresetDialog';
@@ -30,7 +30,7 @@ type Ref = BuiltInId | OwnPreset;
 export function SizesCard() {
   const { t } = useTranslation('framing');
   const lang = useMaterialLanguage();
-  const model = useFraming((s) => s.model);
+  const model = useProject((s) => s.model);
   const { own, standard, setStandard, save, remove } = usePresets();
   const preset = usePreset();
   const currency = useCurrency();

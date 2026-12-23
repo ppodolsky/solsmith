@@ -1,29 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { continueLabels, useProject } from './store';
-import { newProject } from './project';
+import { emptyModel } from '@buildkit/framing';
+import { continueLabels } from '@/project/drawing';
+import { joined, type Whole } from '@/project/language';
+import { undo, useProject } from '@/project/store';
+import { drawing } from './actions';
+import { blankProject, newProject } from './project';
 import { instantiate, builtInTemplates } from './templates';
 
 const s = () => useProject.getState();
+const open = (p: Whole) => s().load({ id: 'd', view: blankProject().view, ...p });
+const blank = () => open(joined({ name: '', model: emptyModel('ru') }, null));
 const id = (label: string) => s().design.doc.elements.find((e) => e.label === label)!.id;
 
 beforeEach(() => {
   let now = Date.now();
   vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000)); // slow enough for separate undo steps
-  s().reset();
-  useProject.setState(newProject()); // the first-run example: a 20′ container on six piles
+  open(joined({ name: '', model: emptyModel('ru') }, newProject())); // the first-run example: a 20′ container on six piles
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe('moving piles on site', () => {
   it('ticking keeps the readings; re-measuring turns them all over at once', () => {
-    s().fillDesignReadings();
+    drawing.fillDesignReadings();
     const before = s().fieldwork.measurements;
-    s().toggleMoved(id('C1'));
-    s().toggleMoved(id('C3'));
-    s().toggleMoved(id('C4'));
-    s().toggleMoved(id('C4')); // ticked by mistake
+    drawing.toggleMoved(id('C1'));
+    drawing.toggleMoved(id('C3'));
+    drawing.toggleMoved(id('C4'));
+    drawing.toggleMoved(id('C4')); // ticked by mistake
     expect(s().fieldwork.measurements).toEqual(before);
-    s().startRemeasuring();
+    drawing.startRemeasuring();
     const [c1, c3] = [id('C1'), id('C3')];
     for (const m of s().fieldwork.measurements) {
       const touched = [m.a, m.b].some((p) => p === c1 || p === c3);
@@ -34,11 +39,11 @@ describe('moving piles on site', () => {
   });
 
   it('a new reading at a ticked pile makes its other old readings stale', () => {
-    s().fillDesignReadings();
+    drawing.fillDesignReadings();
     const c1 = id('C1');
-    s().toggleMoved(c1);
+    drawing.toggleMoved(c1);
     const m = s().fieldwork.measurements.find((x) => x.a === c1 || x.b === c1)!;
-    s().updateMeasurement(m.id, { reading: 1234 });
+    drawing.updateMeasurement(m.id, { reading: 1234 });
     const mine = s().fieldwork.measurements.filter((x) => x.a === c1 || x.b === c1);
     expect(mine.find((x) => x.id === m.id)).toMatchObject({ reading: 1234, previous: null });
     expect(mine.filter((x) => x.id !== m.id).every((x) => x.reading == null && x.previous != null)).toBe(true);
@@ -49,11 +54,11 @@ describe('presets', () => {
   const options = { piles: true, inset: 0, grid: { columns: 3, rows: 2, dx: 3000, dy: 2500, head: 200 } };
 
   it('using one drops readings taken at other piles, and undo brings them back', () => {
-    s().fillDesignReadings();
+    drawing.fillDesignReadings();
     const n = s().fieldwork.measurements.length;
-    s().useTemplate(instantiate(builtInTemplates()[1]!, options)!);
+    drawing.startFrom(instantiate(builtInTemplates()[1]!, options)!, s().design.defaults);
     expect(s().fieldwork.measurements).toEqual([]);
-    useProject.temporal.getState().undo();
+    undo();
     expect(s().fieldwork.measurements).toHaveLength(n);
   });
 
@@ -73,9 +78,9 @@ describe('drawing without piles', () => {
   const shapes = () => s().design.doc;
 
   it('a new sketch is blank; a rectangle comes with its two dimensions', () => {
-    s().reset();
+    blank();
     expect(shapes()).toMatchObject({ points: [], lines: [], elements: [] });
-    const points = s().addRectangle({ at: { x: 0, y: 0 } }, { at: { x: 6000, y: 2400 } });
+    const points = drawing.addRectangle({ at: { x: 0, y: 0 } }, { at: { x: 6000, y: 2400 } });
     expect(points).toHaveLength(4);
     expect(shapes().lines).toHaveLength(4);
     expect(
@@ -83,14 +88,14 @@ describe('drawing without piles', () => {
         .constraints.filter((c) => c.kind === 'dx' || c.kind === 'dy')
         .map((c) => 'd' in c && Math.abs(c.d)),
     ).toEqual([6000, 2400]);
-    expect(s().addRectangle({ at: { x: 0, y: 0 } }, { at: { x: 0, y: 2400 } })).toBeNull();
+    expect(drawing.addRectangle({ at: { x: 0, y: 0 } }, { at: { x: 0, y: 2400 } })).toBeNull();
   });
 
   it('circles and texts take no pile numbers and share a point', () => {
-    s().reset();
-    const centre = s().addCircle({ at: { x: 100, y: 200 } }, 50);
-    s().addText({ at: { x: 100, y: 200 }, point: centre }, 'Well', 100);
-    s().place('pile', { x: 0, y: 0 });
+    blank();
+    const centre = drawing.addCircle({ at: { x: 100, y: 200 } }, 50);
+    drawing.addText({ at: { x: 100, y: 200 }, point: centre }, 'Well', 100);
+    drawing.place('pile', { x: 0, y: 0 });
     expect(shapes().points).toHaveLength(2);
     expect(shapes().elements.map((e) => [e.type, e.label])).toEqual([
       ['circle', ''],

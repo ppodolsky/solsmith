@@ -12,8 +12,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { deleteSelection, splitInHalf, turnSelection } from '../model/actions';
 import { useEditor } from '../model/editor';
-import { findIn, useFraming } from '../model/store';
-import { alikeIn, useTitle, wholeOf } from './selection';
+import { findIn, useProject } from '@/project/store';
+import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 import { TOOL_KEYS } from './tools';
 
 /** What can be done with a thing, where it was right-clicked (or pressed and held). */
@@ -31,7 +31,8 @@ export function ItemMenu({
   onClose: () => void;
 }) {
   const { t } = useTranslation('framing');
-  const model = useFraming((s) => s.model);
+  const groupName = useGroupName();
+  const model = useProject((s) => s.model);
   const { selection, select } = useEditor();
   const items = model.items.filter((i) => selection.includes(i.id));
   const title = useTitle(items);
@@ -75,7 +76,7 @@ export function ItemMenu({
         )}
         {whole && whole.ids.length > items.length && (
           <DropdownMenuItem onSelect={() => select(whole.ids)}>
-            <BoxSelect /> <span className="truncate">{t('inspect.whole', { name: whole.name })}</span>
+            <BoxSelect /> <span className="truncate">{t('inspect.whole', { name: groupName(whole) })}</span>
           </DropdownMenuItem>
         )}
         {alike.length > 1 && (

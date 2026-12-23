@@ -13,7 +13,7 @@ import {
   type PileGridSpec,
 } from './deps';
 import { parseTemplate } from './parse';
-import { useProject } from './store';
+import { useProject } from '@/project/store';
 
 /** Library tool id for the user's presets (kept apart from sketches). */
 export const TEMPLATE_TOOL = 'piles-template';

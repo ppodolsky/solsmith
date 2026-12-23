@@ -2,11 +2,10 @@ import { ScriptError } from '@buildkit/script';
 import { CODE_IDS, emptySite, SOILS, type CodeId } from '@buildkit/norms';
 import { readLand, readMaterial, readPreset, readSettings, readSite } from '../file';
 import type { FramingModel, LoadSite, Price } from '../model';
-import { applySheet, settle, type NewBox, type PlanSheet } from '../plan';
 import { isBuiltIn, type BuiltInId, type OwnPreset } from '../presets';
 import { withPreset } from '../swap';
 import { modelOf } from '../world';
-import { checked, finder, oneOf, optionsOf, textOf } from './read';
+import { checked, oneOf, optionsOf, textOf } from './read';
 import { change, type Verbs } from './state';
 
 /** Verbs about the project as a whole: its land, code, materials and prices. */
@@ -94,30 +93,5 @@ export const PROJECT = {
     takes: 'world',
     example: 'load({ solsmith: 5, sizes: "ru", things: [] })',
     run: (_, [world]) => checked(() => modelOf(world)),
-  },
-  fromDrawing: {
-    says: 'brings piles and containers of a 2D drawing over; the editor does it by itself',
-    takes: 'id, name, { piles, boxes }, { name, height }',
-    example: 'fromDrawing("s1", "Plan", { piles: {}, boxes: {} }, { name: "Container", height: 2591 })',
-    run: (p, [id, name, sheet, box]) => ({
-      ...p,
-      model: applySheet(p.model, textOf(id, 'id'), textOf(name, 'name'), sheet as unknown as PlanSheet, box as unknown as NewBox),
-    }),
-  },
-  matchDrawing: {
-    says: 'takes over where a 2D drawing has put things of this project; the editor does it by itself',
-    takes: 'id, name, { piles, boxes }, { name, height }',
-    example: 'matchDrawing("s1", "Plan", { piles: {}, boxes: {} }, { name: "Container", height: 2591 })',
-    run: (p, [id, name, sheet, box]) => ({
-      ...p,
-      model: settle(
-        p.model,
-        textOf(id, 'id'),
-        textOf(name, 'name'),
-        sheet as unknown as PlanSheet,
-        box as unknown as NewBox,
-        finder(p.model),
-      ),
-    }),
   },
 } as const satisfies Verbs;

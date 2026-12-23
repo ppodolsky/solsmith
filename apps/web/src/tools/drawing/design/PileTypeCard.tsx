@@ -6,10 +6,11 @@ import { FoldCard } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
-import { PILE_ABOVE, PILE_DEPTH, sheetPile } from '@/tools/bridge/sheet';
-import { usualPile } from '@/tools/bridge/sync';
+import { PILE_ABOVE, PILE_DEPTH, sheetPile } from '@/project/above';
+import { usualPile } from '@/project/language';
 import { useDesign } from '../model/derived';
-import { useProject } from '../model/store';
+import { useProject } from '@/project/store';
+import { drawing } from '../model/actions';
 
 const LISTS = [
   { id: 'ru', piles: PRESETS.ru.materials.filter(isPileMaterial) },
@@ -55,10 +56,11 @@ export function PileTypeCard() {
   const { t } = useTranslation(['design', 'common']);
   const lang = useLanguage();
   const defaults = useProject((s) => s.design.defaults);
-  const setDefaults = useProject((s) => s.setDefaults);
+  const usual = useProject((s) => usualPile(s.model));
+  const { setDefaults } = drawing;
   const { piles } = useDesign();
   if (!piles.length) return null;
-  const pile: PileMaterial = sheetPile(defaults, usualPile());
+  const pile: PileMaterial = sheetPile(defaults, usual);
   const [depth, above] = [defaults.depth ?? PILE_DEPTH, defaults.above ?? PILE_ABOVE];
   const length = depth + above;
   const sold = pile.stock.find((l) => l >= length - 1);
