@@ -1,29 +1,23 @@
+import { NBC2020 } from '../library';
 import { interpolate, maxBy, n, onPlan, rowAt, total } from '../math';
-import type { Code, Design, FloorUse, Load, NoteCode, Site, Surface } from '../types';
+import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
 import { canopyCoefficients, fenceCoefficients } from './eu';
 
 /** NBC 2020, division B, for buildings of normal importance (Is = Iw = 1). */
 const doc = 'nbc2020' as const;
 
-/** 4.1.7.3.(5): open or rough country; never below the value at 6 m. */
+const ROOF_LIVE = NBC2020.roof.value;
+const GUST = NBC2020.gust.value;
+const INSIDE = NBC2020.inside.value;
+const ALONG = NBC2020.alongRidge.value;
+const F = NBC2020.combine.value;
+
+/** Ce in open or rough country. */
 export const exposure = (terrain: string, height: number): number => {
-  const h = Math.max(6, height);
-  return terrain === 'rough' ? Math.max(0.7, 0.7 * (h / 12) ** 0.3) : Math.max(0.9, (h / 10) ** 0.2);
+  const { from, ...of } = NBC2020.exposure.value;
+  const { over, power, factor, least } = terrain === 'rough' ? of.rough : of.open;
+  return Math.max(least, factor * (Math.max(from, height) / over) ** power);
 };
-
-/** Surfaces 1 to 4 of table 4.1.7.6 by slope, wind across the ridge, and their end zones. */
-const ACROSS = [
-  [5, 0.75, -1.3, -0.7, -2],
-  [20, 1, -1.3, -0.9, -2],
-  [30, 1.05, 0.4, -0.8, -1],
-  [45, 1.05, 0.4, -0.8, -1],
-  [90, 1.05, 1.05, -0.7, -0.9],
-];
-const INSIDE = { push: 2 * 0.3, pull: 2 * 0.45 }; // Cgi 2 with the middle row of 4.1.7.7
-
-const LIVE: Record<FloorUse, number> = { home: 1.9, office: 4.8, crowd: 4.8, balcony: 4.8, attic: 1.4 }; // 4.1.5.3
-const ROOF_LIVE = 1;
-const GUST = 2; // 4.1.7.3.(8)(a)
 
 function report(s: Surface, site: Site): ReturnType<Code['report']> {
   const loads: Load[] = [];
@@ -35,11 +29,11 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   loads.push({ kind: 'dead', value: dead, how: n(dead), ref: { doc, clause: '4.1.4.1' } });
 
   if (s.subject === 'floor') {
-    const q = LIVE[s.use];
+    const q = NBC2020.floors.value[s.use];
     loads.push({ kind: 'live', value: q, how: n(q), ref: { doc, clause: 'T 4.1.5.3' } });
     const cases = [
-      { value: 1.25 * dead + 1.5 * q, how: `1.25 × ${n(dead)} + 1.5 × ${q}` },
-      { value: 1.4 * dead, how: `1.4 × ${n(dead)}` },
+      { value: F.dead * dead + F.live * q, how: `${F.dead} × ${n(dead)} + ${F.live} × ${q}` },
+      { value: F.deadAlone * dead, how: `${F.deadAlone} × ${n(dead)}` },
     ];
     designs.push({ kind: 'down', ...maxBy(cases, (c) => c.value), ref: { doc, clause: '4.1.3.2' } });
     return { loads, designs, uneven, notes };
@@ -53,11 +47,12 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     return value;
   };
   const alone = (kind: Design['kind'], value: number) =>
-    value && designs.push({ kind, value: 1.4 * value, how: `1.4 × ${n(value)}`, ref: { doc, clause: '4.1.3.2' } });
+    value && designs.push({ kind, value: F.wind * value, how: `${F.wind} × ${n(value)}`, ref: { doc, clause: '4.1.3.2' } });
 
   if (s.subject === 'wall') {
-    alone('down', wind('windDown', 1.15 + INSIDE.pull, `(1.15 + ${INSIDE.pull})`, 'T 4.1.7.6, T 4.1.7.7'));
-    alone('up', wind('windUp', -0.9 - INSIDE.push, `(−0.9 − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7'));
+    const { push, pull } = NBC2020.wall.value;
+    alone('down', wind('windDown', push + INSIDE.pull, `(${push} + ${INSIDE.pull})`, 'T 4.1.7.6, T 4.1.7.7'));
+    alone('up', wind('windUp', pull - INSIDE.push, `(${n(pull)} − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7'));
     return { loads, designs, uneven, notes: ['noEdge'] };
   }
   if (s.subject === 'fence') {
@@ -70,17 +65,18 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   loads.push({ kind: 'live', value: ROOF_LIVE, how: '1', ref: { doc, clause: 'T 4.1.5.3' } });
   let snow = 0;
   if (site.snow != null) {
+    const [basic, slides, drifts] = [NBC2020.snowBasic.value, NBC2020.snowSlides.value, NBC2020.snowDrift.value];
     // a roof that drifts can bury is loaded like the ground
-    const deep = 1 + site.snow / Math.min(4, 0.43 * site.snow + 2.2);
-    const cb = s.mid < deep ? 1 : 0.8;
-    const cs = Math.min(1, Math.max(0, (70 - s.slope) / 40));
+    const deep = 1 + site.snow / Math.min(basic.density.most, basic.density.grows * site.snow + basic.density.from);
+    const cb = s.mid < deep ? basic.buried : basic.cb;
+    const cs = Math.min(1, Math.max(0, (slides.none - s.slope) / (slides.none - slides.all)));
     const on = (ca: number) => site.snow! * cb * cs * ca;
     const rain = (ca: number) => Math.min(site.rain ?? 0, on(ca));
     const show = (ca: number) => `1 × (${n(site.snow!)} × ${cb} × 1 × ${n(cs)} × ${n(ca)} + ${n(rain(ca))})`;
     snow = on(1) + rain(1);
     loads.push({ kind: 'snow', value: snow, how: show(1), ref: { doc, clause: '4.1.6.2' } });
-    if (s.shape === 'gable' && s.slope > 15) {
-      const ca = Math.min(1.25, 0.25 + s.slope / 20);
+    if (s.shape === 'gable' && s.slope > drifts.from) {
+      const ca = Math.min(drifts.most, drifts.base + s.slope / drifts.per);
       const drift = on(ca) + rain(ca);
       loads.push({ kind: 'drift', value: drift, how: show(ca), ref: { doc, clause: '4.1.6.9' } });
       snow = Math.max(snow, drift);
@@ -100,39 +96,28 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     alone('edge', wind('edge', GUST * c.edge, `${GUST} × ${n(c.edge)}`, clause));
   } else {
     if (s.shape === 'valley') notes.push('valley');
-    const [, c2, , end] = rowAt(ACROSS, s.slope) as [number, number, number, number];
-    const press = Math.max(
-      0,
-      interpolate(
-        [
-          [20, 0],
-          [30, 0.4],
-          [90, 1.05],
-        ],
-        s.slope,
-      ),
-      c2,
-    );
+    const [, c2, , end] = rowAt(NBC2020.across.value, s.slope) as [number, number, number, number];
+    const press = Math.max(0, interpolate(NBC2020.pressed.value, s.slope), c2);
     down = press > 0.005 ? wind('windDown', press + INSIDE.pull, `(${n(press)} + ${INSIDE.pull})`, 'T 4.1.7.6, T 4.1.7.7') : 0;
-    // wind along the ridge pulls with −1.3 at any slope, −2 in the end zone
-    up = wind('windUp', -1.3 - INSIDE.push, `(−1.3 − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7');
-    alone('edge', wind('edge', Math.min(end, -2) - INSIDE.push, `(−2 − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7'));
+    up = wind('windUp', ALONG.all - INSIDE.push, `(${n(ALONG.all)} − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7');
+    alone('edge', wind('edge', Math.min(end, ALONG.end) - INSIDE.push, `(${n(ALONG.end)} − ${INSIDE.push})`, 'T 4.1.7.6, T 4.1.7.7'));
   }
 
   if (site.snow != null && site.wind != null) {
-    const g = `1.25 × ${n(dead)}`;
+    const g = `${F.dead} × ${n(dead)}`;
+    const less = (v: number) => (v ? ` + ${F.windSecond} × ${n(v)}` : '');
     const cases = [
-      { value: 1.25 * dead + 1.5 * snow + 0.4 * down, how: `${g} + 1.5 × ${n(snow)}${down ? ` + 0.4 × ${n(down)}` : ''}` },
-      { value: 1.25 * dead + 1.4 * down + 0.5 * snow, how: `${g} + 1.4 × ${n(down)} + 0.5 × ${n(snow)}` },
-      { value: 1.25 * dead + 1.5 * ROOF_LIVE + 0.4 * down, how: `${g} + 1.5 × 1${down ? ` + 0.4 × ${n(down)}` : ''}` },
+      { value: F.dead * dead + F.live * snow + F.windSecond * down, how: `${g} + ${F.live} × ${n(snow)}${less(down)}` },
+      { value: F.dead * dead + F.wind * down + F.snowSecond * snow, how: `${g} + ${F.wind} × ${n(down)} + ${F.snowSecond} × ${n(snow)}` },
+      { value: F.dead * dead + F.live * ROOF_LIVE + F.windSecond * down, how: `${g} + ${F.live} × ${ROOF_LIVE}${less(down)}` },
     ];
     designs.push({ kind: 'down', ...maxBy(cases, (c) => c.value), ref: { doc, clause: '4.1.3.2' } });
   }
   if (site.wind != null)
     designs.push({
       kind: 'up',
-      value: Math.min(0, 0.9 * dead + 1.4 * up),
-      how: `0.9 × ${n(dead)} − 1.4 × ${n(-up)}`,
+      value: Math.min(0, F.holds * dead + F.wind * up),
+      how: `${F.holds} × ${n(dead)} − ${F.wind} × ${n(-up)}`,
       ref: { doc, clause: '4.1.3.2' },
     });
   return { loads, designs, uneven, notes };

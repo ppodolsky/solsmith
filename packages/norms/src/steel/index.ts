@@ -1,6 +1,6 @@
+import { AISC360, EN1993, S16, SP16 } from '../library';
 import { n } from '../math';
-import type { Allowed } from '../timber';
-import type { CodeId } from '../types';
+import type { Allowed, CodeId } from '../types';
 
 /**
  * Plain structural steel, the weakest grade sold (S235, С235, A36), worked elastically: sections of
@@ -10,6 +10,7 @@ interface Rules {
   readonly fy: number;
   /** Of the strength in bending, and of a column. */
   readonly share: number;
+  readonly shear: number;
   readonly doc: Allowed['ref']['doc'];
   readonly clauses: { readonly bending: string; readonly shear: string; readonly column: string };
   /** Part of the strength left to a column by its slenderness: 1 where it buckles at the yield load. */
@@ -19,41 +20,50 @@ const E = 206_000; // MPa, the lowest of the four
 
 const RULES: Readonly<Record<CodeId, Rules>> = {
   ru: {
-    fy: 230,
-    share: 0.9,
+    fy: SP16.yield.value,
+    share: SP16.share.value,
+    shear: SP16.shear.value,
     doc: 'sp16',
-    clauses: { bending: '8.2.1', shear: '8.2.1', column: '7.1.3, T 7' },
+    clauses: { bending: '8.2.1', shear: '8.2.1', column: SP16.column.clause },
     buckling(slim) {
+      const { alpha, beta, stocky, slender, euler } = SP16.column.value;
       const s = slim * Math.PI; // this code leaves π out of its slenderness
-      if (s < 0.4) return 1;
-      const d = 9.87 * (1 - 0.04 + 0.14 * s) + s ** 2;
-      return Math.min(1, (0.5 * (d - Math.sqrt(d ** 2 - 39.48 * s ** 2))) / s ** 2, s > 5.8 ? 7.6 / s ** 2 : 1);
+      if (s < stocky) return 1;
+      const d = 9.87 * (1 - alpha + beta * s) + s ** 2;
+      return Math.min(1, (0.5 * (d - Math.sqrt(d ** 2 - 39.48 * s ** 2))) / s ** 2, s > slender ? euler / s ** 2 : 1);
     },
   },
   eu: {
-    fy: 235,
-    share: 1,
+    fy: EN1993.yield.value,
+    share: EN1993.share.value,
+    shear: EN1993.shear.value,
     doc: 'en1993',
     clauses: { bending: '6.2.5', shear: '6.2.6', column: '6.3.1' },
     buckling(s) {
-      if (s <= 0.2) return 1;
-      const k = 0.5 * (1 + 0.49 * (s - 0.2) + s ** 2);
+      const { alpha, from } = EN1993.column.value;
+      if (s <= from) return 1;
+      const k = 0.5 * (1 + alpha * (s - from) + s ** 2);
       return 1 / (k + Math.sqrt(k ** 2 - s ** 2));
     },
   },
   us: {
-    fy: 248,
-    share: 0.9,
+    fy: AISC360.yield.value,
+    share: AISC360.share.value,
+    shear: AISC360.shear.value,
     doc: 'aisc360',
     clauses: { bending: 'F1', shear: 'G1', column: 'E3' },
-    buckling: (s) => (s <= 1.5 ? 0.658 ** (s ** 2) : 0.877 / s ** 2),
+    buckling(s) {
+      const { base, to, slender } = AISC360.column.value;
+      return s <= to ? base ** (s ** 2) : slender / s ** 2;
+    },
   },
   ca: {
-    fy: 248,
-    share: 0.9,
+    fy: S16.yield.value,
+    share: S16.share.value,
+    shear: S16.shear.value,
     doc: 's16',
     clauses: { bending: '13.5', shear: '13.4', column: '13.3' },
-    buckling: (s) => (1 + s ** 2.68) ** (-1 / 1.34),
+    buckling: (s) => (1 + s ** (2 * S16.column.value)) ** (-1 / S16.column.value),
   },
 };
 
@@ -68,11 +78,11 @@ export interface SteelResistance {
 
 /** The most plain steel may be stressed, MPa. */
 export function steel(code: CodeId): SteelResistance {
-  const { fy, share, doc, clauses, buckling } = RULES[code];
+  const { fy, share, shear, doc, clauses, buckling } = RULES[code];
   const of = (value: number, how: string, clause: string): Allowed => ({ value, how, ref: { doc, clause } });
   return {
     bending: of(share * fy, `${share} × ${fy}`, clauses.bending),
-    shear: of(share * 0.58 * fy, `${share} × 0.58 × ${fy}`, clauses.shear),
+    shear: of(share * shear * fy, `${share} × ${shear} × ${fy}`, clauses.shear),
     compression(slenderness) {
       const k = buckling((slenderness / Math.PI) * Math.sqrt(fy / E));
       return of(share * k * fy, `${share} × ${n(k)} × ${fy}`, clauses.column);

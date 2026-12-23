@@ -12,8 +12,7 @@ import { us } from './codes/us';
 import type { Code, CodeId, Report, Site, Surface } from './types';
 
 export * from './types';
-export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
-export { RU_TOWNS } from './codes/ru-towns';
+export * from './library';
 export { PSF } from './math';
 export * from './timber';
 export * from './soil';

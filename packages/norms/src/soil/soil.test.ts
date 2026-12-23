@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bladeFactor, frostDepth, heave, screwPile, sidePush, underFooting, type ScrewPile, type SoilId } from './index';
+import { bladeFactor, frostDepth, heave, screwPile, sidePush, underFooting, type ScrewPile } from './index';
+import type { SoilId } from '../types';
 
 const pile: ScrewPile = { blade: 0.3, shaft: 0.108, depth: 2, count: 4, pulled: true };
 

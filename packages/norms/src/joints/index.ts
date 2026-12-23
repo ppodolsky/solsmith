@@ -1,34 +1,30 @@
-import { n } from '../math';
-import type { Allowed } from '../timber';
-import type { CodeId } from '../types';
+import { EN1995, EN338, NDS2018, O86, SP64 } from '../library';
+import { IN, LBF, n, PSI } from '../math';
+import type { Allowed, CodeId } from '../types';
 
 /** What joints of softwood bear when wind or snow is on. Screws: with a wide head, thread in the lower stick. */
-const PSI = 0.00689476; // MPa
-const IN = 25.4;
-const LB = 4.44822; // N
 
-/** Across the grain, by the code's grade: MPa, or psi in the USA. */
-const ACROSS: Readonly<Record<CodeId, Readonly<Record<string, number>>>> = {
-  ru: {},
-  eu: { C16: 2.2, C18: 2.2, C24: 2.5, C30: 2.7 },
-  us: { spf: 425, dfl: 625, hf: 405, sp: 565 },
-  ca: { spf: 5.3, dfl: 7, hf: 4.6 },
-};
-/** Weight of the wood against water, by grade. */
-const DENSE: Readonly<Record<string, number>> = { spf: 0.42, dfl: 0.5, hf: 0.43, sp: 0.55 };
+const known = <T extends object>(of: T, grade: string): T[keyof T] | undefined => (grade in of ? of[grade as keyof T] : undefined);
 
 /** MPa where one stick lies across another. */
 export function crushing(code: CodeId, grade: string): Allowed {
-  const v = ACROSS[code][grade] ?? 0;
   switch (code) {
-    case 'ru':
-      return { value: 4.5 * 0.66, how: '4.5 × 0.66', ref: { doc: 'sp64', clause: 'T 3 (4а), T 4' } };
-    case 'eu':
-      return { value: (v * 0.8) / 1.3, how: `${v} × 0.8 / 1.3`, ref: { doc: 'en1995', clause: '6.1.5' } };
-    case 'us':
-      return { value: PSI * v * 1.67 * 0.9, how: `${v} × 1.67 × 0.9 psi`, ref: { doc: 'nds2018', clause: '3.10.2, T 4.3.1' } };
-    case 'ca':
-      return { value: 0.8 * v, how: `0.8 × ${v}`, ref: { doc: 'o86', clause: '6.5.7' } };
+    case 'ru': {
+      const [across, m] = [SP64.across.value, SP64.lasting.value.snow];
+      return { value: across * m, how: `${across} × ${m}`, ref: { doc: 'sp64', clause: 'T 3 (4а), T 4' } };
+    }
+    case 'eu': {
+      const [v, kmod, gamma] = [known(EN338.grades.value, grade)?.across ?? 0, EN1995.lasting.value.snow, EN1995.gamma.value];
+      return { value: (v * kmod) / gamma, how: `${v} × ${kmod} / ${gamma}`, ref: { doc: 'en1995', clause: '6.1.5' } };
+    }
+    case 'us': {
+      const [v, [kf, phi]] = [known(NDS2018.across.value, grade) ?? 0, NDS2018.toStrength.value.across];
+      return { value: PSI * v * kf * phi, how: `${v} × ${kf} × ${phi} psi`, ref: { doc: 'nds2018', clause: '3.10.2, T 4.3.1' } };
+    }
+    case 'ca': {
+      const [v, phi] = [known(O86.across.value, grade) ?? 0, O86.phi.value.along];
+      return { value: phi * v, how: `${phi} × ${v}`, ref: { doc: 'o86', clause: '6.5.7' } };
+    }
   }
 }
 
@@ -41,44 +37,55 @@ export interface Screw {
 /** For rafters and beams, and for battens. */
 export const SCREWS = { frame: { d: 8, deep: 80, head: 22 }, batten: { d: 5, deep: 40, head: 10 } } as const;
 
-/** kN one screw holds against being pulled out, or its head being pulled through. */
-export function screwHolds(code: CodeId, grade: string, { d, deep, head }: Screw): Allowed {
-  const through = (10.5 * head ** 2 * 0.9) / 1.3 / 1000;
-  const out = ((): Allowed => {
-    const g = DENSE[grade] ?? 0.42;
-    switch (code) {
-      case 'ru':
-        return {
-          value: (1.5 * 0.8 * Math.PI * d * deep) / 1000,
-          how: `1.5 × 0.8 × π × ${d} × ${deep} / 1000`,
-          ref: { doc: 'sp64', clause: '8.31, T 4' },
-        };
-      case 'eu': {
-        const f = 0.52 * d ** -0.5 * deep ** -0.1 * 310 ** 0.8 * Math.min(1, d / 8);
-        return {
-          value: (f * d * deep * 0.9) / 1.3 / 1000,
-          how: `${n(f)} × ${d} × ${deep} × 0.9 / 1.3 / 1000`,
-          ref: { doc: 'en1995', clause: '8.7.2' },
-        };
-      }
-      case 'us': {
-        const lb = 2850 * g ** 2 * (d / IN) * (deep / IN) * 3.32 * 0.65;
-        return {
-          value: (lb * LB) / 1000,
-          how: `2850 × ${g}² × ${n(d / IN)} × ${n(deep / IN)} × 3.32 × 0.65 lb`,
-          ref: { doc: 'nds2018', clause: '12.2.2' },
-        };
-      }
-      case 'ca':
-        return {
-          value: (0.6 * 59 * d ** 0.82 * g ** 1.77 * deep) / 1000,
-          how: `0.6 × 59 × ${d}^0.82 × ${g}^1.77 × ${deep} / 1000`,
-          ref: { doc: 'o86', clause: '12.11' },
-        };
+/** Its thread pulled out of the wood, kN. */
+function threadHolds(code: CodeId, grade: string, { d, deep }: Screw): Allowed {
+  switch (code) {
+    case 'ru': {
+      const [r, m] = [SP64.screw.value, SP64.lasting.value.wind];
+      return {
+        value: (r * m * Math.PI * d * deep) / 1000,
+        how: `${r} × ${m} × π × ${d} × ${deep} / 1000`,
+        ref: { doc: 'sp64', clause: '8.31, T 4' },
+      };
     }
-  })();
+    case 'eu': {
+      const s = EN1995.screw.value;
+      const [kmod, gamma] = [EN1995.lasting.value.wind, EN1995.gamma.value];
+      const f = s.a * d ** s.d * deep ** s.deep * s.density ** s.power * Math.min(1, d / s.thin);
+      return {
+        value: (f * d * deep * kmod) / gamma / 1000,
+        how: `${n(f)} × ${d} × ${deep} × ${kmod} / ${gamma} / 1000`,
+        ref: { doc: 'en1995', clause: EN1995.screw.clause },
+      };
+    }
+    case 'us': {
+      const g = known(NDS2018.gravity.value, grade) ?? NDS2018.gravity.value.spf;
+      const [w, [kf, phi]] = [NDS2018.screw.value, NDS2018.toStrength.value.joints];
+      return {
+        value: (w * g ** 2 * (d / IN) * (deep / IN) * kf * phi * LBF) / 1000,
+        how: `${w} × ${g}² × ${n(d / IN)} × ${n(deep / IN)} × ${kf} × ${phi} lb`,
+        ref: { doc: 'nds2018', clause: NDS2018.screw.clause },
+      };
+    }
+    case 'ca': {
+      const g = known(O86.gravity.value, grade) ?? O86.gravity.value.spf;
+      const [s, phi] = [O86.screw.value, O86.phi.value.joints];
+      return {
+        value: (phi * s.a * d ** s.d * g ** s.g * deep) / 1000,
+        how: `${phi} × ${s.a} × ${d}^${s.d} × ${g}^${s.g} × ${deep} / 1000`,
+        ref: { doc: 'o86', clause: O86.screw.clause },
+      };
+    }
+  }
+}
+
+/** kN one screw holds against being pulled out, or its head being pulled through. */
+export function screwHolds(code: CodeId, grade: string, screw: Screw): Allowed {
+  const [f, kmod, gamma] = [EN1995.head.value, EN1995.lasting.value.wind, EN1995.gamma.value];
+  const through = (f * screw.head ** 2 * kmod) / gamma / 1000;
+  const out = threadHolds(code, grade, screw);
   return through < out.value
-    ? { value: through, how: `10.5 × ${head}² × 0.9 / 1.3 / 1000`, ref: { doc: 'en1995', clause: '8.7.2 (6)' } }
+    ? { value: through, how: `${f} × ${screw.head}² × ${kmod} / ${gamma} / 1000`, ref: { doc: 'en1995', clause: EN1995.head.clause } }
     : out;
 }
 
@@ -87,10 +94,16 @@ export function screwHolds(code: CodeId, grade: string, { d, deep, head }: Screw
  * table 18, for every code: it is on the low side of what the others give.
  */
 export function boltPasses(thinner: number, thicker: number): Allowed {
+  const t = SP64.bolts.value;
+  const m = SP64.lasting.value.snow;
   const [a, c] = [Math.min(thinner, thicker) / 10, Math.max(thinner, thicker) / 10];
   const d = 1.2;
-  const bend = Math.min(2.2 * d ** 2 + 0.025 * Math.min(a, 0.6 * c) ** 2, 3.1 * d ** 2);
-  const crush = Math.min(0.55 * c * d, 0.55 * a * d);
-  const value = 0.66 * 0.7 * Math.min(bend, crush);
-  return { value, how: `0.66 × 0.7 × ${n(Math.min(bend, crush))}`, ref: { doc: 'sp64', clause: '8.13, 8.14, T 18' } };
+  const bend = Math.min(t.bend * d ** 2 + t.wood * Math.min(a, t.ofThicker * c) ** 2, t.most * d ** 2);
+  const crush = Math.min(t.crush * c * d, t.crush * a * d);
+  const least = Math.min(bend, crush);
+  return {
+    value: m * t.acrossGrain * least,
+    how: `${m} × ${t.acrossGrain} × ${n(least)}`,
+    ref: { doc: 'sp64', clause: '8.13, 8.14, T 18' },
+  };
 }

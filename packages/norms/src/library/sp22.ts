@@ -1,0 +1,54 @@
+import type { KnownSoil, SoilId } from '../types';
+import { entry, type Line } from './entry';
+
+/** SP 22.13330.2016 with amendments 1–5. Soils are matched to the kinds of `SOILS`, by the weaker half of each. */
+export const SP22 = {
+  strength: entry<Record<KnownSoil, { c: number; phi: number; sandy: boolean }>>(
+    'T А.1, T А.2',
+    'cohesion, kPa, and friction, °, as in nature: gravel and coarse sand e 0.65; fine sand e 0.75; sandy loam plastic, e 0.75; loam I_L up to 0.5, e 0.75; soft loam I_L up to 0.75, e 0.85',
+    {
+      gravel: { c: 0, phi: 38, sandy: true },
+      sand: { c: 0, phi: 28, sandy: true },
+      sandyLoam: { c: 11, phi: 21, sandy: false },
+      firm: { c: 23, phi: 21, sandy: false },
+      soft: { c: 16, phi: 16, sandy: false },
+    },
+  ),
+  strengthFactor: entry('5.3.20', 'what the strength is divided by: cohesion, friction of sand, friction of the rest', {
+    c: 1.5,
+    sand: 1.1,
+    other: 1.15,
+  }),
+  footing: entry<Record<KnownSoil, number>>('T Б.2, T Б.3', 'R0 under a footing on wet soil, kPa', {
+    gravel: 500,
+    sand: 200,
+    sandyLoam: 150,
+    firm: 180,
+    soft: 100,
+  }),
+  narrowFooting: entry('(Б.1)', 'what is left of R0 under a narrow footing just under the surface', { sandy: 0.44, other: 0.47 }),
+  frostBySoil: entry<Record<SoilId, number>>('5.5.3', 'd0: metres of frost per root of the frost index', {
+    gravel: 0.3,
+    sand: 0.28,
+    sandyLoam: 0.28,
+    firm: 0.23,
+    soft: 0.23,
+    bad: 0.28,
+  }),
+  frostUnheated: entry('5.5.4', 'kh of a building that is not heated', 1.1),
+  frostLimit: entry('5.5.3', 'deepest frost the formula is for, m', 2.5),
+  heave: entry<{ wet: Line; moist: Line }>('T 6.12', 'frost pulling at what stands in it, kPa, by its depth in m', {
+    wet: [
+      [1.5, 110],
+      [2.5, 90],
+      [3, 70],
+    ],
+    moist: [
+      [1.5, 90],
+      [2.5, 70],
+      [3, 55],
+    ],
+  }),
+  heaveFactor: entry('6.8.6', 'of that: on a steel shaft, and for simple buildings', { steel: 0.8, simple: 0.9 }),
+  heaveHolds: entry('(6.35)', 'what the grip of the soil is divided by against it', 1.1),
+};

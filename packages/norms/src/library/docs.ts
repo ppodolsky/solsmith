@@ -1,4 +1,4 @@
-import type { CodeId, Subject } from './types';
+import type { CodeId, Subject } from '../types';
 
 export type DocId =
   | 'sp20'

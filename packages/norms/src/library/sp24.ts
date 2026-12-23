@@ -1,0 +1,58 @@
+import type { KnownSoil } from '../types';
+import { entry } from './entry';
+
+/** SP 24.13330: screw piles. Read in the 2011 edition; see `DOCS.sp24`. */
+export const SP24 = {
+  bearing: entry('T 7.10', 'friction, °, α1, α2', [
+    [13, 7.8, 2.8],
+    [15, 8.4, 3.3],
+    [16, 9.4, 3.8],
+    [18, 10.1, 4.5],
+    [20, 12.1, 5.5],
+    [22, 15, 7],
+    [24, 18, 9.2],
+    [26, 23.1, 12.3],
+    [28, 29.5, 16.5],
+    [30, 38, 22.5],
+    [32, 48.4, 31],
+    [34, 64.9, 44.4],
+  ]),
+  work: entry<Record<KnownSoil, { pressed: number; both: number; pulled: number }>>(
+    'T 7.9',
+    'γc of a pile that is pressed; now pressed, now pulled; pulled all the time. Sands under water, sandy loam plastic',
+    {
+      gravel: { pressed: 0.6, both: 0.3, pulled: 0.5 },
+      sand: { pressed: 0.6, both: 0.3, pulled: 0.5 },
+      sandyLoam: { pressed: 0.7, both: 0.4, pulled: 0.6 },
+      firm: { pressed: 0.8, both: 0.7, pulled: 0.7 },
+      soft: { pressed: 0.8, both: 0.6, pulled: 0.7 },
+    },
+  ),
+  shaft: entry('T 7.3', 'on the shaft, kPa: depth in m, coarse sand (I_L 0.2), fine sand (0.3), I_L 0.5, I_L 0.7', [
+    [0, 0, 0, 0, 0],
+    [1, 35, 23, 12, 4],
+    [2, 42, 30, 17, 7],
+    [3, 48, 35, 20, 8],
+    [4, 53, 38, 22, 9],
+    [5, 56, 40, 24, 10],
+    [6, 58, 42, 25, 10],
+    [8, 62, 44, 26, 10],
+    [10, 65, 46, 27, 10],
+  ]),
+  shaftColumn: entry<Record<KnownSoil, number>>('T 7.3', 'which of those columns a soil takes', {
+    gravel: 0,
+    sand: 1,
+    sandyLoam: 3,
+    firm: 2,
+    soft: 3,
+  }),
+  pressedFactor: entry('7.1.11', 'what a pressed pile is divided by', 1.4),
+  pulledFactor: entry('7.1.11', 'what a pulled pile is divided by: with more piles than this, so much', [
+    [20, 1.4],
+    [10, 1.55],
+    [5, 1.65],
+    [0, 1.75],
+  ]),
+  leastDepth: entry('7.2.10', 'least depth of the blade in its diameters: in sand, and in clay', { sandy: 6, other: 5 }),
+  largest: entry('7.2.10', 'widest blade and deepest pile the formula is for, m', { blade: 1.2, depth: 10 }),
+};

@@ -1,4 +1,4 @@
-import type { DocId } from './docs';
+import type { DocId } from './library/docs';
 
 /** What a surface is to a building code: this alone decides which clauses apply to it. */
 export const SUBJECTS = ['roof', 'canopy', 'wall', 'floor', 'fence'] as const;
@@ -132,4 +132,21 @@ export interface Code {
 export interface District {
   readonly name: string;
   readonly value: number;
+}
+
+/**
+ * What soil bears, by a kind anybody can tell with a spade. Every kind stands for the weaker half of
+ * what is called so, and the ground water is taken to reach the surface: both can only be better.
+ */
+export const SOILS = ['gravel', 'sand', 'sandyLoam', 'firm', 'soft', 'bad'] as const;
+/** `bad`: peat, mud, fill: codes give no values for them. */
+export type SoilId = (typeof SOILS)[number];
+export type KnownSoil = Exclude<SoilId, 'bad'>;
+
+/** The most a thing may be loaded: MPa, kN or kPa, as its function says. */
+export interface Allowed {
+  readonly value: number;
+  /** The formula with its numbers. */
+  readonly how: string;
+  readonly ref: Ref;
 }

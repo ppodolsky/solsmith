@@ -1,0 +1,28 @@
+import { entry } from './entry';
+
+type Grade = '1' | '2' | '3';
+/** SP 64.13330.2017 with amendments 1–4: pine and spruce. */
+export const SP64 = {
+  strength: entry<Record<Grade, { any: number; mid: number; thick: number; shear: number }>>(
+    'T 3',
+    'MPa by grade: along the grain in any section, from 110 mm, from 130 mm both ways; shear',
+    {
+      '2': { any: 19.5, mid: 21, thick: 22.5, shear: 2.4 },
+      '1': { any: 21, mid: 22.5, thick: 24, shear: 2.7 },
+      '3': { any: 13, mid: 15, thick: 16.5, shear: 2.4 },
+    },
+  ),
+  across: entry('T 3 (4а)', 'across the grain where a stick lies on another, MPa', 4.5),
+  lasting: entry('T 4', 'mдл: under snow, mostly under own weight, and when wind pulls', { snow: 0.66, dead: 0.53, wind: 0.8 }),
+  e: entry('appendix В', 'mean modulus of elasticity, MPa, and what is left of it', { mean: 10_000, left: 0.9 }),
+  column: entry('7.3', 'φ = 1 − a (λ / 100)² up to λ 70, then A / λ²', { a: 0.8, limit: 70, A: 3000 }),
+  screw: entry('8.31', 'thread pulled out of the wood, MPa', 1.5),
+  bolts: entry('T 18', 'one bolt between two sticks, kN and cm: its bending, least of the two; crushing of the wood', {
+    bend: 2.2,
+    wood: 0.025,
+    most: 3.1,
+    crush: 0.55,
+    ofThicker: 0.6,
+    acrossGrain: 0.7,
+  }),
+};

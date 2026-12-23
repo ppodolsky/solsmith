@@ -1,0 +1,26 @@
+import type { FloorUse, KnownSoil } from '../types';
+import { entry } from './entry';
+
+/** IBC 2024, chapters 16 and 18. */
+export const IBC2024 = {
+  floors: entry<Record<FloorUse, number>>('T 1607.1', 'people on floors, psf', {
+    home: 40,
+    office: 50,
+    crowd: 100,
+    balcony: 60,
+    attic: 20,
+  }),
+  roof: entry('T 1607.1', 'people on a roof, psf', 20),
+  sag: entry('T 1604.3', 'span over the sag allowed: under snow, and under all of it; how much of a strength-level snow bends it', {
+    snow: 180,
+    all: 120,
+    ofSnow: 0.7,
+  }),
+  footing: entry<Partial<Record<KnownSoil, number>>>('T 1806.2', 'under a footing, psf', {
+    gravel: 3000,
+    sand: 2000,
+    sandyLoam: 1500,
+    firm: 1500,
+  }),
+  pileShare: entry('1810.3.3.1.9', 'part of the strength of the soil used by a helical pile', 0.5),
+};

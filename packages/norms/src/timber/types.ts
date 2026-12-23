@@ -1,4 +1,4 @@
-import type { Ref } from '../types';
+import type { Allowed, Ref } from '../types';
 
 /** A timber stick as it lies: `height` is the vertical side. Millimetres. */
 export interface Section {
@@ -8,14 +8,7 @@ export interface Section {
   readonly shared: boolean;
 }
 
-/** The most a stick may be stressed, MPa. */
-export interface Allowed {
-  readonly value: number;
-  /** The formula with its numbers. */
-  readonly how: string;
-  readonly ref: Ref;
-}
-
+/** Stresses, MPa. */
 export interface Resistance {
   readonly bending: Allowed;
   readonly shear: Allowed;
