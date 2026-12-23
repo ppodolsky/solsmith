@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { fmt } from '@/lib/format';
 import { useMaterials, useUnits } from '../model/derived';
-import { useFraming } from '../model/store';
+import { doing } from '../model/store';
 import { grouped } from '../model/groups';
 import { MaterialDialog } from './MaterialDialog';
 
@@ -56,7 +56,7 @@ export function Materials() {
           onClose={() => setAdding(false)}
           onAdd={(m) => {
             if (invalidFields(m).length) return;
-            useFraming.getState().addMaterial(m);
+            doing.now('material', m);
             setAdding(false);
           }}
         />

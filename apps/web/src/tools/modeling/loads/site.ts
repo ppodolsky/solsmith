@@ -4,7 +4,7 @@ import { judge, regulated, type FramingModel, type Judged, type LoadSite, type R
 import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useMaterials, usePreset } from '../model/derived';
-import { findIn, useFraming } from '../model/store';
+import { doing, findIn, useFraming } from '../model/store';
 
 const BY_PRESET: Readonly<Record<string, CodeId | null>> = { ru: 'ru', eu: 'eu', uk: 'eu', us: 'us', ca: 'ca', au: null };
 
@@ -21,7 +21,14 @@ export function useSite(): LoadSite | null {
   }, [site, preset]);
 }
 
-export const setSite = (site: LoadSite) => useFraming.getState().change((m) => ({ ...m, site }));
+/** Takes over what was changed about the site, as a command that says only that. */
+export function setSite(site: LoadSite): void {
+  const old: Partial<LoadSite> = useFraming.getState().model.site ?? {};
+  const start = old.code === site.code ? old : {};
+  const names = [...new Set([...Object.keys(old), ...Object.keys(site)])] as (keyof LoadSite)[];
+  const said = names.filter((k) => site[k] !== start[k] && (site[k] != null || old[k] != null)).map((k) => [k, site[k] ?? null] as const);
+  if (said.length) doing.typed('site', Object.fromEntries(said));
+}
 
 /** What of the site matters to this model: the soil under what stands in or on it, the weight of a container. */
 export function useMatters(): { soil: boolean; box: boolean } {

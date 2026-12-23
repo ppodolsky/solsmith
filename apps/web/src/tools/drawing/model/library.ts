@@ -2,6 +2,7 @@ import { useAuth } from '@/app/backend/auth';
 import { library, registerSync } from '@/app/sketches';
 import i18n from '@/i18n';
 import { sameJson } from '@/lib/same';
+import { writing } from '@/lib/storage';
 import { useCadEditor } from '@/cad';
 import { isPile, pilesOf } from './deps';
 import { parseProject } from './parse';
@@ -125,6 +126,7 @@ const registerDrawings = () =>
 /** Keeps the library copy of the current sketch up to date, here and in the account. Call once at start-up. */
 export function startAutosave(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const save = () => writing(saveCurrent);
   const leaveForeign = () => {
     if (library.foreign(useProject.getState().sketch.id)) startNew();
   };
@@ -135,16 +137,16 @@ export function startAutosave(): () => void {
     useProject.subscribe((s, prev) => {
       if (s.design === prev.design && s.fieldwork === prev.fieldwork && s.view === prev.view && s.sketch === prev.sketch) return;
       clearTimeout(timer);
-      timer = setTimeout(saveCurrent, 400);
+      timer = setTimeout(save, 400);
     }),
     useAuth.subscribe((s, prev) => s.account?.id !== prev.account?.id && leaveForeign()),
   ];
   leaveForeign();
-  saveCurrent();
-  window.addEventListener('pagehide', saveCurrent);
+  save();
+  window.addEventListener('pagehide', save);
   return () => {
     clearTimeout(timer);
-    window.removeEventListener('pagehide', saveCurrent);
+    window.removeEventListener('pagehide', save);
     stops.forEach((stop) => stop());
   };
 }

@@ -1,6 +1,6 @@
 import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
 import type { Material } from './materials';
-import type { FramingModel, Item, Member } from './model';
+import type { FramingModel, Item, Made, Member } from './model';
 import { turnBy } from './parts';
 import { add, lerp, scale, sub, vec, type Vec3 } from './vec3';
 
@@ -42,9 +42,15 @@ export function copyItems(
   const copies = Array.from({ length: count }, (_, k) => {
     const by = scale(step, k + 1);
     const groups = new Map(
-      whole.map(({ id, name, footprint: f }) => [
+      whole.map(({ id, name, footprint: f, made }) => [
         id,
-        { id: newId(), name, ...(f && { footprint: { ...f, origin: add(f.origin, by), top: f.top + by.z } }) },
+        {
+          id: newId(),
+          name,
+          ...(f && { footprint: { ...f, origin: add(f.origin, by), top: f.top + by.z } }),
+          // a roof belongs to the one thing it was made on
+          ...(made && made.by !== 'roof' && { made: madeAt(made, (p) => add(p, by)) }),
+        },
       ]),
     );
     const items = picked.map((i) => ({ ...moveItem(i, by), id: newId(), group: i.group && groups.get(i.group)?.id }));
@@ -114,10 +120,88 @@ export function carryFootprints(
   turned = false,
 ): FramingModel['groups'] {
   return model.groups.map((g) => {
-    if (!g.footprint || !model.items.every((i) => i.group !== g.id || ids.has(i.id))) return g;
+    if (!(g.footprint || g.made) || !model.items.every((i) => i.group !== g.id || ids.has(i.id))) return g;
+    const { made, ...rest } = g;
+    const next = { ...rest, ...(made && !turned && { made: madeAt(made, move) }) };
+    if (!g.footprint) return next;
     const { origin, length, width, top } = g.footprint;
     const corner = move(turned ? add(origin, vec(0, width, 0)) : origin);
     const size = turned ? { length: width, width: length } : { length, width };
-    return { ...g, footprint: { ...size, origin: corner, top: top + corner.z - origin.z } };
+    return { ...next, footprint: { ...size, origin: corner, top: top + corner.z - origin.z } };
   });
+}
+
+/** The same choices for another place; a roof has none of its own, it is where what it stands on is. */
+function madeAt(made: Made, move: (p: Vec3) => Vec3): Made {
+  const { origin } = made.with as { readonly origin?: Vec3 };
+  return origin ? { ...made, with: { ...made.with, origin: move(origin) } } : made;
+}
+
+/** How many sticks are wanted in a row: so many, so many times more, or one every so many mm. */
+export type Spread = { readonly count: number } | { readonly times: number } | { readonly step: number };
+
+interface RowOf {
+  readonly items: Member[];
+  /** Along the row. */
+  readonly dir: Vec3;
+}
+
+/** Sticks that stand or lie side by side: of one size, length and direction, their middles in a line. */
+function rowsOf(members: readonly Member[]): RowOf[] {
+  const middle = (m: Member) => lerp(m.start, m.end, 0.5);
+  const kinds = new Map<string, Member[]>();
+  for (const m of members) {
+    const d = sub(m.end, m.start);
+    const l = Math.hypot(d.x, d.y, d.z);
+    // a stick drawn from its other end is the same
+    const sign = Math.sign(Math.abs(d.x) > 1 ? d.x : Math.abs(d.y) > 1 ? d.y : d.z) || 1;
+    const way = [d.x, d.y, d.z].map((v) => Math.round(((v * sign) / l) * 100)).join(' ');
+    const key = `${m.role} ${m.material} ${way} ${Math.round(l / 20)}`;
+    kinds.set(key, [...(kinds.get(key) ?? []), m]);
+  }
+  return [...kinds.values()].flatMap((alike) => {
+    const d = sub(alike[0]!.end, alike[0]!.start);
+    const places = alike.map(middle);
+    const size = (k: 'x' | 'y') => Math.max(...places.map((p) => p[k])) - Math.min(...places.map((p) => p[k]));
+    // level across the sticks; uprights go along the longer side of their field
+    const level = Math.hypot(d.x, d.y);
+    const dir = level > 1 ? vec(-d.y / level, d.x / level, 0) : size('x') >= size('y') ? vec(1, 0, 0) : vec(0, 1, 0);
+    const lines: { at: Vec3; items: Member[] }[] = [];
+    alike.forEach((m, i) => {
+      const p = places[i]!;
+      const along = p.x * dir.x + p.y * dir.y;
+      const at = sub(p, scale(dir, along));
+      const line = lines.find((l) => Math.hypot(l.at.x - at.x, l.at.y - at.y, l.at.z - at.z) < 20);
+      if (line) line.items.push(m);
+      else lines.push({ at, items: [m] });
+    });
+    return lines.map((l) => ({ items: l.items, dir }));
+  });
+}
+
+/**
+ * Every row of the picked sticks with another number of them, evenly between its first and its last.
+ * Rows of one stick stay as they are; null when there is no row at all.
+ */
+export function spreadItems(items: readonly Item[], ids: ReadonlySet<string>, how: Spread, newId: () => string): Item[] | null {
+  const rows = rowsOf(items.filter((i): i is Member => i.kind === 'member' && ids.has(i.id))).filter((r) => r.items.length > 1);
+  if (!rows.length) return null;
+  const gone = new Set<string>();
+  const made: Item[] = [];
+  for (const { items: row, dir } of rows) {
+    const at = (m: Member) => m.start.x * dir.x + m.start.y * dir.y;
+    const sorted = [...row].sort((a, b) => at(a) - at(b));
+    const [first, last] = [at(sorted[0]!), at(sorted.at(-1)!)];
+    const wanted =
+      'count' in how ? how.count : 'times' in how ? sorted.length * how.times : Math.ceil((last - first) / how.step - 1e-6) + 1;
+    const n = Math.max(2, Math.round(wanted));
+    sorted.forEach((m) => gone.add(m.id));
+    for (let i = 0; i < n; i++) {
+      const place = first + ((last - first) * i) / (n - 1);
+      const near = sorted.reduce((a, b) => (Math.abs(at(b) - place) < Math.abs(at(a) - place) ? b : a));
+      // those that were there keep their names as far as they go
+      made.push({ ...moveItem(near, scale(dir, place - at(near))), id: sorted[i]?.id ?? newId() });
+    }
+  }
+  return [...items.filter((i) => !gone.has(i.id)), ...made];
 }

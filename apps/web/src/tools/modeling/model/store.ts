@@ -1,22 +1,20 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { temporal } from 'zundo';
+import { persist } from 'zustand/middleware';
 import {
+  act,
   emptyModel,
   findMaterial,
   ownMaterials,
+  projectHistory,
   readModel,
-  withPreset,
-  type BuiltInId,
+  readProject,
   type FramingModel,
-  type Generated,
-  type Item,
   type Material,
-  type OwnPreset,
-  type Price,
-  type TakeoffSettings,
+  type Project,
 } from '@buildkit/framing';
+import type { Command, Json, Log } from '@buildkit/script';
 import { uid } from '@/lib/id';
+import { projectStorage } from '@/lib/storage';
 import { startPreset } from './presets';
 
 export interface FramingState {
@@ -26,90 +24,97 @@ export interface FramingState {
   readonly model: FramingModel;
 }
 
-interface FramingActions {
-  rename(name: string): void;
-  edit(change: (items: readonly Item[]) => readonly Item[]): void;
-  /** For edits that touch more than the items. */
-  change(f: (m: FramingModel) => FramingModel): void;
-  /** Adds generated items; `replace` names a group they take the place of. */
-  addGenerated(g: Generated, extra?: readonly Item[], replace?: string | null): void;
-  /** Other standard sizes; `swap` also moves every part to the nearest size sold there. */
-  setPreset(preset: BuiltInId | OwnPreset, swap: boolean): void;
-  addMaterial(m: Material): void;
-  setSettings(patch: Partial<TakeoffSettings>): void;
-  /** Sets prices by key; null takes one away. */
-  setPrices(prices: Readonly<Record<string, Price | null>>): void;
+interface FramingStore extends FramingState {
+  /** Everything done to the project: undo and redo go along it. */
+  readonly log: Log<Project>;
+  /** Another number when something large came or went, so that the view shows all of it. */
+  readonly seen: number;
+  /**
+   * The one way to change a project: commands of its language. Gives back what they answer; throws a
+   * `ScriptError` and changes nothing if one of them cannot be done. `join`: typed or dragged.
+   */
+  do(commands: readonly Command[], join?: boolean): readonly Json[];
+  /** To a place in the log, 0 being before everything in it. */
+  go(place: number): void;
   load(state: FramingState): void;
 }
 
 export const FRAMING_KEY = 'buildkit/framing/v1';
+export const history = projectHistory();
 
-/** Groups that no item belongs to any more are dropped; the link to a 2D drawing stays while there is anything. */
-const prune = (m: FramingModel): FramingModel => {
-  const used = new Set(m.items.map((i) => i.group));
-  const keep = (g: FramingModel['groups'][number]) => used.has(g.id) || (!!g.plan && m.items.length > 0);
-  return m.groups.every(keep) ? m : { ...m, groups: m.groups.filter(keep) };
-};
+/** Typing and dragging go on in one step until there is a pause. */
+const PAUSE = 1500; // ms
+/** Histories longer than this are not stored: the browser gives a site only about 5 MB. */
+const LOG_ROOM = 1_000_000; // characters
 
-export const useFraming = create<FramingState & FramingActions>()(
+const landmarks = ({ items, groups }: FramingModel) => [...groups, ...items.filter((i) => i.kind === 'box')].map((x) => x.id).join();
+
+/** What of a project is stored to go on with it later. */
+export const kept = ({ id, name, model, log }: FramingState & { readonly log: Log<Project> }): object => ({
+  id,
+  name,
+  model,
+  ...(JSON.stringify(log).length < LOG_ROOM && { log }),
+});
+
+/** What was stored, checked like a file: a damaged model is set aside, not opened half. */
+export function restored(stored: unknown): (Partial<FramingState> & { readonly log?: Log<Project> }) | null {
+  if (!stored) return null;
+  const raw = stored as Partial<FramingStore>;
+  try {
+    const project = { name: typeof raw.name === 'string' ? raw.name : '', model: readModel(raw.model) };
+    return { ...(typeof raw.id === 'string' && { id: raw.id }), ...project, log: history.restore(raw.log, project, readProject) };
+  } catch {
+    localStorage.setItem(`${FRAMING_KEY}/damaged`, JSON.stringify(stored));
+    return null;
+  }
+}
+
+let lastDone = 0;
+
+export const useFraming = create<FramingStore>()(
   persist(
-    temporal(
-      (set) => ({
+    (set, get) => {
+      const arrive = (log: Log<Project>, { name, model }: Project, quietly = false) =>
+        set((s) => ({ log, name, model, seen: quietly || landmarks(s.model) === landmarks(model) ? s.seen : s.seen + 1 }));
+      const start = { name: '', model: emptyModel(startPreset()) };
+      return {
         id: uid('f'),
-        name: '',
-        model: emptyModel(startPreset()),
-
-        rename: (name) => set({ name }),
-        edit: (change) => set((s) => ({ model: prune({ ...s.model, items: change(s.model.items) }) })),
-        addGenerated: (g, extra = [], replace = null) =>
-          set((s) => ({
-            model: prune({
-              ...s.model,
-              items: [...s.model.items.filter((i) => !replace || i.group !== replace), ...extra, ...g.items],
-              groups: [...s.model.groups.filter((x) => x.id !== g.group.id), g.group],
-            }),
-          })),
-        change: (f) => set((s) => ({ model: prune(f(s.model)) })),
-        setPreset: (preset, swap) => set((s) => ({ model: withPreset(s.model, preset, swap) })),
-        addMaterial: (m) => set((s) => ({ model: { ...s.model, customMaterials: [...s.model.customMaterials, m] } })),
-        setSettings: (patch) => set((s) => ({ model: { ...s.model, settings: { ...s.model.settings, ...patch } } })),
-        setPrices: (patch) =>
-          set((s) => {
-            const all = Object.entries({ ...s.model.settings.prices, ...patch });
-            const prices = Object.fromEntries(all.filter((e): e is [string, Price] => e[1] != null));
-            return { model: { ...s.model, settings: { ...s.model.settings, prices } } };
-          }),
-        load: (state) => {
-          set(state);
-          useFraming.temporal.getState().clear();
+        ...start,
+        log: history.begin(start),
+        seen: 0,
+        do: (commands, join = false) => {
+          const now = Date.now();
+          const { log, state, values } = history.do(get().log, commands, { join: join && now - lastDone < PAUSE });
+          lastDone = join ? now : 0;
+          // a copy was just put where it is seen
+          if (log !== get().log) arrive(log, state, commands.every((c) => c.do === 'copy')); // prettier-ignore
+          return values;
         },
-      }),
-      { partialize: (s) => ({ model: s.model }), limit: 100, equality: (a, b) => a.model === b.model },
-    ),
+        go: (place) => {
+          const log = history.go(get().log, place);
+          if (log.at !== get().log.at) arrive(log, history.at(log));
+        },
+        load: ({ id, name, model }) => set((s) => ({ id, name, model, log: history.begin({ name, model }), seen: s.seen + 1 })),
+      };
+    },
     {
       name: FRAMING_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ id: s.id, name: s.name, model: s.model }),
-      // what was stored is checked like a file: a damaged model is set aside, not opened half
-      merge: (stored, current) => {
-        if (!stored) return current;
-        const raw = stored as Partial<FramingState>;
-        try {
-          return {
-            ...current,
-            id: typeof raw.id === 'string' ? raw.id : current.id,
-            name: typeof raw.name === 'string' ? raw.name : '',
-            model: readModel(raw.model),
-          };
-        } catch {
-          localStorage.setItem(`${FRAMING_KEY}/damaged`, JSON.stringify(stored));
-          return current;
-        }
-      },
+      storage: projectStorage(),
+      partialize: (s) => kept(s),
+      merge: (stored, current) => ({ ...current, ...restored(stored) }),
     },
   ),
 );
+
+/** Does one thing to the project; `typed`: goes on in the same step while it is being typed. */
+export const doing = {
+  now: (...said: Parameters<typeof act>): Json => useFraming.getState().do([act(...said)])[0] ?? null,
+  typed: (...said: Parameters<typeof act>): Json => useFraming.getState().do([act(...said)], true)[0] ?? null,
+};
+export const undo = () => useFraming.getState().go(useFraming.getState().log.at - 1);
+export const redo = () => useFraming.getState().go(useFraming.getState().log.at + 1);
 
 /** Looks a material up among the project's own and every preset's. */
 export const findIn = (model: Pick<FramingModel, 'preset' | 'customMaterials'>) => {

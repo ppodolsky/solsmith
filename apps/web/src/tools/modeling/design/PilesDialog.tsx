@@ -1,48 +1,36 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { generatePiles, isPileMaterial, presetOf, substanceOf } from '@buildkit/framing';
-import { uid } from '@/lib/id';
+import { act, at, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
 import { useEditor } from '../model/editor';
 import { find, useFraming } from '../model/store';
-import { useAttempt } from './attempt';
+import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
-import { freeSpot, PILE_CAP, pileLength, roundFor } from './start';
 
-/** Piles in rows: which, how long, how far apart. */
-export function PilesDialog({ onClose }: { onClose: () => void }) {
+/** Piles in rows: which, how long, how far apart; with `group` other ones in place of those made here. */
+export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
-  const attempt = useAttempt();
-  const [spec, setSpec] = useState(() => {
-    const { model } = useFraming.getState();
-    const { defaults, units } = presetOf(model.preset);
-    const round = roundFor(units);
-    return {
-      material: defaults.pile,
-      length: pileLength(find(defaults.pile), 2500),
-      cap: PILE_CAP as number | null,
-      columns: 3,
-      rows: 2,
-      stepX: round(2000),
-      stepY: round(2000),
-      origin: { ...freeSpot(model.items), z: round(300) },
-    };
-  });
-  const set = (patch: Partial<typeof spec>) => setSpec((s) => ({ ...s, ...patch }));
-  const steel = isSteel(spec.material);
-  const [group] = useState(() => uid('g'));
-  const made = attempt(() => generatePiles({ ...spec, cap: steel ? spec.cap : null }, find, group, t('piles.name')));
+  const tried = useTrial();
+  const model = useFraming((s) => s.model);
+  const usual = (group?.made?.with as PileFieldSpec | undefined) ?? usualPiles(model, find);
+  const [spec, setSpec] = useState(usual);
+  const set = (patch: Partial<PileFieldSpec>) => setSpec((s) => ({ ...s, ...patch }));
+  const steel = takesCap(find(spec.material));
+  const { origin, ...said } = difference(usual, spec);
+  const options = { ...said, ...(origin !== undefined && { at: at(spec.origin) }) };
+  const command = group ? act('remake', group.id, options) : act('piles', { name: t('piles.name'), ...options });
+  const { made, error } = tried(command);
   const add = () => {
-    if (!made.value) return;
-    useFraming.getState().addGenerated(made.value);
+    if (!made) return;
+    useFraming.getState().do([command]);
     useEditor.getState().select([]);
     onClose();
   };
   return (
     <FormDialog
-      title={t('piles.title')}
-      description={t('piles.description')}
-      error={made.error}
-      submit={t('add.submit')}
+      title={group ? group.name : t('piles.title')}
+      description={t(group ? 'add.remake' : 'piles.description')}
+      error={error}
+      submit={t(group ? 'add.change' : 'add.submit')}
       onSubmit={add}
       onClose={onClose}
     >
@@ -53,7 +41,7 @@ export function PilesDialog({ onClose }: { onClose: () => void }) {
           kinds={['stick']}
           piles
           value={spec.material}
-          onValue={(material) => material && set({ material, length: pileLength(find(material), spec.length) })}
+          onValue={(material) => material && set(pileUnder(model, find, material, spec.origin.z))}
         />
         <Len id="f-length" label={t('inspect.length')} value={spec.length} min={300} max={60_000} onValue={(length) => set({ length })} />
       </Part>
@@ -106,7 +94,3 @@ export function PilesDialog({ onClose }: { onClose: () => void }) {
 }
 
 const CAPS = [0, 200, 250, 300];
-const isSteel = (id: string) => {
-  const m = find(id);
-  return isPileMaterial(m) && substanceOf(m) === 'steel';
-};

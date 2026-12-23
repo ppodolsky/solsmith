@@ -1,13 +1,4 @@
-import {
-  applySheet,
-  planLinkOf,
-  presetOf,
-  settle,
-  sheetChanges,
-  CONTAINER_HEIGHTS,
-  type FramingModel,
-  type PlanSheet,
-} from '@buildkit/framing';
+import { planLinkOf, presetOf, sheetChanges, CONTAINER_HEIGHTS, type FramingModel, type PlanSheet } from '@buildkit/framing';
 import { library } from '@/app/sketches';
 import i18n from '@/i18n';
 import { sameJson } from '@/lib/same';
@@ -17,7 +8,7 @@ import { nextLabel, useProject } from '../drawing/model/store';
 import { listProjects, openProject, saveCurrent as saveModel, startNew as newModel } from '../modeling/model/library';
 import { useEditor } from '../modeling/model/editor';
 import { startPreset } from '../modeling/model/presets';
-import { findIn, useFraming } from '../modeling/model/store';
+import { doing, findIn, useFraming } from '../modeling/model/store';
 import { planSheetOf, reference, withChanges, withReference } from './sheet';
 
 /** One project seen two ways: these carry piles and containers between the 2D drawing and the 3D model. */
@@ -34,10 +25,9 @@ const linked = (model: unknown, sheet: string): boolean => {
 
 /** Brings the open 3D project up to date with a drawing, if anything in the drawing changed. */
 function pull(id: string, name: string, now: PlanSheet): void {
-  const { model, change } = useFraming.getState();
-  const last = planLinkOf(model);
+  const last = planLinkOf(useFraming.getState().model);
   if (last?.sheet === id && sameJson(last.last, now)) return;
-  change((m) => applySheet(m, id, name, now, newBox()));
+  doing.now('fromDrawing', id, name, now, newBox());
 }
 
 /** From the drawing on screen to the 3D editor: its own project, or the open one if that is empty. */
@@ -51,7 +41,7 @@ export function to3d(): void {
     if (!open) {
       if (isEmpty(sheet)) return; // nothing to carry over: just go there
       if (model.items.length) newModel();
-      if (!useFraming.getState().name) useFraming.getState().rename(sketch.name);
+      if (!useFraming.getState().name) doing.now('rename', sketch.name);
     }
   }
   pull(sketch.id, sketch.name, sheet);
@@ -99,5 +89,5 @@ function push(): void {
   if (changes || !sameJson(backgrounds, design.backgrounds)) setDesign({ ...next, backgrounds });
   if (!changes && linked(model, sketch.id)) return;
   const now = planSheetOf(useProject.getState().design, usual).sheet;
-  useFraming.getState().change((m) => settle(m, sketch.id, sketch.name, now, newBox(), find));
+  doing.now('matchDrawing', sketch.id, sketch.name, now, newBox());
 }

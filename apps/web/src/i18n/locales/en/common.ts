@@ -3,6 +3,7 @@ export const common = {
   app: 'Solsmith',
   company: 'Martian Forge Company',
   loading: 'Loading…',
+  unsaved: 'Not saved: the browser has no room left. Save the project to a file.',
   mm: 'mm',
   cancel: 'Cancel',
   ok: 'OK',

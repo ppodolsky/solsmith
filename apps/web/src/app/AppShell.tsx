@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
+import { useStorageTrouble } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { AccountMenu } from './AccountMenu';
 import type { ToolDescriptor } from './registry';
@@ -26,6 +27,7 @@ export function AppShell() {
   const { toolId } = useParams();
   const tool = toolById(toolId) ?? TOOLS[0]!;
   const [theme, setTheme] = useTheme();
+  const { unsaved } = useStorageTrouble();
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const ProjectMenu = tool.ProjectMenu;
   const nameOf = (o: ToolDescriptor) => t(`tools.${o.id}.name` as 'tools.drawing.name', { defaultValue: o.name });
@@ -153,6 +155,11 @@ export function AppShell() {
           </div>
         </div>
       </header>
+      {unsaved && (
+        <p role="alert" className="border-b bg-err/10 px-4 py-2 text-center text-sm font-medium text-err">
+          {t('unsaved')}
+        </p>
+      )}
       <main className="min-h-0 flex-1">
         <Outlet />
       </main>

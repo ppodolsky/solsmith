@@ -62,6 +62,9 @@ importers:
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../../packages/pile-field
+      '@buildkit/script':
+        specifier: workspace:*
+        version: link:../../packages/script
       '@buildkit/sketch':
         specifier: workspace:*
         version: link:../../packages/sketch
@@ -180,6 +183,9 @@ importers:
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../pile-field
+      '@buildkit/script':
+        specifier: workspace:*
+        version: link:../script
       '@buildkit/terrain':
         specifier: workspace:*
         version: link:../terrain
@@ -228,6 +234,12 @@ importers:
       '@buildkit/survey':
         specifier: workspace:*
         version: link:../survey
+
+  packages/script:
+    dependencies:
+      acorn:
+        specifier: ^8.16.0
+        version: 8.19.0
 
   packages/sketch:
     dependencies:

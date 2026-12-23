@@ -1,18 +1,34 @@
 import { useTranslation } from 'react-i18next';
-import { SpecError } from '@buildkit/framing';
+import { SpecError, type Note } from '@buildkit/framing';
+import { ScriptError, type Command } from '@buildkit/script';
 import { useUnits } from '../model/derived';
+import { history, useFraming } from '../model/store';
 
-/** Runs a generator; what is wrong with its input comes back as a sentence. */
-export function useAttempt() {
+/** What a command that makes a roof, a house or piles says when it is done. */
+export interface MadeAs {
+  readonly id: string;
+  readonly notes: readonly Note[];
+}
+/** The same or null, and what is wrong in a sentence. */
+export interface Trial {
+  readonly made: MadeAs | null;
+  readonly error: string | null;
+}
+
+/** Tries a command without doing it. */
+export function useTrial() {
   const { t } = useTranslation('framing');
   const u = useUnits();
-  return <T>(make: () => T): { value: T; error: null } | { value: null; error: string } => {
+  return (command: Command): Trial => {
     try {
-      return { value: make(), error: null };
+      const [made] = history.do(useFraming.getState().log, [command]).values;
+      return { made: made as unknown as MadeAs, error: null };
     } catch (e) {
-      if (!(e instanceof SpecError)) throw e;
-      const key = `specError.${e.code}` as 'specError.pitch';
-      return { value: null, error: t(key, { value: u.len(Math.max(0, e.value ?? 0)) }) };
+      if (!(e instanceof ScriptError)) throw e;
+      const why = e.cause;
+      if (!(why instanceof SpecError)) return { made: null, error: t('specError.other') };
+      const key = `specError.${why.code}` as 'specError.pitch';
+      return { made: null, error: t(key, { value: u.len(Math.max(0, why.value ?? 0)) }) };
     }
   };
 }

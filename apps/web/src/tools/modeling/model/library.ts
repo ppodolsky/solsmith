@@ -4,6 +4,7 @@ import { library, registerSync } from '@/app/sketches';
 import i18n from '@/i18n';
 import { uid } from '@/lib/id';
 import { sameJson } from '@/lib/same';
+import { writing } from '@/lib/storage';
 import { drawWith, useEditor } from './editor';
 import { startPreset } from './presets';
 import { useFraming } from './store';
@@ -39,7 +40,7 @@ function show(id: string, name: string, model: FramingModel): void {
   useFraming.getState().load({ id, name, model });
   useEditor.getState().setTool('select');
   useEditor.getState().select([]);
-  useEditor.getState().patch(drawWith(model.preset));
+  useEditor.getState().patch({ ...drawWith(model.preset), notes: [] });
 }
 
 const showNew = () => show(uid('f'), '', emptyModel(startPreset()));
@@ -92,13 +93,7 @@ function reload(id: string): void {
 /** Keeps the library copy of the open project up to date, here and in the account, while the tool is open. */
 export function startAutosave(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const save = () => {
-    try {
-      saveCurrent();
-    } catch (e) {
-      console.warn('framing autosave:', e); // storage full or blocked: the project stays open
-    }
-  };
+  const save = () => writing(saveCurrent);
   const leaveForeign = () => {
     if (library.foreign(useFraming.getState().id)) showNew();
   };
@@ -109,7 +104,7 @@ export function startAutosave(): () => void {
       flush: save,
       onAdopted: reload,
       onKeptBoth: (id, copy) => {
-        if (useFraming.getState().id === id) useFraming.setState({ id: copy.id, name: copy.name });
+        if (useFraming.getState().id === id) useFraming.getState().load({ ...useFraming.getState(), id: copy.id, name: copy.name });
       },
     }),
     useFraming.subscribe((s, prev) => {

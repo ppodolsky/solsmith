@@ -19,7 +19,7 @@ import { uid } from '@/lib/id';
 import { useCurrency, useMaterialLanguage, usePreset, useUnits } from '../model/derived';
 import { drawWith, useEditor } from '../model/editor';
 import { idOf, nameOf, presetById, startPreset, usePresets } from '../model/presets';
-import { useFraming } from '../model/store';
+import { doing, useFraming } from '../model/store';
 import { Section } from '../ui';
 import { Materials } from './Materials';
 import { PresetDialog } from './PresetDialog';
@@ -45,7 +45,7 @@ export function SizesCard() {
   const apply = (to: Ref, swap: boolean) => {
     // the first choice, made on an empty project, is also the one for the next projects
     if (!model.items.length) setStandard(idOf(to));
-    useFraming.getState().setPreset(to, swap);
+    doing.now('sizes', to, ...(swap ? [{ swap }] : []));
     useEditor.getState().patch(drawWith(to));
     setAsked(null);
   };

@@ -15,10 +15,13 @@ export function useTitle(items: readonly Item[]): string {
 }
 
 /** The roof, house or the like that all of the picked things belong to. */
-export function wholeOf(picked: readonly Item[], model: FramingModel): { id: string; name: string; ids: string[] } | undefined {
+export function wholeOf(
+  picked: readonly Item[],
+  model: FramingModel,
+): { id: string; name: string; made: boolean; ids: string[] } | undefined {
   const id = picked[0]?.group;
   const group = id && picked.every((i) => i.group === id) ? model.groups.find((g) => g.id === id) : undefined;
-  return group && { id: group.id, name: group.name, ids: model.items.filter((i) => i.group === id).map((i) => i.id) };
+  return group && { id: group.id, name: group.name, made: !!group.made, ids: model.items.filter((i) => i.group === id).map((i) => i.id) };
 }
 
 /** Things of the same purpose and material. */

@@ -109,6 +109,13 @@ export interface Group {
   readonly footprint?: Footprint;
   /** The 2D drawing these items come from, and how both looked when they last matched. */
   readonly plan?: PlanLink;
+  /** What it was made of by the command of this name, to make it again with a difference. */
+  readonly made?: Made;
+}
+export const MAKERS = ['roof', 'house', 'piles'] as const;
+export interface Made {
+  readonly by: (typeof MAKERS)[number];
+  readonly with: Readonly<Record<string, unknown>>;
 }
 
 export interface TakeoffSettings {

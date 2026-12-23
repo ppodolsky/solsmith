@@ -1,13 +1,17 @@
 import { CODES, FLOOR_USES, SOILS, SUBJECTS, TIMBER, type SoilId } from '@buildkit/norms';
+import type { Land } from '@buildkit/terrain';
 import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
 import {
   DEFAULT_SETTINGS,
+  MAKERS,
   PRICE_UNITS,
   ROLES,
+  type Footprint,
   type FramingModel,
   type Group,
   type Item,
   type LoadSite,
+  type Made,
   type Price,
   type TakeoffSettings,
 } from './model';
@@ -16,10 +20,6 @@ import type { PlanBox, PlanLink, PlanPile } from './plan';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
 import { LENGTH_UNITS } from './units';
 import { vec, type Vec3 } from './vec3';
-
-export const FILE_KIND = 'buildkit.framing';
-/** 4: what surfaces are under building codes, and the site; 3: steel, piles, hardware and the link to a 2D drawing; 2: presets; 1 had a `region` in their place. */
-export const FILE_VERSION = 4;
 
 /** Why a file cannot be opened. */
 export type FileProblem = 'notJson' | 'otherKind' | 'newer' | 'damaged';
@@ -31,21 +31,6 @@ export class FileError extends Error {
     this.name = 'FileError';
     this.problem = problem;
   }
-}
-
-export const toFile = (name: string, model: FramingModel): string =>
-  JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, name, model }, null, 1);
-
-export function fromFile(text: string): { name: string; model: FramingModel } {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new FileError('notJson');
-  }
-  if (!isObject(raw) || raw.kind !== FILE_KIND) throw new FileError('otherKind');
-  if (typeof raw.version !== 'number' || raw.version > FILE_VERSION) throw new FileError('newer');
-  return { name: typeof raw.name === 'string' ? raw.name : '', model: readModel(raw.model) };
 }
 
 /** Checks a model from outside (a file, storage, the cloud) field by field; throws rather than open it half. */
@@ -61,6 +46,7 @@ export function readModel(raw: unknown): FramingModel {
     customMaterials,
     settings: readSettings(raw.settings),
     ...(raw.site == null ? {} : { site: readSite(raw.site) }),
+    ...(raw.land == null ? {} : { land: readLand(raw.land) }),
   };
 }
 
@@ -110,7 +96,8 @@ const size = (v: unknown): number => {
   return n > 0 && n <= 100_000 ? n : fail();
 };
 
-function readItem(v: unknown): Item {
+/** Checks one item from outside. */
+export function readItem(v: unknown): Item {
   const o = object(v);
   const base = { id: text(o.id), ...(o.group == null ? {} : { group: text(o.group) }) };
   if (o.kind === 'box') return { ...base, kind: 'box', name: text(o.name), origin: point(o.origin), size: point(o.size) };
@@ -156,11 +143,24 @@ function readItem(v: unknown): Item {
 
 function readGroup(v: unknown): Group {
   const o = object(v);
-  const g = { id: text(o.id), name: text(o.name), ...(o.plan == null ? {} : { plan: readPlan(o.plan) }) };
-  if (o.footprint == null) return g;
-  const f = object(o.footprint);
-  return { ...g, footprint: { origin: point(f.origin), length: number(f.length), width: number(f.width), top: number(f.top) } };
+  return {
+    id: text(o.id),
+    name: text(o.name),
+    ...(o.footprint == null ? {} : { footprint: readFootprint(object(o.footprint)) }),
+    ...(o.plan == null ? {} : { plan: readPlan(o.plan) }),
+    ...(o.made == null ? {} : { made: readMade(object(o.made)) }),
+  };
 }
+
+const readFootprint = (o: Raw): Footprint => ({
+  origin: point(o.origin),
+  length: number(o.length),
+  width: number(o.width),
+  top: number(o.top),
+});
+
+/** The choices themselves are checked when something is made of them. */
+const readMade = (o: Raw): Made => ({ by: MAKERS.find((m) => m === o.by) ?? fail(), with: object(o.with) });
 
 function readPlan(v: unknown): PlanLink {
   const o = object(v);
@@ -205,7 +205,7 @@ function readPile(v: unknown): PileSpec {
   return { tip, helix: { diameter: number(h.diameter), thickness: number(h.thickness), pitch: number(h.pitch) } };
 }
 
-function readMaterial(v: unknown): Material {
+export function readMaterial(v: unknown): Material {
   const o = object(v);
   const label = object(o.label);
   const base = { id: text(o.id), label: { en: text(label.en), ru: text(label.ru) }, basis: 'custom' as const };
@@ -248,7 +248,7 @@ function readMaterial(v: unknown): Material {
   return invalidFields(m).length ? fail() : m;
 }
 
-function readSite(v: unknown): LoadSite {
+export function readSite(v: unknown): LoadSite {
   const o = object(v);
   const code = Object.values(CODES).find((c) => c.id === o.code) ?? fail();
   const load = (n: unknown, max = 0) => (n == null ? null : number(n) >= 0 && number(n) <= max ? number(n) : fail());
@@ -267,7 +267,27 @@ function readSite(v: unknown): LoadSite {
   };
 }
 
-function readSettings(v: unknown): TakeoffSettings {
+/** A grid of levels from outside. */
+export function readLand(v: unknown): Land {
+  const o = object(v);
+  const lines = (n: unknown) => (Number.isInteger(n) && (n as number) >= 2 && (n as number) <= 1000 ? (n as number) : fail());
+  const [columns, rows] = [lines(o.columns), lines(o.rows)];
+  const levels = list(o.levels).map((z) => (z === null ? null : number(z)));
+  if (levels.length !== columns * rows || levels.every((z) => z === null)) return fail();
+  const spot = object(o.at);
+  return {
+    name: text(o.name),
+    step: size(o.step),
+    columns,
+    rows,
+    levels,
+    at: { x: number(spot.x), y: number(spot.y) },
+    turn: number(o.turn),
+    zero: number(o.zero),
+  };
+}
+
+export function readSettings(v: unknown): TakeoffSettings {
   const o = object(v);
   const prices: Record<string, Price> = {};
   for (const [id, p] of Object.entries(object(o.prices ?? {}))) {

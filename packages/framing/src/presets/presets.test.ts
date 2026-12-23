@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fromFile, readModel, readPreset, toFile } from '../file';
+import { readModel, readPreset } from '../file';
+import { fromFile, toFile } from '../world';
 import { itemSolid } from '../geometry';
 import { solidVolume } from '../solid';
 import { containerBox, footprintOf } from '../generate/container';

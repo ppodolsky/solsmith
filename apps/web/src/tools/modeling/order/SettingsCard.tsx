@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { TakeoffSettings } from '@buildkit/framing';
 import { Field, FieldRow } from '@/components/field';
 import { FoldCard } from '@/components/fold';
 import { NumberInput } from '@/components/number-input';
@@ -6,13 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { LengthInput } from '../LengthInput';
 import { usePreset } from '../model/derived';
-import { useFraming } from '../model/store';
+import { doing, useFraming } from '../model/store';
 
 /** What the take-off assumes. */
 export function SettingsCard() {
   const { t } = useTranslation('framing');
   const s = useFraming((x) => x.model.settings);
-  const set = useFraming((x) => x.setSettings);
+  const set = (patch: Partial<TakeoffSettings>) => void doing.typed('settings', patch);
   const { currency, units } = usePreset();
   const named = (label: string) => (units === 'mm' ? `${label}, ${t('mm')}` : label);
   return (

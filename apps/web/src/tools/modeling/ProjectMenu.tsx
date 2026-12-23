@@ -28,7 +28,7 @@ import { currentLocale } from '@/i18n';
 import { download, fileBase } from '@/lib/file';
 import { cn } from '@/lib/utils';
 import { duplicateProject, listProjects, openAsNew, openProject, removeProject, startAutosave, startNew } from './model/library';
-import { useFraming } from './model/store';
+import { doing, useFraming } from './model/store';
 
 /** Projects of the frame tool: new, saved ones, files, and the model as a 3D file. */
 export function ProjectMenu() {
@@ -145,7 +145,7 @@ function Projects({
   onUnreadable: (name: string) => void;
 }) {
   const { t } = useTranslation(['framing', 'project']);
-  const { id, name, rename } = useFraming();
+  const { id, name } = useFraming();
   const [, refresh] = useState(0);
   const items = open ? listProjects() : [];
   const change = (work: () => void) => {
@@ -162,7 +162,7 @@ function Projects({
         <div className="space-y-4 overflow-y-auto px-4 pb-6">
           <label className="grid gap-1.5 text-sm font-medium">
             {t('file.name')}
-            <Input value={name} onChange={(e) => rename(e.target.value)} />
+            <Input value={name} onChange={(e) => doing.typed('rename', e.target.value)} />
           </label>
           <Button variant="outline" className="w-full" onClick={() => change(startNew)}>
             <FilePlus2 /> {t('file.new')}

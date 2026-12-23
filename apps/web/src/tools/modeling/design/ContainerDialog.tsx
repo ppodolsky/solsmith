@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { containerBox, cornerClamps, type ContainerHeight } from '@buildkit/framing';
+import { at as pointAt, containerBox, freeSpot, type ContainerHeight } from '@buildkit/framing';
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
-import { uid } from '@/lib/id';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { useFraming } from '../model/store';
-import { freeSpot } from './start';
+import { doing, find, useFraming } from '../model/store';
 import { Choice, FormDialog, Len, Part } from './form';
 
 export function ContainerDialog({ onClose }: { onClose: () => void }) {
@@ -14,14 +12,13 @@ export function ContainerDialog({ onClose }: { onClose: () => void }) {
   const u = useUnits();
   const [type, setType] = useState<ContainerType>('20');
   const [height, setHeight] = useState<ContainerHeight>('standard');
-  const [at, setAt] = useState(() => freeSpot(useFraming.getState().model.items));
+  const [at, setAt] = useState(() => freeSpot(useFraming.getState().model.items, find));
   const [clamps, setClamps] = useState<'none' | 'top' | 'all'>('none');
   const add = () => {
-    const box = containerBox(uid('b'), type, height, at);
-    if (clamps === 'none') useFraming.getState().edit((items) => [...items, box]);
-    else
-      useFraming.getState().addGenerated(cornerClamps(box, clamps, `clamps-${box.id}`, t('container.clampsOf', { name: box.name })), [box]);
-    useEditor.getState().select([box.id]);
+    const { name } = containerBox('', type, height, at);
+    const withClamps = clamps !== 'none' && { clamps, clampsName: t('container.clampsOf', { name }) };
+    const id = doing.now('container', { size: type, height, at: pointAt(at), ...withClamps }) as string;
+    useEditor.getState().select([id]);
     onClose();
   };
   return (

@@ -4,7 +4,6 @@ import {
   emptyModel,
   generatePiles,
   isPileMaterial,
-  moveItems,
   planLinkOf,
   vec,
   type Box,
@@ -15,7 +14,7 @@ import { pilesOf } from '@buildkit/pile-field';
 import { designFromContainers, newProject } from '../drawing/model/project';
 import { parseProject } from '../drawing/model/parse';
 import { newIdentity, useProject } from '../drawing/model/store';
-import { find, useFraming } from '../modeling/model/store';
+import { doing, find, useFraming } from '../modeling/model/store';
 import { planSheetOf } from './sheet';
 import { refresh2d, refresh3d, to2d, to3d } from './sync';
 
@@ -79,7 +78,7 @@ describe('from 3D to the drawing', () => {
     to3d();
     const doc = sheet().design.doc;
     const all = new Set(piles3d().map((p) => p.id));
-    useFraming.getState().change((m) => ({ ...m, items: moveItems(m.items, all, vec(500, 0, 0)) }));
+    doing.now('move', [...all], [500, 0, 0]);
     to2d();
     expect(piles2d()[0]!.x).toBeCloseTo(600);
     expect(piles2d()).toHaveLength(6);
@@ -94,7 +93,7 @@ describe('from 3D to the drawing', () => {
   it('relations of the drawing hold, and 3D takes the result over', () => {
     to3d();
     const [first] = piles3d();
-    useFraming.getState().change((m) => ({ ...m, items: moveItems(m.items, new Set([first!.id]), vec(-400, 0, 0)) }));
+    doing.now('move', first!.id, [-400, 0, 0]);
     to2d();
     const at = new Map(Object.entries(planSheetOf(sheet().design, usual).sheet.piles));
     for (const p of piles3d()) {
@@ -143,9 +142,8 @@ describe('from 3D to the drawing', () => {
     const [a, b] = boxes();
     const gone = new Set([a!.id, piles3d()[0]!.id]);
     const n = piles3d().length;
-    useFraming
-      .getState()
-      .edit((items) => items.filter((i) => !gone.has(i.id)).map((i) => (i.id === b!.id ? { ...b!, origin: vec(7000, 0, 300) } : i)));
+    doing.now('remove', [...gone]);
+    doing.now('set', b!.id, { at: [7000, 0, 300] });
     to2d();
     expect(piles2d()).toHaveLength(n - 1);
     const { sheet: s } = planSheetOf(sheet().design, usual);
@@ -156,8 +154,7 @@ describe('from 3D to the drawing', () => {
 
   it('shows the frame as a reference that is not set out', () => {
     to3d();
-    const post = { id: 'x', kind: 'member', role: 'post', material: 'ru-150x150', roll: 0, cutStart: 0, cutEnd: 0 } as const;
-    useFraming.getState().edit((items) => [...items, { ...post, start: vec(0, -95, 0), end: vec(0, -95, 3000) }]);
+    doing.now('add', { role: 'post', material: 'ru-150x150', from: [0, -95, 0], to: [0, -95, 3000] });
     to2d();
     const bg = sheet().design.backgrounds.find((x) => x.id === 'bg-3d')!;
     expect(bg.shapes).toMatchObject([{ kind: 'polyline', closed: true }]);

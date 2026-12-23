@@ -1,171 +1,77 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  closePiles,
-  containerBox,
-  containerKind,
-  footprintOf,
-  generateRoof,
-  isPileMaterial,
-  isWood,
-  MIN_POST_WIDTH,
-  presetOf,
-  substanceOf,
-  type Box,
-  type ContainerHeight,
-  type Footprint,
-  type FramingModel,
-  type Material,
-  type Note,
-  type PileUnder,
+  act,
+  difference,
+  newBases,
+  pileUnder,
+  roofBases,
+  roofOn,
+  usualRoof,
+  vec,
+  type Group,
+  type RoofChoice,
   type RoofShape,
-  type RoofSpec,
 } from '@buildkit/framing';
-import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { Switch } from '@/components/ui/switch';
-import { uid } from '@/lib/id';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useFraming } from '../model/store';
-import { freeSpot, PILE_CAP, pileLength, roundFor } from './start';
+import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
-import { useAttempt } from './attempt';
 
-type Spec = Omit<RoofSpec, 'base' | 'ground' | 'mount'> & {
-  /** How a roof is held to a container; and the posts beside it. */
-  readonly mountBy: 'posts' | 'top';
-  readonly longPost: string;
-};
+type Spec = RoofChoice & { readonly ground?: number | null };
 
-/** A post wide enough for a clamp's plate: the preset's own if it is, else the nearest that is, timber first. */
-function longPost(materials: readonly Material[], usual: string): string {
-  const fits = materials.filter((m) => m.kind === 'stick' && !m.pile && m.width >= MIN_POST_WIDTH && m.height >= MIN_POST_WIDTH);
-  const square = fits.filter((m) => m.kind === 'stick' && (isWood(m) || m.profile?.shape === 'tube') && m.width === m.height);
-  return (fits.find((m) => m.id === usual) ?? square.find(isWood) ?? square[0] ?? fits[0])?.id ?? usual;
-}
+/** What was chosen for the last roof, so changing one number does not mean typing them all again. */
+let remembered: { preset: unknown; said: Partial<Spec> } | null = null;
 
-/** Starting values: the preset's usual sections; angles and spans are only a place to start from. */
-function startSpec(preset: FramingModel['preset']): Spec {
-  const { defaults: d, units, materials } = presetOf(preset);
-  const round = roundFor(units);
-  return {
-    shape: 'canopy',
-    pitch: 10,
-    fall: 'back',
-    canopySpan: 2438, // equal to the span over the container
-    inset: null,
-    eaves: round(300),
-    sides: round(300),
-    rafter: d.rafter,
-    rafterSpacing: d.rafterSpacing,
-    rafterRun: 'continuous',
-    beam: d.beam,
-    post: d.post,
-    postSpacing: round(2100),
-    mountBy: 'top',
-    longPost: longPost(materials, d.post),
-    piles: pileUnder(d.pile),
-    ridge: d.rafter,
-    tie: d.rafter,
-    counterBatten: d.counterBatten,
-    batten: d.batten,
-    battenSpacing: d.battenSpacing,
-    sheathing: null,
-    membrane: d.membrane,
-    insulation: null,
-    fascia: d.fascia,
-    covering: d.covering,
-  };
-}
-
-/** The last roof made, so changing one number does not mean typing them all again. */
-let remembered: { preset: FramingModel['preset']; spec: Spec } | null = null;
-
-interface Base {
-  readonly key: string;
-  readonly name: string;
-  readonly footprint: Footprint;
-  /** An ISO container along X: its corner fittings take clamps. */
-  readonly clampable?: boolean;
-  /** A container still to be added along with the roof. */
-  readonly box?: Box;
-}
-
-const NEW = 'new:';
-
-function basesOf(model: FramingModel, newContainer: (type: ContainerType, height: ContainerHeight) => string): Base[] {
-  const boxes = model.items.filter((i): i is Box => i.kind === 'box');
-  const count = new Map<string, number>();
-  const made = [
-    ...boxes.map((b) => {
-      const n = (count.get(b.name) ?? 0) + 1;
-      count.set(b.name, n);
-      return {
-        key: b.id,
-        name: n > 1 ? `${b.name} (${n})` : b.name,
-        footprint: footprintOf(b),
-        clampable: containerKind(b)?.turned === false,
-      };
-    }),
-    ...model.groups.flatMap((g) => (g.footprint ? [{ key: g.id, name: g.name, footprint: g.footprint }] : [])),
-  ];
-  const spot = freeSpot(model.items);
-  const fresh = CONTAINER_TYPES.flatMap((type) =>
-    (['standard', 'high'] as const).map((height) => {
-      const key = `${NEW}${type}-${height}`;
-      const box = containerBox(key, type, height, spot);
-      return { key, name: newContainer(type, height), footprint: footprintOf(box), clampable: true, box };
-    }),
-  );
-  return [...made, ...fresh];
-}
-
-export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes: (n: readonly Note[]) => void }) {
+/** A new roof, or with `group` another one in place of one made here. */
+export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
-  const attempt = useAttempt();
+  const tried = useTrial();
   const u = useUnits();
   const model = useFraming((s) => s.model);
   const { preset } = model;
-  const [spec, setSpec] = useState<Spec>(() => (remembered?.preset === preset ? remembered.spec : startSpec(preset)));
+  const usual = useMemo(() => usualRoof(model, find), [model]);
   const bases = useMemo(
-    () => basesOf(model, (type, height) => t('roof.newContainer', { type, height: t(`container.heights.${height}`) })),
+    () => [
+      ...roofBases(model),
+      ...newBases(vec(0, 0, 0)).map((b) => ({
+        ...b,
+        name: t('roof.newContainer', { type: b.type, height: t(`container.heights.${b.height}`) }),
+      })),
+    ],
     [model, t],
   );
-  const [baseKey, setBaseKey] = useState(() => (bases.find((b) => !b.box) ?? bases.find((b) => b.key === `${NEW}20-standard`)!).key);
+  const madeOn = (key: string) =>
+    (group ?? model.groups.find((g) => g.id === `roof-${key}`))?.made?.with as (Spec & { on: string }) | undefined;
+  const [baseKey, setBaseKey] = useState(() => {
+    if (group) return madeOn('')!.on;
+    const [first] = bases;
+    return first!.key.startsWith('new:') ? 'new:20-standard' : first!.key;
+  });
+  const [spec, setSpec] = useState<Spec>(() => madeOn(baseKey) ?? { ...usual, ...(remembered?.preset === preset ? remembered.said : {}) });
   const base = bases.find((b) => b.key === baseKey) ?? bases[0]!;
-  const old = model.groups.find((g) => g.id === `roof-${base.key}`);
+  const old = group ? undefined : model.groups.find((g) => g.id === `roof-${base.key}`);
   const [replace, setReplace] = useState(true);
   const set = (patch: Partial<Spec>) => setSpec((s) => ({ ...s, ...patch }));
 
-  const boxId = useMemo(() => uid('b'), []);
-  const target = base.box ? boxId : base.key;
-  // one roof per base keeps its id, so making it again replaces it
-  const group = old && !replace ? uid('roof-') : `roof-${target}`;
-  const bottom = base.footprint.origin.z;
-  // a container set up on piles stands above the ground
-  const [typedGround, setGround] = useState<number | null>(null);
-  const ground = typedGround ?? (base.clampable ? Math.min(0, bottom) : bottom);
-  const { mountBy: by, longPost: long, ...plain } = spec;
+  const full = roofOn(base, spec, spec.ground);
   const mounted = !!base.clampable;
-  const beside = mounted && by === 'posts';
-  const full: RoofSpec = {
-    ...plain,
-    base: base.footprint,
-    ground,
-    ...(mounted ? { mount: { by, bottom }, beam: spec.beam ?? long } : {}),
-    ...(beside ? { post: long } : {}),
-  };
-  const made = attempt(() => generateRoof(full, find, group, t('roof.name', { name: base.name })));
+  const beside = mounted && spec.mountBy === 'posts';
+  const { on: _, ...choice } = spec as Spec & { on?: string };
+  const name = t('roof.name', { name: base.name });
+  const command = group
+    ? act('remake', group.id, difference(group.made!.with, choice))
+    : act('roof', { on: base.key, name, ...difference(usual, choice), ...(old && !replace && { keep: true }) });
+  const { made, error } = tried(command);
 
   const create = () => {
-    if (!made.value) return;
-    remembered = { preset, spec };
-    const extra = base.box ? [{ ...base.box, id: boxId }] : [];
-    const name = base.box ? t('roof.name', { name: base.box.name }) : made.value.group.name;
-    useFraming.getState().addGenerated({ ...made.value, group: { ...made.value.group, name } }, extra, old && replace ? old.id : null);
+    if (!made) return;
+    if (!group) remembered = { preset, said: difference(usual, choice) };
+    useFraming.getState().do([command]);
     useEditor.getState().select([]);
-    const { items } = useFraming.getState().model;
-    onNotes([...made.value.notes, ...(spec.piles && closePiles(items, find).length ? [{ code: 'closePiles' } as const] : [])]);
+    useEditor.getState().patch({ notes: made.notes });
     onClose();
   };
 
@@ -176,21 +82,23 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
   const pile = spec.piles ?? null;
   return (
     <FormDialog
-      title={t('roof.title')}
-      description={t('roof.description')}
-      error={made.error}
-      submit={t('roof.submit')}
+      title={group ? group.name : t('roof.title')}
+      description={t(group ? 'add.remake' : 'roof.description')}
+      error={error}
+      submit={t(group ? 'add.change' : 'roof.submit')}
       onSubmit={create}
       onClose={onClose}
     >
       <Part title={t('roof.part.shape')}>
-        <Choice
-          id="r-base"
-          label={t('roof.base')}
-          value={base.key}
-          onValue={setBaseKey}
-          options={bases.map((b) => ({ value: b.key, label: b.name }))}
-        />
+        {!group && (
+          <Choice
+            id="r-base"
+            label={t('roof.base')}
+            value={base.key}
+            onValue={setBaseKey}
+            options={bases.map((b) => ({ value: b.key, label: b.name }))}
+          />
+        )}
         <Choice<RoofShape>
           id="r-shape"
           label={t('roof.shape')}
@@ -203,7 +111,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
             <Choice
               id="r-mount"
               label={t('roof.mount')}
-              value={by}
+              value={spec.mountBy}
               onValue={(mountBy) => set({ mountBy })}
               options={(['top', 'posts'] as const).map((v) => ({ value: v, label: t(`roof.mounts.${v}`) }))}
             />
@@ -301,7 +209,14 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
       </Part>
       {(beside || canopy) && (
         <Part title={t('roof.part.ground')} note={named(pile?.material)}>
-          <Len id="r-ground" label={t('roof.ground')} value={ground} min={-100_000} max={100_000} onValue={setGround} />
+          <Len
+            id="r-ground"
+            label={t('roof.ground')}
+            value={full.ground}
+            min={-100_000}
+            max={100_000}
+            onValue={(ground) => set({ ground })}
+          />
           <Mat
             id="r-pile"
             label={t('roof.piles')}
@@ -309,7 +224,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
             piles
             value={pile?.material ?? null}
             none={t('none')}
-            onValue={(id) => set({ piles: id ? pileUnder(id, pile?.length) : null })}
+            onValue={(id) => set({ piles: id ? pileUnder(model, find, id) : null })}
           />
           {pile && (
             <Len
@@ -396,10 +311,4 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
       )}
     </FormDialog>
   );
-}
-
-/** Steel piles get a plate for the post; concrete ones are drawn as they are. */
-function pileUnder(id: string, length = 2500): PileUnder {
-  const m = find(id);
-  return { material: id, length: pileLength(m, length), cap: isPileMaterial(m) && substanceOf(m) === 'steel' ? PILE_CAP : null };
 }

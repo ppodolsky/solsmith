@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { presetOf, type Axis, type FramingModel, type Role, type Snap, type Vec3 } from '@buildkit/framing';
+import { presetOf, type Axis, type Note, type FramingModel, type Role, type Snap, type Vec3 } from '@buildkit/framing';
 import { useFraming } from './store';
 
 export type FrameTool = 'select' | 'stick' | 'surface' | 'move' | 'copy';
@@ -53,11 +53,16 @@ interface EditorState {
   readonly surface: string;
   readonly hidden: readonly Layer[];
   readonly message: string | null;
+  /** What there is to know about the last thing made from a preset. */
+  readonly notes: readonly Note[];
   setTool(tool: FrameTool): void;
   select(ids: readonly string[]): void;
   patch(
     p: Partial<
-      Pick<EditorState, 'multi' | 'hover' | 'lock' | 'level' | 'grid' | 'align' | 'copies' | 'stick' | 'surface' | 'picked' | 'message'>
+      Pick<
+        EditorState,
+        'multi' | 'hover' | 'lock' | 'level' | 'grid' | 'align' | 'copies' | 'stick' | 'surface' | 'picked' | 'message' | 'notes'
+      >
     >,
   ): void;
   toggleLayer(layer: Layer): void;
@@ -83,6 +88,7 @@ export const useEditor = create<EditorState>()((set) => ({
   ...drawWith(useFraming.getState().model.preset),
   hidden: [],
   message: null,
+  notes: [],
   setTool: (tool) => set({ tool, picked: [], hover: null, lock: null, message: null }),
   select: (selection) => set({ selection }),
   patch: (p) => set(p),

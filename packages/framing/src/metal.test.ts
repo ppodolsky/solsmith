@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromFile, toFile } from './file';
+import { fromFile, toFile } from './world';
 import { cornerClamps } from './generate/fixings';
 import { containerBox, footprintOf } from './generate/container';
 import { generatePiles } from './generate/piles';

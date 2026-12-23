@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { generateHouse, presetOf, WALLS, type FramingModel, type HouseSpec, type Note, type Opening } from '@buildkit/framing';
+import { act, difference, presetOf, roundFor, usualHouse, WALLS, type Group, type HouseChoice, type Opening } from '@buildkit/framing';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { Button } from '@/components/ui/button';
@@ -10,79 +10,50 @@ import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useFraming } from '../model/store';
-import { freeSpot, roundFor } from './start';
+import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Part } from './form';
-import { useAttempt } from './attempt';
 
-type Spec = Omit<HouseSpec, 'origin'>;
+let remembered: { preset: unknown; said: Partial<HouseChoice> } | null = null;
 
-function startSpec(preset: FramingModel['preset']): Spec {
-  const { defaults: d, units } = presetOf(preset);
-  const round = roundFor(units);
-  const opening = (o: Opening): Opening => ({
-    ...o,
-    offset: round(o.offset),
-    width: round(o.width),
-    height: round(o.height),
-    sill: round(o.sill),
-  });
-  return {
-    length: round(6000),
-    width: round(4000),
-    height: round(2700),
-    stud: d.stud,
-    studSpacing: d.studSpacing,
-    plate: d.plate,
-    topPlates: 2,
-    header: d.header,
-    openings: [
-      opening({ id: 'door', wall: 'front', kind: 'door', offset: 1000, width: 1000, height: 2100, sill: 0 }),
-      opening({ id: 'window', wall: 'front', kind: 'window', offset: 3300, width: 1500, height: 1200, sill: 900 }),
-    ],
-    sheathing: d.sheathing,
-    insulation: d.insulation,
-    joist: null,
-    joistSpacing: d.joistSpacing,
-    subfloor: null,
-  };
-}
-
-let remembered: { preset: FramingModel['preset']; spec: Spec } | null = null;
-
-export function HouseDialog({ onClose, onNotes }: { onClose: () => void; onNotes: (n: readonly Note[]) => void }) {
+/** A new house, or with `group` another one in place of one made here. */
+export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
-  const attempt = useAttempt();
+  const tried = useTrial();
   const u = useUnits();
   const model = useFraming((s) => s.model);
   const { preset } = model;
-  const [spec, setSpec] = useState<Spec>(() => (remembered?.preset === preset ? remembered.spec : startSpec(preset)));
-  const set = (patch: Partial<Spec>) => setSpec((s) => ({ ...s, ...patch }));
+  const [spec, setSpec] = useState<HouseChoice>(
+    () =>
+      (group?.made?.with as HouseChoice | undefined) ?? { ...usualHouse(model), ...(remembered?.preset === preset ? remembered.said : {}) },
+  );
+  const set = (patch: Partial<HouseChoice>) => setSpec((s) => ({ ...s, ...patch }));
   const setOpening = (id: string, patch: Partial<Opening>) =>
     set({ openings: spec.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
-  const id = useMemo(() => uid('house-'), []);
-  const origin = useMemo(() => freeSpot(model.items), [model.items]);
   const n = model.groups.filter((g) => g.footprint).length + 1;
-  const made = attempt(() => generateHouse({ ...spec, origin }, find, id, n > 1 ? `${t('house.name')} ${n}` : t('house.name')));
+  const said = difference(group ? group.made!.with : usualHouse(model), spec);
+  const name = n > 1 ? `${t('house.name')} ${n}` : t('house.name');
+  const command = group ? act('remake', group.id, said) : act('house', { name, ...said });
+  const { made, error } = tried(command);
   const none = t('none');
   const named = (id: string | null) => (id ? u.name(find(id)!) : none);
   const round = roundFor(presetOf(preset).units);
   const newWindow = { offset: round(1000), width: round(1000), height: round(1200), sill: round(900) };
 
   const create = () => {
-    if (!made.value) return;
-    remembered = { preset, spec };
-    useFraming.getState().addGenerated(made.value);
+    if (!made) return;
+    if (!group) remembered = { preset, said };
+    useFraming.getState().do([command]);
     useEditor.getState().select([]);
-    onNotes(made.value.notes);
+    useEditor.getState().patch({ notes: made.notes });
     onClose();
   };
 
   return (
     <FormDialog
-      title={t('house.title')}
-      description={t('house.description')}
-      error={made.error}
-      submit={t('house.submit')}
+      title={group ? group.name : t('house.title')}
+      description={t(group ? 'add.remake' : 'house.description')}
+      error={error}
+      submit={t(group ? 'add.change' : 'house.submit')}
       onSubmit={create}
       onClose={onClose}
     >

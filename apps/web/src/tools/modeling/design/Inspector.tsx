@@ -1,5 +1,5 @@
-import { FlipVertical2, RotateCw, Scissors, Trash2, Ungroup } from 'lucide-react';
-import { useMemo } from 'react';
+import { FlipVertical2, RotateCw, Scissors, SlidersHorizontal, Trash2, Ungroup } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   cutLength,
@@ -12,8 +12,7 @@ import {
   memberLength,
   memberVolume,
   panelArea,
-  withLength,
-  type Item,
+  whatOf,
   type Member,
   type Panel,
   type Part,
@@ -25,13 +24,14 @@ import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
-import { deleteSelection, splitInHalf, turnSelection, updateItems } from '../model/actions';
+import { deleteSelection, setItems, splitInHalf, turnSelection } from '../model/actions';
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { findIn, useFraming } from '../model/store';
+import { doing, findIn, useFraming } from '../model/store';
 import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
+import { MadeDialog } from './MadeDialog';
 import { alikeIn, useTitle, wholeOf } from './selection';
 
 const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
@@ -47,12 +47,12 @@ export function Inspector() {
     return model.items.filter((i) => ids.has(i.id));
   }, [model.items, selection]);
   const title = useTitle(items);
+  const [remaking, setRemaking] = useState<string | null>(null);
   const find = findIn(model);
   const [first] = items;
   if (!first) return null;
 
   const ids = items.map((i) => i.id);
-  const update = (change: (i: Item) => Item) => updateItems(ids, change);
   const members = items.filter((i): i is Member => i.kind === 'member');
   const panels = items.filter((i): i is Panel => i.kind === 'panel');
   const same = new Set(items.map(materialOf));
@@ -81,18 +81,14 @@ export function Inspector() {
             kinds={['stick']}
             piles={piles.length > 0}
             value={material}
-            onValue={(id) => id && update((i) => (i.kind === 'member' ? { ...i, material: id } : i))}
+            onValue={(id) => id && setItems(ids, { material: id })}
           />
         </label>
       )}
       {panels.length === items.length && (
         <label className="grid gap-1.5 text-sm font-medium">
           {t('draw.material')}
-          <MaterialSelect
-            kinds={PANEL_KINDS}
-            value={material}
-            onValue={(id) => id && update((i) => (i.kind === 'panel' ? { ...i, material: id } : i))}
-          />
+          <MaterialSelect kinds={PANEL_KINDS} value={material} onValue={(id) => id && setItems(ids, { material: id })} />
         </label>
       )}
       {panels.length > 0 && <SubjectFields panels={panels} />}
@@ -115,11 +111,7 @@ export function Inspector() {
           </Button>
         )}
         {panels.length > 0 && panels.length === items.length && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => update((i) => (i.kind === 'panel' ? { ...i, points: [...i.points].reverse() } : i))}
-          >
+          <Button variant="outline" size="sm" onClick={() => doing.now('flip', whatOf(model, ids))}>
             <FlipVertical2 /> {t('inspect.flip')}
           </Button>
         )}
@@ -133,12 +125,18 @@ export function Inspector() {
             <Button variant="outline" size="sm" onClick={() => select(group.ids)}>
               {t('inspect.whole', { name: group.name })}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => updateItems(group.ids, (i) => ({ ...i, group: undefined }))}>
+            {group.made && (
+              <Button variant="outline" size="sm" onClick={() => setRemaking(group.id)}>
+                <SlidersHorizontal /> {t('add.change')}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => doing.now('ungroup', group.id)}>
               <Ungroup /> {t('inspect.ungroup')}
             </Button>
           </>
         )}
       </div>
+      {remaking && <MadeDialog id={remaking} onClose={() => setRemaking(null)} />}
     </Section>
   );
 }
@@ -146,7 +144,7 @@ export function Inspector() {
 function MemberFields({ m, mat }: { m: Member; mat: StickMaterial | undefined }) {
   const { t } = useTranslation('framing');
   const u = useUnits();
-  const set = (patch: Partial<Member>) => updateItems([m.id], (i) => (i.kind === 'member' ? { ...i, ...patch } : i));
+  const set = (patch: Partial<Record<'length' | 'roll' | 'cap' | 'cutStart' | 'cutEnd', number | null>>) => setItems([m.id], patch);
   const cut = mat ? cutLength(m, mat) : 0;
   const kg = mat && massPerMetre(mat);
   const longest = mat ? Math.max(...mat.stock) : 0;
@@ -154,7 +152,7 @@ function MemberFields({ m, mat }: { m: Member; mat: StickMaterial | undefined })
     <>
       <FieldRow cols={2}>
         <Field label={u.units === 'mm' ? `${t('inspect.length')}, ${t('mm')}` : t('inspect.length')} htmlFor="m-length">
-          <LengthInput id="m-length" value={memberLength(m)} min={1} max={100_000} digits={1} onValue={(v) => v && set(withLength(m, v))} />
+          <LengthInput id="m-length" value={memberLength(m)} min={1} max={100_000} digits={1} onValue={(v) => v && set({ length: v })} />
         </Field>
         <Field label={t('inspect.roll')} htmlFor="m-roll">
           <NumberInput id="m-roll" value={m.roll} min={-360} max={360} digits={2} onValue={(v) => v != null && set({ roll: v })} />
@@ -162,7 +160,7 @@ function MemberFields({ m, mat }: { m: Member; mat: StickMaterial | undefined })
       </FieldRow>
       {mat?.pile && substanceOf(mat) === 'steel' && (
         <Field label={u.units === 'mm' ? `${t('piles.cap')}, ${t('mm')}` : t('piles.cap')} htmlFor="m-cap">
-          <LengthInput id="m-cap" value={m.cap ?? 0} min={0} max={2000} digits={1} onValue={(v) => set({ cap: v || undefined })} />
+          <LengthInput id="m-cap" value={m.cap ?? 0} min={0} max={2000} digits={1} onValue={(v) => set({ cap: v || null })} />
         </Field>
       )}
       {!mat?.pile && (
@@ -193,14 +191,7 @@ function BoltFields({ p, length }: { p: Part; length: number }) {
   const u = useUnits();
   return (
     <Field label={u.units === 'mm' ? `${t('inspect.length')}, ${t('mm')}` : t('inspect.length')} htmlFor="b-length">
-      <LengthInput
-        id="b-length"
-        value={length}
-        min={10}
-        max={1000}
-        digits={0}
-        onValue={(v) => v && updateItems([p.id], (i) => (i.kind === 'part' ? { ...i, length: v } : i))}
-      />
+      <LengthInput id="b-length" value={length} min={10} max={1000} digits={0} onValue={(v) => v && setItems([p.id], { length: v })} />
     </Field>
   );
 }

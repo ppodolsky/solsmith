@@ -1,10 +1,10 @@
 import { ArrowDownToLine, Container, House, Triangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Note } from '@buildkit/framing';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '../model/derived';
+import { useEditor } from '../model/editor';
 import { Section } from '../ui';
 import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
@@ -15,7 +15,7 @@ import { RoofDialog } from './RoofDialog';
 export function PresetsCard() {
   const { t } = useTranslation('framing');
   const [open, setOpen] = useState<'container' | 'roof' | 'house' | 'piles' | null>(null);
-  const [notes, setNotes] = useState<readonly Note[]>([]);
+  const { notes } = useEditor();
   const u = useUnits();
   const close = () => setOpen(null);
   return (
@@ -45,8 +45,8 @@ export function PresetsCard() {
       )}
       {open === 'container' && <ContainerDialog onClose={close} />}
       {open === 'piles' && <PilesDialog onClose={close} />}
-      {open === 'roof' && <RoofDialog onClose={close} onNotes={setNotes} />}
-      {open === 'house' && <HouseDialog onClose={close} onNotes={setNotes} />}
+      {open === 'roof' && <RoofDialog onClose={close} />}
+      {open === 'house' && <HouseDialog onClose={close} />}
     </Section>
   );
 }

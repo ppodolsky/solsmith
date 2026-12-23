@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { command, DoneWith, manual, plain, ScriptError, Timeline, writeCommand, writeScript, type Language } from './index';
+import { runScript } from './run';
+
+/** A document that is a list of numbers under ids. */
+interface Doc {
+  readonly items: readonly { readonly id: string; readonly n: number }[];
+}
+const EMPTY: Doc = { items: [] };
+const language: Language<Doc> = {
+  verbs: {
+    add: {
+      says: 'adds a number',
+      takes: 'n',
+      example: 'add(3)',
+      run: (d, [n], id) => {
+        if (typeof n !== 'number') throw new ScriptError('add wants a number');
+        const item = { id: id(), n };
+        return new DoneWith({ items: [...d.items, item] }, item.id);
+      },
+    },
+    set: {
+      says: 'changes a number',
+      takes: 'id, n',
+      example: 'set("n1-1", 4)',
+      run: (d, [id, n]) => ({ items: d.items.map((i) => (i.id === id ? { ...i, n: n as number } : i)) }),
+    },
+    nothing: { says: 'does nothing', takes: '', example: 'nothing()', run: (d) => d },
+  },
+  queries: { all: { says: 'all numbers', takes: '', example: 'all()', answer: (d) => d.items.map((i) => i.n) } },
+};
+const run = (source: string, doc = EMPTY) => runScript(source, doc, language, { step: 1 });
+const numbers = (d: Doc) => d.items.map((i) => i.n);
+
+describe('a script', () => {
+  it('does what plain JavaScript would', () => {
+    expect(numbers(run('add(1); add(2 * 3)').state)).toEqual([1, 6]);
+    expect(numbers(run('for (const x of [1, 2, 3]) { if (x % 2 === 1) add(x) }').state)).toEqual([1, 3]);
+    expect(numbers(run('let s = 0\nfor (let i = 0; i < 4; i++) s += i\nadd(s)').state)).toEqual([6]);
+    expect(run('[1, 2, 3].map((x) => x * 2).filter((x) => x > 2)').value).toEqual([4, 6]);
+    expect(run('const { a, b: [c] } = { a: 1, b: [2] }; `${a} and ${c}`').value).toBe('1 and 2');
+    expect(run('function twice(x) { return 2 * x }\ntwice(twice(2))').value).toBe(8);
+    expect(run('Math.max(...[1, 5, 2]) + Math.PI > 8 ? "big" : "small"').value).toBe('big');
+    expect(run('const o = { x: 1, ...{ y: 2 } }; o.z ?? o.x + o["y"]').value).toBe(3);
+  });
+
+  it('sees what it has just done, and says what that was', () => {
+    const r = run('add(1)\nconst id = add(2)\nset(id, all().length * 10)');
+    expect(numbers(r.state)).toEqual([1, 20]);
+    expect(writeScript(r.commands)).toBe('add(1)\nadd(2)\nset("n1-2", 20)');
+    // sorting an answer leaves the document alone
+    expect(numbers(run('add(2); add(1); all().sort()').state)).toEqual([2, 1]);
+  });
+
+  it('fails with the line, and changes nothing', () => {
+    const at = (source: string) => {
+      try {
+        run(source);
+      } catch (e) {
+        return [(e as ScriptError).line, (e as ScriptError).message];
+      }
+      return null;
+    };
+    expect(at('add(1)\nadd("x")')).toEqual([2, 'add wants a number']);
+    expect(at('add(1)\n\nwhat(1)')).toEqual([3, '"what" is not known']);
+    expect(at('add(1')?.[0]).toBe(1);
+    expect(at('add(1 / 0)')?.[1]).toMatch(/number/);
+    expect(at('const a = 1\na = 2')?.[1]).toMatch(/const/);
+    expect(at('"a" * 2')?.[1]).toMatch(/not a number/);
+    expect(EMPTY.items).toEqual([]);
+  });
+
+  it('has no way out of its box, and an end', () => {
+    for (const bad of [
+      'window',
+      'globalThis',
+      'fetch("x")',
+      'eval("1")',
+      'add.constructor("return 1")()',
+      '[].constructor',
+      '"a".constructor',
+      '({}).__proto__.x',
+      '[].map.call',
+      'all.toString()',
+      'this',
+      'new Date()',
+      'import("x")',
+      'import x from "x"',
+      '/a/',
+      'class A {}',
+      'while (true) {}',
+      'try { add(1) } catch {}',
+    ])
+      expect(() => run(bad), bad).toThrow(ScriptError);
+    expect(() => run('for (;;) 1')).toThrow(/too long/);
+    expect(() => run('const f = () => f(); f()')).toThrow(ScriptError);
+    expect(() => run('let s = "aaaaaaaa"; for (;;) s = s + s')).toThrow(/too long/);
+    // only what is in an object itself can be seen
+    expect(run('({}).constructor').value).toBeNull();
+    expect(run('({ "__proto__": 1 }).constructor').value).toBeNull();
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+});
+
+describe('a log', () => {
+  const t = new Timeline(language, 5);
+  const add = (n: number) => command('add', n);
+
+  it('undoes and redoes by going to places of itself', () => {
+    let log = t.begin(EMPTY);
+    for (const n of [1, 2, 3]) ({ log } = t.do(log, [add(n)]));
+    expect(numbers(t.at(log))).toEqual([1, 2, 3]);
+    const back = t.go(log, 1);
+    expect(numbers(t.at(back))).toEqual([1]);
+    expect(numbers(t.at(t.go(back, 3)))).toEqual([1, 2, 3]);
+    // doing something else drops what was undone
+    const other = t.do(back, [add(9)]).log;
+    expect(numbers(t.at(other))).toEqual([1, 9]);
+    expect(other.steps).toHaveLength(2);
+    expect(t.go(other, 99).at).toBe(2);
+    expect(t.do(other, [command('nothing')]).log).toBe(other);
+  });
+
+  it('comes out the same when it is run again from the start, and after it was stored', () => {
+    let log = t.begin(EMPTY);
+    for (const n of [1, 2, 3]) ({ log } = t.do(log, [add(n), add(n * 10)]));
+    log = t.go(log, 2);
+    const stored = JSON.parse(JSON.stringify(log)) as unknown;
+    const fresh = new Timeline(language, 5);
+    const restored = fresh.restore(stored, t.at(log), (b) => b as Doc);
+    expect(restored.steps).toHaveLength(3);
+    expect(fresh.at(fresh.go(restored, 3))).toEqual(t.at(t.go(log, 3)));
+    // another document than the log leads to counts, and begins anew
+    expect(fresh.restore(stored, EMPTY, (b) => b as Doc).steps).toEqual([]);
+    expect(fresh.restore({ steps: 'x' }, EMPTY, (b) => b as Doc)).toMatchObject({ base: EMPTY, steps: [], at: 0 });
+  });
+
+  it('forgets the oldest steps, and never gives an id twice', () => {
+    let log = t.begin(EMPTY);
+    for (let n = 0; n < 12; n++) ({ log } = t.do(log, [add(n)]));
+    expect(log.steps).toHaveLength(5);
+    expect(numbers(t.at(log))).toHaveLength(12);
+    expect(numbers(t.at(t.go(log, 0)))).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    const again = t.do(t.begin(t.at(log)), [add(1)]);
+    expect(new Set(again.state.items.map((i) => i.id)).size).toBe(13);
+  });
+
+  it('takes dragging and typing as one step', () => {
+    let log = t.do(t.begin(EMPTY), [add(1)]).log;
+    for (const n of [2, 3, 4]) ({ log } = t.do(log, [command('set', 'n1-1', n)], { join: true }));
+    expect(log.steps).toHaveLength(2);
+    expect(log.steps[1]!.commands).toHaveLength(1);
+    expect(numbers(t.at(log))).toEqual([4]);
+    expect(numbers(t.at(t.go(log, 1)))).toEqual([1]);
+    // about another thing: a step of its own
+    expect(t.do(log, [command('set', 'n1-2', 5), command('add', 1)], { join: true }).log.steps).toHaveLength(3);
+  });
+});
+
+describe('writing', () => {
+  it('gives lines that run again', () => {
+    const c = command('add', { a: [1, -0, 0.1 + 0.2], 'b c': 'x"y', d: undefined, e: null, f: {} });
+    expect(writeCommand(c)).toBe('add({ a: [1, 0, 0.3], "b c": "x\\"y", e: null, f: {} })');
+    expect(() => plain(new Map())).toThrow(ScriptError);
+    expect(() => plain([Infinity])).toThrow(ScriptError);
+  });
+  it('has a manual with every word', () => {
+    const text = manual(language, 'Numbers.');
+    for (const w of ['add(n): adds a number', 'set("n1-1", 4)', 'all(): all numbers']) expect(text).toContain(w);
+  });
+});

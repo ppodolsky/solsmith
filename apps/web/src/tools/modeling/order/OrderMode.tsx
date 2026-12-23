@@ -12,7 +12,7 @@ import { decimalSeparator, fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
 import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { useFraming } from '../model/store';
+import { doing, useFraming } from '../model/store';
 import { NotStructural, Section } from '../ui';
 import { CuttingList } from './CuttingList';
 import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
@@ -207,7 +207,6 @@ function Group({
   const units = priceUnits(first.kind, preset, unitOf(lines));
   const [chosen, setChosen] = useState<PriceUnit>(units[0]!);
   const per = unitOf(lines) ?? chosen;
-  const setPrices = useFraming((s) => s.setPrices);
   const byLine = pricedByLine(lines, per);
   const price = (l: OrderLine, key: string, name: string) => (
     <NumberInput
@@ -218,7 +217,7 @@ function Group({
       allowEmpty
       placeholder={t('order.price')}
       aria-label={t('order.priceOf', { name })}
-      onValue={(v) => setPrices({ [key]: v == null ? null : { value: v, per } })}
+      onValue={(v) => doing.typed('price', { [key]: v == null ? null : { value: v, per } })}
     />
   );
   const shop = first.kind === 'part' && <ShopLink part={first.priceKey} sets={lines.reduce((s, l) => s + l.count, 0)} />;
@@ -259,7 +258,7 @@ function Group({
               onChange={(e) => {
                 const next = e.target.value as PriceUnit;
                 setChosen(next);
-                setPrices(reprice(lines, next));
+                doing.now('price', reprice(lines, next));
               }}
             >
               {units.map((x) => (

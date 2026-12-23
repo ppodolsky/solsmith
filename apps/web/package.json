@@ -18,6 +18,7 @@
     "@buildkit/mesh": "workspace:*",
     "@buildkit/norms": "workspace:*",
     "@buildkit/pile-field": "workspace:*",
+    "@buildkit/script": "workspace:*",
     "@buildkit/sketch": "workspace:*",
     "@buildkit/survey": "workspace:*",
     "@buildkit/terrain": "workspace:*",

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useStore } from 'zustand';
 import { anchors, pick, planLinkOf, v3, type Snap, type Vec3 } from '@buildkit/framing';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { AXIS_COLOURS, type GuideLine, type Stage, type TapEvent } from '@/stage/Stage';
 import { StageView } from '@/stage/StageView';
-import { addStick, addSurface, COPY, copySelection, deleteSelection, moveSelection } from '../model/actions';
+import { addStick, addSurface, copySelection, deleteSelection, moveSelection } from '../model/actions';
 import { useUnits } from '../model/derived';
+import { ASSISTANT } from '../model/assistant';
 import { useEditor, type FrameTool } from '../model/editor';
-import { findIn, useFraming } from '../model/store';
+import { findIn, redo, undo, useFraming } from '../model/store';
 import { NotStructural } from '../ui';
 import { PresetsCard } from './PresetsCard';
+import { HistoryCard } from './HistoryCard';
 import { Inspector } from './Inspector';
 import { SizesCard } from './SizesCard';
 import { itemLayer, shapesOf } from './scene';
@@ -31,7 +32,7 @@ export default function DesignMode() {
   const { t } = useTranslation('framing');
   const model = useFraming((s) => s.model);
   const { tool, selection, picked, hover, lock, level, hidden, message } = useEditor();
-  const { undo, redo } = useStore(useFraming.temporal);
+  const seen = useFraming((s) => s.seen);
   const { preset, customMaterials } = model;
   const find = useMemo(() => findIn({ preset, customMaterials }), [preset, customMaterials]);
   const u = useUnits();
@@ -42,6 +43,12 @@ export default function DesignMode() {
   useEffect(() => {
     if (isLinked) void import('@/tools/bridge/sync').then((s) => s.refresh3d());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the editor opens
+  }, []);
+
+  // for an assistant that works in the page
+  useEffect(() => {
+    window.solsmith = ASSISTANT;
+    return () => void delete window.solsmith;
   }, []);
 
   // an undo can take selected items away
@@ -59,11 +66,6 @@ export default function DesignMode() {
       ),
     [model.items, hidden, find],
   );
-  // something large was added or removed: show all of it (a copy was just put where it is seen)
-  const fitKey = [...model.groups, ...model.items.filter((i) => i.kind === 'box')]
-    .map((g) => g.id)
-    .filter((id) => !id.startsWith(COPY))
-    .join();
   const grid = useMemo(() => ({ ...GRID, level }), [level]);
 
   const locate = useCallback(
@@ -168,7 +170,7 @@ export default function DesignMode() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, t]);
+  }, [t]);
 
   const last = picked.at(-1);
   const target = hover?.point;
@@ -235,7 +237,7 @@ export default function DesignMode() {
                 onDrag={carrying.onDrag}
                 onDrop={carrying.onDrop}
                 carry={carry}
-                fitKey={fitKey}
+                fitKey={seen}
               />
             </div>
           </div>
@@ -246,6 +248,7 @@ export default function DesignMode() {
             <SummaryCard />
             <PresetsCard />
             <SizesCard />
+            <HistoryCard />
             <NotStructural />
           </>
         }

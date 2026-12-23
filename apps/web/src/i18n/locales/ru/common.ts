@@ -4,6 +4,7 @@ import type { Translation } from '../../types';
 export const common: Translation<typeof en> = {
   app: 'Solsmith',
   company: 'Martian Forge Company',
+  unsaved: 'Не сохранено: в браузере кончилось место. Сохраните проект в файл.',
   loading: 'Загрузка…',
   mm: 'мм',
   cancel: 'Отмена',
