@@ -62,7 +62,7 @@ function startSpec(preset: FramingModel['preset']): Spec {
     beam: d.beam,
     post: d.post,
     postSpacing: round(2100),
-    mountBy: 'posts',
+    mountBy: 'top',
     longPost: longPost(materials, d.post),
     piles: pileUnder(d.pile),
     ridge: d.rafter,
@@ -196,6 +196,18 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
           onValue={(shape) => set({ shape })}
           options={(['canopy', 'mono', 'gable'] as const).map((s) => ({ value: s, label: t(`roof.shapes.${s}`) }))}
         />
+        {base.clampable && (
+          <div className="space-y-1 sm:col-span-2">
+            <Choice
+              id="r-mount"
+              label={t('roof.mount')}
+              value={by}
+              onValue={(mountBy) => set({ mountBy })}
+              options={(['top', 'posts'] as const).map((v) => ({ value: v, label: t(`roof.mounts.${v}`) }))}
+            />
+            <p className="text-xs text-muted-foreground">{t(`roof.mountHints.${by}`)}</p>
+          </div>
+        )}
         <Num id="r-pitch" label={t('roof.pitch')} value={spec.pitch} min={1} max={60} onValue={(pitch) => set({ pitch })} />
         {single && (
           <Choice
@@ -284,44 +296,30 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
           </>
         )}
       </Part>
-      <Part title={t('roof.part.ground')}>
-        {base.clampable && (
-          <div className="space-y-1 sm:col-span-2">
-            <Choice
-              id="r-mount"
-              label={t('roof.mount')}
-              value={by}
-              onValue={(mountBy) => set({ mountBy })}
-              options={(['posts', 'top'] as const).map((v) => ({ value: v, label: t(`roof.mounts.${v}`) }))}
+      {(beside || canopy) && (
+        <Part title={t('roof.part.ground')}>
+          <Len id="r-ground" label={t('roof.ground')} value={ground} min={-100_000} max={100_000} onValue={setGround} />
+          <Mat
+            id="r-pile"
+            label={t('roof.piles')}
+            kinds={['stick']}
+            piles
+            value={pile?.material ?? null}
+            none={t('none')}
+            onValue={(id) => set({ piles: id ? pileUnder(id, pile?.length) : null })}
+          />
+          {pile && (
+            <Len
+              id="r-pile-length"
+              label={t('roof.pileLength')}
+              value={pile.length}
+              min={300}
+              max={60_000}
+              onValue={(length) => set({ piles: { ...pile, length } })}
             />
-            <p className="text-xs text-muted-foreground">{t(`roof.mountHints.${by}`)}</p>
-          </div>
-        )}
-        {(beside || canopy) && (
-          <>
-            <Len id="r-ground" label={t('roof.ground')} value={ground} min={-100_000} max={100_000} onValue={setGround} />
-            <Mat
-              id="r-pile"
-              label={t('roof.piles')}
-              kinds={['stick']}
-              piles
-              value={pile?.material ?? null}
-              none={t('none')}
-              onValue={(id) => set({ piles: id ? pileUnder(id, pile?.length) : null })}
-            />
-            {pile && (
-              <Len
-                id="r-pile-length"
-                label={t('roof.pileLength')}
-                value={pile.length}
-                min={300}
-                max={60_000}
-                onValue={(length) => set({ piles: { ...pile, length } })}
-              />
-            )}
-          </>
-        )}
-      </Part>
+          )}
+        </Part>
+      )}
       <Part title={t('roof.part.layers')}>
         <Mat
           id="r-covering"

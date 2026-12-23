@@ -207,7 +207,7 @@ export const framing = {
     ground: 'Ground level',
     piles: 'Pile under each post',
     pileLength: 'Pile length',
-    base: 'On top of',
+    base: 'What it covers',
     shape: 'Shape',
     shapes: { canopy: 'One slope with a canopy on posts', mono: 'One slope', gable: 'Gable' },
     pitch: 'Pitch, °',

@@ -223,7 +223,7 @@ export const framing: Translation<typeof en> = {
     ground: 'Уровень земли',
     piles: 'Свая под каждым столбом',
     pileLength: 'Длина сваи',
-    base: 'На чём стоит',
+    base: 'Что накрывает',
     shape: 'Форма',
     shapes: { canopy: 'Односкатная с навесом на столбах', mono: 'Односкатная', gable: 'Двускатная' },
     pitch: 'Уклон, °',

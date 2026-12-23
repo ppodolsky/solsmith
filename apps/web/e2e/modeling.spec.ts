@@ -34,7 +34,7 @@ test.describe('3D modeling', () => {
     await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
     await expect(page.getByText('It does not check strength')).toBeVisible();
     await buildRoof(page);
-    await expect(page.getByText(/Highest point of the frame above the ground: 3,963 mm/)).toBeVisible();
+    await expect(page.getByText(/Highest point of the frame above the ground: 3,901 mm/)).toBeVisible();
     await noHorizontalOverflow(page);
     await page.getByRole('link', { name: 'Order list' }).click();
 
@@ -45,13 +45,13 @@ test.describe('3D modeling', () => {
     await page.getByLabel('Price: Board 50×200').fill('20000');
     await expect(rafters).toContainText('15,600 ₽');
     await expect(page.getByText('This counts material')).toBeVisible();
-    // it stands on long posts: 4 fitted to the container's corners, 8 clamps with 4 bolts each and 4 brackets with 2
+    // it lies on the container: 4 clamps in its upper corners with 4 bolts each and 4 brackets on the rails with 2
     const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
-    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
+    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('4 pcs');
     await expect(order.filter({ hasText: 'Top rail bracket' })).toContainText('4 pcs');
-    await expect(order.filter({ hasText: 'Bolt M12' })).toContainText('40 pcs');
-    // and every post on a pile
-    await expect(order.filter({ hasText: 'Screw pile' })).toContainText('12 pcs');
+    await expect(order.filter({ hasText: 'Bolt M12' })).toContainText('24 pcs');
+    // and the 4 canopy posts stand on piles
+    await expect(order.filter({ hasText: 'Screw pile' })).toContainText('4 pcs');
     await noHorizontalOverflow(page);
 
     const csv = await saved(page, () => page.getByRole('button', { name: 'CSV' }).click());
@@ -222,12 +222,16 @@ test.describe('3D modeling', () => {
     expect(await piles()).toBe(8);
   });
 
-  test('a container can carry the roof itself; one switch leads to the plan', async ({ page, isMobile }) => {
+  test('a container carries the roof unless told otherwise; one switch leads to the plan', async ({ page, isMobile }) => {
     await fresh(page, '/modeling/design');
     await page.getByRole('button', { name: 'Roof', exact: true }).click();
-    await page.getByLabel('What carries it').selectOption({ label: 'The container: beams on top of it' });
+    const carries = page.getByLabel('What carries it');
+    await expect(carries.locator('option:checked')).toHaveText('The container: beams on top of it');
     await page.getByLabel('Shape', { exact: true }).selectOption({ label: 'One slope' });
     await expect(page.getByLabel('Pile under each post')).toBeHidden();
+    await carries.selectOption({ label: 'Long posts beside the container' });
+    await expect(page.getByLabel('Pile under each post')).toBeVisible();
+    await carries.selectOption({ label: 'The container: beams on top of it' });
     await page.getByRole('button', { name: 'Build the roof' }).click();
     await expect(page.getByText(/pack that gap under the beams/)).toBeVisible();
     const parts = ((await model(page)).items as { kind: string; part?: string; role?: string }[]).filter((i) => i.part === 'corner-clamp');
@@ -370,7 +374,7 @@ test.describe('loads by building codes', () => {
     await page.getByLabel(/^Snow/).selectOption('Ярославль');
     await page.getByLabel(/^Wind/).selectOption('I');
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
-    await expect(page.getByText(/The most loaded of 12 carries/)).toBeVisible();
+    await expect(page.getByText(/The most loaded of 4 carries/)).toBeVisible();
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
     await page.getByText('How it was calculated').click();
     await expect(page.getByText('1 × 1 × 1 × 1.8')).toBeVisible();

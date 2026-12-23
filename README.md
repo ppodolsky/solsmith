@@ -164,7 +164,8 @@ joint is strong enough, and the pages say so. An engineer or the local span tabl
   generators (`generateRoof`, `generateHouse`) make the same ordinary parts that are drawn by hand.
 - **Steel, piles and hardware** — steel sections by EN, GOST, AISC and AS/NZS (`presets/steel.ts`), screw, tube and
   concrete piles by Russian and US standards (`presets/piles.ts`), clamps for container corner fittings, rail
-  brackets and bolts (`parts.ts`). A roof over a container stands on long posts clamped to its corners.
+  brackets and bolts (`parts.ts`). A roof over a container lies on it, tied down
+  to those clamps, or stands beside it on long posts; canopy posts stand on piles.
 - **2D ⇄ 3D** — `tools/bridge`: the switch above the drawing takes piles and containers from the plan to the model and
   back. `plan.ts` keeps what only one side knows (levels and pile lengths in 3D, constraints in 2D).
 - **Standard sizes** — `packages/framing/src/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
