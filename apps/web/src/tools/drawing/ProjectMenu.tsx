@@ -32,7 +32,7 @@ import { PointListDialog } from './PointListDialog';
 import type { ImportedDesign, PointList } from './model/interop';
 import { openAsNew, startAutosave, startNew } from './model/library';
 import { parseProject } from './model/parse';
-import { newProject } from './model/project';
+import { blankProject } from './model/project';
 import { newIdentity, useProject } from './model/store';
 
 const FILE_KIND = 'buildkit.pile-field';
@@ -56,7 +56,7 @@ export function ProjectMenu() {
   const exportNative = () => {
     const { design, fieldwork, view, sketch } = useProject.getState();
     const json = JSON.stringify({ kind: FILE_KIND, version: 5, name: sketch.name, design, fieldwork, view }, null, 2);
-    download(new Blob([json], { type: 'application/json' }), `${fileBase(sketch.name, 'pile-field')}.json`);
+    download(new Blob([json], { type: 'application/json' }), `${fileBase(sketch.name, 'drawing')}.json`);
   };
 
   const exportCad = async (format: FormatId) => {
@@ -67,9 +67,8 @@ export function ProjectMenu() {
   };
 
   const openImported = (file: string, r: ImportedDesign) => {
-    const base = newProject();
-    // an imported plan comes without background drawings
-    openAsNew(newIdentity(baseName(file)), { ...base, design: { ...base.design, backgrounds: [], doc: r.doc } });
+    const base = blankProject();
+    openAsNew(newIdentity(baseName(file)), { ...base, design: { ...base.design, doc: r.doc } });
     if (r.warnings.length) setNotice({ title: t('menu.opened', { file }), lines: r.warnings.map(warningText) });
   };
 
@@ -77,7 +76,7 @@ export function ProjectMenu() {
     try {
       if (/\.json$/i.test(f.name)) {
         const d = JSON.parse(await f.text());
-        if (d?.kind !== FILE_KIND) throw new Error(t('menu.notPileField'));
+        if (d?.kind !== FILE_KIND) throw new Error(t('menu.notDrawing'));
         const data = parseProject(d);
         if (!data) throw new Error(t('menu.unreadable'));
         openAsNew(newIdentity(typeof d.name === 'string' ? d.name : baseName(f.name)), data);

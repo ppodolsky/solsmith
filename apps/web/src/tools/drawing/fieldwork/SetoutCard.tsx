@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { simpleFraction, type Pile, type SetoutStep } from '@buildkit/pile-field';
 import { fmt } from '@/lib/format';
-import { MiniMap, StringDiagram, SwingDiagram } from '../drawing/cards';
+import { MiniMap, StringDiagram, SwingDiagram } from '../piles/cards';
 
 const mono = { b: <b className="font-mono" /> };
 

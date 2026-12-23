@@ -4,7 +4,7 @@ import { createHashRouter, Navigate, RouterProvider, useParams } from 'react-rou
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppShell } from './AppShell';
 import { ErrorScreen } from './ErrorScreen';
-import { TOOLS } from './tools';
+import { toolById, TOOLS } from './tools';
 
 const LAST_ROUTE = 'buildkit/last-route';
 
@@ -12,7 +12,7 @@ const LAST_ROUTE = 'buildkit/last-route';
 function startRoute(): string {
   const saved = localStorage.getItem(LAST_ROUTE);
   const [toolId, modeId] = saved?.split('/') ?? [];
-  const tool = TOOLS.find((t) => t.id === toolId) ?? TOOLS[0]!;
+  const tool = toolById(toolId) ?? TOOLS[0]!;
   const mode = tool.modes.find((m) => m.id === modeId) ?? tool.modes[0]!;
   return `/${tool.id}/${mode.id}`;
 }
@@ -28,13 +28,13 @@ function Loading() {
 
 function ModeRoute() {
   const { toolId, modeId } = useParams();
-  const tool = TOOLS.find((t) => t.id === toolId);
+  const tool = toolById(toolId);
   const mode = tool?.modes.find((m) => m.id === modeId);
   useEffect(() => {
     if (tool && mode && tool.reopen !== false) localStorage.setItem(LAST_ROUTE, `${tool.id}/${mode.id}`);
   }, [tool, mode]);
   if (!tool) return <Navigate to={`/${TOOLS[0]!.id}/${TOOLS[0]!.modes[0]!.id}`} replace />;
-  if (!mode) return <Navigate to={`/${tool.id}/${tool.modes[0]!.id}`} replace />;
+  if (!mode || tool.id !== toolId) return <Navigate to={`/${tool.id}/${(mode ?? tool.modes[0]!).id}`} replace />;
   const Element = mode.element;
   return (
     <Suspense fallback={<Loading />}>

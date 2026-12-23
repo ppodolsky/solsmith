@@ -78,6 +78,9 @@ export const cad = {
   snap: {
     midpoint: 'midpoint',
     onLine: 'on line',
+    /** Size of the rectangle being drawn. */
+    size: '{{w}} × {{h}}',
+    radius: 'R {{r}}',
   },
   /** Constraint marks on the drawing. */
   glyph: {
@@ -87,6 +90,11 @@ export const cad = {
   },
   /** A point's coordinates, x and y. */
   coords: '{{x}}, {{y}}',
+  /** Text of a new note, until something is typed. */
+  newText: 'Text',
+  /** Names for screen readers. */
+  point: 'Point',
+  circle: 'Circle',
   background: {
     titles: { Container: 'Container', 'Corner casting': 'Corner casting (178 × 162)', 'Forklift pocket': 'Forklift pocket (schematic)' },
   },

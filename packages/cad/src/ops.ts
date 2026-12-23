@@ -53,10 +53,14 @@ function remeasure(c: CadConstraint, at: (id: string) => Vec2): CadConstraint {
  * new position — while geometric relations (horizontal, on line, midpoint, parallel …) still hold.
  */
 export function dragPoint<E extends Element>(doc: CadDocument<E>, id: string, to: Vec2): CadDocument<E> {
-  const first = solveSketch(doc.points, doc.constraints, { drag: { id, to } });
-  if (distance(first.positions.get(id) ?? to, to) < 0.05) return withPositions(doc, first.positions);
   const driven = new Set(doc.constraints.filter((c) => DRIVEN.has(c.kind) && constraintPoints(c).includes(id)).map((c) => c.id));
-  if (!driven.size) return withPositions(doc, first.positions);
+  // a point the constraints hold completely can't follow: no need to try
+  if (freedom(doc.points, doc.constraints).determined.has(id)) {
+    if (!driven.size) return doc;
+  } else {
+    const first = solveSketch(doc.points, doc.constraints, { drag: { id, to } });
+    if (!driven.size || distance(first.positions.get(id) ?? to, to) < 0.05) return withPositions(doc, first.positions);
+  }
   const relaxed = solveSketch(
     doc.points,
     doc.constraints.filter((c) => !driven.has(c.id)),
@@ -72,7 +76,9 @@ export function dragPoint<E extends Element>(doc: CadDocument<E>, id: string, to
 /** Moves a point exactly (typed coordinates): its anchor moves along, then everything re-solves. */
 export function setPointPosition<E extends Element>(doc: CadDocument<E>, id: string, to: Vec2): CadDocument<E> {
   const constraints = doc.constraints.map((c) => (c.kind === 'fix' && c.p === id ? { ...c, x: to.x, y: to.y } : c));
-  return dragPoint({ ...doc, constraints }, id, to);
+  const solved = solveDocument({ ...doc, constraints }).doc;
+  const at = pointOf(solved, id);
+  return at && distance(at, to) < 0.05 ? solved : dragPoint(solved, id, to);
 }
 
 /**
@@ -111,14 +117,17 @@ export interface Removal {
 
 /**
  * Removes entities with cascade: a point takes its lines, constraints and elements with it; a line
- * takes the constraints made from it; an element takes its point when nothing else uses that point.
+ * takes the constraints made from it; an element takes its point when nothing else uses that point —
+ * no other element, and no line that stays (its helper lines go with it).
  */
 export function removeEntities<E extends Element>(doc: CadDocument<E>, r: Removal): CadDocument<E> {
   const elements = new Set(r.elements ?? []);
   const points = new Set(r.points ?? []);
-  for (const e of doc.elements)
-    if (elements.has(e.id) && !doc.elements.some((o) => o.point === e.point && !elements.has(o.id))) points.add(e.point);
   const lines = new Set(r.lines ?? []);
+  const drawn = new Set(doc.lines.filter((l) => !l.construction && !lines.has(l.id)).flatMap((l) => [l.a, l.b]));
+  for (const e of doc.elements)
+    if (elements.has(e.id) && !drawn.has(e.point) && !doc.elements.some((o) => o.point === e.point && !elements.has(o.id)))
+      points.add(e.point);
   for (const l of doc.lines) if (points.has(l.a) || points.has(l.b)) lines.add(l.id);
   const constraints = new Set(r.constraints ?? []);
   for (const c of doc.constraints)

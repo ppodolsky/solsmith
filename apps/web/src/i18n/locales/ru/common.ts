@@ -14,7 +14,7 @@ export const common: Translation<typeof en> = {
   language: { label: 'Язык' },
   nav: { mode: 'Режим', sections: 'Разделы' },
   tools: {
-    piles: { name: 'Свайное поле', description: 'Свайные поля под контейнеры: проект и разбивка на участке рулеткой.' },
+    drawing: { name: '2D-чертёж', description: 'Планы с размерами: фигуры, контейнеры и сваи — и разбивка свай на участке рулеткой.' },
     shop: { name: 'Магазин', description: 'Детали для площадок с контейнерами.' },
   },
   modes: { design: 'Проект', fieldwork: 'Разбивка', catalog: 'Каталог' },

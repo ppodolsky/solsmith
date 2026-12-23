@@ -1,4 +1,4 @@
-import type { CadDocument, Element } from '@buildkit/cad';
+import type { CadDocument, DraftingElement, Element } from '@buildkit/cad';
 import type { Vec2 } from '@buildkit/geometry';
 
 /**
@@ -22,8 +22,11 @@ export interface PileElement extends Element {
   readonly shared?: boolean;
 }
 
-/** A pile plan: the generic CAD document whose elements are piles. */
-export type PileDesign = CadDocument<PileElement>;
+/** What can stand on a point of a site drawing: a pile, or the circles and texts of any drawing. */
+export type DrawingElement = PileElement | DraftingElement;
+
+/** A site drawing: the generic CAD document, with piles among its elements. */
+export type PileDesign = CadDocument<DrawingElement>;
 
 /** A pile with its current position — what field work and drawings use. */
 export interface Pile extends PileElement, Vec2 {}

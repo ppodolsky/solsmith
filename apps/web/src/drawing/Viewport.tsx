@@ -24,6 +24,10 @@ export interface ViewportProps {
   readonly onBox?: (box: { a: Vec2; b: Vec2 }, done: boolean, additive: boolean) => void;
   /** Extra controls shown in the top-right corner next to "Fit". */
   readonly controls?: ReactNode;
+  /** Keeps the view where it is while something is being drawn, instead of following the content. */
+  readonly hold?: boolean;
+  /** Which drawing this is: a different one is shown whole. */
+  readonly fitKey?: string;
   readonly label: string;
   /** The drawing has controls of its own (then it isn't announced as a mere image). */
   readonly interactive?: boolean;
@@ -32,7 +36,7 @@ export interface ViewportProps {
 /**
  * Pan/zoom canvas for drawings in world millimetres. Wheel or pinch zooms, dragging empty space
  * pans, "Fit" returns to the whole drawing. Until the user pans or zooms, the view follows the
- * content (it re-fits when the drawing changes size).
+ * content (it re-fits when the drawing changes size), unless it is held.
  */
 export function Viewport({
   content,
@@ -45,6 +49,8 @@ export function Viewport({
   onBox,
   cursor,
   controls,
+  hold = false,
+  fitKey,
   label,
 }: ViewportProps) {
   const { t } = useTranslation();
@@ -63,11 +69,22 @@ export function Viewport({
     return () => ro.disconnect();
   }, []);
 
+  const [shown, setShown] = useState(fitKey);
+  if (shown !== fitKey) {
+    setShown(fitKey);
+    setManual(null);
+  }
+
   const fitted = useMemo(() => fitView(content, size.w, size.h, padding), [content, size.w, size.h, padding]);
   // a manual view survives resizes by keeping its scale and the centre point
   const view: View = manual ? { ...manual, width: size.w, height: size.h } : fitted;
   const viewRef = useRef(view);
   viewRef.current = view;
+
+  const ready = size.w > 0 && size.h > 0;
+  useLayoutEffect(() => {
+    if (hold && ready && !manual) setManual(viewRef.current);
+  }, [hold, ready, manual]);
 
   // wheel zoom (non-passive listener so the page doesn't scroll)
   useEffect(() => {
@@ -174,7 +191,7 @@ export function Viewport({
 
   return (
     <div ref={host} className={cn('relative touch-none overflow-hidden rounded-lg bg-[var(--draw-bg)] select-none', className)}>
-      {size.w > 0 && size.h > 0 && (
+      {ready && (
         <svg
           width={size.w}
           height={size.h}

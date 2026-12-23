@@ -1,4 +1,4 @@
-import { checkDocument, pilesByPoint, pointText } from './doc';
+import { checkDocument, pilesByPoint, pointText, shapeWarnings } from './doc';
 import type { ExportResult, ImportResult, InteropPoint } from './model';
 import type { InteropDocument } from './model';
 
@@ -43,9 +43,10 @@ export function exportPointsCSV(doc: InteropDocument, opts: PointsCsvOptions = {
     return cells.map((c) => cell(c, sep)).join(sep);
   });
   const dropped = doc.lines.length + doc.constraints.length;
-  const warnings = dropped
-    ? [`${doc.lines.length} line(s) and ${doc.constraints.length} constraint(s) dropped — a point list has points only`]
-    : [];
+  const warnings = [
+    ...(dropped ? [`${doc.lines.length} line(s) and ${doc.constraints.length} constraint(s) dropped — a point list has points only`] : []),
+    ...shapeWarnings(doc),
+  ];
   return { output: [cols.join(sep), ...rows].join('\n') + '\n', warnings };
 }
 

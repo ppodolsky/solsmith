@@ -25,6 +25,28 @@ export interface Element {
   readonly label: string;
 }
 
+/** A circle around its point. The radius is a plain number: it is set, not solved for. */
+export interface CircleElement extends Element {
+  readonly type: 'circle';
+  /** Radius, mm. */
+  readonly r: number;
+  /** A helper, like a construction line. */
+  readonly construction?: boolean;
+}
+
+/** A note centred on its point; the text is its `label`. */
+export interface TextElement extends Element {
+  readonly type: 'text';
+  /** Letter height, mm. */
+  readonly height: number;
+}
+
+/** Elements every drawing can have, whatever its domain. */
+export type DraftingElement = CircleElement | TextElement;
+
+export const isCircle = (e: Element): e is CircleElement => e.type === 'circle';
+export const isText = (e: Element): e is TextElement => e.type === 'text';
+
 /** A constraint plus the entities it was made from (e.g. a line), so deleting them cascades. */
 export type CadConstraint = Constraint & { readonly via?: readonly string[] };
 

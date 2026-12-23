@@ -18,17 +18,17 @@ import { cn } from '@/lib/utils';
 import { AccountMenu } from './AccountMenu';
 import type { ToolDescriptor } from './registry';
 import { useTheme, type ThemePref } from './theme';
-import { TOOLS } from './tools';
+import { toolById, TOOLS } from './tools';
 
 /** Top bar: product, current tool, its modes (Design / Field work …), project menu and theme. */
 export function AppShell() {
   const { t, i18n } = useTranslation();
   const { toolId } = useParams();
-  const tool = TOOLS.find((t) => t.id === toolId) ?? TOOLS[0]!;
+  const tool = toolById(toolId) ?? TOOLS[0]!;
   const [theme, setTheme] = useTheme();
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const ProjectMenu = tool.ProjectMenu;
-  const nameOf = (o: ToolDescriptor) => t(`tools.${o.id}.name` as 'tools.piles.name', { defaultValue: o.name });
+  const nameOf = (o: ToolDescriptor) => t(`tools.${o.id}.name` as 'tools.drawing.name', { defaultValue: o.name });
   const toolName = nameOf(tool);
   useEffect(() => {
     document.title = `${toolName} — ${t('app')}`;

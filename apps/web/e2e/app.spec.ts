@@ -25,7 +25,7 @@ const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getIt
 
 test.describe('field work', () => {
   test('suggests measurements, builds a move plan and keeps it after reload', async ({ page, isMobile }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await expect(page.getByText('Next to measure')).toBeVisible();
     await expect(page.getByText('Field fixed:')).toContainText('0');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -43,7 +43,7 @@ test.describe('field work', () => {
   });
 
   test('after moving a pile, its readings come back to be re-measured', async ({ page, isMobile }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Demo errors' }).click();
     if (isMobile) await page.getByRole('button', { name: 'Move plan' }).click();
     // ticking piles leaves the plan as it is, so all of them can be moved before measuring again
@@ -63,7 +63,7 @@ test.describe('field work', () => {
   });
 
   test('subtracts corrections at both ends and offers a pile’s previous one', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Add', exact: true }).click(); // C1 ↔ C3
     await page.locator('[data-reading]').first().fill('6058');
     await page.getByLabel('Correction at C1, mm').fill('100');
@@ -82,7 +82,7 @@ test.describe('field work', () => {
   });
 
   test('reads numbers as they are written, and questions unlikely ones', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Add', exact: true }).click(); // C1 ↔ C3
     const reading = page.locator('[data-reading]').first();
     await reading.fill('5,858');
@@ -96,7 +96,7 @@ test.describe('field work', () => {
   });
 
   test('the demo is offered only before real readings, and undo works here too', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Fill design values' }).click();
     await expect(page.getByRole('button', { name: 'Demo errors' })).toHaveCount(0);
     // the whole number is readable, on phones too
@@ -108,7 +108,7 @@ test.describe('field work', () => {
   });
 
   test('flags a misread tape', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('radio', { name: 'Measure', exact: true }).click(); // all piles measured → more checks
     await page.getByRole('button', { name: 'Fill design values' }).click();
     const first = page.locator('[data-reading]').first();
@@ -120,7 +120,7 @@ test.describe('field work', () => {
 
 test.describe('design (constraint sketch)', () => {
   test('template is a fully constrained sketch', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await expect(page.getByText('fully constrained').first()).toBeVisible();
     await page.getByRole('button', { name: "Use 10' + 20'" }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
@@ -128,8 +128,8 @@ test.describe('design (constraint sketch)', () => {
     await noHorizontalOverflow(page);
   });
 
-  test('templates: add one next to the design, drawings can be hidden, own templates are saved', async ({ page }) => {
-    await fresh(page, '/piles/design');
+  test('presets: add one next to the design, drawings can be hidden, own ones are saved', async ({ page }) => {
+    await fresh(page, '/drawing/design');
     await page.getByRole('button', { name: "Add 20'", exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Piles (12)')).toBeVisible();
@@ -137,19 +137,19 @@ test.describe('design (constraint sketch)', () => {
     // two container outlines as background drawings; hide one
     await page.getByRole('button', { name: "Hide 20'" }).first().click();
     await expect(page.getByRole('button', { name: "Show 20'" })).toHaveCount(1);
-    // save the design as my template and find it in the library
-    await page.getByLabel('Template name').fill('Two sheds');
+    // save the design as my preset and find it in the library
+    await page.getByLabel('Preset name').fill('Two sheds');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved “Two sheds” to My templates.')).toBeVisible();
+    await expect(page.getByText('Saved “Two sheds” to My presets.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Two sheds' })).toBeVisible();
   });
 
   test('a new pile constrained to another by distance + angle', async ({ page, isMobile }) => {
     test.skip(isMobile, 'pointer placement is covered on desktop');
-    await fresh(page, '/piles/design');
-    const canvas = page.getByRole('group', { name: 'Pile design' });
+    await fresh(page, '/drawing/design');
+    const canvas = page.getByRole('group', { name: 'Drawing' });
     await expect(canvas.getByText('C1', { exact: true })).toBeVisible();
-    await page.getByRole('radio', { name: 'New pile' }).click();
+    await page.getByRole('radio', { name: 'Pile', exact: true }).click();
     const box = (await canvas.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.1);
     await expect(page.getByText('Pile C7')).toBeVisible();
@@ -167,7 +167,7 @@ test.describe('design (constraint sketch)', () => {
   });
 
   test('editing a dimension moves the piles that depend on it; undo restores', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await page.getByText('ΔX 5,858').click();
     const value = page.getByLabel('ΔX value');
     await value.fill('6000');
@@ -179,7 +179,7 @@ test.describe('design (constraint sketch)', () => {
 
   test('dragging a fully constrained pile drives its dimension', async ({ page, isMobile }) => {
     test.skip(isMobile, 'mouse drag is covered on desktop');
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     const c3 = page.locator('[data-point="C3"]');
     const box = (await c3.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -194,8 +194,8 @@ test.describe('design (constraint sketch)', () => {
 
   test('draws a line between two piles and constrains it', async ({ page, isMobile }) => {
     test.skip(isMobile, 'pointer drawing is covered on desktop');
-    await fresh(page, '/piles/design');
-    await page.getByRole('radio', { name: /^Line/ }).click();
+    await fresh(page, '/drawing/design');
+    await page.getByRole('radio', { name: 'Line', exact: true }).click();
     await page.locator('[data-point="C1"]').click();
     await page.locator('[data-point="C6"]').click();
     await page.keyboard.press('Escape'); // stop the line
@@ -208,7 +208,7 @@ test.describe('design (constraint sketch)', () => {
   });
 
   test('multi-select toggle picks several piles without a keyboard', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await page.getByRole('button', { name: 'Multi-select' }).click();
     await page.locator('[data-point="C1"]').click();
     await page.locator('[data-point="C4"]').click();
@@ -217,7 +217,7 @@ test.describe('design (constraint sketch)', () => {
   });
 
   test('a midpoint pile is set out on the string in field work', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await page.getByRole('button', { name: /^C1 \S/ }).click();
     await page.getByRole('button', { name: /^C4 \S/ }).click({ modifiers: ['Shift'] });
     await page.getByRole('button', { name: 'New in the middle' }).click();
@@ -229,8 +229,116 @@ test.describe('design (constraint sketch)', () => {
   });
 });
 
+test.describe('2D drawing without piles', () => {
+  const blank = async (page: Page) => {
+    await fresh(page, '/drawing/design');
+    await page.getByRole('button', { name: 'Use Blank drawing' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
+    await expect(page.getByText(/^Piles \(/)).toHaveCount(0);
+    /** Clicks the canvas at a fraction of its width and height (the page may have scrolled since the last click). */
+    return async (x: number, y: number) => {
+      const canvas = page.getByRole('group', { name: 'Drawing', exact: true });
+      await canvas.scrollIntoViewIfNeeded();
+      const box = (await canvas.boundingBox())!;
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+    };
+  };
+  const tool = (page: Page, name: string) => page.getByRole('radio', { name, exact: true }).click();
+  type Doc = {
+    points: { id: string; x: number; y: number }[];
+    lines: { a: string; b: string; construction?: boolean }[];
+    constraints: { kind: string }[];
+    elements: { type: string; label: string; r?: number }[];
+  };
+  const doc = async (page: Page): Promise<Doc> => (await saved(page)).design.doc;
+
+  test('rectangle, circle and text; sizes can be edited', async ({ page }) => {
+    const click = await blank(page);
+    await tool(page, 'Rectangle');
+    await click(0.2, 0.7);
+    await click(0.6, 0.3);
+    await expect.poll(async () => (await doc(page)).lines.length).toBe(4);
+    await expect(page.getByText(/^ΔX /).first()).toBeVisible();
+
+    await tool(page, 'Circle');
+    await click(0.8, 0.5);
+    await click(0.88, 0.5);
+    await page.getByLabel('Radius, mm').fill('750');
+    await expect.poll(async () => (await doc(page)).elements[0]?.r).toBe(750);
+
+    await tool(page, 'Text');
+    await click(0.4, 0.85);
+    await page.keyboard.type('Garage'); // the panel is ready for it
+    await expect(page.getByRole('group', { name: 'Drawing', exact: true }).getByText('Garage')).toBeVisible();
+    expect((await doc(page)).elements.map((e) => e.type)).toEqual(['circle', 'text']);
+
+    // nothing to set out yet
+    await page.getByRole('link', { name: 'Field work' }).click();
+    await expect(page.getByText('No piles to set out yet')).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
+  test('a line closes into a shape on its first point; helper lines are dashed', async ({ page }) => {
+    const click = await blank(page);
+    await tool(page, 'Line');
+    await click(0.2, 0.7);
+    await click(0.7, 0.72);
+    await click(0.45, 0.25);
+    await click(0.2, 0.7);
+    await expect.poll(async () => (await doc(page)).lines.length).toBe(3);
+    expect((await doc(page)).points).toHaveLength(3);
+    // the shape is closed: the next click starts a new line
+    await click(0.85, 0.3);
+    expect((await doc(page)).lines).toHaveLength(3);
+    await tool(page, 'Helper line (string line / axis)');
+    await click(0.1, 0.9);
+    await click(0.9, 0.9);
+    await expect.poll(async () => (await doc(page)).lines.at(-1)?.construction).toBe(true);
+  });
+
+  test('presets: a pile grid, and a container without piles', async ({ page }) => {
+    await fresh(page, '/drawing/design');
+    await page.getByRole('button', { name: 'Use Pile grid' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Along X, piles').fill('20');
+    await dialog.getByLabel('Along Y, piles').fill('20');
+    await expect(dialog.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
+    await dialog.getByLabel('Along X, piles').fill('4');
+    await dialog.getByLabel('Along Y, piles').fill('3');
+    await dialog.getByRole('button', { name: 'Use', exact: true }).click();
+    await expect(page.getByText('Piles (12)')).toBeVisible();
+    await expect(page.getByText('fully constrained').first()).toBeVisible();
+
+    await page.getByRole('button', { name: "Use 40'", exact: true }).click();
+    await dialog.getByRole('switch', { name: 'With piles under the container' }).click();
+    await dialog.getByRole('button', { name: 'Use', exact: true }).click();
+    await expect(page.getByText(/^Piles \(/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: "Hide 40'" })).toBeVisible();
+  });
+
+  test('a click on a grid line or a dimension counts as a click on the drawing', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'pointer placement is covered on desktop');
+    await fresh(page, '/drawing/design');
+    await tool(page, 'Point');
+    const grid = page.locator('g[data-bg] line').nth(3);
+    const line = (await grid.boundingBox())!;
+    await page.mouse.click(line.x + line.width / 2, line.y + 30);
+    await expect(page.getByText('can still move')).toBeVisible();
+    expect((await doc(page)).points).toHaveLength(7);
+    const label = (await page.getByText('ΔX 5,858').boundingBox())!;
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
+    await expect.poll(async () => (await doc(page)).points.length).toBe(8);
+  });
+
+  test('links from before it was the drawing tool still work', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await expect(page).toHaveURL(/#\/drawing\/fieldwork$/);
+    await expect(page.getByText('Next to measure')).toBeVisible();
+  });
+});
+
 test('keeps a library of named sketches', async ({ page }) => {
-  await fresh(page, '/piles/design');
+  await fresh(page, '/drawing/design');
   await page.getByRole('button', { name: 'Project menu' }).click();
   await page.getByRole('menuitem', { name: 'Sketches…' }).click();
   await page.getByLabel('This sketch').fill('Garage');
@@ -250,7 +358,7 @@ test('keeps a library of named sketches', async ({ page }) => {
 
 test('exports DXF and opens it again as a new sketch', async ({ page, isMobile }) => {
   test.skip(isMobile, 'file round trip covered on desktop');
-  await fresh(page, '/piles/design');
+  await fresh(page, '/drawing/design');
   await page.getByRole('button', { name: 'Project menu' }).click();
   await page.getByRole('menuitem', { name: 'Export as' }).click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /AutoCAD DXF/ }).click()]);
@@ -266,7 +374,7 @@ test('exports DXF and opens it again as a new sketch', async ({ page, isMobile }
 });
 
 test('speaks Russian: menus, plurals and numbers', async ({ page }) => {
-  await fresh(page, '/piles/fieldwork');
+  await fresh(page, '/drawing/fieldwork');
   await page.getByRole('button', { name: 'Language' }).click();
   await page.getByRole('menuitemradio', { name: 'Русский' }).click();
   await expect(page.getByRole('link', { name: 'Разбивка' })).toBeVisible();
@@ -307,7 +415,7 @@ test('migrates a project saved by the previous version (template → background 
       }),
     );
   });
-  await page.goto('./#/piles/design');
+  await page.goto('./#/drawing/design');
   await page.reload();
   await expect(page.getByText('Piles (8)')).toBeVisible();
   await expect(page.getByRole('button', { name: "Hide 10' + 20'" })).toBeVisible(); // the template became a drawing
@@ -343,7 +451,7 @@ test('migrates a session saved by the first version', async ({ page }) => {
       }),
     );
   });
-  await page.goto('./#/piles/fieldwork');
+  await page.goto('./#/drawing/fieldwork');
   await page.reload(); // start the app again with only the old save present
   await expect(page.locator('[data-reading]')).toHaveCount(1);
   await expect(page.locator('[data-reading]').first()).toHaveValue('5880');
@@ -351,15 +459,15 @@ test('migrates a session saved by the first version', async ({ page }) => {
 });
 
 test('reopens in the mode used last', async ({ page }) => {
-  await fresh(page, '/piles/fieldwork');
+  await fresh(page, '/drawing/fieldwork');
   await expect(page.getByText('Next to measure')).toBeVisible();
   await page.goto('./');
-  await expect(page).toHaveURL(/#\/piles\/fieldwork$/);
+  await expect(page).toHaveURL(/#\/drawing\/fieldwork$/);
 });
 
 test.describe('shop', () => {
   test('opens from the top bar, shows a product and does not change where the app reopens', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await expect(page.getByText('Next to measure')).toBeVisible();
     await noHorizontalOverflow(page);
     await section(page, 'Shop');
@@ -374,7 +482,7 @@ test.describe('shop', () => {
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     await noHorizontalOverflow(page);
     await page.goto('./');
-    await expect(page).toHaveURL(/#\/piles\/fieldwork$/);
+    await expect(page).toHaveURL(/#\/drawing\/fieldwork$/);
   });
 
   test('writes the request for the visitor to send', async ({ page }) => {
@@ -407,7 +515,7 @@ test.describe('nothing gets lost', () => {
   };
 
   test('opens a library sketch saved by the previous version', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     await page.evaluate((data) => {
       const meta = { id: 'old', tool: 'piles', name: 'Old house', updatedAt: 1700000000000, summary: '6 piles · 1 readings' };
       localStorage.setItem('buildkit/library/v1', JSON.stringify([meta]));
@@ -425,7 +533,7 @@ test.describe('nothing gets lost', () => {
   });
 
   test('opens a file of the previous version, and says so when a file is damaged', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+    await fresh(page, '/drawing/fieldwork');
     const open = (name: string, content: unknown) =>
       page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });
     await open('v4.json', { kind: 'buildkit.pile-field', version: 4, name: 'From a file', ...oldItem });
@@ -437,7 +545,7 @@ test.describe('nothing gets lost', () => {
   });
 
   test('recovers a session with broken content instead of a blank page', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await page.evaluate(([key, item]) => localStorage.setItem(key as string, JSON.stringify({ version: 5, state: item })), [
       PROJECT_KEY,
       { ...oldItem, sketch: { id: 's1', name: 'Broken' } },
@@ -450,8 +558,8 @@ test.describe('nothing gets lost', () => {
     expect(await page.evaluate(([key]) => localStorage.getItem(`${key}/unreadable`), [PROJECT_KEY])).toContain('"design":5'); // … and the old bytes kept
   });
 
-  test('starting from a template removes readings of the piles it replaces; undo restores them', async ({ page }) => {
-    await fresh(page, '/piles/fieldwork');
+  test('starting from a preset removes readings of the piles it replaces; undo restores them', async ({ page }) => {
+    await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Fill design values' }).click();
     await page.getByRole('link', { name: 'Design' }).click();
     await page.getByRole('button', { name: "Use 40'", exact: true }).click();
@@ -467,9 +575,9 @@ test.describe('nothing gets lost', () => {
     test.skip(isMobile, 'pointer placement is covered on desktop');
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await fresh(page, '/piles/design');
-    await page.getByRole('radio', { name: 'New pile' }).click();
-    const box = (await page.getByRole('group', { name: 'Pile design' }).boundingBox())!;
+    await fresh(page, '/drawing/design');
+    await page.getByRole('radio', { name: 'Pile', exact: true }).click();
+    const box = (await page.getByRole('group', { name: 'Drawing' }).boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.37, box.y + box.height * 0.12);
     await expect(page.getByText('Pile C7')).toBeVisible();
     await page.getByRole('radio', { name: 'Set out from neighbours' }).click();
@@ -479,7 +587,7 @@ test.describe('nothing gets lost', () => {
   });
 
   test('asks what the numbers of a point list mean', async ({ page }) => {
-    await fresh(page, '/piles/design');
+    await fresh(page, '/drawing/design');
     await page
       .locator('input[type=file]')
       .setInputFiles({ name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('A;100,5;100\nB;5958;100\nC;100;2338\n') });
@@ -493,7 +601,7 @@ test.describe('nothing gets lost', () => {
 
 test('piles on the drawing can be picked with the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboards belong to desktops');
-  await fresh(page, '/piles/design');
+  await fresh(page, '/drawing/design');
   await page.locator('[data-point="C1"]').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Pile C1')).toBeVisible();
@@ -502,7 +610,7 @@ test('piles on the drawing can be picked with the keyboard', async ({ page, isMo
 for (const lang of ['en', 'ru'])
   test(`fits a small phone (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    for (const route of ['/piles/design', '/piles/fieldwork', '/shop/catalog']) {
+    for (const route of ['/drawing/design', '/drawing/fieldwork', '/shop/catalog']) {
       await fresh(page, route);
       await page.evaluate((l) => localStorage.setItem('buildkit/language', l), lang);
       await page.reload();

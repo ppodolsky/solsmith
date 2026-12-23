@@ -1,4 +1,8 @@
+import { LandPlot } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { isPile } from '@buildkit/pile-field';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { MeasurementsCard } from './MeasurementsCard';
 import { MovePlanCard } from './MovePlanCard';
@@ -8,14 +12,32 @@ import { ResidualsCard } from './ResidualsCard';
 import { SettingsCard } from './SettingsCard';
 import { MeasuringStrip } from './MeasuringStrip';
 import { useHistoryKeys } from '../model/history';
+import { useProject } from '../model/store';
 import { HistoryButtons } from '../ui/HistoryButtons';
 import { useFieldworkUi } from './ui';
+
+/** Field work is about piles: a drawing without any has nothing to set out yet. */
+function NoPiles() {
+  const { t } = useTranslation('fieldwork');
+  return (
+    <div className="mx-auto max-w-md p-6 pt-16 text-center">
+      <LandPlot className="mx-auto size-8 text-muted-foreground" />
+      <h1 className="mt-3 font-semibold">{t('noPiles.title')}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t('noPiles.description')}</p>
+      <Button asChild className="mt-4">
+        <Link to="/drawing/design">{t('noPiles.open')}</Link>
+      </Button>
+    </div>
+  );
+}
 
 /** Field work: take the design to site — measure, see what to move, set out the rest. */
 export default function FieldworkMode() {
   const { t } = useTranslation('fieldwork');
   const { tab, setTab } = useFieldworkUi();
   useHistoryKeys();
+  const hasPiles = useProject((s) => s.design.doc.elements.some(isPile));
+  if (!hasPiles) return <NoPiles />;
   return (
     <div className="touch-targets mx-auto max-w-[1600px] p-3 sm:p-5">
       {/* phones: switch between measuring and the plan; desktop shows both */}

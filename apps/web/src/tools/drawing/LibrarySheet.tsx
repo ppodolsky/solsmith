@@ -38,7 +38,10 @@ export function LibrarySheet({
   /** The stored summary, translated when it is in the known form. */
   const summaryText = (m: SketchMeta) => {
     const c = summaryCounts(m.summary);
-    return c ? `${t('sketch.piles', { count: c.piles })} · ${t('sketch.readings', { count: c.readings })}` : m.summary;
+    if (!c) return m.summary;
+    return c.piles || c.shapes == null
+      ? `${t('sketch.piles', { count: c.piles })} · ${t('sketch.readings', { count: c.readings })}`
+      : t('sketch.shapes', { count: c.shapes });
   };
 
   return (

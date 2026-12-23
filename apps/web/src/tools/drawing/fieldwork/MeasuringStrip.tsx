@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { distance } from '@buildkit/geometry';
 import { fmt } from '@/lib/format';
-import { MiniMap } from '../drawing/cards';
+import { MiniMap } from '../piles/cards';
 import { pileLabel, useFieldwork } from '../model/derived';
 import { useProject } from '../model/store';
 import { pairKind } from './helpers';

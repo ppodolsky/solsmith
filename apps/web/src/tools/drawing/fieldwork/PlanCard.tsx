@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { documentExtent } from '@buildkit/cad';
 import { applyRigid, bounds, expandBox, type Vec2 } from '@buildkit/geometry';
 import { needsMove, type Pile } from '@buildkit/pile-field';
 import { Badge, Grid, Label, ScreenArrow, Seg, toScreen, useView, Viewport } from '@/drawing';
@@ -7,9 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { fmt } from '@/lib/format';
-import { SetoutLines } from '../drawing/setout';
-import { BackgroundLayer } from '@/cad';
-import { PileHead, PileMark } from '../drawing/layers';
+import { SetoutLines } from '../piles/setout';
+import { BackgroundLayer, DrawingUnderlay } from '@/cad';
+import { PileHead, PileMark } from '../piles/layers';
 import { useBackgroundGeometry, useBackgrounds, useFieldwork } from '../model/derived';
 import { useCadEditor } from '@/cad';
 import { useProject } from '../model/store';
@@ -20,6 +21,7 @@ function PlanLayers() {
   const v = useView();
   const { plan, piles, setout } = useFieldwork();
   const backgrounds = useBackgrounds();
+  const doc = useProject((s) => s.design.doc);
   const { exaggeration, showLines } = useProject((s) => s.view);
   const tol = useProject((s) => s.fieldwork.tolerance);
   const hovered = useCadEditor((s) => s.hovered);
@@ -32,6 +34,7 @@ function PlanLayers() {
   return (
     <g>
       <BackgroundLayer drawings={backgrounds} frame={frame} />
+      <DrawingUnderlay doc={doc} frame={frame} />
       {showLines && plan.status !== 'empty' && (
         <g opacity={hovered ? 0.15 : 0.55}>
           {plan.adjustment.residuals.map((r) => {
@@ -102,12 +105,13 @@ export function PlanCard() {
   const { t } = useTranslation('fieldwork');
   const { piles } = useFieldwork();
   const { extent } = useBackgroundGeometry();
+  const doc = useProject((s) => s.design.doc);
   const view = useProject((s) => s.view);
   const setView = useProject.getState().setView;
   const content = useMemo(() => {
-    const pts = [...piles, ...extent];
+    const pts = [...piles, ...extent, ...documentExtent(doc)];
     return expandBox(pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 6000, maxY: 2400 }, 300);
-  }, [piles, extent]);
+  }, [piles, extent, doc]);
   return (
     <Card className="gap-3 py-4">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4">

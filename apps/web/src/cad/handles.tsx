@@ -50,9 +50,9 @@ export function PointHandle<E extends Element>({
   model: CadModel<E>;
   ops: CadOps;
   id: string;
-  onPick: (id: string) => void;
+  onPick: (id: string, scale: number) => void;
 }) {
-  const { t } = useTranslation('design');
+  const { t } = useTranslation('cad');
   const v = useView();
   const { tool, selection, select, toggle, multi } = useCadEditor();
   const reference = useContext(Reference);
@@ -77,12 +77,12 @@ export function PointHandle<E extends Element>({
         className="outline-none focus-visible:stroke-ring focus-visible:stroke-2"
         role="button"
         tabIndex={0}
-        aria-label={label || t('inspector.point')}
+        aria-label={label || t('point')}
         aria-pressed={isSelected(selection, { kind: 'point', id })}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return;
           e.preventDefault();
-          if (tool !== 'select') onPick(id);
+          if (tool !== 'select') onPick(id, v.s);
           else if (multi || e.shiftKey) toggle({ kind: 'point', id });
           else select([{ kind: 'point', id }]);
         }}
@@ -90,7 +90,7 @@ export function PointHandle<E extends Element>({
         onPointerDown={(e) => {
           e.stopPropagation();
           const ref = { kind: 'point' as const, id };
-          if (tool !== 'select') return onPick(id);
+          if (tool !== 'select') return onPick(id, v.s);
           if (multi || e.shiftKey || e.metaKey || e.ctrlKey) return toggle(ref);
           // a click on a pile already in a multi-selection narrows the selection to it on release
           // (unless it turns into a drag)

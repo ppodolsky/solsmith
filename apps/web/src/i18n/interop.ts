@@ -21,11 +21,8 @@ const RU: readonly Rule[] = [
   [/^drawing units are (.+) — converted to millimetres$/, 'Единицы чертежа ($1) переведены в миллиметры'],
   [/^(\d+) polyline arc segment\(s\) \(bulge\) read as straight lines$/, 'Дуги в полилиниях прочитаны как прямые: $1'],
   [/^(\d+) (\S+) entit(?:y|ies) not supported — dropped( \(blocks are not expanded\))?$/, 'Объекты $2 не поддерживаются и пропущены: $1'],
-  [/^(\d+) circle\(s\) read as their centre point \(radius dropped\)$/, 'Окружности прочитаны как точки в их центрах, без радиуса: $1'],
-  [
-    /^(\d+) text\(s\) not next to a point \(or a second text at one\) — dropped$/,
-    'Пропущены надписи, которые не стоят у точки или стоят у неё вторыми: $1',
-  ],
+  [/^(\d+) circle\(s\) dropped — this format has no place for them$/, 'Окружности не сохранены: в этом формате их нет ($1)'],
+  [/^(\d+) text\(s\) dropped — this format has no place for them$/, 'Надписи не сохранены: в этом формате их нет ($1)'],
   [/^constraint "(.+?)" \((.+?)\) has no (.+) equivalent — dropped$/, 'Ограничение $2 («$1») не сохранено: в $3 такого нет'],
   [/^(\d+) label\(s\) dropped — Sketcher points have no names$/, 'Обозначения не сохранены: у точек в Sketcher нет имён ($1)'],
   [

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addConstraints,
+  addRectangle,
   dragPoint,
   removeEntities,
   selectionActions,
@@ -157,5 +158,55 @@ describe('merging documents', () => {
     expect(status.conflicts.size).toBe(0);
     expect(status.dof).toBe(0);
     expect(doc.points.filter((p) => p.x >= 10000)).toHaveLength(4); // the copy stayed where it was put
+  });
+});
+
+describe('rectangles', () => {
+  const empty: CadDocument = { points: [], lines: [], constraints: [], elements: [] };
+  let n = 0;
+  const newId = (p: string) => `${p}${++n}`;
+
+  it('has sides, and its size as dimensions, whichever way it is drawn', () => {
+    const r = addRectangle(empty, { at: { x: 3000, y: 2000 } }, { at: { x: 1000, y: 500 } }, newId)!;
+    expect(r.doc.points.map((p) => [p.x, p.y])).toEqual([
+      [1000, 500],
+      [3000, 500],
+      [3000, 2000],
+      [1000, 2000],
+    ]);
+    expect(r.doc.lines).toHaveLength(4);
+    const size = r.doc.constraints.filter((c) => c.kind === 'dx' || c.kind === 'dy').map((c) => (c as { d: number }).d);
+    expect(size).toEqual([2000, 1500]);
+    expect(solveDocument(r.doc).status.dof).toBe(2); // only where it is
+  });
+
+  it('starts from an existing point and adds no dimension that is already determined', () => {
+    const r = addRectangle(rect(), { at: { x: 0, y: 0 }, point: 'A' }, { at: { x: 6000, y: 2000 }, point: 'C' }, newId)!;
+    expect(r.points[0]).toBe('A');
+    expect(r.points[2]).toBe('C');
+    expect(solveDocument(r.doc).status).toMatchObject({ dof: 0, conflicts: new Set() });
+    expect(r.doc.constraints.filter((c) => c.kind === 'dx')).toHaveLength(1);
+  });
+
+  it('refuses one without width or height', () => {
+    expect(addRectangle(empty, { at: { x: 0, y: 0 } }, { at: { x: 0, y: 900 } }, newId)).toBeNull();
+  });
+
+  it('dragging a corner moves the whole rectangle, at its size, and nothing else', () => {
+    const one = addRectangle(empty, { at: { x: 0, y: 0 } }, { at: { x: 1000, y: 1000 } }, newId)!;
+    const two = addRectangle(one.doc, { at: { x: 5000, y: 0 } }, { at: { x: 6000, y: 1000 } }, newId)!;
+    const doc = dragPoint(two.doc, two.points[2]!, { x: 6500, y: 1200 });
+    expect(at(doc, two.points[2]!).x).toBeCloseTo(6500, 1);
+    expect(at(doc, two.points[0]!).x).toBeCloseTo(5500, 1);
+    expect(at(doc, two.points[0]!).y).toBeCloseTo(200, 1);
+    for (const id of one.points) expect(at(doc, id)).toEqual(at(two.doc, id));
+  });
+
+  it('a circle on a corner can go without taking the corner along', () => {
+    const r = addRectangle(empty, { at: { x: 0, y: 0 } }, { at: { x: 1000, y: 1000 } }, newId)!;
+    const doc = { ...r.doc, elements: [{ id: 'c', type: 'circle', point: r.points[0]!, label: '' }] };
+    const left = removeEntities(doc, { elements: ['c'] });
+    expect(left.points).toHaveLength(4);
+    expect(left.elements).toHaveLength(0);
   });
 });

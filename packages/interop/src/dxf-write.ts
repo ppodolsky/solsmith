@@ -1,4 +1,4 @@
-import { bounds, byId, checkDocument, labelWarnings, pilesByPoint, pileRadius, pointText } from './doc';
+import { bounds, byId, checkDocument, drawnCorners, labelWarnings, pilesByPoint, pileRadius, pointText } from './doc';
 import type { ExportResult, InteropDocument, InteropPile, InteropPoint } from './model';
 
 /**
@@ -13,7 +13,8 @@ import type { ExportResult, InteropDocument, InteropPile, InteropPoint } from '.
  *
  * Layers: points (POINT) and lines (LINE) on SKETCH, construction lines on CONSTRUCTION (dashed),
  * pile heads (square POLYLINE) and shafts (CIRCLE) on PILES with thickness = −depth (a 3D viewer shows
- * the pile going down), labels (TEXT) on LABELS. Constraints have no place in DXF and are dropped.
+ * the pile going down), labels (TEXT) on LABELS, circles (CIRCLE) with the lines, notes (centred TEXT)
+ * on SKETCH_TEXT. Constraints have no place in DXF and are dropped.
  */
 export interface DxfOptions {
   /** Label text height, mm. Default: about 1/100 of the drawing diagonal, a multiple of 50, ≥ 50. */
@@ -27,6 +28,7 @@ export const DXF_LAYERS = {
   construction: 'CONSTRUCTION',
   piles: 'PILES',
   labels: 'LABELS',
+  notes: 'SKETCH_TEXT',
 } as const;
 
 /** DXF R12 text of the document. Constraints are dropped (geometry only). */
@@ -48,7 +50,7 @@ export function exportDXF(doc: InteropDocument, opts: DxfOptions = {}): ExportRe
   if (sizeless) warnings.push(`${sizeless} pile(s) without head or diameter are written as plain points`);
   warnings.push(...labelWarnings(doc));
 
-  const box = extents(doc, piles);
+  const box = bounds(drawnCorners(doc)) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const h = opts.textHeight ?? defaultTextHeight(box);
   const out = new DxfOut();
   out.comment('Solsmith interop export — units: millimetres');
@@ -114,17 +116,6 @@ export function dxfString(s: string): string {
 
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
 
-function extents(doc: InteropDocument, piles: Map<string, InteropPile>): Box {
-  const corners = doc.points.flatMap((p) => {
-    const r = pileRadius(piles.get(p.id));
-    return [
-      { x: p.x - r, y: p.y - r },
-      { x: p.x + r, y: p.y + r },
-    ];
-  });
-  return bounds(corners) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-}
-
 /** About 1/100 of the drawing diagonal, rounded to 50 mm, at least 50 mm. */
 export function defaultTextHeight(box: Box): number {
   const diag = Math.hypot(box.maxX - box.minX, box.maxY - box.minY);
@@ -162,6 +153,7 @@ const LAYER_TABLE: readonly { name: string; color: number; ltype: string }[] = [
   { name: DXF_LAYERS.construction, color: 8, ltype: 'DASHED' },
   { name: DXF_LAYERS.piles, color: 1, ltype: 'CONTINUOUS' },
   { name: DXF_LAYERS.labels, color: 5, ltype: 'CONTINUOUS' },
+  { name: DXF_LAYERS.notes, color: 7, ltype: 'CONTINUOUS' },
 ];
 
 function tables(out: DxfOut, box: Box): void {
@@ -271,6 +263,14 @@ function entities(out: DxfOut, doc: InteropDocument, piles: Map<string, InteropP
     out.xy(10, a.x, a.y);
     out.xy(11, b.x, b.y);
   }
+  for (const c of doc.circles ?? []) {
+    const at = pts.get(c.point)!;
+    out.pair(0, 'CIRCLE');
+    out.pair(8, c.construction ? DXF_LAYERS.construction : DXF_LAYERS.sketch);
+    out.xy(10, at.x, at.y);
+    out.real(40, c.r);
+  }
+  for (const t of doc.texts ?? []) note(out, pts.get(t.point)!, t.text, t.height);
   for (const [id, pile] of piles) pileEntities(out, pts.get(id)!, pile);
   if (labels) for (const p of doc.points) label(out, p, piles.get(p.id), h);
 }
@@ -319,4 +319,17 @@ function label(out: DxfOut, p: InteropPoint, pile: InteropPile | undefined, h: n
   out.xy(10, p.x + d, p.y + d);
   out.real(40, h);
   out.pair(1, dxfString(text));
+}
+
+/** A note, centred on its point (middle-centre alignment). */
+function note(out: DxfOut, at: InteropPoint, text: string, height: number): void {
+  if (!text.trim()) return;
+  out.pair(0, 'TEXT');
+  out.pair(8, DXF_LAYERS.notes);
+  out.xy(10, at.x, at.y);
+  out.real(40, height);
+  out.pair(1, dxfString(text));
+  out.pair(72, 1);
+  out.xy(11, at.x, at.y);
+  out.pair(73, 2);
 }

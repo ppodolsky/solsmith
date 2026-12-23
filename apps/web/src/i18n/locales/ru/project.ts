@@ -11,6 +11,10 @@ export const project: Translation<typeof en> = {
     piles_few: '{{count}} сваи',
     piles_many: '{{count}} свай',
     piles_other: '{{count}} сваи',
+    shapes_one: '{{count}} объект',
+    shapes_few: '{{count}} объекта',
+    shapes_many: '{{count}} объектов',
+    shapes_other: '{{count}} объекта',
     readings_one: '{{count}} показание',
     readings_few: '{{count}} показания',
     readings_many: '{{count}} показаний',
@@ -30,7 +34,7 @@ export const project: Translation<typeof en> = {
     saved: 'Файл {{file}} сохранён',
     opened: 'Файл {{file}} открыт',
     openFailed: 'Не удалось открыть {{file}}',
-    notPileField: 'это не файл свайного поля Solsmith',
+    notDrawing: 'это не файл чертежа Solsmith',
     unsupported: 'файлы этого типа открыть нельзя',
     unreadable: 'содержимое повреждено или создано более новой версией',
     conflictTitle: 'Изменено на двух устройствах',
@@ -54,7 +58,8 @@ export const project: Translation<typeof en> = {
   },
   newSketchDialog: {
     title: 'Начать новый эскиз?',
-    description: 'Текущий эскиз останется в разделе «Эскизы» — к нему можно вернуться в любой момент.',
+    description:
+      'Новый эскиз будет чистым; контейнеры и сетки свай — в заготовках. Текущий эскиз останется в разделе «Эскизы» — к нему можно вернуться в любой момент.',
   },
   library: {
     title: 'Эскизы',

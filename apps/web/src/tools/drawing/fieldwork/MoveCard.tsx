@@ -4,7 +4,7 @@ import { needsMove, type Correction, type Pile } from '@buildkit/pile-field';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { MiniMap, MoveDiagram } from '../drawing/cards';
+import { MiniMap, MoveDiagram } from '../piles/cards';
 import { useProject } from '../model/store';
 import { sideNames } from './helpers';
 

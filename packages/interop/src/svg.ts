@@ -1,10 +1,10 @@
-import { bounds, byId, checkDocument, pileRadius, pilesByPoint, pointText } from './doc';
+import { bounds, byId, checkDocument, drawnCorners, pileRadius, pilesByPoint, pointText } from './doc';
 import type { ExportResult, InteropDocument, InteropPile } from './model';
 
 /**
  * SVG export for printing and documents: a to-scale drawing in paper millimetres (`width="…mm"`),
  * Y flipped so north/up stays up, text upright. Layers are `<g>` groups with classes (`sketch`,
- * `construction`, `piles`, `points`, `labels`, `caption`) styled by an embedded stylesheet you can
+ * `construction`, `notes`, `piles`, `points`, `labels`, `caption`) styled by an embedded stylesheet you can
  * replace. Export only; constraints are not drawn.
  */
 export interface SvgOptions {
@@ -28,8 +28,8 @@ export interface SvgOptions {
 export const STANDARD_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000, 1250, 2000, 2500, 5000, 10000] as const;
 
 export const DEFAULT_SVG_CSS = [
-  '.sketch line{stroke:#000;stroke-width:.35;stroke-linecap:round}',
-  '.construction line{stroke:#888;stroke-width:.18;stroke-dasharray:2 1}',
+  '.sketch line,.sketch circle{fill:none;stroke:#000;stroke-width:.35;stroke-linecap:round}',
+  '.construction line,.construction circle{fill:none;stroke:#888;stroke-width:.18;stroke-dasharray:2 1}',
   '.piles rect,.piles circle{fill:none;stroke:#000;stroke-width:.25}',
   '.points path{stroke:#000;stroke-width:.18}',
   'text{font-family:sans-serif;fill:#000}',
@@ -49,15 +49,7 @@ export function exportSVG(doc: InteropDocument, opts: SvgOptions = {}): ExportRe
   checkDocument(doc);
   const warnings = doc.constraints.length ? [`${doc.constraints.length} constraint(s) not drawn`] : [];
   const piles = pilesByPoint(doc.piles);
-  const box = bounds(
-    doc.points.flatMap((p) => {
-      const r = pileRadius(piles.get(p.id));
-      return [
-        { x: p.x - r, y: p.y - r },
-        { x: p.x + r, y: p.y + r },
-      ];
-    }),
-  ) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const box = bounds(drawnCorners(doc)) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const fit = opts.fit ?? { width: 277, height: 190 };
   const n = opts.scale == null || opts.scale === 'auto' ? autoScale(box.maxX - box.minX, box.maxY - box.minY, fit) : opts.scale;
   if (!(n > 0)) throw new RangeError(`SVG scale must be positive, got ${n}`);
@@ -75,12 +67,22 @@ export function exportSVG(doc: InteropDocument, opts: SvgOptions = {}): ExportRe
     const q = pts.get(b)!;
     return `<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}"/>`;
   };
+  const drawn = (construction: boolean) => [
+    ...doc.lines.filter((l) => !!l.construction === construction).map((l) => line(l.a, l.b)),
+    ...(doc.circles ?? [])
+      .filter((c) => !!c.construction === construction)
+      .map((c) => `<circle cx="${X(pts.get(c.point)!.x)}" cy="${Y(pts.get(c.point)!.y)}" r="${f(c.r / n)}"/>`),
+  ];
   const group = (cls: string, items: string[]) => (items.length ? `<g class="${cls}">${items.join('')}</g>\n` : '');
   const body = [
-    group('construction', opts.construction === false ? [] : doc.lines.filter((l) => l.construction).map((l) => line(l.a, l.b))),
+    group('construction', opts.construction === false ? [] : drawn(true)),
+    group('sketch', drawn(false)),
     group(
-      'sketch',
-      doc.lines.filter((l) => !l.construction).map((l) => line(l.a, l.b)),
+      'notes',
+      (doc.texts ?? []).map((t) => {
+        const at = pts.get(t.point)!;
+        return `<text x="${X(at.x)}" y="${Y(at.y)}" font-size="${f(t.height / n)}" text-anchor="middle" dominant-baseline="central">${esc(t.text)}</text>`;
+      }),
     ),
     group(
       'piles',

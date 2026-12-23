@@ -1,6 +1,6 @@
 import { toScreen, useView } from '@/drawing';
 import { isSelected, useCadEditor } from '@/cad';
-import { PileHead, PileMark } from '../drawing/layers';
+import { PileHead, PileMark } from '../piles/layers';
 import { useDesign } from '../model/derived';
 
 /** Piles on their points: square heads (own size), crosshair and label; styled by state. */

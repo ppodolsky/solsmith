@@ -8,6 +8,8 @@ export const project = {
     newSketch: 'New sketch',
     piles_one: '{{count}} pile',
     piles_other: '{{count}} piles',
+    shapes_one: '{{count}} object',
+    shapes_other: '{{count}} objects',
     readings_one: '{{count}} reading',
     readings_other: '{{count}} readings',
   },
@@ -25,7 +27,7 @@ export const project = {
     saved: 'Saved {{file}}',
     opened: 'Opened {{file}}',
     openFailed: 'Could not open {{file}}',
-    notPileField: 'not a Solsmith pile field file',
+    notDrawing: 'not a Solsmith drawing file',
     unsupported: 'this file type cannot be opened',
     unreadable: 'its content is damaged or was made by a newer version',
     conflictTitle: 'Changed on two devices',
@@ -47,7 +49,8 @@ export const project = {
   },
   newSketchDialog: {
     title: 'Start a new sketch?',
-    description: 'The current one stays in Sketches… — you can come back to it any time.',
+    description:
+      'It starts blank; containers and pile grids are under Presets. The current one stays in Sketches… — you can come back to it any time.',
   },
   library: {
     title: 'Sketches',

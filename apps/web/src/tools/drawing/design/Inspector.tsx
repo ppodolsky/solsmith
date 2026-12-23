@@ -1,5 +1,6 @@
 import { CircleCheck, CircleDashed, LandPlot, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isCircle, isText } from '@buildkit/cad';
 import { constraintPoints } from '@buildkit/sketch';
 import { ConstraintRow, useCadEditor, type CadOps } from '@/cad';
 import { Field, FieldRow } from '@/components/field';
@@ -9,19 +10,20 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { fmt } from '@/lib/format';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useDesign } from '../model/derived';
 import { useProject } from '../model/store';
 
-/** Properties of the selection — pile, point or line, and their constraints — or of a constraint. */
+/** Properties of the selection — point (with its pile, circles and texts) or line, and their constraints — or of a constraint. */
 export function Inspector({ ops }: { ops: CadOps }) {
-  const { t } = useTranslation(['design', 'common']);
+  const { t } = useTranslation(['design', 'common', 'cad']);
   const touch = useCoarsePointer();
   const { doc, piles, status, labelOf } = useDesign();
   const { selection, constraint, select } = useCadEditor();
-  const { updatePile, addPileOn } = useProject.getState();
+  const { updatePile, addPileOn, updateElement, updateLine } = useProject.getState();
   const row = (c: (typeof doc.constraints)[number]) => (
     <ConstraintRow key={c.id} c={c} points={doc.points} labelOf={labelOf} ops={ops} conflict={status.conflicts.has(c.id)} />
   );
@@ -71,10 +73,38 @@ export function Inspector({ ops }: { ops: CadOps }) {
   const onePoint = selection.length === 1 && pointIds.length === 1 ? doc.points.find((p) => p.id === pointIds[0]) : undefined;
   const oneLine = selection.length === 1 && lineIds.length === 1 ? doc.lines.find((l) => l.id === lineIds[0]) : undefined;
   const pile = onePoint ? piles.find((p) => p.point === onePoint.id) : undefined;
+  const circles = onePoint ? doc.elements.filter(isCircle).filter((e) => e.point === onePoint.id) : [];
+  const texts = onePoint ? doc.elements.filter(isText).filter((e) => e.point === onePoint.id) : [];
+  /** Removes one thing from its point; the point goes too if nothing else needs it. */
+  const removeElement = (id: string) => {
+    ops.remove({ elements: [id] });
+    if (!useProject.getState().design.doc.points.some((p) => p.id === onePoint?.id)) select([]);
+  };
+  const removeButton = (id: string, label: string) => (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="text-muted-foreground hover:text-destructive"
+      aria-label={label}
+      title={label}
+      onClick={() => removeElement(id)}
+    >
+      <Trash2 />
+    </Button>
+  );
+  const helper = (on: boolean | undefined, change: (on: boolean) => void) => (
+    <label className="flex items-center gap-2 text-sm">
+      <Switch checked={!!on} onCheckedChange={change} /> {t('inspector.helper')}
+    </label>
+  );
   const title = pile
     ? t('inspector.pile', { label: pile.label })
     : onePoint
-      ? t('inspector.point')
+      ? circles.length
+        ? t('inspector.circle')
+        : texts.length
+          ? t('inspector.text')
+          : t('inspector.point')
       : oneLine
         ? t('inspector.line')
         : t('inspector.selected', { n: String(selection.length) });
@@ -121,19 +151,17 @@ export function Inspector({ ops }: { ops: CadOps }) {
       </CardHeader>
       <CardContent className="space-y-4 px-4">
         {onePoint && (
-          <FieldRow cols={3}>
-            <Field label={t('inspector.label')} htmlFor="pile-label">
-              {pile ? (
+          <FieldRow cols={pile ? 3 : 2}>
+            {pile && (
+              <Field label={t('inspector.label')} htmlFor="pile-label">
                 <Input
                   id="pile-label"
                   value={pile.label}
                   className="font-mono"
                   onChange={(e) => updatePile(pile.id, { label: e.target.value })}
                 />
-              ) : (
-                <Input id="pile-label" value="—" disabled />
-              )}
-            </Field>
+              </Field>
+            )}
             <Field label={t('inspector.x')}>
               <NumberInput value={onePoint.x} onValue={(x) => x != null && ops.setPointPosition(onePoint.id, { x, y: onePoint.y })} />
             </Field>
@@ -186,6 +214,53 @@ export function Inspector({ ops }: { ops: CadOps }) {
             </div>
           </>
         )}
+        {circles.map((c) => (
+          <div key={c.id} className="space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <FieldRow cols={2}>
+                  <Field label={t('inspector.radius')}>
+                    <NumberInput
+                      value={c.r}
+                      min={0.1}
+                      aria-label={t('inspector.radius')}
+                      onValue={(r) => r != null && updateElement(c.id, { r })}
+                    />
+                  </Field>
+                  <Field label={t('inspector.diameter')}>
+                    <NumberInput value={2 * c.r} min={0.2} onValue={(d) => d != null && updateElement(c.id, { r: d / 2 })} />
+                  </Field>
+                </FieldRow>
+              </div>
+              {removeButton(c.id, t('inspector.deleteCircle'))}
+            </div>
+            {helper(c.construction, (construction) => updateElement(c.id, { construction }))}
+          </div>
+        ))}
+        {texts.map((e) => (
+          <div key={e.id} className="flex items-end gap-2">
+            <div className="flex-1">
+              <FieldRow cols={2}>
+                <Field label={t('inspector.text')} htmlFor={`text-${e.id}`}>
+                  <Input
+                    id={`text-${e.id}`}
+                    autoFocus={e.label === t('cad:newText')}
+                    onFocus={(ev) => ev.target.select()}
+
+                    value={e.label}
+                    maxLength={200}
+                    onChange={(ev) => updateElement(e.id, { label: ev.target.value })}
+                  />
+                </Field>
+                <Field label={t('inspector.textHeight')}>
+                  <NumberInput value={e.height} min={1} onValue={(height) => height != null && updateElement(e.id, { height })} />
+                </Field>
+              </FieldRow>
+            </div>
+            {removeButton(e.id, t('inspector.deleteText'))}
+          </div>
+        ))}
+        {oneLine && helper(oneLine.construction, (construction) => updateLine(oneLine.id, { construction }))}
         {onePoint && !pile && (
           <Button variant="outline" size="sm" className="w-full" onClick={() => addPileOn(onePoint.id)}>
             <LandPlot /> {t('inspector.putPile')}

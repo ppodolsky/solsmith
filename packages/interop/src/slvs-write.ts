@@ -9,6 +9,7 @@ import {
   pileRadius,
   pilesByPoint,
   pointText,
+  shapeWarnings,
   unsupportedConstraint,
 } from './doc';
 import type { ExportResult, InteropDocument, InteropPile } from './model';
@@ -100,7 +101,7 @@ interface SCon {
  */
 export function exportSLVS(doc: InteropDocument): ExportResult<string> {
   checkDocument(doc);
-  const warnings = labelWarnings(doc);
+  const warnings = [...labelWarnings(doc), ...shapeWarnings(doc)];
   const pts = byId(doc.points);
   const piles = pilesByPoint(doc.piles);
   const pinned = new Map<string, { x: number; y: number }>();

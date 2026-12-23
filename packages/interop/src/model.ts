@@ -34,6 +34,22 @@ export interface InteropPile {
   depth?: number;
 }
 
+/** A circle around a point. */
+export interface InteropCircle {
+  point: string;
+  /** Radius, mm. */
+  r: number;
+  construction?: boolean;
+}
+
+/** A note centred on a point (a point's name is its `label` instead). */
+export interface InteropText {
+  point: string;
+  text: string;
+  /** Letter height, mm. */
+  height: number;
+}
+
 export interface InteropDocument {
   units: 'mm';
   /** Optional title (SVG `<title>`, FreeCAD document label). */
@@ -42,6 +58,8 @@ export interface InteropDocument {
   lines: InteropLine[];
   constraints: Constraint[];
   piles: InteropPile[];
+  circles?: InteropCircle[];
+  texts?: InteropText[];
 }
 
 /** An imported document plus everything that could not be represented, in plain words. */

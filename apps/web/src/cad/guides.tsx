@@ -7,6 +7,7 @@ import { fmt } from '@/lib/format';
 import type { CadT } from './meta';
 import type { CadModel } from './ops';
 import { Reference } from './reference';
+import { snappedRadius } from './sizes';
 
 /** A snap readout in the current language: 'midpoint' / 'on line' translated, polar distance formatted. */
 function snapLabel(label: string, t: CadT): string {
@@ -51,35 +52,55 @@ export function Guides({ guides, label: raw, at }: { guides: readonly Guide[]; l
   );
 }
 
-/** Where a click would place a point: snapped position, guides, readout, rubber band for lines. */
+/** The first corner of a rectangle or the centre of a circle, waiting for the second click. */
+export function StartMark({ at }: { at: Vec2 }) {
+  const p = toScreen(useView(), at);
+  return <circle cx={p.x} cy={p.y} r={5} fill="var(--draw-select)" pointerEvents="none" />;
+}
+
+/** Where a click would place a point: snapped position, guides, readout, and the shape it would finish. */
 export function PlacementGhost<E extends Element>({
   model,
   at,
   anchor,
   size,
-  rubberFrom,
+  from,
+  shape,
 }: {
   model: CadModel<E>;
   at: Vec2;
   anchor: { id: string; x: number; y: number } | null;
   size: number;
-  rubberFrom: Vec2 | null;
+  /** Start of the line, first corner or centre, once there is one. */
+  from: Vec2 | null;
+  shape: 'line' | 'rect' | 'circle';
 }) {
   const { t } = useTranslation('cad');
   const v = useView();
   const reference = useContext(Reference);
   const s = snapPoint(at, { points: model.doc.points, lines: model.doc.lines, scale: v.s, anchor, reference });
   const q = toScreen(v, s.at);
+  const a = from && toScreen(v, from);
   const h = (size * v.s) / 2;
-  const coords = t('coords', { x: fmt(Math.round(s.at.x), 0), y: fmt(Math.round(s.at.y), 0) });
+  const mm = (value: number) => fmt(Math.round(value), 0);
+  const exact = s.guides.some((g) => g.kind === 'point');
+  const r = from && shape === 'circle' ? snappedRadius(from, exact ? s.at : at, v.s, exact) : 0;
+  const readout =
+    from && shape === 'rect'
+      ? t('snap.size', { w: mm(Math.abs(s.at.x - from.x)), h: mm(Math.abs(s.at.y - from.y)) })
+      : r
+        ? t('snap.radius', { r: mm(r) })
+        : (s.label ?? t('coords', { x: mm(s.at.x), y: mm(s.at.y) }));
   return (
     <g pointerEvents="none">
-      {rubberFrom &&
-        (() => {
-          const a = toScreen(v, rubberFrom);
-          return <line x1={a.x} y1={a.y} x2={q.x} y2={q.y} stroke="var(--draw-select)" strokeWidth={1.4} />;
-        })()}
-      <Guides guides={s.guides} label={s.label ?? coords} at={s.at} />
+      <g fill="none" stroke="var(--draw-select)" strokeWidth={1.4}>
+        {a && shape === 'line' && <line x1={a.x} y1={a.y} x2={q.x} y2={q.y} />}
+        {a && shape === 'rect' && (
+          <rect x={Math.min(a.x, q.x)} y={Math.min(a.y, q.y)} width={Math.abs(a.x - q.x)} height={Math.abs(a.y - q.y)} />
+        )}
+        {a && shape === 'circle' && <circle cx={a.x} cy={a.y} r={r * v.s} />}
+      </g>
+      <Guides guides={s.guides} label={readout} at={s.at} />
       {h > 0 && <rect x={q.x - h} y={q.y - h} width={2 * h} height={2 * h} fill="none" stroke="var(--draw-select)" strokeDasharray="3 2" />}
       <path d={`M${q.x - 6} ${q.y}H${q.x + 6}M${q.x} ${q.y - 6}V${q.y + 6}`} stroke="var(--draw-select)" strokeWidth={1.4} />
     </g>

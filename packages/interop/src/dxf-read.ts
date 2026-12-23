@@ -1,5 +1,6 @@
 import { pairKey, pileRadius, positive } from './doc';
-import { emptyDocument, type ImportResult, type InteropLine, type InteropPile } from './model';
+import { emptyDocument, type ImportResult, type InteropCircle, type InteropLine, type InteropPile, type InteropText } from './model';
+import { DXF_LAYERS } from './dxf-write';
 import { PointPool } from './pool';
 
 /**
@@ -10,7 +11,9 @@ import { PointPool } from './pool';
  * - lines and polyline edges become sketch lines (construction if the layer name says so);
  * - on a pile layer (name contains "PILE"), closed squares and circles up to `maxPileSize` become
  *   piles — head side / diameter, depth = |thickness| — at their centre;
- * - a TEXT/MTEXT becomes the label of the nearest point within ~3 text heights (plus pile size).
+ * - other circles stay circles, around a point at their centre;
+ * - a TEXT/MTEXT becomes the label of the nearest point within ~3 text heights (plus pile size); one that
+ *   names no point, or is on our own notes layer, stays a text where it is.
  * Everything else (arcs, splines, hatches, dimensions, block inserts…) is reported in `warnings`.
  * Coordinates are converted to mm from `$INSUNITS` when the file declares other units.
  */
@@ -29,7 +32,7 @@ export function fromDXF(text: string, opts: DxfImportOptions = {}): ImportResult
   const pairs = tokenize(text);
   const scale = unitScale(headerVar(pairs, '$INSUNITS'), warnings);
   const shapes = collectShapes(entityRecords(pairs), scale, warnings);
-  return { document: build(shapes, opts, warnings), warnings };
+  return { document: build(shapes, opts), warnings };
 }
 
 interface Pair {
@@ -133,7 +136,7 @@ interface Shapes {
   segments: { a: XY; b: XY; layer: string }[];
   circles: { c: XY; r: number; layer: string; thickness: number }[];
   polylines: { verts: XY[]; closed: boolean; layer: string; thickness: number }[];
-  texts: { at: XY; height: number; text: string }[];
+  texts: { at: XY; height: number; text: string; layer: string }[];
 }
 
 type XY = { x: number; y: number };
@@ -184,7 +187,7 @@ function collectShapes(records: readonly EntityRecord[], k: number, warnings: st
       case 'TEXT': {
         const aligned = num(r, 72) !== 0 || num(r, 73) !== 0;
         const anchor = aligned && r.pairs.some((p) => p.code === 11) ? at(11, 21) : at(10, 20);
-        s.texts.push({ at: anchor, height: num(r, 40, 1) * k, text: decodeText(str(r, 1) ?? '') });
+        s.texts.push({ at: anchor, height: num(r, 40, 1) * k, text: decodeText(str(r, 1) ?? ''), layer });
         break;
       }
       case 'MTEXT': {
@@ -196,6 +199,7 @@ function collectShapes(records: readonly EntityRecord[], k: number, warnings: st
           at: { x: num(r, 10) * k, y: num(r, 20) * k },
           height: num(r, 40, 1) * k,
           text: decodeMText(raw + (str(r, 1) ?? '')),
+          layer,
         });
         break;
       }
@@ -235,6 +239,8 @@ export function decodeMText(s: string): string {
 }
 
 const isPileLayer = (layer: string) => /pile/i.test(layer);
+/** The layer our own export keeps notes on; other programs' texts are read as labels first. */
+const isNotesLayer = (layer: string) => layer.toUpperCase() === DXF_LAYERS.notes;
 const isConstructionLayer = (layer: string) => /construct/i.test(layer);
 
 /** Centre and side of a closed axis-free square (4 vertices, optionally repeating the first), else null. */
@@ -250,7 +256,7 @@ export function squareOf(verts: readonly XY[], tol: number): { c: XY; side: numb
   return { c: { x: (a.x + b.x + c.x + d.x) / 4, y: (a.y + b.y + c.y + d.y) / 4 }, side };
 }
 
-function build(s: Shapes, opts: DxfImportOptions, warnings: string[]): ImportResult['document'] {
+function build(s: Shapes, opts: DxfImportOptions): ImportResult['document'] {
   const tol = opts.tolerance ?? 0.01;
   const maxPile = opts.maxPileSize ?? 5000;
   const pool = new PointPool(tol);
@@ -289,56 +295,61 @@ function build(s: Shapes, opts: DxfImportOptions, warnings: string[]): ImportRes
       else pool.add(v.x, v.y);
     });
   }
-  let radii = 0;
+  const circles: InteropCircle[] = [];
   for (const c of s.circles) {
     if (isPileLayer(c.layer) && 2 * c.r <= maxPile) {
       const pile = pileAt(c.c);
       pile.diameter = 2 * c.r;
       pile.depth ??= depth(c.thickness);
-    } else {
-      pool.add(c.c.x, c.c.y);
-      radii++;
-    }
+    } else if (c.r > tol)
+      circles.push({ point: pool.add(c.c.x, c.c.y), r: c.r, ...(isConstructionLayer(c.layer) ? { construction: true } : {}) });
   }
-  if (radii) warnings.push(`${radii} circle(s) read as their centre point (radius dropped)`);
 
+  const loose = assignLabels(s.texts, pool.points, piles);
+  const texts: InteropText[] = loose.map((t) => ({ point: pool.add(t.at.x, t.at.y), text: t.text, height: t.height }));
   const points = pool.points;
-  assignLabels(s.texts, points, piles, warnings);
   for (const [id, pile] of piles) {
     const label = points.find((p) => p.id === id)?.label;
     if (label) pile.label = label;
   }
-  return { units: 'mm', points, lines, constraints: [], piles: [...piles.values()] };
+  return {
+    units: 'mm',
+    points,
+    lines,
+    constraints: [],
+    piles: [...piles.values()],
+    ...(circles.length ? { circles } : {}),
+    ...(texts.length ? { texts } : {}),
+  };
 }
 
-/** Each text labels the nearest point within reach; the closest text wins a contested point. */
+/** Each text labels the nearest point within reach; the closest text wins a contested point. Returns the others. */
 function assignLabels(
   texts: Shapes['texts'],
   points: { id: string; x: number; y: number; label?: string }[],
   piles: Map<string, InteropPile>,
-  warnings: string[],
-): void {
-  const best = new Map<string, { text: string; d: number }>();
-  let orphans = 0;
+): Shapes['texts'] {
+  const best = new Map<string, { text: Shapes['texts'][number]; d: number }>();
+  const loose: Shapes['texts'] = [];
   for (const t of texts) {
     if (!t.text) continue;
     let pick: { id: string; d: number } | null = null;
-    for (const p of points) {
-      const d = Math.hypot(p.x - t.at.x, p.y - t.at.y);
-      const reach = 3 * t.height + 1.5 * pileRadius(piles.get(p.id));
-      if (d <= reach && (!pick || d < pick.d)) pick = { id: p.id, d };
+    if (!isNotesLayer(t.layer))
+      for (const p of points) {
+        const d = Math.hypot(p.x - t.at.x, p.y - t.at.y);
+        const reach = 3 * t.height + 1.5 * pileRadius(piles.get(p.id));
+        if (d <= reach && (!pick || d < pick.d)) pick = { id: p.id, d };
+      }
+    const prev = pick && best.get(pick.id);
+    if (!pick || (prev && prev.d <= pick.d)) loose.push(t);
+    else {
+      if (prev) loose.push(prev.text);
+      best.set(pick.id, { text: t, d: pick.d });
     }
-    if (!pick) {
-      orphans++;
-      continue;
-    }
-    const prev = best.get(pick.id);
-    if (prev) orphans++;
-    if (!prev || pick.d < prev.d) best.set(pick.id, { text: t.text, d: pick.d });
   }
   for (const p of points) {
     const b = best.get(p.id);
-    if (b) p.label = b.text;
+    if (b) p.label = b.text.text;
   }
-  if (orphans) warnings.push(`${orphans} text(s) not next to a point (or a second text at one) — dropped`);
+  return loose;
 }

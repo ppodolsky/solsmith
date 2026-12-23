@@ -1,4 +1,4 @@
-import { constraintPoints, type CadConstraint, type Measurement, type PileDesign } from './deps';
+import { constraintPoints, isPile, type CadConstraint, type Measurement, type PileDesign } from './deps';
 import { migrateV2, migrateV3, migrateV4 } from './migrate';
 import { newProject, type DesignState, type FieldworkState, type ProjectData, type ViewState } from './project';
 
@@ -6,6 +6,7 @@ type Raw = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const positive = (v: unknown): v is number => num(v) && v > 0;
 const str = (v: unknown): v is string => typeof v === 'string';
 const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter(isObject) : []);
 const numOrNull = (v: unknown): number | null => (num(v) ? v : null);
@@ -14,7 +15,7 @@ const numOrNull = (v: unknown): number | null => (num(v) ? v : null);
  * The one way a project gets into the app — this device's session, the library, the cloud or a file.
  * Library entries and files don't reliably say which version wrote them, so the version is told from
  * the shape; older ones are migrated, and references to things that don't exist are dropped.
- * Returns null when it isn't a pile project at all.
+ * Returns null when it isn't a drawing at all.
  */
 export function parseProject(raw: unknown): ProjectData | null {
   if (!isObject(raw) || !isObject(raw.design)) return null;
@@ -31,7 +32,7 @@ export function parseProject(raw: unknown): ProjectData | null {
   return null;
 }
 
-/** A saved design template (drawings + pile field), or null. */
+/** A saved preset (background drawings + drawing), or null. */
 export function parseTemplate(raw: unknown): Pick<DesignState, 'backgrounds' | 'doc'> | null {
   if (!isObject(raw)) return null;
   const design = parseProject({ design: { ...raw, backgrounds: raw.backgrounds ?? [] } })?.design;
@@ -76,13 +77,19 @@ function cleanDoc(raw: Raw): PileDesign | null {
     lines: list(raw.lines).filter((l) => str(l.id) && has(l.a) && has(l.b)),
     constraints: list(raw.constraints).filter((c) => str(c.id) && constraintPoints(c as unknown as CadConstraint).every(has)),
     elements: list(raw.elements)
-      .filter((e) => str(e.id) && has(e.point) && num(e.head))
-      .map((e) => ({ ...e, label: str(e.label) ? e.label : '?', setout: e.setout === 'derive' ? 'derive' : 'measure' })),
+      .filter((e) => str(e.id) && has(e.point))
+      .flatMap((e) => {
+        if (e.type === 'circle') return positive(e.r) ? [{ ...e, label: '' }] : [];
+        if (e.type === 'text') return positive(e.height) && str(e.label) ? [e] : [];
+        return num(e.head)
+          ? [{ ...e, type: 'pile', label: str(e.label) ? e.label : '?', setout: e.setout === 'derive' ? 'derive' : 'measure' }]
+          : [];
+      }),
   } as unknown as PileDesign;
 }
 
 function cleanFieldwork(raw: Raw, doc: PileDesign, base: FieldworkState): FieldworkState {
-  const piles = new Set(doc.elements.map((e) => e.id));
+  const piles = new Set(doc.elements.filter(isPile).map((e) => e.id));
   const measurements = list(raw.measurements)
     .filter((m) => str(m.id) && piles.has(m.a as string) && piles.has(m.b as string))
     .map((m) => ({

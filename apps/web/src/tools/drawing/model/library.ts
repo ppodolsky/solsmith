@@ -3,31 +3,36 @@ import { library, registerSync } from '@/app/sketches';
 import i18n from '@/i18n';
 import { sameJson } from '@/lib/same';
 import { useCadEditor } from '@/cad';
-import { pilesOf } from './deps';
+import { isPile, pilesOf } from './deps';
 import { parseProject } from './parse';
-import { newProject, type DesignState, type ProjectData } from './project';
+import { blankProject, newProject, type DesignState, type ProjectData } from './project';
 import { useProject, type SketchIdentity } from './store';
 import { TEMPLATE_TOOL } from './templates';
 
+/** Where this tool's sketches are kept: its first name, so that earlier ones are still found. */
 export const TOOL_ID = 'piles';
 
 /** What a sketch's list entry shows, stored language-neutral (JSON) and translated when shown. */
 export interface SketchCounts {
   readonly piles: number;
   readonly readings: number;
+  /** Lines, circles and texts (sketches saved earlier don't say). */
+  readonly shapes?: number;
 }
 
 const summary = (d: ProjectData): string =>
   JSON.stringify({
     piles: pilesOf(d.design.doc).length,
     readings: d.fieldwork.measurements.filter((m) => m.reading != null).length,
+    shapes: d.design.doc.lines.length + d.design.doc.elements.filter((e) => !isPile(e)).length,
   } satisfies SketchCounts);
 
 /** The counts in a stored summary (also understands the earlier "6 piles · 9 readings" text), or null. */
 export function summaryCounts(text: string | undefined): SketchCounts | null {
   try {
     const c = JSON.parse(text ?? '') as Partial<SketchCounts>;
-    if (typeof c.piles === 'number' && typeof c.readings === 'number') return { piles: c.piles, readings: c.readings };
+    if (typeof c.piles === 'number' && typeof c.readings === 'number')
+      return { piles: c.piles, readings: c.readings, ...(typeof c.shapes === 'number' ? { shapes: c.shapes } : {}) };
   } catch {
     /* not JSON — maybe the older English form */
   }
@@ -45,11 +50,11 @@ const withoutIds = (d: DesignState) => ({ ...d, backgrounds: d.backgrounds.map((
 
 /** A new sketch nobody has done anything with isn't worth a place in the library. */
 function untouched(name: string, d: ProjectData): boolean {
-  const fresh = newProject();
   return (
     name === i18n.t('project:sketch.untitled') &&
-    sameJson(d.fieldwork, fresh.fieldwork) &&
-    sameJson(withoutIds(d.design), withoutIds(fresh.design))
+    [newProject(), blankProject()].some(
+      (fresh) => sameJson(d.fieldwork, fresh.fieldwork) && sameJson(withoutIds(d.design), withoutIds(fresh.design)),
+    )
   );
 }
 
@@ -106,7 +111,7 @@ function reload(id: string): void {
   if (data) show({ id, name: stored.name }, data);
 }
 
-const registerPiles = () =>
+const registerDrawings = () =>
   registerSync({
     tool: TOOL_ID,
     same: sameProject,
@@ -125,7 +130,7 @@ export function startAutosave(): () => void {
   };
   // before the first save: it carries the rule for what counts as a change
   const stops = [
-    registerPiles(),
+    registerDrawings(),
     registerSync({ tool: TEMPLATE_TOOL }), // the user's design templates travel too
     useProject.subscribe((s, prev) => {
       if (s.design === prev.design && s.fieldwork === prev.fieldwork && s.view === prev.view && s.sketch === prev.sketch) return;

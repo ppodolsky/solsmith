@@ -24,7 +24,7 @@ export function Grid() {
   return (
     <g stroke="var(--draw-grid)" data-bg>
       <rect data-bg width={v.width} height={v.height} fill="var(--draw-bg)" stroke="none" />
-      {lines}
+      <g pointerEvents="none">{lines}</g>
     </g>
   );
 }

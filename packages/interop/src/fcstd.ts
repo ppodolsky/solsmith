@@ -1,5 +1,5 @@
 import type { Constraint } from '@buildkit/sketch';
-import { byId, checkDocument, lineBetween, normalizeDeg, unsupportedConstraint } from './doc';
+import { byId, checkDocument, lineBetween, normalizeDeg, shapeWarnings, unsupportedConstraint } from './doc';
 import type { ExportResult, InteropDocument } from './model';
 import { zipStore } from './zip';
 
@@ -9,6 +9,7 @@ import { zipStore } from './zip';
  *
  * - every point is a `Part::GeomPoint` (GeoId 0…n−1, vertex position 1); every line a
  *   `Part::GeomLineSegment` whose start/end are Coincident with its points;
+ * - every circle a `Part::GeomCircle` centred on its point, with its Radius as a constraint;
  * - fix → DistanceX + DistanceY from the sketch origin (FreeCAD's "lock"), distance → Distance,
  *   dx/dy → DistanceX/DistanceY, horizontal/vertical → Horizontal/Vertical between the two points,
  *   angle → Angle of the line a→b to the X axis or to the line a→ref, ratio ½ → Symmetric about the
@@ -45,6 +46,7 @@ export const FcType = {
   DistanceY: 8,
   Angle: 9,
   Perpendicular: 10,
+  Radius: 11,
   Equal: 12,
   PointOnObject: 13,
   Symmetric: 14,
@@ -56,6 +58,7 @@ const UNDEF = -2000;
 /** Sketcher::PointPos: none 0, start 1, end 2, mid 3; a GeomPoint is its own start. */
 const START = 1;
 const END = 2;
+const CENTRE = 3;
 
 interface FcCon {
   type: number;
@@ -69,10 +72,12 @@ interface FcCon {
 }
 
 interface FcGeo {
-  kind: 'point' | 'line';
+  kind: 'point' | 'line' | 'circle';
   construction: boolean;
+  /** The point, the line's start or the circle's centre. */
   a: { x: number; y: number };
   b?: { x: number; y: number };
+  r?: number;
 }
 
 /** `Document.xml` of the export, with the list of what was dropped. */
@@ -108,6 +113,13 @@ export function fcstdDocumentXml(doc: InteropDocument): { xml: string; warnings:
       if (mapped.warning) warnings.push(mapped.warning);
     }
   }
+  for (const c of doc.circles ?? []) {
+    const i = geo.length;
+    geo.push({ kind: 'circle', construction: !!c.construction, a: pts.get(c.point)!, r: c.r });
+    structural.push({ type: FcType.Coincident, first: i, firstPos: CENTRE, second: g(c.point), secondPos: START });
+    structural.push({ type: FcType.Radius, first: i, value: c.r });
+  }
+  warnings.push(...shapeWarnings(doc, { circles: true }));
   const labels = doc.points.filter((p) => p.label).length + doc.piles.filter((p) => p.label).length;
   if (labels) warnings.push(`${labels} label(s) dropped — Sketcher points have no names`);
   if (doc.piles.length) warnings.push(`${doc.piles.length} pile(s) exported as plain points (head, diameter and depth dropped)`);
@@ -204,11 +216,17 @@ function geometryXml(g: FcGeo, i: number): string {
     `<GeoExtensions count="1">\n` +
     `<GeoExtension type="Sketcher::SketchGeometryExtension" id="${i + 1}" internalGeometryType="0" geometryModeFlags="${modeFlags(g.construction)}" geometryLayer="0"/>\n` +
     `</GeoExtensions>\n`;
-  const shape =
-    g.kind === 'point'
-      ? `<GeomPoint X="${n(g.a.x)}" Y="${n(g.a.y)}" Z="0"/>\n`
-      : `<LineSegment StartX="${n(g.a.x)}" StartY="${n(g.a.y)}" StartZ="0" EndX="${n(g.b!.x)}" EndY="${n(g.b!.y)}" EndZ="0"/>\n`;
-  const type = g.kind === 'point' ? 'Part::GeomPoint' : 'Part::GeomLineSegment';
+  const [type, shape] = {
+    point: () => ['Part::GeomPoint', `<GeomPoint X="${n(g.a.x)}" Y="${n(g.a.y)}" Z="0"/>\n`],
+    line: () => [
+      'Part::GeomLineSegment',
+      `<LineSegment StartX="${n(g.a.x)}" StartY="${n(g.a.y)}" StartZ="0" EndX="${n(g.b!.x)}" EndY="${n(g.b!.y)}" EndZ="0"/>\n`,
+    ],
+    circle: () => [
+      'Part::GeomCircle',
+      `<Circle CenterX="${n(g.a.x)}" CenterY="${n(g.a.y)}" CenterZ="0" NormalX="0" NormalY="0" NormalZ="1" AngleXU="0" Radius="${n(g.r!)}"/>\n`,
+    ],
+  }[g.kind]();
   return `<Geometry type="${type}" id="${i + 1}" migrated="1">\n${ext}${shape}<Construction value="${g.construction ? 1 : 0}"/>\n</Geometry>\n`;
 }
 

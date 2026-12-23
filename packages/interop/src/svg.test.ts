@@ -51,4 +51,22 @@ describe('toSVG', () => {
     expect(exportSVG(sampleDocument()).warnings).toEqual(['18 constraint(s) not drawn']);
     expect(() => toSVG(doc, { scale: 0 })).toThrow(RangeError);
   });
+
+  it('draws circles and notes, and leaves room for them', () => {
+    const svg = toSVG(
+      {
+        units: 'mm',
+        points: [{ id: 'a', x: 0, y: 0 }],
+        lines: [],
+        constraints: [],
+        piles: [],
+        circles: [{ point: 'a', r: 1000 }],
+        texts: [{ point: 'a', text: 'A & B', height: 100 }],
+      },
+      { scale: 10, labels: false, caption: false },
+    );
+    expect(svg).toContain('width="220mm" height="220mm"');
+    expect(svg).toContain('<g class="sketch"><circle cx="110" cy="110" r="100"/></g>');
+    expect(svg).toMatch(/<text x="110" y="110" font-size="10"[^>]*>A &amp; B<\/text>/);
+  });
 });

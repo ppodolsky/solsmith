@@ -1,5 +1,14 @@
 import type { Vec2 } from '@buildkit/geometry';
-import type { CadDocument, ConstraintDraft, DocumentStatus, Element, Removal, SelectionAction, SelectionContext } from '@buildkit/cad';
+import type {
+  CadDocument,
+  ConstraintDraft,
+  Corner,
+  DocumentStatus,
+  Element,
+  Removal,
+  SelectionAction,
+  SelectionContext,
+} from '@buildkit/cad';
 
 /**
  * What a CAD view needs from its owner (a tool's store). The view is generic; the owner decides
@@ -10,7 +19,14 @@ export interface CadOps {
   setPointPosition(id: string, to: Vec2): void;
   /** A new point for a drawing tool (`tool` = 'point' or a domain tool id) with auto-constraints. */
   place(tool: string, at: Vec2, infer: (id: string) => ConstraintDraft[]): string;
-  addLine(a: string, b: string): string;
+  addLine(a: string, b: string, construction?: boolean): string;
+  /** A rectangle between two corners; its points, or null when it has no size. */
+  addRectangle(from: Corner, to: Corner): string[] | null;
+  /** A circle; returns its centre point. */
+  addCircle(centre: Corner, r: number): string;
+  /** A text centred on a point; returns the point. */
+  addText(at: Corner, text: string, height: number): string;
+  updateElement(id: string, patch: { r?: number }): void;
   addConstraints(drafts: readonly ConstraintDraft[]): { added: string[]; redundant: number };
   updateConstraint(id: string, patch: Record<string, unknown>): void;
   remove(r: Removal): void;

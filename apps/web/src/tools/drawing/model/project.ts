@@ -1,5 +1,6 @@
 import { uid } from '@/lib/id';
 import {
+  emptyDocument,
   instantiateContainers,
   solveDocument,
   type BackgroundDrawing,
@@ -10,7 +11,7 @@ import {
   type TemplateSpec,
 } from './deps';
 
-/** Design: background drawings (reference only, e.g. container outlines) and the pile field. */
+/** Design: background drawings (reference only, e.g. container outlines) and the drawing, piles included. */
 export interface DesignState {
   readonly backgrounds: readonly BackgroundDrawing[];
   readonly doc: PileDesign;
@@ -62,6 +63,13 @@ export function designFromV4(d: { template: TemplateSpec; doc?: PileDesign; edit
   return d.edited && d.doc ? { ...generated, doc: d.doc } : generated;
 }
 
+/** A blank sheet: what "New sketch" starts with. */
+export const blankProject = (): ProjectData => ({
+  ...newProject(),
+  design: { backgrounds: [], doc: emptyDocument(), defaults: { head: DEFAULT_TEMPLATE.head, inset: DEFAULT_TEMPLATE.inset } },
+});
+
+/** What the app opens with the very first time: an example, a 20′ container on piles. */
 export function newProject(): ProjectData {
   return {
     design: designFromContainers(DEFAULT_TEMPLATE.containers, { head: DEFAULT_TEMPLATE.head, inset: DEFAULT_TEMPLATE.inset }),

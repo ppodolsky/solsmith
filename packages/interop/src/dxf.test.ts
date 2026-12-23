@@ -54,7 +54,7 @@ describe('toDXF — R12 structure (AutoCAD DXF reference)', () => {
 
   it('defines the layers, CONSTRUCTION dashed, before the entities use them', () => {
     const layers = pairs.filter((p, i) => p.code === 2 && pairs[i - 1]?.value === 'LAYER').map((p) => p.value);
-    expect(layers).toEqual(['0', 'SKETCH', 'CONSTRUCTION', 'PILES', 'LABELS']);
+    expect(layers).toEqual(['0', 'SKETCH', 'CONSTRUCTION', 'PILES', 'LABELS', 'SKETCH_TEXT']);
     expect(text).toContain('  0\nLAYER\n  2\nCONSTRUCTION\n 70\n0\n 62\n8\n  6\nDASHED\n');
     expect(text.indexOf('  0\nLTYPE\n  2\nDASHED')).toBeLessThan(text.indexOf('  0\nLAYER'));
   });
@@ -216,15 +216,15 @@ describe('fromDXF — third-party R2000 file in metres (fixture written by ezdxf
     expect(at(3000, 0)).toBeDefined(); // POINT
   });
 
-  it('reports bulges, unsupported entities and circles reduced to their centre', () => {
+  it('reports bulges and unsupported entities; other circles stay circles', () => {
     expect(r.warnings).toEqual([
       'drawing units are metres — converted to millimetres',
       '1 polyline arc segment(s) (bulge) read as straight lines',
       '1 ARC entity not supported — dropped',
       '1 INSERT entity not supported — dropped (blocks are not expanded)',
-      '1 circle(s) read as their centre point (radius dropped)',
     ]);
-    expect(at(4000, 1000)).toBeDefined();
+    const centre = at(4000, 1000)!;
+    expect(r.document.circles).toEqual([{ point: centre.id, r: expect.any(Number) }]);
   });
 });
 
@@ -236,10 +236,37 @@ describe('fromDXF — edge cases', () => {
     expect(r.document.points[0]!.label).toBe('X1');
   });
 
-  it('drops text far from every point', () => {
+  it('keeps text far from every point as a note where it is', () => {
     const r = fromDXF(wrap('0\nPOINT\n8\n0\n10\n0\n20\n0\n0\nTEXT\n8\n0\n10\n500\n20\n500\n40\n10\n1\nfar\n'));
     expect(r.document.points[0]!.label).toBeUndefined();
-    expect(r.warnings).toEqual(['1 text(s) not next to a point (or a second text at one) — dropped']);
+    expect(r.document.texts).toEqual([{ point: r.document.points[1]!.id, text: 'far', height: 10 }]);
+    expect(r.document.points[1]).toMatchObject({ x: 500, y: 500 });
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('gives circles and notes back as they were, helpers included', () => {
+    const doc: InteropDocument = {
+      units: 'mm',
+      points: [
+        { id: 'a', x: 0, y: 0 },
+        { id: 'b', x: 3000, y: 1000 },
+      ],
+      lines: [{ id: 'l', a: 'a', b: 'b' }],
+      constraints: [],
+      piles: [],
+      circles: [
+        { point: 'a', r: 450 },
+        { point: 'b', r: 125.5, construction: true },
+      ],
+      texts: [{ point: 'b', text: 'Въезд', height: 200 }],
+    };
+    const back = fromDXF(toDXF(doc)).document;
+    expect(back.points.map((p) => p.label)).toEqual([undefined, undefined]);
+    expect(back.circles).toEqual([
+      { point: 'p1', r: 450 },
+      { point: 'p2', r: 125.5, construction: true },
+    ]);
+    expect(back.texts).toEqual([{ point: 'p2', text: 'Въезд', height: 200 }]);
   });
 
   it('mirrors OCS entities with extrusion (0, 0, −1)', () => {

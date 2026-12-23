@@ -11,7 +11,7 @@ import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useFieldwork } from '../model/derived';
 import { useProject } from '../model/store';
-import { MiniMap } from '../drawing/cards';
+import { MiniMap } from '../piles/cards';
 import { HistoryButtons } from '../ui/HistoryButtons';
 import { focusReading } from './helpers';
 import { useFieldworkUi } from './ui';

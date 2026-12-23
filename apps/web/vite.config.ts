@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'Solsmith — Martian Forge Company',
         short_name: 'Solsmith',
-        description: 'Pile field design and setout, in the browser and offline.',
+        description: '2D drawings, pile fields and setting out, in the browser and offline.',
         theme_color: '#0f766e',
         background_color: '#f6f5f2',
         display: 'standalone',

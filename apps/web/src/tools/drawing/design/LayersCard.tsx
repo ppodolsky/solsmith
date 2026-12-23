@@ -1,6 +1,7 @@
-import { ChevronDown, Eye, EyeOff, LandPlot, Lock, LockOpen, Square, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, LandPlot, Lock, LockOpen, PencilRuler, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isPile } from '@buildkit/pile-field';
 import type { BackgroundDrawing } from '@buildkit/cad';
 import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
@@ -80,10 +81,11 @@ function BackgroundRow({ d }: { d: BackgroundDrawing }) {
   );
 }
 
-/** The design's layers: the pile field and background drawings (show / lock / place / remove). */
+/** What the design is made of: the drawing, its piles, and background drawings (show / lock / place / remove). */
 export function LayersCard() {
   const { t } = useTranslation('design');
-  const { piles } = useDesign();
+  const { piles, doc } = useDesign();
+  const shapes = doc.lines.length + doc.elements.filter((e) => !isPile(e)).length;
   const backgrounds = useProject((s) => s.design.backgrounds);
   return (
     <Card className="gap-3 py-4">
@@ -94,10 +96,17 @@ export function LayersCard() {
       <CardContent className="px-4">
         <ul className="divide-y">
           <li className="flex items-center gap-1.5 py-1.5 text-sm">
-            <LandPlot className="size-3.5 text-primary" />
-            <span className="flex-1 font-medium">{t('layers.pileField')}</span>
-            <span className="text-xs text-muted-foreground">{t('layers.piles', { count: piles.length })}</span>
+            <PencilRuler className="size-3.5 text-primary" />
+            <span className="flex-1 font-medium">{t('layers.drawing')}</span>
+            <span className="text-xs text-muted-foreground">{t('layers.shapes', { count: shapes })}</span>
           </li>
+          {piles.length > 0 && (
+            <li className="flex items-center gap-1.5 py-1.5 text-sm">
+              <LandPlot className="size-3.5 text-primary" />
+              <span className="flex-1 font-medium">{t('layers.pileField')}</span>
+              <span className="text-xs text-muted-foreground">{t('layers.piles', { count: piles.length })}</span>
+            </li>
+          )}
           {backgrounds.map((d) => (
             <BackgroundRow key={d.id} d={d} />
           ))}

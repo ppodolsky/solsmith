@@ -12,7 +12,10 @@ export const common = {
   language: { label: 'Language' },
   nav: { mode: 'Mode', sections: 'Sections' },
   tools: {
-    piles: { name: 'Pile field', description: 'Pile plans under containers: design, then set out on site with a tape.' },
+    drawing: {
+      name: '2D drawing',
+      description: 'Dimensioned plans: shapes, containers and piles — then set the piles out on site with a tape.',
+    },
     shop: { name: 'Shop', description: 'Parts for container sites.' },
   },
   modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog' },

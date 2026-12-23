@@ -12,6 +12,7 @@ export function PileList() {
   const { piles, status } = useDesign();
   const selection = useCadEditor((s) => s.selection);
   const { select, toggle } = useCadEditor.getState();
+  if (!piles.length) return null;
   return (
     <Card className="gap-2 py-4">
       <CardHeader className="px-4">

@@ -140,4 +140,20 @@ describe('toFCStd', () => {
       '<String value="A &amp; &quot;B&quot; &lt;C&gt;"/>',
     );
   });
+
+  it('writes circles around their points, with the radius held', () => {
+    const { xml, warnings } = fcstdDocumentXml({
+      units: 'mm',
+      points: [{ id: 'a', x: 10, y: 20 }],
+      lines: [],
+      constraints: [],
+      piles: [],
+      circles: [{ point: 'a', r: 75, construction: true }],
+      texts: [{ point: 'a', text: 'note', height: 100 }],
+    });
+    expect(xml).toContain('<Circle CenterX="10" CenterY="20" CenterZ="0" NormalX="0" NormalY="0" NormalZ="1" AngleXU="0" Radius="75"/>');
+    expect(xml).toMatch(/Type="1" Value="0"[^>]* First="1" FirstPos="3" Second="0" SecondPos="1"/);
+    expect(xml).toMatch(new RegExp(`Type="${FcType.Radius}" Value="75"[^>]* First="1" FirstPos="0"`));
+    expect(warnings).toEqual(['1 text(s) dropped — this format has no place for them']);
+  });
 });

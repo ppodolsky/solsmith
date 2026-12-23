@@ -74,6 +74,8 @@ export const cad: Translation<typeof en> = {
   snap: {
     midpoint: 'середина',
     onLine: 'на линии',
+    size: '{{w}} × {{h}}',
+    radius: 'R {{r}}',
   },
   glyph: {
     horizontal: 'Г',
@@ -81,6 +83,9 @@ export const cad: Translation<typeof en> = {
     onLine: 'на линии',
   },
   coords: '{{x}}; {{y}}',
+  newText: 'Надпись',
+  point: 'Точка',
+  circle: 'Окружность',
   background: {
     titles: {
       Container: 'Контейнер',

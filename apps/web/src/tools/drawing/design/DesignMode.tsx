@@ -1,7 +1,7 @@
-import { CircleDot, LandPlot, MousePointer2, PenLine, SquareDashedMousePointer } from 'lucide-react';
+import { Circle, CircleDot, LandPlot, MousePointer2, PenLine, Square, SquareDashedMousePointer, Type, Waypoints } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackgroundLayer, CadCanvas, SelectionToolbar, useCadEditor, type CadTool } from '@/cad';
+import { BackgroundLayer, CadCanvas, isLineTool, SelectionToolbar, useCadEditor, type CadTool } from '@/cad';
 import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -9,27 +9,34 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useCoarsePointer } from '@/lib/pointer';
 import { useBackgroundGeometry, useBackgrounds, useDesign } from '../model/derived';
 import { isTyping, useHistoryKeys } from '../model/history';
-import { usePileOps } from '../model/ops';
+import { useDrawingOps } from '../model/ops';
 import { useProject } from '../model/store';
 import { HistoryButtons } from '../ui/HistoryButtons';
 import { Inspector } from './Inspector';
 import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
 import { LayersCard } from './LayersCard';
-import { TemplatesCard } from './TemplatesCard';
+import { PresetsCard } from './PresetsCard';
 
 /** Drawing tools; the name is `mode.tools.<id>` in the `design` namespace. */
 const TOOLS = [
   { id: 'select', icon: MousePointer2, key: 'V' },
-  { id: 'pile', icon: LandPlot, key: 'P' },
-  { id: 'point', icon: CircleDot, key: 'O' },
   { id: 'line', icon: PenLine, key: 'L' },
+  { id: 'rect', icon: Square, key: 'R' },
+  { id: 'circle', icon: Circle, key: 'C' },
+  { id: 'text', icon: Type, key: 'T' },
+  { id: 'axis', icon: Waypoints, key: 'X' },
+  { id: 'point', icon: CircleDot, key: 'O' },
+  { id: 'pile', icon: LandPlot, key: 'P' },
 ] as const satisfies readonly { id: CadTool; icon: typeof LandPlot; key: string }[];
 
 /** Key of the hint under the toolbar for the current tool and selection size. */
 function hint(tool: CadTool, n: number, touch: boolean) {
   if (tool === 'pile' || tool === 'point') return touch ? ('mode.hint.placeTouch' as const) : ('mode.hint.place' as const);
-  if (tool === 'line') return touch ? ('mode.hint.lineTouch' as const) : ('mode.hint.line' as const);
+  if (tool === 'rect') return 'mode.hint.rect' as const;
+  if (tool === 'circle') return 'mode.hint.circle' as const;
+  if (tool === 'text') return 'mode.hint.text' as const;
+  if (isLineTool(tool)) return touch ? ('mode.hint.lineTouch' as const) : ('mode.hint.line' as const);
   if (n === 0) return touch ? ('mode.hint.selectTouch' as const) : ('mode.hint.select' as const);
   return 'mode.hint.constrain' as const;
 }
@@ -38,14 +45,31 @@ function hint(tool: CadTool, n: number, touch: boolean) {
 export default function DesignMode() {
   const { t } = useTranslation('design');
   const model = useDesign();
-  const ops = usePileOps();
+  const ops = useDrawingOps();
   const backgrounds = useBackgrounds();
   const { reference, extent } = useBackgroundGeometry();
   const head = useProject((s) => s.design.defaults.head);
   const showConstraints = useProject((s) => s.view.showConstraints);
-  const { tool, setTool, selection, select, constraint, selectConstraint, message, multi, setMulti, setLineStart } = useCadEditor();
+  const {
+    tool,
+    setTool,
+    selection,
+    select,
+    constraint,
+    selectConstraint,
+    message,
+    canvas,
+    multi,
+    setMulti,
+    restart,
+    setLineStart,
+    corner,
+    setCorner,
+  } = useCadEditor();
+  const sketchId = useProject((s) => s.sketch.id);
   const touch = useCoarsePointer();
   useHistoryKeys();
+  useEffect(() => restart(), [sketchId, restart]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,8 +80,9 @@ export default function DesignMode() {
         select(model.doc.points.map((p) => ({ kind: 'point' as const, id: p.id })));
       } else if (mod) return;
       else if (e.key === 'Escape') {
-        // first Esc stops the line being drawn, the next one returns to Select
-        if (tool === 'line' && useCadEditor.getState().lineStart) setLineStart(null);
+        // first Esc drops the line or shape being drawn, the next one returns to Select
+        if (corner) setCorner(null);
+        else if (useCadEditor.getState().lineStart) setLineStart(null);
         else setTool('select');
         select([]);
         selectConstraint(null);
@@ -81,7 +106,7 @@ export default function DesignMode() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool, setTool, select, selection, constraint, selectConstraint, setLineStart, ops, model.doc]);
+  }, [tool, setTool, select, selection, constraint, selectConstraint, setLineStart, corner, setCorner, ops, model.doc]);
 
   return (
     <div className="mx-auto grid h-full max-w-[1600px] grid-cols-1 gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -93,11 +118,12 @@ export default function DesignMode() {
             value={tool}
             onValueChange={(id) => id && setTool(id)}
             aria-label={t('mode.drawingTool')}
+            className="max-w-full flex-wrap"
           >
             {TOOLS.map((tl) => (
               <Tooltip key={tl.id}>
                 <TooltipTrigger asChild>
-                  <ToggleGroupItem value={tl.id} aria-label={t(`mode.tools.${tl.id}`)} className="px-3">
+                  <ToggleGroupItem value={tl.id} aria-label={t(`mode.tools.${tl.id}`)} className="px-2.5 sm:px-3">
                     <tl.icon />
                   </ToggleGroupItem>
                 </TooltipTrigger>
@@ -129,6 +155,7 @@ export default function DesignMode() {
             model={model}
             ops={ops}
             extent={extent}
+            fitKey={`${sketchId}/${canvas}`}
             showConstraints={showConstraints}
             ghostSize={head}
             background={<BackgroundLayer drawings={backgrounds} />}
@@ -140,7 +167,7 @@ export default function DesignMode() {
       <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
         <Inspector ops={ops} />
         <LayersCard />
-        <TemplatesCard />
+        <PresetsCard />
         <PileList />
       </aside>
     </div>

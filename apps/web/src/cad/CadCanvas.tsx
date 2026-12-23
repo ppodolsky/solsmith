@@ -1,13 +1,16 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { snapPoint, type Element, type EntityRef, type SnapContext } from '@buildkit/cad';
+import { useTranslation } from 'react-i18next';
+import { documentExtent, snapPoint, type Corner, type Element, type EntityRef, type SnapContext } from '@buildkit/cad';
 import { bounds, expandBox, type Box, type Vec2 } from '@buildkit/geometry';
 import { Grid, toScreen, useView, Viewport } from '@/drawing';
+import { CircleHandle, Circles, Texts } from './shapes';
 import { ConstraintGlyphs } from './glyphs';
-import { isSelected, useCadEditor } from './editor';
-import { PlacementGhost } from './guides';
+import { isLineTool, isSelected, useCadEditor } from './editor';
+import { PlacementGhost, StartMark } from './guides';
 import { LineHandle, PointHandle } from './handles';
 import type { CadModel, CadOps } from './ops';
 import { Reference } from './reference';
+import { snappedRadius, textHeightFor, strokeOf } from './sizes';
 
 export interface CadCanvasProps<E extends Element> {
   readonly model: CadModel<E>;
@@ -19,6 +22,8 @@ export interface CadCanvasProps<E extends Element> {
   readonly elements?: ReactNode;
   /** Extra world points to include when fitting the view (e.g. outline corners). */
   readonly extent?: readonly Vec2[];
+  /** Which drawing this is: a different one is shown whole. */
+  readonly fitKey?: string;
   readonly showConstraints: boolean;
   /** Size of the placement ghost for domain tools, mm (e.g. a pile head). */
   readonly ghostSize?: number;
@@ -27,9 +32,9 @@ export interface CadCanvasProps<E extends Element> {
 }
 
 /**
- * The generic CAD canvas: points, lines, constraint glyphs and domain elements; selection (click,
- * Shift/multi, box), dragging through the solver with snapping, and drawing tools (point, line,
- * domain placement) with magnetic snapping and auto-constraints.
+ * The generic CAD canvas: points, lines, circles, texts, constraint glyphs and domain elements;
+ * selection (click, Shift/multi, box), dragging through the solver with snapping, and drawing tools
+ * (point, line, rectangle, circle, text, domain placement) with magnetic snapping and auto-constraints.
  */
 export function CadCanvas<E extends Element>({
   model,
@@ -41,32 +46,63 @@ export function CadCanvas<E extends Element>({
   showConstraints,
   ghostSize,
   reference,
+  fitKey,
 }: CadCanvasProps<E>) {
+  const { t } = useTranslation('cad');
   const { doc, status } = model;
   const editor = useCadEditor();
-  const { tool, selection, constraint, select, selectConstraint, lineStart, setLineStart } = editor;
+  const { tool, setTool, selection, constraint, select, selectConstraint, lineFirst, setLineStart, setCorner } = editor;
+  // undo can take away the point a line or shape was started from
+  const exists = (id: string) => doc.points.some((p) => p.id === id);
+  const lineStart = editor.lineStart && exists(editor.lineStart) ? editor.lineStart : null;
+  const corner = editor.corner?.point && !exists(editor.corner.point) ? { at: editor.corner.at } : editor.corner;
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const boxBase = useRef<EntityRef[]>([]);
 
   const content: Box = useMemo(() => {
-    const pts = [...doc.points, ...(extent ?? [])];
+    const pts = [...documentExtent(doc), ...(extent ?? [])];
     return expandBox(pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 6000, maxY: 2400 }, 350);
-  }, [doc.points, extent]);
+  }, [doc, extent]);
 
   const selectedPoints = selection.filter((r) => r.kind === 'point');
-  const anchorId = tool === 'line' ? lineStart : selectedPoints.length === 1 ? selectedPoints[0]!.id : null;
+  const drawsLines = isLineTool(tool);
+  const twoClicks = tool === 'rect' || tool === 'circle';
+  const anchorId = twoClicks ? null : drawsLines ? lineStart : selectedPoints.length === 1 ? selectedPoints[0]!.id : null;
   const anchor = anchorId ? (doc.points.find((p) => p.id === anchorId) ?? null) : null;
   const placing = tool !== 'select';
 
-  /** Click on a point while drawing: lines connect to it; placement tools take it as the next anchor. */
-  const pickPoint = (id: string) => {
-    if (tool === 'line') {
-      if (lineStart && lineStart !== id) ops.addLine(lineStart, id);
-      setLineStart(id);
+  /** A click of a tool that needs two (rectangle, circle), or of the text tool. `scale`: px per mm. */
+  const clickCorner = (c: Corner, cursorAt: Vec2, scale: number, exact: boolean) => {
+    if (tool === 'text') {
+      const id = ops.addText(c, t('newText'), textHeightFor(scale));
+      setTool('select');
+      return select([{ kind: 'point', id }]);
+    }
+    if (!corner) return setCorner(c);
+    if (tool === 'rect') {
+      if (ops.addRectangle(corner, c)) setCorner(null);
       return;
+    }
+    const r = snappedRadius(corner.at, exact ? c.at : cursorAt, scale, exact);
+    if (!r) return;
+    select([{ kind: 'point', id: ops.addCircle(corner, r) }]);
+    setCorner(null);
+  };
+
+  /** Click on a point while drawing: shapes and lines connect to it; placement tools take it as the next anchor. */
+  const pickPoint = (id: string, scale: number) => {
+    if (drawsLines) {
+      const closes = id === lineFirst && lineStart !== id;
+      if (lineStart && lineStart !== id && !joined(lineStart, id)) ops.addLine(lineStart, id, tool === 'axis');
+      return setLineStart(closes ? null : id);
+    }
+    if (twoClicks || tool === 'text') {
+      const p = doc.points.find((q) => q.id === id)!;
+      return clickCorner({ at: { x: p.x, y: p.y }, point: id }, p, scale, true);
     }
     select([{ kind: 'point', id }]);
   };
+  const joined = (a: string, b: string) => doc.lines.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 
   return (
     <Reference.Provider value={reference}>
@@ -74,6 +110,8 @@ export function CadCanvas<E extends Element>({
         label={label}
         interactive
         content={content}
+        hold={placing}
+        fitKey={fitKey}
         padding={64}
         className="h-full min-h-[320px]"
         cursor={placing ? 'crosshair' : 'default'}
@@ -85,10 +123,17 @@ export function CadCanvas<E extends Element>({
             return;
           }
           const s = snapPoint(p, { points: doc.points, lines: doc.lines, scale: v.s, anchor, reference });
-          if (s.point) return pickPoint(s.point);
-          const id = ops.place(tool === 'line' ? 'point' : tool, s.at, s.infer);
-          if (tool === 'line') {
-            if (lineStart) ops.addLine(lineStart, id);
+          if (s.point) return pickPoint(s.point, v.s);
+          if (twoClicks || tool === 'text')
+            return clickCorner(
+              { at: s.at, infer: s.infer },
+              p,
+              v.s,
+              s.guides.some((g) => g.kind === 'point'),
+            );
+          const id = ops.place(drawsLines ? 'point' : tool, s.at, s.infer);
+          if (drawsLines) {
+            if (lineStart) ops.addLine(lineStart, id, tool === 'axis');
             setLineStart(id);
           } else select([{ kind: 'point', id }]);
         }}
@@ -110,37 +155,46 @@ export function CadCanvas<E extends Element>({
         <Grid />
         {background}
         <Lines model={model} />
-        {showConstraints && (
-          <ConstraintGlyphs
-            points={doc.points}
-            constraints={doc.constraints}
-            conflicts={status.conflicts}
-            selected={constraint}
-            onPick={selectConstraint}
-          />
-        )}
-        {elements}
+        <Circles doc={doc} />
+        {/* while drawing, a click on a label, a pile or a line is a place on the drawing, not a pick */}
+        <g pointerEvents={placing ? 'none' : undefined}>
+          {showConstraints && (
+            <ConstraintGlyphs
+              points={doc.points}
+              constraints={doc.constraints}
+              conflicts={status.conflicts}
+              selected={constraint}
+              onPick={selectConstraint}
+            />
+          )}
+          {elements}
+        </g>
         <BarePoints model={model} />
+        <Texts doc={doc} />
         <SelectionMarks model={model} />
-        {doc.lines.map((l) => (
-          <LineHandle key={l.id} model={model} id={l.id} />
-        ))}
+        {!placing && doc.elements.map((e) => <CircleHandle key={e.id} model={model} ops={ops} id={e.id} />)}
+        {!placing && doc.lines.map((l) => <LineHandle key={l.id} model={model} id={l.id} />)}
         {doc.points.map((p) => (
           <PointHandle key={p.id} model={model} ops={ops} id={p.id} onPick={pickPoint} />
         ))}
+        {corner && <StartMark at={corner.at} />}
         {placing && cursor && (
           <PlacementGhost
             model={model}
             at={cursor}
             anchor={anchor}
-            size={tool === 'point' || tool === 'line' ? 0 : (ghostSize ?? 0)}
-            rubberFrom={tool === 'line' ? anchor : null}
+            size={GENERIC.has(tool) ? 0 : (ghostSize ?? 0)}
+            from={drawsLines ? anchor : (corner?.at ?? null)}
+            shape={tool === 'rect' ? 'rect' : tool === 'circle' ? 'circle' : 'line'}
           />
         )}
       </Viewport>
     </Reference.Provider>
   );
 }
+
+/** Tools of every drawing; the others place something of the domain, with a size. */
+const GENERIC = new Set(['point', 'line', 'axis', 'rect', 'circle', 'text']);
 
 function Lines<E extends Element>({ model }: { model: CadModel<E> }) {
   const v = useView();
@@ -155,28 +209,16 @@ function Lines<E extends Element>({ model }: { model: CadModel<E> }) {
         const A = toScreen(v, a);
         const B = toScreen(v, b);
         const on = isSelected(selection, { kind: 'line', id: l.id });
-        return (
-          <line
-            key={l.id}
-            x1={A.x}
-            y1={A.y}
-            x2={B.x}
-            y2={B.y}
-            stroke={on ? 'var(--draw-select)' : l.construction ? 'var(--draw-param)' : 'var(--draw-ink)'}
-            strokeWidth={on ? 2.2 : l.construction ? 1 : 1.6}
-            strokeDasharray={l.construction ? '8 5' : undefined}
-            opacity={l.construction && !on ? 0.75 : 1}
-          />
-        );
+        return <line key={l.id} x1={A.x} y1={A.y} x2={B.x} y2={B.y} {...strokeOf(l, on)} />;
       })}
     </g>
   );
 }
 
-/** Points without an element on them: small dots (blue while they can still move). */
+/** Points with no text or domain element on them: small dots (blue while they can still move). */
 function BarePoints<E extends Element>({ model }: { model: CadModel<E> }) {
   const v = useView();
-  const used = new Set(model.doc.elements.map((e) => e.point));
+  const used = new Set(model.doc.elements.filter((e) => e.type !== 'circle').map((e) => e.point));
   return (
     <g>
       {model.doc.points

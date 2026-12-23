@@ -3,3 +3,4 @@ export * from './ops';
 export * from './snap';
 export * from './actions';
 export * from './drawing';
+export * from './shapes';

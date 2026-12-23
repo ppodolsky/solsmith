@@ -1,5 +1,10 @@
 /** fieldwork strings (English — the source). */
 export const fieldwork = {
+  noPiles: {
+    title: 'No piles to set out yet',
+    description: 'Field work is about piles: put some on the drawing, or start from a container or a pile grid under Presets.',
+    open: 'Open the drawing',
+  },
   tabs: { measure: 'Measure', plan: 'Move plan' },
   /** How two piles lie relative to each other (design positions). */
   pair: { along: 'along the row', across: 'across', diagonal: 'diagonal' },

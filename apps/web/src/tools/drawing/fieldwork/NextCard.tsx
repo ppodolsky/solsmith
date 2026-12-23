@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { MiniMap } from '../drawing/cards';
+import { MiniMap } from '../piles/cards';
 import { pileLabel, useFieldwork } from '../model/derived';
 import { useProject } from '../model/store';
 import { focusReading, pairKind } from './helpers';

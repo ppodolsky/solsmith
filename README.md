@@ -1,13 +1,15 @@
 # Solsmith
 
-The workshop of **Martian Forge Company**: browser tools for building sites — starting with **Pile field**: design the pile plan under shipping
-containers as a CAD sketch (piles + geometric constraints), then take it to site and set it out with a
-tape (what to measure next, which piles to move and where, minimal move plans, misread detection).
+The workshop of **Martian Forge Company**: browser tools for building sites. **2D drawing** makes
+dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
+blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
+tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 
 Live: https://ppodolsky.github.io/pile-setout/ · works offline once opened (installable PWA).
 
 > Formerly Buildkit. Saved data, project files and package names keep the old `buildkit` identifiers, so
-> existing sketches and files still open. Don't rename them.
+> existing sketches and files still open. Don't rename them. For the same reason sketches of the drawing
+> tool are stored under its first name, `piles`, and `#/piles/…` links lead to `#/drawing/…`.
 
 ## Quick start
 
@@ -31,11 +33,12 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
                               horizontal/vertical, angle, ratio, on-line; DOF + conflicts
   survey/                     distance networks: least-squares adjustment, rigidity,
                               blunder detection (data snooping), next-measurement advisor
-  cad/                        generic 2D CAD document: points, lines, constraints, elements on points;
+  cad/                        generic 2D CAD document: points, lines, constraints, elements on points
+                              (circles, texts, or a tool's own such as piles);
                               snapping, dragging through the solver, selection actions, drawings
   interop/                    CAD import / export: DXF, SolveSpace, FreeCAD, SVG, survey point CSV
   pile-field/                 the pile-field domain: container catalog (ISO 668), pile sketches and
-                              the template generator, measurements, minimal-moves placement
+                              the container and grid presets, measurements, minimal-moves placement
                               search, plan pipeline, ordered set-out instructions
 apps/web/                     the React app
   src/app/                    shell, routing, theme, tool registry, sketch library, accounts (backend/)
@@ -44,10 +47,10 @@ apps/web/                     the React app
   src/components/             app-level form helpers (NumberInput, NativeSelect)
   src/drawing/                drawing kit: world-mm viewport (pan/zoom/pinch/fit), primitives
   src/tools/<tool>/           one folder per tool (feature): model, drawing, modes
-    piles/model/              project types, parsing of saved data, store (persist + undo), derived hooks
-    piles/drawing/            pile layers (heads, marks, set-out lines) and card diagrams
-    piles/design/             Design mode — toolbar, inspector, layers, templates, pile list
-    piles/fieldwork/          Field work mode — measurements, advisor, plan, move cards
+    drawing/model/            project types, parsing of saved data, store (persist + undo), derived hooks
+    drawing/piles/            pile layers (heads, marks, set-out lines) and card diagrams
+    drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
+    drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
   e2e/                        Playwright tests (desktop + phone)
 ```
 
@@ -70,14 +73,16 @@ apps/web/                     the React app
 - **Colours:** use the theme tokens (`--draw-*`, `--ok/--warn/--err/--move`, shadcn tokens) — never
   hard-coded colours — so light/dark themes just work.
 
-## Domain model (pile field)
+## Domain model (2D drawing)
 
-- **Design** — a sketch: `piles` (points with a stable `id`, a `label`, a solved position and a
-  field-work role `measure | derive`) plus `constraints` (`@buildkit/sketch`). `solveSketch()` is a
+- **Design** — a `CadDocument`: `points` (stable `id`, solved position), `lines` between them,
+  `constraints` (`@buildkit/sketch`) and `elements` on points: circles, texts and piles (a `label` and a
+  field-work role `measure | derive`). `solveSketch()` is a
   Levenberg–Marquardt solver from the current positions with per-coordinate damping (free
   directions don't move; dragging pulls a point as far as constraints allow); it reports DOF, fully
   determined points and conflicting constraints. Stored positions are always the solved ones.
-  `generateDesign()` builds a fully constrained sketch from containers joined end to end.
+  `generateDesign()` builds a fully constrained sketch from containers joined end to end, `pileGrid()`
+  one from columns, rows and spacings.
 - **Field work** — `Measurement { a, b, reading, correctionA, correctionB }` (corrections: fixed
   extra tape length at either end, subtracted). `computePlan()` = adjustment → rigidity check →
   blunder test → minimal-moves rigid placement (proven by branch-and-bound) → move order.
@@ -88,7 +93,7 @@ apps/web/                     the React app
 
 ## State
 
-`tools/piles/model/store.ts` is one Zustand store with two slices — `design` and `fieldwork` —
+`tools/drawing/model/store.ts` is one Zustand store with two slices — `design` and `fieldwork` —
 plus view settings. It is saved to `localStorage` (versioned; sessions from the first single-file
 version are migrated by `parseProject()`, the one way saved data of any version gets in: it is checked
 there, and what can't be read is kept under a separate key instead of being overwritten) and has undo/redo (zundo; typing is grouped into one step). Derived data
@@ -145,8 +150,8 @@ message that the visitor sends from their own Telegram or mail, so the site stor
 - **A new constraint type:** add it to `packages/sketch/src/constraints.ts` (residuals + points), a
   glyph in `apps/web/src/cad/glyphs.tsx`, metadata in `src/cad/meta.ts`, and a selection
   action in `packages/cad/src/actions.ts` if it is created from a selection.
-- **A new mode for the pile tool:** add a component under `tools/piles/<mode>/` and an entry in
-  `tools/piles/index.ts` → it gets a route (`#/piles/<mode>`) and a tab in the top bar.
+- **A new mode for the drawing tool:** add a component under `tools/drawing/<mode>/` and an entry in
+  `tools/drawing/index.ts` → it gets a route (`#/drawing/<mode>`) and a tab in the top bar.
 - **A new tool:** create `tools/<tool>/index.ts` exporting a `ToolDescriptor` (modes are lazily
   loaded), add it to `app/tools.ts`, and put its domain logic in a new `packages/<tool>` package
   with tests.

@@ -2,7 +2,7 @@ import type { ComponentType, LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 /**
- * A tool is a self-contained feature of the product (pile field, later: slabs, foundations, …).
+ * A tool is a self-contained feature of the product (2D drawing, shop, …).
  * Each tool owns its state, drawings and modes; the shell only knows this descriptor.
  */
 export interface ToolMode {
@@ -14,6 +14,8 @@ export interface ToolMode {
 
 export interface ToolDescriptor {
   readonly id: string;
+  /** Ids it had before: old links and bookmarks lead here. */
+  readonly formerIds?: readonly string[];
   readonly name: string;
   readonly icon: LucideIcon;
   readonly description: string;

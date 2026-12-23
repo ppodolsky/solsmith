@@ -2,6 +2,11 @@ import type { fieldwork as en } from '../en/fieldwork';
 import type { Translation } from '../../types';
 
 export const fieldwork: Translation<typeof en> = {
+  noPiles: {
+    title: 'Пока нечего разбивать',
+    description: 'Здесь работают со сваями: поставьте их на чертеже или начните с контейнера или сетки свай в заготовках.',
+    open: 'Открыть чертёж',
+  },
   tabs: { measure: 'Замеры', plan: 'План' },
   pair: { along: 'вдоль ряда', across: 'поперёк', diagonal: 'диагональ' },
   designApprox: 'по проекту ≈ {{value}} мм',

@@ -25,6 +25,11 @@ export function checkDocument(doc: InteropDocument): void {
   };
   for (const l of doc.lines) [l.a, l.b].forEach((id) => need(id, `line "${l.id}"`));
   for (const pile of doc.piles) need(pile.point, 'pile');
+  for (const c of doc.circles ?? []) {
+    need(c.point, 'circle');
+    if (!(c.r > 0 && Number.isFinite(c.r))) problems.push(`circle at "${c.point}" has no valid radius`);
+  }
+  for (const t of doc.texts ?? []) need(t.point, 'text');
   for (const c of doc.constraints) constraintPoints(c).forEach((id) => need(id, `constraint "${c.id}"`));
   if (problems.length) throw new InteropError(`Invalid document: ${problems.join('; ')}`);
 }
@@ -74,6 +79,30 @@ export function bounds(points: readonly { x: number; y: number }[]): { minX: num
     maxY = Math.max(maxY, p.y);
   }
   return { minX, minY, maxX, maxY };
+}
+
+/** Corners of everything drawn: points with their piles, and circles. */
+export function drawnCorners(doc: InteropDocument): { x: number; y: number }[] {
+  const pts = byId(doc.points);
+  const piles = pilesByPoint(doc.piles);
+  const around = (p: { x: number; y: number }, r: number) => [
+    { x: p.x - r, y: p.y - r },
+    { x: p.x + r, y: p.y + r },
+  ];
+  return [
+    ...doc.points.flatMap((p) => around(p, pileRadius(piles.get(p.id)))),
+    ...(doc.circles ?? []).flatMap((c) => around(pts.get(c.point)!, c.r)),
+  ];
+}
+
+/** For formats without circles or notes: says that they are left out. */
+export function shapeWarnings(doc: InteropDocument, keeps: { circles?: boolean } = {}): string[] {
+  const circles = keeps.circles ? 0 : (doc.circles?.length ?? 0);
+  const texts = doc.texts?.length ?? 0;
+  return [
+    ...(circles ? [`${circles} circle(s) dropped — this format has no place for them`] : []),
+    ...(texts ? [`${texts} text(s) dropped — this format has no place for them`] : []),
+  ];
 }
 
 /** Half the footprint of a pile (head square or shaft circle), mm. */

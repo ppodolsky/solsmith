@@ -5,12 +5,15 @@ import i18n from '@/i18n';
 import { uid } from '@/lib/id';
 import {
   addConstraints as addDocConstraints,
+  addRectangle as addDocRectangle,
   computePlan,
   distance,
   dragPoint,
+  documentExtent,
   drawingExtent,
   mergeDocuments,
   emptyMeasurement,
+  isPile,
   pairKey,
   pilesOf,
   readings,
@@ -22,6 +25,8 @@ import {
   solveDocument,
   type CadConstraint,
   type ConstraintDraft,
+  type Corner,
+  type DrawingElement,
   type Measurement,
   type ParametricMode,
   type PileDesign,
@@ -32,11 +37,11 @@ import {
 } from './deps';
 import { migrateV1, V1_KEY } from './migrate';
 import { parseProject } from './parse';
-import { newProject, type DesignState, type ProjectData } from './project';
+import { blankProject, newProject, type DesignState, type ProjectData } from './project';
 import type { TemplateContent } from './templates';
 
 export interface ProjectActions {
-  // ---- design: background drawings + a pile field (a CAD document whose elements are piles) ----
+  // ---- design: background drawings + the drawing (a CAD document with piles, circles and texts on its points) ----
   /** Starts the design from a template (replaces drawings and piles). */
   useTemplate(content: TemplateContent, defaults?: DesignState['defaults']): void;
   /** Adds a template next to what is there (to the right). */
@@ -46,7 +51,15 @@ export interface ProjectActions {
   setDefaults(patch: Partial<DesignState['defaults']>): void;
   /** A new point (bare, or with a pile on it) plus auto-constraints from snapping. */
   place(kind: 'point' | 'pile', at: Vec2, infer?: (id: string) => ConstraintDraft[], setout?: PileElement['setout']): string;
-  addLine(a: string, b: string): string;
+  addLine(a: string, b: string, construction?: boolean): string;
+  updateLine(id: string, patch: { construction: boolean }): void;
+  /** A rectangle between two corners; its points, or null when it has no size. */
+  addRectangle(from: Corner, to: Corner): string[] | null;
+  /** A circle around an existing or new point; returns the point. */
+  addCircle(centre: Corner, r: number): string;
+  addText(at: Corner, text: string, height: number): string;
+  /** Changes a circle or a text. */
+  updateElement(id: string, patch: { r?: number; construction?: boolean; label?: string; height?: number }): void;
   /** Puts a pile on an existing bare point. */
   addPileOn(point: string): string;
   updatePile(id: string, patch: Partial<Pick<PileElement, 'label' | 'setout' | 'head' | 'diameter' | 'depth'>>): void;
@@ -111,16 +124,17 @@ function initialProject(): ProjectData {
   return newProject();
 }
 
-const nextLabel = (elements: readonly { label: string }[]): string => {
-  const used = new Set(elements.map((e) => e.label));
-  for (let n = elements.length + 1; ; n++) if (!used.has(`C${n}`)) return `C${n}`;
+const nextLabel = (elements: readonly DrawingElement[]): string => {
+  const piles = elements.filter(isPile);
+  const used = new Set(piles.map((e) => e.label));
+  for (let n = piles.length + 1; ; n++) if (!used.has(`C${n}`)) return `C${n}`;
 };
 
-/** Labels for the elements from index `start` on: numbers continue (C7, C8 …), names the user gave stay if free. */
-export function continueLabels<E extends { label: string }>(elements: readonly E[], start: number): E[] {
+/** Labels for the piles from index `start` on: numbers continue (C7, C8 …), names the user gave stay if free. */
+export function continueLabels(elements: readonly DrawingElement[], start: number): DrawingElement[] {
   const out = elements.slice(0, start);
   for (const e of elements.slice(start)) {
-    const keep = !/^C\d+$/.test(e.label) && !out.some((o) => o.label === e.label);
+    const keep = !isPile(e) || (!/^C\d+$/.test(e.label) && !out.some((o) => isPile(o) && o.label === e.label));
     out.push(keep ? e : { ...e, label: nextLabel(out) });
   }
   return out;
@@ -128,7 +142,7 @@ export function continueLabels<E extends { label: string }>(elements: readonly E
 
 /** Drops measurements and pins of piles that no longer exist. */
 function prune(fw: ProjectData['fieldwork'], doc: PileDesign): ProjectData['fieldwork'] {
-  const ids = new Set(doc.elements.map((e) => e.id));
+  const ids = new Set(doc.elements.filter(isPile).map((e) => e.id));
   return {
     ...fw,
     measurements: fw.measurements.filter((m) => ids.has(m.a) && ids.has(m.b)),
@@ -164,7 +178,15 @@ function remeasuring(fw: ProjectData['fieldwork']): ProjectData['fieldwork'] {
   };
 }
 
-/** Updates the pile field. */
+/** The corner's point: the one it is on, or a new one tied down as its snap implies. */
+function onPoint(doc: PileDesign, c: Corner): { doc: PileDesign; point: string } {
+  if (c.point) return { doc, point: c.point };
+  const point = uid('pt');
+  const placed: PileDesign = { ...doc, points: [...doc.points, { id: point, x: c.at.x, y: c.at.y }] };
+  return { doc: c.infer ? addDocConstraints(placed, c.infer(point), () => uid('k')).doc : placed, point };
+}
+
+/** Updates the drawing. */
 const edit = (s: ProjectStore, doc: PileDesign): Pick<ProjectData, 'design' | 'fieldwork'> => ({
   design: { ...s.design, doc },
   fieldwork: prune(s.fieldwork, doc),
@@ -196,7 +218,7 @@ export const useProject = create<ProjectStore>()(
         addTemplate: (content) =>
           set((s) => {
             // to the right of everything drawn so far, with a 2 m gap
-            const xs = [...s.design.doc.points.map((p) => p.x), ...drawingExtent(s.design.backgrounds).map((p) => p.x)];
+            const xs = [...documentExtent(s.design.doc), ...drawingExtent(s.design.backgrounds)].map((p) => p.x);
             const offset = { x: xs.length ? Math.max(...xs) + 2000 : 0, y: 0 };
             const merged = mergeDocuments(s.design.doc, content.doc, offset, (p) => uid(p));
             const doc = { ...merged, elements: continueLabels(merged.elements, s.design.doc.elements.length) };
@@ -230,17 +252,46 @@ export const useProject = create<ProjectStore>()(
           return point;
         },
 
-        addLine: (a, b) => {
+        addLine: (a, b, construction = false) => {
           const id = uid('l');
-          set((s) => edit(s, { ...s.design.doc, lines: [...s.design.doc.lines, { id, a, b, construction: true }] }));
+          set((s) => edit(s, { ...s.design.doc, lines: [...s.design.doc.lines, { id, a, b, ...(construction ? { construction } : {}) }] }));
           return id;
         },
+
+        updateLine: (id, patch) =>
+          set((s) => edit(s, { ...s.design.doc, lines: s.design.doc.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+
+        addRectangle: (from, to) => {
+          const r = addDocRectangle(get().design.doc, from, to, uid);
+          if (r) set((s) => edit(s, r.doc));
+          return r?.points ?? null;
+        },
+
+        addCircle: (centre, r) => {
+          const { doc, point } = onPoint(get().design.doc, centre);
+          set((s) => edit(s, { ...doc, elements: [...doc.elements, { id: uid('c'), type: 'circle', point, label: '', r }] }));
+          return point;
+        },
+
+        addText: (at, text, height) => {
+          const { doc, point } = onPoint(get().design.doc, at);
+          set((s) => edit(s, { ...doc, elements: [...doc.elements, { id: uid('t'), type: 'text', point, label: text, height }] }));
+          return point;
+        },
+
+        updateElement: (id, patch) =>
+          set((s) =>
+            edit(s, {
+              ...s.design.doc,
+              elements: s.design.doc.elements.map((e) => (e.id === id && !isPile(e) ? ({ ...e, ...patch } as DrawingElement) : e)),
+            }),
+          ),
 
         addPileOn: (point) => {
           const id = uid('p');
           set((s) => {
             const d = s.design.doc;
-            if (d.elements.some((e) => e.point === point)) return {};
+            if (d.elements.some((e) => isPile(e) && e.point === point)) return {};
             return edit(s, {
               ...d,
               elements: [
@@ -253,7 +304,9 @@ export const useProject = create<ProjectStore>()(
         },
 
         updatePile: (id, patch) =>
-          set((s) => edit(s, { ...s.design.doc, elements: s.design.doc.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
+          set((s) =>
+            edit(s, { ...s.design.doc, elements: s.design.doc.elements.map((e) => (e.id === id && isPile(e) ? { ...e, ...patch } : e)) }),
+          ),
 
         movePoint: (id, to) => set((s) => edit(s, dragPoint(s.design.doc, id, to))),
         setPointPosition: (id, to) => set((s) => edit(s, setPointPosition(s.design.doc, id, to))),
@@ -342,7 +395,7 @@ export const useProject = create<ProjectStore>()(
         setView: (patch) => set((s) => ({ view: { ...s.view, ...patch } })),
 
         reset: () => {
-          set({ ...newProject(), sketch: newIdentity() });
+          set({ ...blankProject(), sketch: newIdentity() });
           useProject.temporal.getState().clear();
         },
       }),

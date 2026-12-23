@@ -6,7 +6,9 @@ import {
   correctedLength,
   generateDesign,
   knownCorrection,
+  isValidGrid,
   moveLowerBound,
+  pileGrid,
   readings,
   recommendedPairs,
   rng,
@@ -325,5 +327,32 @@ describe('regressions', () => {
 
   it('names simple fractions', () => {
     expect([0.5, 0.2501, 1 / 3, 0.4].map(simpleFraction)).toEqual(['half', 'quarter', 'third', null]);
+  });
+});
+
+describe('pile grid', () => {
+  it('is fully constrained, numbered row by row', () => {
+    const { doc, status } = solveDocument(pileGrid({ columns: 4, rows: 3, dx: 2000, dy: 1500, head: 200 }));
+    expect(status).toMatchObject({ dof: 0, conflicts: new Set() });
+    const piles = pilesOf(doc);
+    expect(piles).toHaveLength(12);
+    expect(piles[11]).toMatchObject({ label: 'C12', x: 6000, y: 3000 });
+  });
+
+  it('moves a whole column when one spacing changes', () => {
+    const g = pileGrid({ columns: 3, rows: 2, dx: 2000, dy: 1500, head: 200 });
+    const first = g.constraints.find((c) => c.kind === 'dx')!;
+    const { doc } = solveDocument({
+      ...g,
+      constraints: g.constraints.map((c) => (c.id === first.id ? ({ ...c, d: 2500 } as CadConstraint) : c)),
+    });
+    expect(pilesOf(doc).map((p) => Math.round(Math.abs(p.x)))).toEqual([0, 2500, 4500, 0, 2500, 4500]);
+  });
+
+  it('makes single rows and single piles, and refuses what is too large', () => {
+    expect(solveDocument(pileGrid({ columns: 5, rows: 1, dx: 1000, dy: 1000, head: 200 })).status.dof).toBe(0);
+    expect(pilesOf(pileGrid({ columns: 1, rows: 1, dx: 1000, dy: 1000, head: 200 }))).toHaveLength(1);
+    expect(isValidGrid({ columns: 20, rows: 6, dx: 1, dy: 1, head: 1 })).toBe(false);
+    expect(() => pileGrid({ columns: 0, rows: 1, dx: 1, dy: 1, head: 1 })).toThrow(RangeError);
   });
 });
