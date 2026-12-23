@@ -1,5 +1,6 @@
 import { interpolate, maxBy, n, onPlan, RAD, rowAt, total, unevenLine } from '../math';
 import type { Code, Design, FloorUse, Load, NoteCode, Site, Surface } from '../types';
+import { canopyCoefficients } from './eu';
 import { gableEnd, leeward, windward } from '../zones';
 
 /** SP 20.13330.2016 with amendments 1–5. Values the source shows as pictures: 0.9 (7.3) and ψ 1, 0.9 (6.4). */
@@ -247,8 +248,16 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
       tip = Math.min(-u[1]!, ...q);
     }
     down = wind('windDown', press, s.length, s.depth, 'T В.4, (11.2), (11.5)');
-    up = wind('windUp', pull, s.length, s.depth, 'T В.4, (11.2), (11.5)');
-    const edge = wind('edge', tip, 1, 1, 'T В.4, (11.10)');
+    // the table is for roofs open underneath; the Eurocode also has one for a blocked wind
+    const eu = s.blocked ? canopyCoefficients(s) : null;
+    if (eu && eu.up < pull) uneven = Math.max(uneven, eu.uneven);
+    const borrowed = (own: number, other: number | undefined) =>
+      other !== undefined && other < own
+        ? ([other, 'EN 1991-1-4, T 7.6–7.8; (11.2), (11.5)'] as const)
+        : ([own, 'T В.4, (11.2), (11.5)'] as const);
+    const [c, clause] = borrowed(pull, eu?.up);
+    up = wind('windUp', c, s.length, s.depth, clause);
+    const edge = wind('edge', Math.min(tip, eu?.edge ?? 0), 1, 1, 'T В.4, (11.10)');
     alone('edge', edge);
   } else {
     if (s.shape === 'valley') notes.push('valley');
@@ -293,7 +302,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
 export const ru: Code = {
   id: 'ru',
-  docs: ['sp20', 'sp64', 'fz384'],
+  docs: ['sp20', 'sp64', 'sp16', 'sp22', 'sp24', 'sp131', 'fz384'],
   site: {
     snow: { unit: 'kPa', symbol: 'Sg', max: 12, districts: RU_SNOW.map((value, i) => ({ name: ROMAN[i]!, value })) },
     wind: { unit: 'kPa', symbol: 'w0', max: 2, districts: RU_WIND.map(([name, value]) => ({ name, value })) },

@@ -2,7 +2,8 @@
  * What building codes say about loads. A surface is described by what it is — a roof, a canopy, a
  * wall, a floor, a fence — and by its size and place; a code turns that into loads, each with the
  * formula and the clause it comes from. `TIMBER` says what a stick of wood bears under the same code.
- * `screwPile` and `footingSide` say what the soil bears. `DOCS` is the library of the documents behind the numbers.
+ * `steel` does it for steel, `crushing`, `screwHolds` and `boltPasses` for
+ * joints, `screwPile` and `underFooting` for the soil. `DOCS` is the library of the documents behind the numbers.
  */
 import { ca } from './codes/ca';
 import { eu } from './codes/eu';
@@ -16,6 +17,8 @@ export { RU_TOWNS } from './codes/ru-towns';
 export { PSF } from './math';
 export * from './timber';
 export * from './soil';
+export * from './steel';
+export * from './joints';
 
 export const CODES: Readonly<Record<CodeId, Code>> = { ru, eu, us, ca };
 export const CODE_IDS = Object.keys(CODES) as readonly CodeId[];

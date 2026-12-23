@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { regulated, verdict, type FramingModel, type LoadSite, type Regulated, type Verdict } from '@buildkit/framing';
-import { emptySite, loadsOn, PSF, type CodeId, type Report } from '@buildkit/norms';
+import { emptySite, frostDepth, loadsOn, PSF, type CodeId, type Report } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useMaterials, usePreset } from '../model/derived';
 import { findIn, useFraming } from '../model/store';
@@ -23,16 +23,23 @@ export function useSite(): LoadSite | null {
 
 export const setSite = (site: LoadSite) => useFraming.getState().change((m) => ({ ...m, site }));
 
-/** Whether the soil can be judged for anything: a screw pile, or a post on the ground. */
-export const useSoilMatters = (): boolean =>
-  useFraming(({ model }) =>
-    model.items.some((i) => {
+/** What of the site matters to this model: the soil under what stands in or on it, the weight of a container. */
+export function useMatters(): { soil: boolean; box: boolean } {
+  const model = useFraming((s) => s.model);
+  return useMemo(() => {
+    const box = model.items.some((i) => i.kind === 'box');
+    const soil = model.items.some((i) => {
       if (i.kind !== 'member') return false;
-      if (i.role === 'post') return Math.min(i.start.z, i.end.z) < 100;
+      if (i.role === 'post' || i.role === 'stud') return Math.min(i.start.z, i.end.z) < 100;
       const m = i.role === 'pile' ? findIn(model)(i.material) : undefined;
       return m?.kind === 'stick' && !!m.pile?.helix;
-    }),
-  );
+    });
+    return { soil: soil || box, box };
+  }, [model]);
+}
+
+/** Depth of frost worked out for the town, m; null where the user has to say it. */
+export const frostOf = (site: LoadSite): number | null => (site.code === 'ru' && site.soil ? frostDepth(site.place, site.soil) : null);
 
 let last: { items: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
@@ -48,6 +55,8 @@ export interface Judged {
   readonly report: Report;
   /** Null for what gets no verdict, and until snow and wind are known. */
   readonly v: Verdict | null;
+  /** A wall whose studs and side wind are in the verdict of the roof on it. */
+  readonly withRoof: boolean;
 }
 
 /** Every regulated surface with its loads and, for roofs, whether the timber bears them. */
@@ -59,10 +68,15 @@ export function useJudged(): readonly Judged[] {
   return useMemo(
     () =>
       site
-        ? surfaces.map((r) => {
-            const report = loadsOn(r.surface, site.code, site);
-            return { r, report, v: verdict(r, report, model, site, findIn(model), catalogue) };
-          })
+        ? surfaces
+            .map((r) => ({ r, report: loadsOn(r.surface, site.code, site) }))
+            .map(({ r, report }, _, all) => {
+              const onWalls = all.flatMap((x) =>
+                x.r.subject === 'wall' ? x.report.designs.map((d) => (d.kind === 'edge' ? 0 : Math.abs(d.value))) : [],
+              );
+              return { r, report, v: verdict(r, report, model, site, findIn(model), catalogue, Math.max(0, ...onWalls)) };
+            })
+            .map((x, _, all) => ({ ...x, withRoof: x.r.subject === 'wall' && all.some((o) => o.v?.parts.some((p) => p.kind === 'wall')) }))
         : [],
     [site, surfaces, catalogue, model],
   );

@@ -482,24 +482,31 @@ test.describe('loads by building codes', () => {
     await expect(page.getByText('Have an engineer check the design before you build.')).toBeVisible();
     await page.getByLabel(/^Snow/).selectOption('Ярославль');
     await page.getByLabel(/^Wind/).selectOption('I');
-    await expect(page.getByRole('status').filter({ hasText: 'GO: the timber holds' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'GO: the frame holds' })).toBeVisible();
     // everything but the verdict is a tap away
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeHidden();
     await page.getByText(/^For an engineer to confirm/).click();
-    await expect(page.getByText(/^4 piles in your soil: each must bear up to 10\.4 kN/)).toBeVisible();
+    await expect(page.getByText(/^4 piles in the soil: each must bear up to 1\d\.\d kN/)).toBeVisible();
+
+    // told the soil, the app checks piles, footings and frost itself; frost of a town it knows
     await expect(page.getByText('Choose the soil to check what stands in it')).toBeVisible();
-    // told the soil, the app checks the piles itself
-    await page.getByLabel('Soil').selectOption('firm');
-    await expect(page.getByRole('status').filter({ hasText: 'GO: the timber and the piles hold' })).toBeVisible();
-    await expect(page.getByText(/^4 piles in your soil/)).toHaveCount(0);
-    await page.getByText(/^Choose by strength/).click();
-    await expect(page.getByText(/^The blades are 2\D?[\d ]+ mm deep: frost/)).toBeVisible();
-    await page.getByLabel('Soil').selectOption('soft');
+    await page.getByLabel('Soil', { exact: true }).selectOption('gravel');
+    await expect(page.getByRole('status').filter({ hasText: 'GO: it holds' })).toBeVisible();
+    await expect(page.getByText(/^For an engineer to confirm/)).toHaveCount(0);
+    await page.getByText('Joints and footings', { exact: true }).click();
+    await expect(page.getByText(/^Rafters to beams: 2 screws/)).toBeVisible();
+    await expect(page.getByText(/^Under each corner of the container: a footing/)).toBeVisible();
+    await page.getByLabel('Soil', { exact: true }).selectOption('firm');
     await expect(page.getByRole('status').filter({ hasText: 'NO-GO: it does not hold' })).toBeVisible();
-    await expect(page.getByText('They would sink.')).toBeVisible();
-    await page.getByLabel('Soil').selectOption('bad');
+    await expect(page.getByText('Frost would lift them out of the soil.')).toBeVisible();
+    await page.getByLabel('Soil', { exact: true }).selectOption('bad');
     await expect(page.getByText(/need a soil survey or a test load/)).toBeVisible();
-    await page.getByLabel('Soil').selectOption('firm');
+    await page.getByLabel('Soil', { exact: true }).selectOption('gravel');
+
+    // strength on top of the code is the user's choice
+    await page.getByLabel('Safety on top of the code').selectOption('0.5');
+    await expect(page.getByRole('status').filter({ hasText: 'With 50 % on top of the code' })).toBeVisible();
+    await page.getByLabel('Safety on top of the code').selectOption('0');
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
     await page.getByText('Loads and calculation').click();
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();

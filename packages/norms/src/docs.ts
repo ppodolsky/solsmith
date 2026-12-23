@@ -5,6 +5,8 @@ export type DocId =
   | 'sp64'
   | 'sp22'
   | 'sp24'
+  | 'sp131'
+  | 'sp16'
   | 'fz384'
   | 'en1990'
   | 'en1991-1-1'
@@ -12,12 +14,18 @@ export type DocId =
   | 'en1991-1-4'
   | 'en1995'
   | 'en1997'
+  | 'en1993'
   | 'en338'
   | 'ibc2024'
   | 'asce7-22'
   | 'nds2018'
+  | 'aisc360'
   | 'nbc2020'
   | 'o86'
+  | 's16'
+  | 'iso1496'
+  | 'broms'
+  | 'sdpws'
   | 'asnzs1170';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
@@ -26,7 +34,8 @@ export type DocUse = 'read' | 'excerpts' | 'none';
 /** A document of the library: what it is, where to read it, and what of it is used here. */
 export interface NormDoc {
   readonly id: DocId;
-  readonly code: CodeId | 'au';
+  /** `any`: a standard for the whole world, or a method. */
+  readonly code: CodeId | 'au' | 'any';
   readonly number: string;
   readonly title: { readonly en: string; readonly ru: string };
   /** Edition and amendments these numbers were taken from. */
@@ -38,7 +47,8 @@ export interface NormDoc {
   /** Clauses behind the numbers, by what they regulate. */
   /** `T`: a table, `F`: a figure, in brackets: a formula, bare: a clause. */
   readonly clauses: readonly {
-    readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'soil' | 'law';
+    readonly about:
+      Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'soil' | 'steel' | 'joints' | 'frost' | 'container' | 'law';
     readonly clause: string;
   }[];
 }
@@ -89,7 +99,10 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://docs.cntd.ru/document/456054206',
     free: true,
     use: 'read',
-    clauses: [{ about: 'soil', clause: '5.3.20, T А.1, T А.2, T Б.2, T Б.3' }],
+    clauses: [
+      { about: 'soil', clause: '5.3.20, T А.1, T А.2, T Б.2, T Б.3' },
+      { about: 'frost', clause: '5.5.3, 5.5.4, 6.8.6, T 6.12' },
+    ],
   },
   sp24: {
     id: 'sp24',
@@ -104,6 +117,28 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, T 7.3, T 7.9, T 7.10' }],
+  },
+  sp131: {
+    id: 'sp131',
+    code: 'ru',
+    number: 'СП 131.13330.2020',
+    title: { en: 'Building climatology', ru: 'Строительная климатология' },
+    edition: { en: 'with amendments 1 and 2', ru: 'с изменениями 1 и 2' },
+    url: 'https://docs.cntd.ru/document/573659358',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'frost', clause: 'T 5.1' }],
+  },
+  sp16: {
+    id: 'sp16',
+    code: 'ru',
+    number: 'СП 16.13330.2017',
+    title: { en: 'Steel structures', ru: 'Стальные конструкции' },
+    edition: { en: 'with amendments', ru: 'с изменениями' },
+    url: 'https://docs.cntd.ru/document/456069588',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'steel', clause: '7.1.3, 8.2.1, T 7' }],
   },
   fz384: {
     id: 'fz384',
@@ -215,6 +250,17 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     use: 'none',
     clauses: [],
   },
+  en1993: {
+    id: 'en1993',
+    code: 'eu',
+    number: 'EN 1993-1-1',
+    title: { en: 'Eurocode 3: steel structures', ru: 'Еврокод 3: стальные конструкции' },
+    edition: { en: '2005, its general rules', ru: '2005, общие правила' },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-3-design-steel-structures',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'steel', clause: '6.2.5, 6.2.6, 6.3.1' }],
+  },
   en338: {
     id: 'en338',
     code: 'eu',
@@ -279,6 +325,17 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     use: 'excerpts',
     clauses: [{ about: 'timber', clause: 'T 4A, T 4B, T 4D, T 4.3.1, 3.7.1' }],
   },
+  aisc360: {
+    id: 'aisc360',
+    code: 'us',
+    number: 'AISC 360-22',
+    title: { en: 'Specification for structural steel buildings', ru: 'Нормы проектирования стальных зданий' },
+    edition: { en: '2022', ru: '2022' },
+    url: 'https://www.aisc.org/publications/steel-standards/aisc-360/',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'steel', clause: 'E3, F1, G1' }],
+  },
   nbc2020: {
     id: 'nbc2020',
     code: 'ca',
@@ -315,6 +372,50 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: false,
     use: 'excerpts',
     clauses: [{ about: 'timber', clause: '6.3, 6.4.5, 6.5' }],
+  },
+  s16: {
+    id: 's16',
+    code: 'ca',
+    number: 'CSA S16',
+    title: { en: 'Design of steel structures', ru: 'Проектирование стальных конструкций' },
+    edition: { en: 'its general rules', ru: 'общие правила' },
+    url: 'https://www.csagroup.org/store/product/CSA%20S16%3A19/',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'steel', clause: '13.3–13.5' }],
+  },
+  sdpws: {
+    id: 'sdpws',
+    code: 'us',
+    number: 'SDPWS',
+    title: { en: 'Special design provisions for wind and seismic', ru: 'Особые правила для ветра и землетрясений' },
+    edition: { en: 'the value for 7/16" sheets nailed every 6"', ru: 'значение для плит 11 мм с гвоздями через 150 мм' },
+    url: 'https://awc.org/codes-and-standards/spdws/',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'wall', clause: 'T 4.3A' }],
+  },
+  iso1496: {
+    id: 'iso1496',
+    code: 'any',
+    number: 'ISO 1496-1',
+    title: { en: 'Freight containers: specification and testing', ru: 'Грузовые контейнеры: требования и испытания' },
+    edition: { en: '1990', ru: '1990' },
+    url: 'https://law.resource.org/pub/us/cfr/ibr/004/iso.1496-1.1990.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'container', clause: '6.2, 6.10, 6.11' }],
+  },
+  broms: {
+    id: 'broms',
+    code: 'any',
+    number: 'Broms, 1964',
+    title: { en: 'Lateral resistance of piles', ru: 'Сопротивление свай боковой силе' },
+    edition: { en: 'as textbooks give it', ru: 'по учебникам' },
+    url: 'https://eng.libretexts.org/Bookshelves/Civil_Engineering/Fundamentals_of_Foundation_Engineering_and_their_Applications_2e/06%3A_PILE_FOUNDATIONS',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'soil', clause: 'long piles, free head' }],
   },
   asnzs1170: {
     id: 'asnzs1170',

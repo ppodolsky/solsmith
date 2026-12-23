@@ -35,9 +35,11 @@ Local browser tests can use an installed Google Chrome: `PW_CHANNEL=chrome pnpm 
   them and shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
   To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`, and write
   `timber/<id>.ts` with its grades, strengths and limits of sagging.
-- **Verdict** — `framing/src/verdict.ts` follows the load of a roof from rafters to beams to posts, checks bending,
-  shear, sagging and buckling (SP 64.13330, EN 1995-1-1, NDS, CSA O86) and says go, no-go or, when a part could not be
-  checked, neither. What it leaves to others it lists with the forces (`asks`).
+- **Verdict** — `framing/src/verdict.ts` follows the load of a roof from battens to rafters, beams, posts, walls, a
+  container and piles (`bearing.ts` finds what rests on what), checks timber and steel, screw piles in the soil and
+  against frost (`pile-check.ts`), and says go, no-go or, when a part could not be checked, neither. `margin` of the site
+  asks for strength on top of the code. Joints and footings are not in the model, so it works out what they have to be
+  (`needs`); the little that is left it lists with the forces (`asks`).
 
 ## Repository layout
 
@@ -161,9 +163,9 @@ as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 
 ## 3D modeling
 
-`tools/modeling` calculates quantities, loads and, **for the sawn timber of roofs only**, whether it bears them.
-Walls, floors, steel, notches, joints, clamps, containers, piles and soil are not checked, and the pages say so: an
-engineer has to confirm the design.
+`tools/modeling` calculates quantities, loads and, **for roofs and what carries them only**, whether they hold.
+Soil goes by its kind, not by a survey. Floors, notches and holes, tested loads of clamps, earthquakes and ice are not
+covered, and the pages say so: an engineer has to check the design before anybody builds it.
 
 - **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a
   sheet or covering) and boxes (containers). Millimetres, X along the building, Y across, **Z up**. The

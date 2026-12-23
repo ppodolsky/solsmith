@@ -228,7 +228,10 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
         });
       if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
     });
-    if (beam) along(onPosts ? 'beam' : 'plate', beam, l.y, under - beamH / 2, posts, undefined, !onPosts);
+    // on a wall a joint may lie anywhere but near its ends, where the piece past it would tip over
+    const inner = Math.max(1200, 4 * spec.sides);
+    const lies = Array.from({ length: Math.max(0, Math.floor((L - 2 * inner) / 100) + 1) }, (_, i) => inner + i * 100);
+    if (beam) along(onPosts ? 'beam' : 'plate', beam, l.y, under - beamH / 2, onPosts ? posts : lies, undefined, !onPosts);
   }
 
   if (mount) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bladeFactor, footingSide, screwPile, type ScrewPile, type SoilId } from './index';
+import { bladeFactor, frostDepth, heave, screwPile, sidePush, underFooting, type ScrewPile, type SoilId } from './index';
 
 const pile: ScrewPile = { blade: 0.3, shaft: 0.108, depth: 2, count: 4, pulled: true };
 
@@ -50,11 +50,42 @@ describe('screw piles', () => {
 });
 
 describe('footings', () => {
-  it('spreads the force over the soil', () => {
-    expect(footingSide('us', 'sand', 95.76 * 0.25)!.side).toBeCloseTo(0.5, 3);
-    expect(footingSide('ru', 'firm', 10)!.side).toBeCloseTo(0.344, 2);
-    expect(footingSide('ca', 'soft', 10)!.side).toBeCloseTo(0.5, 5);
-    expect(footingSide('eu', 'firm', 10)).toBeNull();
-    expect(footingSide('us', 'bad', 10)).toBeNull();
+  it('has a value for every soil but peat', () => {
+    expect(underFooting('us', 'sand')!.kPa).toBeCloseTo(95.8, 1);
+    expect(underFooting('ca', 'soft')!.kPa).toBe(40);
+    // no value of its own: the Russian one
+    for (const [code, soil] of [
+      ['eu', 'firm'],
+      ['us', 'soft'],
+    ] as const)
+      expect(underFooting(code, soil)!.ref.doc).toBe('sp22');
+    expect(underFooting('us', 'bad')).toBeNull();
+  });
+});
+
+describe('frost', () => {
+  it('goes as deep as SP 22 says', () => {
+    // Moscow: 7.8 + 6.9 + 1.3 + 0.8 + 5.2 = 22
+    expect(frostDepth('Москва', 'firm')).toBeCloseTo(1.1 * 0.23 * Math.sqrt(22), 5);
+    expect(frostDepth('Москва', 'sand')!).toBeGreaterThan(frostDepth('Москва', 'firm')!);
+    expect(frostDepth('Якутск', 'firm')).toBeNull();
+    expect(frostDepth(undefined, 'firm')).toBeNull();
+  });
+  it('lifts a pile by its shaft, but not in gravel', () => {
+    expect(heave('firm', 0.108, 1.2).value).toBeCloseTo(90 * 0.72 * Math.PI * 0.108 * 1.2, 5);
+    expect(heave('gravel', 0.108, 1.2).value).toBe(0);
+    // the frozen part of the soil does not hold it
+    const grip = (frozen: number) => screwPile('ru', 'firm', { ...pile, frozen })!.grip.value;
+    expect(grip(1.2)).toBeLessThan(grip(0));
+  });
+});
+
+describe('a pile pushed from the side', () => {
+  it('bends at the moment its shaft bears', () => {
+    // clay: M = H (e + 1.5 d + H / (18 cu d))
+    const H = sidePush('firm', 0.1, 0.2, 5);
+    expect(H * (0.2 + 0.15 + H / (18 * 50 * 0.1))).toBeCloseTo(5, 4);
+    expect(sidePush('sand', 0.1, 0.5, 5)).toBeLessThan(sidePush('sand', 0.1, 0, 5));
+    expect(sidePush('soft', 0.1, 0.2, 5)).toBeLessThan(H);
   });
 });

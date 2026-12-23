@@ -13,7 +13,7 @@ import { useLoadUnits, type Judged } from './site';
 import { Notes, VerdictBlock } from './VerdictBlock';
 
 /** One regulated surface: whether it holds, what acts on it, and on demand how that came about. */
-export function SurfaceCard({ r, report, v }: Judged) {
+export function SurfaceCard({ r, report, v, withRoof }: Judged) {
   const { t } = useTranslation('loads');
   const u = useUnits();
   const l = useLoadUnits();
@@ -39,7 +39,7 @@ export function SurfaceCard({ r, report, v }: Judged) {
 
   const known = report.designs.length > 0;
   // what makes the verdict less sure goes to the list for the engineer
-  const ofLoads = (x: NoteCode) => !v || x === 'strength' || x === 'noEdge';
+  const ofLoads = (x: NoteCode) => !v || x === 'strength' || x === 'noEdge' || x === 'blocked';
   const plain = report.notes.filter(ofLoads);
   const doubtful = report.notes.filter((x) => !ofLoads(x));
   const figures = (
@@ -80,7 +80,7 @@ export function SurfaceCard({ r, report, v }: Judged) {
     >
       {!known && <p className="text-sm">{t('site.missing')}</p>}
       {v ? <VerdictBlock v={v} notes={doubtful} show={show} /> : known && figures}
-      {known && !needsVerdict && <p className="text-xs text-muted-foreground">{t('verdict.onlyRoofs')}</p>}
+      {known && !needsVerdict && <p className="text-xs text-muted-foreground">{t(withRoof ? 'verdict.withRoof' : 'verdict.onlyRoofs')}</p>}
       {known && (
         <Fold title={t(v ? 'loadsAndHow' : 'details')}>
           {v && figures}

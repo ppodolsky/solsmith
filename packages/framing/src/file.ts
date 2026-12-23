@@ -261,6 +261,9 @@ function readSite(v: unknown): LoadSite {
     ...(o.place == null ? {} : { place: text(o.place) }),
     ...(TIMBER[code.id].grades.some((g) => g.id === o.timber) ? { timber: text(o.timber) } : {}),
     ...(SOILS.some((s) => s === o.soil) ? { soil: o.soil as SoilId } : {}),
+    ...(o.frost == null ? {} : { frost: load(o.frost, 5)! }),
+    ...(o.cargo == null ? {} : { cargo: load(o.cargo, 40)! }),
+    ...(o.margin == null ? {} : { margin: load(o.margin, 2)! }),
   };
 }
 

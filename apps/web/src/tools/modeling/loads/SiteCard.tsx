@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { LoadSite } from '@buildkit/framing';
+import { FULL_CONTAINER, type LoadSite } from '@buildkit/framing';
 import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, SOILS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
@@ -8,10 +8,17 @@ import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
 import { Section } from '../ui';
-import { setSite, usePresetBase, useSite, useSoilMatters } from './site';
+import { usePreset } from '../model/derived';
+import { frostOf, setSite, useMatters, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
 const SOURCE: Readonly<Record<CodeId, DocId>> = { ru: 'sp20', eu: 'en1991-1-3', us: 'asce7-22', ca: 'nbc2020' };
+
+const kept = (site: LoadSite | null): Partial<LoadSite> => {
+  const { soil, frost, cargo, margin } = site ?? {};
+  return { ...(soil && { soil }), ...(frost != null && { frost }), ...(cargo != null && { cargo }), ...(margin && { margin }) };
+};
+const MARGINS = [0, 0.1, 0.25, 0.5, 1];
 
 /** The code, and what its maps say about the place. */
 export function SiteCard() {
@@ -27,8 +34,8 @@ export function SiteCard() {
           value={site?.code ?? ''}
           onChange={(e) => {
             const code = CODE_IDS.find((c) => c === e.target.value);
-            // units and maps differ, so only the soil carries over
-            if (code && code !== site?.code) setSite({ code, ...emptySite(code), ...(site?.soil ? { soil: site.soil } : {}) });
+            // units and maps differ, so only what lies in the ground carries over
+            if (code && code !== site?.code) setSite({ code, ...emptySite(code), ...kept(site) });
           }}
         >
           {!site && <option value="">{t('site.choose')}</option>}
@@ -48,7 +55,34 @@ export function SiteCard() {
 
 function Place({ site }: { site: LoadSite }) {
   const { t } = useTranslation('loads');
-  const soilMatters = useSoilMatters();
+  const matters = useMatters();
+  const feet = usePreset().units === 'ftin';
+  const [metre, tonne] = feet ? [0.3048, 0.45359237] : [1, 1]; // feet, thousands of pounds
+  const frost = frostOf(site);
+  const shown = (v: number, per: number) => fmt(v / per, 1);
+  const asksFrost = matters.soil && !!site.soil && site.soil !== 'gravel' && site.soil !== 'bad';
+  const frostField = asksFrost && (
+    <Field
+      label={
+        <>
+          {t('site.frost')} <span className="font-normal text-muted-foreground">{feet ? 'ft' : t('unit.m')}</span>
+        </>
+      }
+      htmlFor="l-frost"
+    >
+      <NumberInput
+        id="l-frost"
+        value={site.frost == null ? null : site.frost / metre}
+        min={0}
+        max={5 / metre}
+        digits={2}
+        allowEmpty
+        placeholder={frost == null ? '—' : shown(frost, metre)}
+        onValue={(v) => set({ frost: v == null ? undefined : v * metre })}
+      />
+      {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
+    </Field>
+  );
   const spec = CODES[site.code].site;
   const unit = (u: 'kPa' | 'psf' | 'm/s' | 'mph') => (u === 'kPa' ? t('unit.kPa') : u);
   const set = (patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
@@ -166,7 +200,7 @@ function Place({ site }: { site: LoadSite }) {
           />
         </Field>
       )}
-      {soilMatters && (
+      {matters.soil && (
         <Field label={t('site.soil')} htmlFor="l-soil">
           <NativeSelect
             id="l-soil"
@@ -184,6 +218,21 @@ function Place({ site }: { site: LoadSite }) {
           <p className="text-xs leading-relaxed text-muted-foreground">{t('site.soilHint')}</p>
         </Field>
       )}
+      {frost == null && frostField}
+      <Field label={t('site.margin')} htmlFor="l-margin">
+        <NativeSelect
+          id="l-margin"
+          className="[&>select]:font-sans"
+          value={site.margin ?? 0}
+          onChange={(e) => set({ margin: Number(e.target.value) || undefined })}
+        >
+          {MARGINS.map((m) => (
+            <option key={m} value={m}>
+              {m ? t('site.marginOf', { value: fmt(m * 100, 0) }) : t('site.marginNone')}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
       {!known && help}
       <Fold title={t('site.more')} note={`${terrains[site.terrain]} · ${gradeName(grade)}`}>
         <Field label={t('site.terrain')} htmlFor="l-terrain">
@@ -210,6 +259,28 @@ function Place({ site }: { site: LoadSite }) {
           </NativeSelect>
         </Field>
         <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
+        {frost != null && frostField}
+        {matters.box && (
+          <Field
+            label={
+              <>
+                {t('site.cargo')} <span className="font-normal text-muted-foreground">{feet ? '1000 lb' : t('unit.t')}</span>
+              </>
+            }
+            htmlFor="l-cargo"
+          >
+            <NumberInput
+              id="l-cargo"
+              value={site.cargo == null ? null : site.cargo / tonne}
+              min={0}
+              max={40 / tonne}
+              digits={1}
+              allowEmpty
+              placeholder={shown(FULL_CONTAINER, tonne)}
+              onValue={(v) => set({ cargo: v == null ? undefined : v * tonne })}
+            />
+          </Field>
+        )}
         {known && help}
       </Fold>
     </>

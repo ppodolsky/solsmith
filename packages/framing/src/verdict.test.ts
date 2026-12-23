@@ -71,6 +71,8 @@ const judge = (id: BuiltInId, items: readonly Item[], patch: Partial<LoadSite> =
 };
 const part = (v: Verdict | null, kind: string) => v!.parts.find((p) => p.kind === kind)!;
 const ask = (v: Verdict | null, kind: string) => v!.asks.find((a) => a.kind === kind);
+const need = (v: Verdict | null, kind: string) => v!.needs.find((a) => a.kind === kind);
+const check = (v: Verdict | null, kind: string, of: string) => part(v, kind).checks.find((c) => c.kind === of)!;
 const codes = (v: Verdict | null) => v!.doubts.map((d) => d.code);
 
 describe('verdict on a roof', () => {
@@ -78,7 +80,7 @@ describe('verdict on a roof', () => {
     const v = judge('ru', [box, ...roof('ru')]);
     expect(v!.state).toBe('go');
     expect(codes(v)).toEqual([]);
-    expect(v!.parts.map((p) => p.kind)).toEqual(['rafter', 'beam', 'post']);
+    expect(v!.parts.map((p) => p.kind)).toEqual(['batten', 'rafter', 'beam', 'post', 'box']);
     // two spans of 2.4 m under 3.17 kPa × 0.55 m: about qL²/8 over the middle beam, W = 333 cm³
     const bending = part(v, 'rafter').checks.find((c) => c.kind === 'bending')!;
     expect(bending.value).toBeGreaterThan(3.2);
@@ -147,16 +149,16 @@ describe('verdict on a roof', () => {
     expect(codes(judge('ru', [box, ...lifted]))).toContain('floats');
     const bare = items.filter((i) => !(i.kind === 'member' && i.role === 'rafter'));
     expect(codes(judge('ru', [box, ...bare]))).toEqual(['bearers']);
-    // steel posts are not in the timber code
-    const steel = roof('ru', { mount: null, post: PRESETS.ru.materials.find((m) => m.kind === 'stick' && m.substance === 'steel' && !m.pile)!.id }); // prettier-ignore
-    expect(codes(judge('ru', [box, ...steel]))).toContain('material');
+    // concrete posts are in neither code here
+    const concrete = roof('ru', { mount: null, post: 'ru-pile-c30' });
+    expect(codes(judge('ru', [box, ...concrete]))).toContain('material');
   });
 
   it('wants rafters that lean on each other tied', () => {
     const tied = judge('eu', [box, ...roof('eu', { shape: 'gable' })]);
     expect(tied!.state).toBe('go');
     // q a / (2 tan 10°) for half a roof 1.3 m wide in plan
-    expect(ask(tied, 'tie')!.down).toBeGreaterThan(4);
+    expect(need(tied, 'ties')!.down).toBeGreaterThan(4);
     const loose = judge('eu', [box, ...roof('eu', { shape: 'gable', tie: null })]);
     expect(loose!.state).toBe('no');
     expect(codes(loose)).toContain('spread');
@@ -184,38 +186,47 @@ describe('verdict on a roof', () => {
     const house = generateHouse(spec, finder('eu'), 'h', 'House');
     const base = house.group.footprint!;
     const on = (patch: Partial<RoofSpec>) => judge('eu', [...house.items, ...roof('eu', { base, mount: null, piles: null, ...patch })]);
+    const long = (length: number) => {
+      const h = generateHouse({ ...spec, length }, finder('eu'), 'h', 'House');
+      return [...h.items, ...roof('eu', { base: h.group.footprint!, mount: null, piles: null, shape: 'mono' })];
+    };
     for (const v of [on({ shape: 'gable' }), on({ shape: 'mono' }), on({ shape: 'gable', beam: null, sides: 0 })]) {
       expect(codes(v)).toEqual([]);
       expect(ask(v, 'wall')!.down).toBeGreaterThan(50);
+      expect(v!.parts.map((p) => p.kind)).toEqual(expect.arrayContaining(['stud', 'wall']));
+      expect(part(v, 'wall').use).toBeLessThan(1);
       expect(part(v, 'rafter')).toBeDefined();
     }
+    // a joint of the plate stays clear of the end of the wall, and a short end past it is fine
+    for (const length of [5800, 6000, 6400, 7000]) expect(codes(judge('eu', long(length)))).toEqual([]);
     // rafters past the ends of the house have no wall under them, and without beams nothing else either
     const past = on({ shape: 'gable', beam: null });
     expect(past!.doubts).toEqual([{ code: 'loose', ids: expect.any(Array) }]);
     expect(past!.doubts[0]!.ids).toHaveLength(4);
   });
 
-  it('checks screw piles in the soil', () => {
+  it('checks screw piles in the soil, and frost', () => {
     const items = [box, ...roof('ru')];
     // nobody has looked at the soil: the timber holds, the piles are left open
     expect(ask(judge('ru', items), 'pile')!.count).toBe(4);
     expect(part(judge('ru', items), 'pile')).toBeUndefined();
-    expect(judge('ru', items)!.wantsSoil).toBe(true);
+    expect(judge('ru', items)!.wants).toEqual(['soil']);
+    expect(judge('ru', items, { soil: 'firm' })!.wants).toEqual(['frost']);
 
-    const firm = judge('ru', items, { soil: 'firm' });
+    const firm = judge('ru', items, { soil: 'firm', frost: 0.3 });
     const pile = part(firm, 'pile');
     expect(firm!.state).toBe('go');
-    expect(firm!.wantsSoil).toBe(false);
+    expect(firm!.wants).toEqual([]);
+    expect(firm!.asks).toEqual([]);
     expect(pile.count).toBe(4);
-    expect(pile.checks.map((c) => c.kind)).toEqual(['soil', 'depth']);
-    expect(ask(firm, 'pile')).toBeUndefined();
-    expect(ask(firm, 'shaft')!.count).toBe(4);
-    expect(ask(firm, 'frost')!.size).toBeCloseTo(pile.span, 5);
+    expect(pile.checks.map((c) => c.kind)).toEqual(['soil', 'pull', 'depth', 'shaft', 'blade', 'frost', 'heave']);
 
-    // wind pulls more than a pile weighs
-    const windy = part(judge('ru', items, { soil: 'firm', wind: 0.6 }), 'pile');
-    expect(windy.checks.map((c) => c.kind)).toEqual(['soil', 'pull', 'depth']);
-    expect(windy.checks[0]!.allowed).toBeLessThan(pile.checks[0]!.allowed);
+    // the frost of Yaroslavl, 1.4 m deep, lifts such a pile by its shaft; not in gravel
+    const cold = judge('ru', items, { soil: 'firm', place: 'Ярославль' });
+    expect(cold!.state).toBe('no');
+    expect(check(cold, 'pile', 'heave').use).toBeGreaterThan(1);
+    expect(part(cold, 'pile').more).toBeUndefined();
+    expect(judge('ru', items, { soil: 'gravel', place: 'Ярославль' })!.state).toBe('go');
 
     const bad = judge('ru', items, { soil: 'bad' });
     expect(bad!.state).toBe('unclear');
@@ -224,30 +235,55 @@ describe('verdict on a roof', () => {
   });
 
   it('says which pile would do, and it does', () => {
-    const at = (piles: { material: string; length: number }) =>
-      judge('ru', [box, ...roof('ru', { piles: { ...piles, cap: null } })], { soil: 'soft', snow: 3 });
+    const at = (piles: { material: string; length: number }, soil: 'soft' | 'sand' = 'soft') =>
+      judge('ru', [box, ...roof('ru', { piles: { ...piles, cap: null } })], { soil, frost: 0, snow: 1.8 });
     const small = { material: 'ru-pile-screw-57x3.5', length: 1500 };
     const v = at(small);
     expect(v!.state).toBe('no');
     const p = part(v, 'pile');
     expect(p.use).toBeGreaterThan(1);
-    expect(p.more).toBeGreaterThan(p.count);
-    expect(p.better).toBeTruthy();
     expect(part(at({ material: p.better!, length: p.betterLength! }), 'pile').use).toBeLessThanOrEqual(1);
-    const sand = (length: number) => judge('ru', [box, ...roof('ru', { piles: { material: 'ru-pile-screw-108x4', length, cap: null } })], { soil: 'sand' }); // prettier-ignore
-    const shallow = part(sand(1500), 'pile');
+    const shallow = part(at({ material: 'ru-pile-screw-108x4', length: 1500 }, 'sand'), 'pile');
     expect(shallow.longer).toBeGreaterThan(1500);
-    expect(part(sand(shallow.longer!), 'pile').use).toBeLessThanOrEqual(1);
+    expect(part(at({ material: 'ru-pile-screw-108x4', length: shallow.longer! }, 'sand'), 'pile').use).toBeLessThanOrEqual(1);
   });
 
-  it('leaves driven piles to an engineer and sizes footings for posts on the ground', () => {
-    const driven = judge('ru', [box, ...roof('ru', { piles: { material: 'ru-pile-c30', length: 3000, cap: null } })], { soil: 'firm' });
+  it('keeps the strength that is wanted on top', () => {
+    const at = (margin: number) => judge('ru', [box, ...roof('ru')], { soil: 'firm', frost: 0.3, margin });
+    expect(check(at(0.5), 'rafter', 'bending').use / check(at(0), 'rafter', 'bending').use).toBeCloseTo(1.5, 5);
+    expect(check(at(0.5), 'pile', 'heave').use).toBeGreaterThan(1.4 * check(at(0), 'pile', 'heave').use);
+    expect(need(at(1), 'corner')!.size).toBeGreaterThan(need(at(0), 'corner')!.size!);
+  });
+
+  it('leaves driven piles to an engineer and sizes footings', () => {
+    const driven = judge('ru', [box, ...roof('ru', { piles: { material: 'ru-pile-c30', length: 3000, cap: null } })], {
+      soil: 'firm',
+      frost: 1,
+    });
     expect(ask(driven, 'pile')!.count).toBe(4);
     const ground = (patch: Partial<LoadSite>) => judge('ru', [box, ...roof('ru', { piles: null })], patch);
     expect(ask(ground({}), 'ground')!.count).toBe(4);
-    const { size, down } = ask(ground({ soil: 'firm' }), 'footing')!;
+    const v = ground({ soil: 'firm', frost: 1.2 });
+    expect(v!.asks).toEqual([]);
+    const { size, down, deep } = need(v, 'footing')!;
     expect(size! % 50).toBe(0);
+    expect(deep).toBe(1200);
     expect(down / (size! / 1000) ** 2).toBeLessThanOrEqual(180 * 0.47);
+    // a full container: 30.48 t × 9.81 × 1.2 / 4 and its share of the roof
+    expect(need(v, 'corner')!.down).toBeGreaterThan(90);
+    expect(need(ground({ soil: 'firm', cargo: 5 }), 'corner')!.down).toBeLessThan(60);
+  });
+
+  it('checks steel too, and says what joints need', () => {
+    const tube = PRESETS.ru.materials.find(
+      (m) => m.kind === 'stick' && m.substance === 'steel' && m.profile?.shape === 'tube' && m.width >= 80,
+    )!.id;
+    const v = judge('ru', [box, ...roof('ru', { post: tube })]);
+    expect(codes(v)).toEqual([]);
+    expect(check(v, 'post', 'compression').allowed).toBeGreaterThan(50);
+    expect(need(v, 'screws')!.pieces).toBe(2);
+    expect(need(v, 'straps')!.pieces).toBeGreaterThan(0);
+    expect(need(v, 'sheet')!.size).toBeGreaterThan(300);
   });
 
   it('waits for the site', () => {

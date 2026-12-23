@@ -298,7 +298,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
 export const us: Code = {
   id: 'us',
-  docs: ['ibc2024', 'asce7-22', 'nds2018'],
+  docs: ['ibc2024', 'asce7-22', 'nds2018', 'aisc360', 'sdpws'],
   site: {
     snow: { unit: 'psf', symbol: 'pg', max: 500 },
     wind: { unit: 'mph', symbol: 'V', max: 250 },

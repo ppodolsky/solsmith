@@ -143,6 +143,12 @@ export interface LoadSite extends Site {
   readonly timber?: string;
   /** The weakest soil down to the blades of the piles; left out until somebody has looked. */
   readonly soil?: SoilId;
+  /** How deep the soil freezes, m, when the user knows it. */
+  readonly frost?: number;
+  /** Weight of a container with what is in it, t; its rating when left out. */
+  readonly cargo?: number;
+  /** Strength wanted on top of the safety factors of the code: 0.25 for a quarter more. */
+  readonly margin?: number;
 }
 
 export interface FramingModel {
