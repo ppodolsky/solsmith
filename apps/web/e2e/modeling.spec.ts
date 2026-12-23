@@ -32,7 +32,7 @@ test.describe('3D modeling', () => {
   test('a roof over a container becomes an order list with volumes, prices and CSV', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
-    await expect(page.getByText('It does not check strength')).toBeVisible();
+    await expect(page.getByText('Foundations and fixings are not checked')).toBeVisible();
     await buildRoof(page);
     await expect(page.getByText(/Highest point of the frame above the ground: 3,901 mm/)).toBeVisible();
     await noHorizontalOverflow(page);
@@ -370,13 +370,14 @@ test.describe('loads by building codes', () => {
     await buildRoof(page);
     await page.getByRole('link', { name: 'Loads', exact: true }).first().click();
     await expect(page.getByText('Set snow and wind')).toBeVisible();
-    await expect(page.getByText('These are loads, not proof of strength')).toBeVisible();
+    await expect(page.getByText('The verdict is about sawn timber')).toBeVisible();
     await page.getByLabel(/^Snow/).selectOption('Ярославль');
     await page.getByLabel(/^Wind/).selectOption('I');
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
-    await expect(page.getByText(/The most loaded of 4 carries/)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'GO: the timber holds' })).toBeVisible();
+    await expect(page.getByText(/^4 piles in your soil: each must bear up to 10\.4 kN/)).toBeVisible();
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
-    await page.getByText('How it was calculated').click();
+    await page.getByText('How it was calculated').last().click();
     await expect(page.getByText('1 × 1 × 1 × 1.8')).toBeVisible();
     await expect(page.getByText(/СП 20\.13330\.2016, \(10\.1\), table Б\.1/)).toBeVisible();
     await noHorizontalOverflow(page);
@@ -389,6 +390,23 @@ test.describe('loads by building codes', () => {
     expect((await model(page)).items.filter((i: { is?: string }) => i.is === 'roof').length).toBeGreaterThan(0);
     await page.goto('./#/modeling/loads');
     await expect(page.getByRole('heading', { name: /^Roof/ })).toBeVisible();
+  });
+
+  test('says no-go when the snow is too heavy, what would do, and on the Design tab too', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.getByRole('link', { name: /^Will the roof hold/ }).click();
+    await expect(page.getByRole('status').filter({ hasText: /GO/ })).toHaveCount(0);
+    await page.getByLabel('Building code').selectOption('ca');
+    await page.getByLabel(/^Snow on the ground/).fill('6');
+    await page.getByLabel(/^Rain in the snow/).fill('0.4');
+    await page.getByLabel(/^Wind pressure/).fill('0.4');
+    await page.getByLabel(/^Wind pressure/).blur();
+    await expect(page.getByRole('status').filter({ hasText: 'NO-GO: it does not hold' })).toBeVisible();
+    await expect(page.getByText('What would do:').first()).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.goto('./#/modeling/design');
+    await expect(page.getByRole('link', { name: 'NO-GO: it does not hold' })).toBeVisible();
   });
 
   test('another code asks for its own numbers and starts from none', async ({ page }) => {

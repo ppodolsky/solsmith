@@ -2,22 +2,21 @@ import { Crosshair } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { LoadSite, Regulated } from '@buildkit/framing';
-import { DOCS, loadsOn, type Design, type Load } from '@buildkit/norms';
+import { DOCS, type Design, type Load } from '@buildkit/norms';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { Section } from '../ui';
-import { useLoadUnits } from './site';
+import { useLoadUnits, type Judged } from './site';
+import { VerdictBlock } from './VerdictBlock';
 
-/** One regulated surface: what to design for first, how it came about on demand. */
-export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
+/** One regulated surface: whether it holds, what acts on it, and on demand how that came about. */
+export function SurfaceCard({ r, report, v }: Judged) {
   const { t } = useTranslation('loads');
   const u = useUnits();
   const l = useLoadUnits();
   const navigate = useNavigate();
-  const report = loadsOn(r.surface, site.code, site);
   const of = (kind: Design['kind']) => report.designs.find((d) => d.kind === kind);
   const [down, up, edge] = [of('down'), of('up'), of('edge')];
   const level = r.plan > 0; // roofs and floors: down and up; walls and fences: in and out
@@ -28,6 +27,9 @@ export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
     void navigate('/modeling/design');
   };
   const { subject } = r;
+  const needsVerdict = subject === 'roof' || subject === 'canopy';
+  // the verdict follows every force to its support; only without one is it shared out by distance
+  const followed = !!v && v.doubts.length === 0;
   const step = r.spacing;
   const posts = r.supports.filter((s) => s.kind === 'post');
   const worst = posts.reduce<(typeof posts)[number] | null>((a, b) => (!a || b.area > a.area ? b : a), null);
@@ -56,8 +58,14 @@ export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
         </Button>
       }
     >
+      {v ? (
+        <VerdictBlock v={v} show={show} />
+      ) : (
+        report.designs.length > 0 && !needsVerdict && <p className="text-xs text-muted-foreground">{t('verdict.onlyRoofs')}</p>
+      )}
       {report.designs.length > 0 ? (
         <>
+          {v && <h3 className="pt-2 text-sm font-semibold">{t('open')}</h3>}
           <p className="text-xs text-muted-foreground">{t('design.hint')}</p>
           <dl className="grid gap-3 sm:grid-cols-3">
             {down && <Figure name={t(level ? 'design.down' : 'design.in')} value={l.pressure(down.value)} more={inAll(down.value)} />}
@@ -82,7 +90,7 @@ export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
               {t('fence.moment', { value: l.moment((down.value * r.surface.top ** 2) / 2) })}
             </Line>
           )}
-          {(worst || box > 0) && down && up && (
+          {!followed && (worst || box > 0) && down && up && (
             <Line
               title={t('posts.title')}
               hint={t('posts.hint', { value: fmt(report.uneven, 2) })}
@@ -116,7 +124,7 @@ export function SurfaceCard({ r, site }: { r: Regulated; site: LoadSite }) {
           )}
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">{t('site.missing')}</p>
+        <p className="text-sm">{t('site.missing')}</p>
       )}
       {report.notes.length > 0 && (
         <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">

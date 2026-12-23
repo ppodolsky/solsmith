@@ -139,6 +139,8 @@ export interface LoadSite extends Site {
   readonly code: CodeId;
   /** Name of the town the snow was taken for. */
   readonly place?: string;
+  /** Grade of the structural timber, by the code's own list; its usual one when left out. */
+  readonly timber?: string;
 }
 
 export interface FramingModel {

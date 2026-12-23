@@ -1,8 +1,8 @@
 /**
  * Frames, roofs and surfaces from standard materials: a small 3D model (`model`), generators for
  * roofs and houses, what to buy for it (`takeoff`, `order`), and which of its surfaces building
- * codes regulate (`regulated`; the loads themselves are in `@buildkit/norms`). Nothing here checks
- * strength or spans.
+ * codes regulate (`regulated`; the loads themselves are in `@buildkit/norms`), and whether the
+ * timber under a roof bears them (`verdict`).
  */
 export * as v3 from './vec3';
 export { vec, type Vec3 } from './vec3';
@@ -27,6 +27,8 @@ export * from './takeoff';
 export * from './order';
 export * from './weight';
 export * from './regulated';
+export * from './beam';
+export * from './verdict';
 export * from './edit';
 export * from './infer';
 export * from './swap';

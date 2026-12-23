@@ -140,7 +140,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
 export const ca: Code = {
   id: 'ca',
-  docs: ['nbc2020'],
+  docs: ['nbc2020', 'o86'],
   site: {
     snow: { unit: 'kPa', symbol: 'Ss', max: 20 },
     rain: { unit: 'kPa', symbol: 'Sr', max: 2 },

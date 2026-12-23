@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LoadSite } from '@buildkit/framing';
-import { CODE_IDS, CODES, DOCS, emptySite, RU_TOWNS, type CodeId, type DocId } from '@buildkit/norms';
+import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
@@ -175,6 +175,21 @@ function Place({ site }: { site: LoadSite }) {
           {t('site.where')} <ExternalLink className="size-3" />
         </a>
       </p>
+      <Field label={t('site.timber')} htmlFor="l-timber">
+        <NativeSelect
+          id="l-timber"
+          className="[&>select]:font-sans"
+          value={gradeOf(site.code, site.timber)}
+          onChange={(e) => set({ timber: e.target.value })}
+        >
+          {TIMBER[site.code].grades.map((g) => (
+            <option key={g.id} value={g.id}>
+              {site.code === 'ru' ? t('site.grade', { name: g.name }) : g.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
     </>
   );
 }

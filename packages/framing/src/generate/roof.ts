@@ -5,7 +5,7 @@ import { CLAMP } from '../parts';
 import { RAD, vec, type Vec3 } from '../vec3';
 import { FITTING, ROOF_DROP } from '../iso-container';
 import { Builder, SpecError, type Generated } from './builder';
-import { drivePile, fixPost, MIN_POST_WIDTH, tieDown, type PileUnder } from './fixings';
+import { drivePile, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
 
 /**
  * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
@@ -155,7 +155,10 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   const [x0, x1] = [-spec.sides, L + spec.sides];
   const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
   /** Fixings along the container: at its corner fittings, and evenly between them. */
-  const mounted = mount ? evenly(L - 2 * FITTING.x, spec.postSpacing, 0).map((x) => x + FITTING.x) : null;
+  const shift = cleat ? packShift(rafter) : 0;
+  const mounted = mount ? evenly(L - 2 * FITTING.x, spec.postSpacing - shift, 0).map((x) => x + FITTING.x) : null;
+  /** Where beams on top of a container lie on their packing: joints and posts go right over it. */
+  const packed = mounted?.map((x, i) => (i === 0 || i === mounted.length - 1 ? x : x + shift));
 
   const at = (x: number, y: number, z: number): Vec3 => vec(o.x + x, o.y + y, z);
 
@@ -197,9 +200,9 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
         blocks,
         at,
       });
-      if (sill) along('plate', beam, l.y, level + beamH / 2, mounted!, undefined, true);
+      if (sill) along('plate', beam, l.y, level + beamH / 2, packed!, undefined, true);
       else {
-        along('plate', beam, l.y, under - beamH / 2, mounted!, undefined, true);
+        along('plate', beam, l.y, under - beamH / 2, packed!, undefined, true);
         continue;
       }
       level += beamH;
@@ -211,7 +214,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
       if (gap < 2000) b.note({ code: 'lowHeadroom', value: gap });
     } else if (onPosts && !beam) throw new SpecError('beamNeeded');
     else if (onPosts && gap < MIN_POST) b.note({ code: 'thinPacking', value: gap });
-    const posts = onPosts ? (mounted ?? evenly(L, spec.postSpacing, post.width)) : [];
+    const posts = onPosts ? ((cleat && l !== lines[2] ? packed : mounted) ?? evenly(L, spec.postSpacing, post.width)) : [];
     posts.forEach((x, i) => {
       b.stick('post', post, at(x, l.y, level), at(x, l.y, level + gap));
       if (long)

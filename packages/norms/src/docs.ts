@@ -1,7 +1,21 @@
 import type { CodeId, Subject } from './types';
 
 export type DocId =
-  'sp20' | 'fz384' | 'en1990' | 'en1991-1-1' | 'en1991-1-3' | 'en1991-1-4' | 'ibc2024' | 'asce7-22' | 'nbc2020' | 'asnzs1170';
+  | 'sp20'
+  | 'sp64'
+  | 'fz384'
+  | 'en1990'
+  | 'en1991-1-1'
+  | 'en1991-1-3'
+  | 'en1991-1-4'
+  | 'en1995'
+  | 'en338'
+  | 'ibc2024'
+  | 'asce7-22'
+  | 'nds2018'
+  | 'nbc2020'
+  | 'o86'
+  | 'asnzs1170';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -20,7 +34,10 @@ export interface NormDoc {
   readonly use: DocUse;
   /** Clauses behind the numbers, by what they regulate. */
   /** `T`: a table, `F`: a figure, in brackets: a formula, bare: a clause. */
-  readonly clauses: readonly { readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'law'; readonly clause: string }[];
+  readonly clauses: readonly {
+    readonly about: Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'law';
+    readonly clause: string;
+  }[];
 }
 
 export const DOCS: Readonly<Record<DocId, NormDoc>> = {
@@ -46,7 +63,19 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'canopy', clause: 'T В.4' },
       { about: 'fence', clause: 'T В.1' },
       { about: 'combination', clause: '(6.1), 6.4' },
+      { about: 'sag', clause: 'T Д.1' },
     ],
+  },
+  sp64: {
+    id: 'sp64',
+    code: 'ru',
+    number: 'СП 64.13330.2017',
+    title: { en: 'Timber structures (updated SNiP II-25-80)', ru: 'Деревянные конструкции (актуализированный СНиП II-25-80)' },
+    edition: { en: 'with amendments 1–4, as of 28 December 2023', ru: 'с изменениями 1–4, редакция от 28.12.2023' },
+    url: 'https://meganorm.ru/mega_doc/norm/grafik/0/sp_64_13330_2017_svod_pravil_derevyannye_konstruktsii.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10' }],
   },
   fz384: {
     id: 'fz384',
@@ -127,6 +156,34 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'fence', clause: 'T 7.9' },
     ],
   },
+  en1995: {
+    id: 'en1995',
+    code: 'eu',
+    number: 'EN 1995-1-1:2004+A1',
+    title: { en: 'Eurocode 5: Design of timber structures', ru: 'Еврокод 5: проектирование деревянных конструкций' },
+    edition: {
+      en: 'recommended values; National Annexes may change them',
+      ru: 'рекомендуемые значения; национальные приложения их меняют',
+    },
+    url: 'https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-5-design-timber-structures',
+    free: false,
+    use: 'read',
+    clauses: [
+      { about: 'timber', clause: 'T 2.3, T 3.1, 3.2, 6.1, 6.3.2' },
+      { about: 'sag', clause: 'T 3.2, T 7.2' },
+    ],
+  },
+  en338: {
+    id: 'en338',
+    code: 'eu',
+    number: 'EN 338:2016',
+    title: { en: 'Structural timber: Strength classes', ru: 'Конструкционная древесина: классы прочности' },
+    edition: { en: '2016', ru: '2016' },
+    url: 'https://standards.iteh.ai/catalog/standards/cen/492c108d-268a-4cbd-9b59-3f31792887c5/en-338-2016',
+    free: false,
+    use: 'read',
+    clauses: [{ about: 'timber', clause: 'T 1' }],
+  },
   ibc2024: {
     id: 'ibc2024',
     code: 'us',
@@ -140,6 +197,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'floor', clause: 'T 1607.1' },
       { about: 'roof', clause: 'T 1607.1' },
       { about: 'combination', clause: '1605' },
+      { about: 'sag', clause: 'T 1604.3' },
     ],
   },
   'asce7-22': {
@@ -164,6 +222,20 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'combination', clause: '2.3.1' },
     ],
   },
+  nds2018: {
+    id: 'nds2018',
+    code: 'us',
+    number: 'ANSI/AWC NDS-2018',
+    title: { en: 'National Design Specification for Wood Construction', ru: 'Национальные нормы проектирования деревянных конструкций' },
+    edition: {
+      en: '2018 with its Supplement; the 2024 edition has not been checked',
+      ru: '2018 с приложением; издание 2024 года не сверено',
+    },
+    url: 'https://awc.org/resources/2018-nds-supplement/',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'timber', clause: 'T 4A, T 4B, T 4D, T 4.3.1, 3.7.1' }],
+  },
   nbc2020: {
     id: 'nbc2020',
     code: 'ca',
@@ -178,12 +250,27 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     use: 'read',
     clauses: [
       { about: 'combination', clause: '4.1.3.2' },
+      { about: 'sag', clause: 'T 9.4.3.1' },
       { about: 'floor', clause: 'T 4.1.5.3' },
       { about: 'snow', clause: '4.1.6.2, 4.1.6.9' },
       { about: 'wind', clause: '4.1.7.3' },
       { about: 'roof', clause: 'T 4.1.7.6, T 4.1.7.7' },
       { about: 'wall', clause: 'T 4.1.7.6, T 4.1.7.7' },
     ],
+  },
+  o86: {
+    id: 'o86',
+    code: 'ca',
+    number: 'CSA O86:19',
+    title: { en: 'Engineering design in wood', ru: 'Проектирование деревянных конструкций' },
+    edition: {
+      en: 'the standard is sold: values come from worked examples of the Canadian Wood Council; compression of heavy posts is not confirmed',
+      ru: 'стандарт продаётся: значения из примеров Канадского совета по древесине; сжатие толстых столбов не подтверждено',
+    },
+    url: 'https://www.csagroup.org/store/product/2426995/',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'timber', clause: '6.3, 6.4.5, 6.5' }],
   },
   asnzs1170: {
     id: 'asnzs1170',

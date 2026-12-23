@@ -255,7 +255,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
 export const eu: Code = {
   id: 'eu',
-  docs: ['en1990', 'en1991-1-1', 'en1991-1-3', 'en1991-1-4'],
+  docs: ['en1990', 'en1991-1-1', 'en1991-1-3', 'en1991-1-4', 'en1995', 'en338'],
   site: {
     snow: { unit: 'kPa', symbol: 'sk', max: 25 },
     wind: { unit: 'm/s', symbol: 'vb', max: 70 },

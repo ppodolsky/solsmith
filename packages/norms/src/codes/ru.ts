@@ -293,7 +293,7 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
 
 export const ru: Code = {
   id: 'ru',
-  docs: ['sp20', 'fz384'],
+  docs: ['sp20', 'sp64', 'fz384'],
   site: {
     snow: { unit: 'kPa', symbol: 'Sg', max: 12, districts: RU_SNOW.map((value, i) => ({ name: ROMAN[i]!, value })) },
     wind: { unit: 'kPa', symbol: 'w0', max: 2, districts: RU_WIND.map(([name, value]) => ({ name, value })) },

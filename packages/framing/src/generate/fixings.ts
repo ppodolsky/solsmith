@@ -79,6 +79,9 @@ interface TieDown {
   at(x: number, y: number, z: number): Vec3;
 }
 
+/** Beside a rail bracket, how far its packing stands from it: clear of the screws. */
+export const packShift = (pack: StickMaterial): number => BRACKET.width / 2 + 10 + pack.height / 2;
+
 /** Packs up a beam lying on a container and ties it down to clamps and brackets on the side. */
 export function tieDown(b: Builder, t: TieDown): void {
   const lie = vec(1, 0, 0);
@@ -89,7 +92,7 @@ export function tieDown(b: Builder, t: TieDown): void {
     const corner = i === 0 || i === t.xs.length - 1;
     b.stick('stick', t.cleat, t.at(x, middle, from), t.at(x, middle, t.end), { up: lie });
     fixPost(b, { at: t.at(x, t.side, t.top), turn: t.turn, depth: t.cleat.width, from, bottom: null, corner });
-    const [px, z] = corner ? [x, t.top] : [x + BRACKET.width / 2 + 10 + t.pack.height / 2, t.top - ROOF_DROP];
+    const [px, z] = corner ? [x, t.top] : [x + packShift(t.pack), t.top - ROOF_DROP];
     const mid = z + t.pack.width / 2;
     b.stick('stick', t.pack, t.at(px, t.y - t.beam.width / 2, mid), t.at(px, t.y + t.beam.width / 2, mid), { up: lie });
     if (t.blocks) b.stick('post', t.beam, t.at(px, t.y, t.top + t.pack.width), t.at(px, t.y, t.top + t.pack.width + t.blocks));

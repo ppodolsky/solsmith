@@ -1,9 +1,8 @@
 /**
  * What building codes say about loads. A surface is described by what it is — a roof, a canopy, a
  * wall, a floor, a fence — and by its size and place; a code turns that into loads, each with the
- * formula and the clause it comes from. `DOCS` is the library of the documents behind the numbers.
- *
- * Loads only: whether a rafter, a post or a pile bears them is not checked anywhere here.
+ * formula and the clause it comes from. `TIMBER` says what a stick of wood bears under the same code.
+ * `DOCS` is the library of the documents behind the numbers.
  */
 import { ca } from './codes/ca';
 import { eu } from './codes/eu';
@@ -15,6 +14,7 @@ export * from './types';
 export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
 export { RU_TOWNS } from './codes/ru-towns';
 export { PSF } from './math';
+export * from './timber';
 
 export const CODES: Readonly<Record<CodeId, Code>> = { ru, eu, us, ca };
 export const CODE_IDS = Object.keys(CODES) as readonly CodeId[];

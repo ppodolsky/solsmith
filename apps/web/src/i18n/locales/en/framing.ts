@@ -5,7 +5,7 @@ export const framing = {
   undo: 'Undo',
   redo: 'Redo',
   notStructural:
-    'This counts material. It does not check strength: snow and wind are on the Loads tab, but whether spans, foundations and fixings bear them is not calculated, and the starting sizes are what shops sell, not what is strong enough. Have the sizes checked by an engineer or against your local building code before you build.',
+    'This counts material. The starting sizes are what shops sell, not what is strong enough: whether the timber of a roof holds is on the Loads tab. Foundations and fixings are not checked. Have an engineer check the design before you build.',
   basis: {
     typical: 'typical size, not from a standard — ask the supplier',
     typicalShort: 'typical',

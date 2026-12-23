@@ -22,8 +22,15 @@ export interface Regulated {
   readonly plan: number;
   /** Between rafters, joists or studs, mm; null when there are none. */
   readonly spacing: number | null;
+  /** The sticks right under it, and how wide a strip of it each of them carries, mm. */
+  readonly bearers: readonly Bearer[];
   /** What a roof stands on; empty for anything else. */
   readonly supports: readonly Support[];
+}
+
+export interface Bearer {
+  readonly id: string;
+  readonly width: number;
 }
 
 /** A post with everything under it, or a container; `area` is the plan of the roof nearest to it, m². */
@@ -157,6 +164,14 @@ const inside = (p: { x: number; y: number }, ring: readonly { x: number; y: numb
 
 const median = (v: readonly number[]): number | null => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]! : null);
 const isUpright = (m: Member): boolean => Math.abs(m.end.z - m.start.z) > 0.98 * memberLength(m);
+/** Runs along the surface, not through it: short packing pieces and ties do not. */
+const lies = (m: Member, normal: Vec3): boolean => memberLength(m) >= 500 && Math.abs(dot(unit(sub(m.end, m.start))!, normal)) < 0.03;
+/** How long two parallel sticks run side by side. */
+function overlap(a: Member, b: Member): number {
+  const d = unit(sub(b.end, b.start))!;
+  const [p, q] = [dot(sub(a.start, b.start), d), dot(sub(a.end, b.start), d)];
+  return Math.min(Math.max(p, q), memberLength(b)) - Math.max(Math.min(p, q), 0);
+}
 const BEARERS: readonly Member['role'][] = ['rafter', 'joist', 'stud', 'stick'];
 
 /** Surfaces of the model that codes regulate, roofs first. */
@@ -232,12 +247,28 @@ export function regulated(model: Part, find: Find): Regulated[] {
       const d = unit(sub(m.end, m.start))!;
       return flat ? !isUpright(m) && Math.abs(d.x * along.x + d.y * along.y) < 0.1 : isUpright(m);
     };
-    const steps = parts.flatMap((p) => {
+    const steps: number[] = [];
+    const strips = parts.flatMap((p, k) => {
       const line = axes(p.normal).along;
       const own = new Set(carried.get(p));
-      const at = bearers.filter((m) => own.has(m) && across(m)).map((m) => dot(m.start, line));
-      const v = at.sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1]! > 60);
-      return v.slice(1).map((x, i) => x - v[i]!);
+      const mine = bearers.filter((m) => own.has(m) && across(m) && lies(m, p.normal)).map((m) => ({ m, at: dot(m.start, line) }));
+      const rows: (typeof mine)[] = [];
+      for (const b of mine.sort((x, y) => x.at - y.at)) {
+        const last = rows.at(-1);
+        if (last && b.at - last.at(-1)!.at <= 60) last.push(b);
+        else rows.push([b]);
+      }
+      const at = rows.map((row) => row.reduce((s, b) => s + b.at, 0) / row.length);
+      steps.push(...at.slice(1).map((x, i) => x - at[i]!));
+      const v = faces[k]!.flatMap((q) => q.points).map((q) => dot(q, line));
+      const edges = [Math.min(...v), ...at.slice(1).map((x, i) => (x + at[i]!) / 2), Math.max(...v)];
+      return rows.flatMap((row, i) =>
+        row.map(({ m }) => {
+          // sticks side by side share a strip, one after another each carry all of it
+          const beside = row.filter((o) => overlap(o.m, m) > 0.5 * memberLength(m)).length;
+          return { id: m.id, width: Math.max(0, edges[i + 1]! - edges[i]!) / beside };
+        }),
+      );
     });
     const plan = flat ? area * Math.abs(c.normal.z) : 0;
     const roof = c.subject === 'roof' || c.subject === 'canopy';
@@ -248,6 +279,7 @@ export function regulated(model: Part, find: Find): Regulated[] {
       area,
       plan,
       spacing: median(steps),
+      bearers: strips,
       supports: roof ? supportsOf(model, panels, bounds, boxes, plan) : [],
       surface: {
         subject: c.subject,

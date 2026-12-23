@@ -33,7 +33,11 @@ Local browser tests can use an installed Google Chrome: `PW_CHANNEL=chrome pnpm 
   (Canada). Every load carries its formula and its table or clause; `docs.ts` is the library of the documents, with
   the edition used and what was read first-hand. `framing/src/regulated.ts` finds the surfaces in the model, weighs
   them and shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
-  To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`.
+  To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`, and write
+  `timber/<id>.ts` with its grades, strengths and limits of sagging.
+- **Verdict** — `framing/src/verdict.ts` follows the load of a roof from rafters to beams to posts, checks bending,
+  shear, sagging and buckling (SP 64.13330, EN 1995-1-1, NDS, CSA O86) and says go, no-go or, when a part could not be
+  checked, neither. What it leaves to others it lists with the forces (`asks`).
 
 ## Repository layout
 
@@ -156,8 +160,9 @@ as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 
 ## 3D modeling
 
-`tools/modeling` calculates **quantities and loads, not strength**: it never says that a section, a spacing or a
-joint is strong enough, and the pages say so. An engineer or the local span tables decide that.
+`tools/modeling` calculates quantities, loads and, **for the sawn timber of roofs only**, whether it bears them.
+Walls, floors, steel, notches, joints, clamps, containers, piles and soil are not checked, and the pages say so: an
+engineer has to confirm the design.
 
 - **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a
   sheet or covering) and boxes (containers). Millimetres, X along the building, Y across, **Z up**. The
