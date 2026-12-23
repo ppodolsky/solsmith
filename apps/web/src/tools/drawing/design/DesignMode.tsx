@@ -161,29 +161,31 @@ export default function DesignMode() {
               <Switch checked={showConstraints} onCheckedChange={(v) => drawing.setView({ showConstraints: v })} />{' '}
               {t('mode.showConstraints')}
             </label>
-            <SelectionToolbar model={model} ops={ops} />
           </div>
-          <p className="text-xs text-muted-foreground">{message ?? t(hint(tool, selection.length, touch))}</p>
+          <p className="min-h-4 text-xs text-muted-foreground max-sm:min-h-8">{message ?? t(hint(tool, selection.length, touch))}</p>
         </>
       }
       stage={
-        <CadCanvas
-          label={t('mode.canvas')}
-          model={model}
-          ops={ops}
-          extent={extent}
-          fitKey={`${projectId}/${canvas}`}
-          showConstraints={showConstraints}
-          ghostSize={head}
-          background={
-            <>
-              <LandLayer />
-              <BackgroundLayer drawings={backgrounds} />
-            </>
-          }
-          reference={reference}
-          elements={<PileLayer />}
-        />
+        <div className="relative h-full">
+          <CadCanvas
+            label={t('mode.canvas')}
+            model={model}
+            ops={ops}
+            extent={extent}
+            fitKey={`${projectId}/${canvas}`}
+            showConstraints={showConstraints}
+            ghostSize={head}
+            background={
+              <>
+                <LandLayer />
+                <BackgroundLayer drawings={backgrounds} />
+              </>
+            }
+            reference={reference}
+            elements={<PileLayer />}
+          />
+          <SelectionToolbar model={model} ops={ops} />
+        </div>
       }
       panel={
         <>

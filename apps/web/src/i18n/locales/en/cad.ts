@@ -1,5 +1,6 @@
 /** cad strings (English — the source): the generic CAD editor. */
 export const cad = {
+  forSelection: 'For what is selected',
   /** Constraint display names, by constraint kind. */
   constraints: {
     fix: 'Fixed',

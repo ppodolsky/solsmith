@@ -7,7 +7,10 @@ import { useCadEditor } from './editor';
 import { ACTION_ICON, actionText } from './meta';
 import type { CadModel, CadOps } from './ops';
 
-/** Constraint / create buttons for the current selection (points and lines, in pick order). */
+/**
+ * Constraint / create buttons for the current selection (points and lines, in pick order). They lie
+ * over the foot of the drawing, which therefore stays where it is when they come and go; on a phone in one row to swipe.
+ */
 export function SelectionToolbar<E extends Element>({ model, ops }: { model: CadModel<E>; ops: CadOps }) {
   const { t } = useTranslation('cad');
   const { selection, select, say } = useCadEditor();
@@ -17,7 +20,11 @@ export function SelectionToolbar<E extends Element>({ model, ops }: { model: Cad
   if (!actions.length) return null;
   const ctx = { points, lines, at: (id: string) => model.doc.points.find((p) => p.id === id)! };
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div
+      className="absolute bottom-1.5 left-1.5 z-10 flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-lg border bg-card/90 p-1.5 shadow-sm backdrop-blur max-sm:overflow-x-auto sm:flex-wrap"
+      role="group"
+      aria-label={t('forSelection')}
+    >
       {actions.map((a) => {
         const Icon = ACTION_ICON[a.id] ?? CirclePlus;
         const text = actionText(a, t);
@@ -27,7 +34,7 @@ export function SelectionToolbar<E extends Element>({ model, ops }: { model: Cad
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 gap-1.5 px-2.5 text-xs"
+                className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
                 onClick={() => {
                   if (a.create) {
                     select([{ kind: 'point', id: ops.create(a, ctx) }]);

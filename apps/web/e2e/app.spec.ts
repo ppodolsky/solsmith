@@ -507,6 +507,21 @@ test.describe('shop', () => {
   });
 });
 
+test('the drawing stays where it is when piles are selected', async ({ page }) => {
+  await fresh(page, '/drawing/design');
+  const drawing = page.getByRole('group', { name: 'Drawing' });
+  const place = async () => (await page.locator('[data-point="C4"]').boundingBox())!;
+  await expect(page.locator('[data-point="C4"]')).toBeVisible();
+  const [frame, before] = [await drawing.boundingBox(), await place()];
+  await page.locator('[data-point="C1"]').click();
+  await page.locator('[data-point="C2"]').click({ modifiers: ['Shift'] });
+  await expect(page.getByRole('group', { name: 'For what is selected' })).toBeVisible();
+  expect(await drawing.boundingBox()).toEqual(frame);
+  const after = await place();
+  expect([after.x, after.y].map(Math.round)).toEqual([before.x, before.y].map(Math.round));
+  await noHorizontalOverflow(page);
+});
+
 test.describe('nothing gets lost', () => {
   const template = { containers: ['20'], head: 200, inset: 0 };
   const oldItem = {

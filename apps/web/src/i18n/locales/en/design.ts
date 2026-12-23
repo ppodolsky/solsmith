@@ -27,7 +27,7 @@ export const design = {
       text: 'Pick where the text goes, then type it in the panel.',
       select: 'Click to select, drag to move.',
       selectTouch: 'Tap to select, drag a point to move it.',
-      constrain: 'Drag to move, or tie them together with the buttons above.',
+      constrain: 'Drag to move, or tie them together with the buttons below.',
     },
   },
   /** Inspector: properties of the selection or of a constraint. */
