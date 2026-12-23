@@ -4,7 +4,6 @@ import { generatePiles, isPileMaterial, presetOf, substanceOf } from '@buildkit/
 import { uid } from '@/lib/id';
 import { useEditor } from '../model/editor';
 import { find, useFraming } from '../model/store';
-import { NotStructural } from '../ui';
 import { useAttempt } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 import { freeSpot, PILE_CAP, pileLength, roundFor } from './start';
@@ -57,6 +56,22 @@ export function PilesDialog({ onClose }: { onClose: () => void }) {
           onValue={(material) => material && set({ material, length: pileLength(find(material), spec.length) })}
         />
         <Len id="f-length" label={t('inspect.length')} value={spec.length} min={300} max={60_000} onValue={(length) => set({ length })} />
+      </Part>
+      <Part title={t('piles.field')}>
+        <Num
+          id="f-columns"
+          label={t('piles.columns')}
+          value={spec.columns}
+          min={1}
+          max={100}
+          digits={0}
+          onValue={(columns) => set({ columns })}
+        />
+        <Num id="f-rows" label={t('piles.rows')} value={spec.rows} min={1} max={100} digits={0} onValue={(rows) => set({ rows })} />
+        <Len id="f-step-x" label={t('piles.stepX')} value={spec.stepX} min={100} onValue={(stepX) => set({ stepX })} />
+        <Len id="f-step-y" label={t('piles.stepY')} value={spec.stepY} min={100} onValue={(stepY) => set({ stepY })} />
+      </Part>
+      <Part title={t('piles.more')} note="">
         {steel && (
           <Choice
             id="f-cap"
@@ -74,20 +89,6 @@ export function PilesDialog({ onClose }: { onClose: () => void }) {
           max={100_000}
           onValue={(z) => set({ origin: { ...spec.origin, z } })}
         />
-      </Part>
-      <Part title={t('piles.field')}>
-        <Num
-          id="f-columns"
-          label={t('piles.columns')}
-          value={spec.columns}
-          min={1}
-          max={100}
-          digits={0}
-          onValue={(columns) => set({ columns })}
-        />
-        <Num id="f-rows" label={t('piles.rows')} value={spec.rows} min={1} max={100} digits={0} onValue={(rows) => set({ rows })} />
-        <Len id="f-step-x" label={t('piles.stepX')} value={spec.stepX} min={100} onValue={(stepX) => set({ stepX })} />
-        <Len id="f-step-y" label={t('piles.stepY')} value={spec.stepY} min={100} onValue={(stepY) => set({ stepY })} />
         {(['x', 'y'] as const).map((k) => (
           <Len
             key={k}
@@ -100,7 +101,6 @@ export function PilesDialog({ onClose }: { onClose: () => void }) {
           />
         ))}
       </Part>
-      <NotStructural />
     </FormDialog>
   );
 }

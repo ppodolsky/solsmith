@@ -8,11 +8,10 @@ import { fmt } from '@/lib/format';
 import { useMaterials, useUnits } from '../model/derived';
 import { useFraming } from '../model/store';
 import { grouped } from '../model/groups';
-import { Section } from '../ui';
 import { MaterialDialog } from './MaterialDialog';
 
 /** The sizes on offer with where they come from, and the project's own materials. */
-export function MaterialsCard() {
+export function Materials() {
   const { t } = useTranslation('framing');
   const u = useUnits();
   const materials = useMaterials();
@@ -20,14 +19,10 @@ export function MaterialsCard() {
   const from = (m: Material) => (m.basis === 'standard' ? m.source : t(`basis.${m.basis}`));
 
   return (
-    <Section
-      title={t('materials.title')}
-      action={
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus /> {t('materials.add')}
-        </Button>
-      }
-    >
+    <div className="space-y-3 border-t pt-3">
+      <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+        <Plus /> {t('materials.add')}
+      </Button>
       <Collapsible>
         <CollapsibleTrigger asChild>
           <Button variant="link" size="sm" className="h-auto p-0">
@@ -56,7 +51,6 @@ export function MaterialsCard() {
           </ul>
         </CollapsibleContent>
       </Collapsible>
-      <p className="text-xs text-muted-foreground">{t('materials.hint')}</p>
       {adding && (
         <MaterialDialog
           onClose={() => setAdding(false)}
@@ -67,7 +61,7 @@ export function MaterialsCard() {
           }}
         />
       )}
-    </Section>
+    </div>
   );
 }
 

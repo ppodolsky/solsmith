@@ -10,7 +10,7 @@ import { Section } from '../ui';
 
 /** Totals at a glance, on the way to the order. */
 export function SummaryCard() {
-  const { t } = useTranslation(['framing', 'loads']);
+  const { t } = useTranslation('framing');
   const take = useTakeoff();
   const u = useUnits();
   const pieces = take.sticks.reduce((s, x) => s + x.count, 0) - take.piles;
@@ -20,23 +20,17 @@ export function SummaryCard() {
     <Section
       title={t('summary.title')}
       action={
-        <div className="flex gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/modeling/loads">{t('loads:open')}</Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/modeling/order">
-              {t('summary.order')} <ArrowRight />
-            </Link>
-          </Button>
-        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/modeling/order">
+            {t('summary.order')} <ArrowRight />
+          </Link>
+        </Button>
       }
     >
       <dl className="grid grid-cols-3 gap-2 text-sm">
         {(
           [
             [t('summary.pieces'), pieces && fmt(pieces, 0)],
-            [t('summary.net'), take.timberNet && u.volume(take.timberNet)],
             [t('summary.bought'), take.timberBought && u.volume(take.timberBought)],
             [t('summary.steel'), take.steelBought && u.mass(take.steelBought)],
             [t('summary.piles'), take.piles && fmt(take.piles, 0)],

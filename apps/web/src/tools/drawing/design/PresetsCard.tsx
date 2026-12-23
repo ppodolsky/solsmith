@@ -14,10 +14,11 @@ import {
 import { bounds } from '@buildkit/geometry';
 import { useAuth } from '@/app/backend/auth';
 import { useLibrary } from '@/app/sketches';
+import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -176,42 +177,36 @@ export function PresetsCard() {
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
         <CardTitle>{t('presets.title')}</CardTitle>
-        <CardDescription>{t('presets.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 px-4">
         <ul>{row({ kind: 'blank', id: 'blank', name: t('presets.blank') })}</ul>
         {group(t('presets.containers'), builtInTemplates())}
         {group(t('presets.pileFields'), [{ kind: 'grid', id: 'grid', name: t('presets.grid') }])}
-        <div>
-          <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('presets.mine')}</div>
-          {mine.length ? (
-            <ul className="divide-y">{mine.map(row)}</ul>
-          ) : (
-            <p className="text-xs text-muted-foreground">{t('presets.empty')}</p>
-          )}
-        </div>
-        <form
-          className="flex gap-2 border-t pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!saveName.trim()) return;
-            saveAsTemplate(saveName.trim());
-            setNote(t('presets.saved', { name: saveName.trim() }));
-            setSaveName('');
-          }}
-        >
-          <Input
-            value={saveName}
-            onChange={(e) => setSaveName(e.target.value)}
-            placeholder={t('presets.saveName')}
-            aria-label={t('presets.saveName')}
-            className="h-8"
-          />
-          <Button size="sm" type="submit" variant="outline" disabled={!saveName.trim()} title={t('presets.saveAs')}>
-            <BookmarkPlus /> {t('presets.save')}
-          </Button>
-        </form>
-        {note && <p className="text-xs text-ok">{note}</p>}
+        <Fold title={t('presets.mine')} note={mine.length ? String(mine.length) : undefined}>
+          {mine.length > 0 && <ul className="divide-y">{mine.map(row)}</ul>}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!saveName.trim()) return;
+              saveAsTemplate(saveName.trim());
+              setNote(t('presets.saved', { name: saveName.trim() }));
+              setSaveName('');
+            }}
+          >
+            <Input
+              value={saveName}
+              onChange={(e) => setSaveName(e.target.value)}
+              placeholder={t('presets.saveName')}
+              aria-label={t('presets.saveName')}
+              className="h-8"
+            />
+            <Button size="sm" type="submit" variant="outline" disabled={!saveName.trim()} title={t('presets.saveAs')}>
+              <BookmarkPlus /> {t('presets.save')}
+            </Button>
+          </form>
+          {note && <p className="text-xs text-ok">{note}</p>}
+        </Fold>
       </CardContent>
 
       <Dialog open={!!pending} onOpenChange={(v) => !v && setPending(null)}>

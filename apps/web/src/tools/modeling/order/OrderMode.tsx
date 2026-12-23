@@ -6,6 +6,7 @@ import { orderCsv, type OrderLine, type PriceUnit } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { download, fileBase } from '@/lib/file';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
@@ -25,6 +26,7 @@ export default function OrderMode() {
   const currency = useCurrency();
   const u = useUnits();
   const grade = usePreset().grade[useMaterialLanguage()];
+  const [pricing, setPricing] = useState(() => lines.some((l) => l.price));
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
 
   if (!lines.length && !take.oversize.length)
@@ -111,7 +113,7 @@ export default function OrderMode() {
   }, []);
 
   return (
-    <div className="touch-targets mx-auto grid max-w-[1600px] gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="touch-targets mx-auto max-w-4xl p-3 sm:p-5">
       <div className="min-w-0 space-y-4">
         <Section
           title={t('order.title')}
@@ -127,6 +129,36 @@ export default function OrderMode() {
             </div>
           }
         >
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+            {take.timberBought > 0 && (
+              <span>
+                {t('order.timber')} <span className="font-mono font-semibold">{u.volume(take.timberBought)}</span>{' '}
+                {u.volume(take.timberNet) !== u.volume(take.timberBought) && (
+                  <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.volume(take.timberNet) })}</span>
+                )}
+              </span>
+            )}
+            {take.steelBought > 0 && (
+              <span>
+                {t('order.steel')} <span className="font-mono font-semibold">{u.mass(take.steelBought)}</span>{' '}
+                {u.mass(take.steelNet) !== u.mass(take.steelBought) && (
+                  <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.mass(take.steelNet) })}</span>
+                )}
+              </span>
+            )}
+            {total > 0 && (
+              <span>
+                {t('order.total')}{' '}
+                <span className="font-mono font-semibold">
+                  {fmt(total, 2)} {currency}
+                </span>{' '}
+                {unpriced > 0 && <span className="text-xs text-muted-foreground">{t('order.unpriced', { count: unpriced })}</span>}
+              </span>
+            )}
+            <label className="ml-auto flex items-center gap-2">
+              <Switch checked={pricing} onCheckedChange={setPricing} /> {t('order.prices')}
+            </label>
+          </div>
           {take.oversize.length > 0 && (
             <p role="alert" className="rounded-lg border border-err/50 bg-err/10 px-3 py-2 text-xs">
               {t('order.oversize', { count: take.oversize.length })}. {t('order.oversizeHint')}{' '}
@@ -142,44 +174,14 @@ export default function OrderMode() {
           )}
           <ul className="divide-y" aria-label={t('order.title')}>
             {groups.map((g) => (
-              <Group key={g[0]!.priceKey} lines={g} u={u} count={count} amount={amount} />
+              <Group key={g[0]!.priceKey} lines={g} u={u} count={count} amount={amount} pricing={pricing} />
             ))}
           </ul>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t pt-3 text-sm">
-            {take.timberBought > 0 && (
-              <span>
-                {t('order.timber')} <span className="font-mono font-semibold">{u.volume(take.timberBought)}</span>{' '}
-                <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.volume(take.timberNet) })}</span>
-              </span>
-            )}
-            {take.steelBought > 0 && (
-              <span>
-                {t('order.steel')} <span className="font-mono font-semibold">{u.mass(take.steelBought)}</span>{' '}
-                <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.mass(take.steelNet) })}</span>
-              </span>
-            )}
-            {take.timberBought > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {t('order.grade')}: {grade}
-              </span>
-            )}
-            {total > 0 && (
-              <span>
-                {t('order.total')}{' '}
-                <span className="font-mono font-semibold">
-                  {fmt(total, 2)} {currency}
-                </span>{' '}
-                {unpriced > 0 && <span className="text-xs text-muted-foreground">{t('order.unpriced', { count: unpriced })}</span>}
-              </span>
-            )}
-          </div>
         </Section>
         <CuttingList take={take} />
-      </div>
-      <aside className="space-y-4">
-        <NotStructural />
         <SettingsCard />
-      </aside>
+        <NotStructural />
+      </div>
     </div>
   );
 }
@@ -189,11 +191,13 @@ function Group({
   u,
   count,
   amount,
+  pricing,
 }: {
   lines: readonly OrderLine[];
   u: Units;
   count: (l: OrderLine) => string;
   amount: (l: OrderLine) => string;
+  pricing: boolean;
 }) {
   const { t } = useTranslation('framing');
   const first = lines[0]!;
@@ -216,6 +220,23 @@ function Group({
       onValue={(v) => setPrices({ [key]: v == null ? null : { value: v, per } })}
     />
   );
+  if (!pricing)
+    return (
+      <li className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
+        <span className="min-w-0 font-medium">{first.name}</span>
+        <ul className="ml-auto space-y-1 text-right">
+          {lines.map((l) => (
+            <li key={l.id}>
+              <span className="text-xs text-muted-foreground">{amount(l)}</span>{' '}
+              <span className="ml-1 font-mono">
+                {l.length ? `${u.long(l.length)} × ` : ''}
+                <strong className="font-semibold">{count(l)}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </li>
+    );
   return (
     <li className="space-y-1.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">

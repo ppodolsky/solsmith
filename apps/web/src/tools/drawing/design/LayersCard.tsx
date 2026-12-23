@@ -6,7 +6,7 @@ import type { BackgroundDrawing } from '@buildkit/cad';
 import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useDesign } from '../model/derived';
@@ -91,7 +91,6 @@ export function LayersCard() {
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
         <CardTitle>{t('layers.title')}</CardTitle>
-        <CardDescription>{t('layers.description')}</CardDescription>
       </CardHeader>
       <CardContent className="px-4">
         <ul className="divide-y">
@@ -111,7 +110,6 @@ export function LayersCard() {
             <BackgroundRow key={d.id} d={d} />
           ))}
         </ul>
-        {!backgrounds.length && <p className="mt-2 text-xs text-muted-foreground">{t('layers.none')}</p>}
       </CardContent>
     </Card>
   );

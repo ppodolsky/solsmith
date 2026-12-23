@@ -2,6 +2,7 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { needsMove, type Correction, type Pile, type Plan, type SetoutStep } from '@buildkit/pile-field';
+import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -147,6 +148,8 @@ function CardsGrid({ plan, piles, setout }: { plan: Plan; piles: readonly Pile[]
   );
 }
 
+const isShortest = (p: Extract<Plan, { status: 'ok' }>) => p.moves.length === p.lowerBound || p.placement.proven;
+
 function Notes({ plan }: { plan: Plan }) {
   const { t } = useTranslation('fieldwork');
   const tol = useProject((s) => s.fieldwork.tolerance);
@@ -154,15 +157,7 @@ function Notes({ plan }: { plan: Plan }) {
   const shift = Math.hypot(plan.placement.transform.t.x, plan.placement.transform.t.y);
   return (
     <div className="space-y-2.5">
-      {plan.moves.length > 0 && <Note>{t('movePlan.notes.afterMoving')}</Note>}
-      {plan.moves.length > 0 &&
-        (plan.moves.length === plan.lowerBound ? (
-          <Note tone="ok">{t('movePlan.notes.lowerBound', { count: plan.lowerBound })}</Note>
-        ) : plan.placement.proven ? (
-          <Note tone="ok">{t('movePlan.notes.proven')}</Note>
-        ) : (
-          <Note>{t('movePlan.notes.notFinished')}</Note>
-        ))}
+      {plan.moves.length > 0 && !isShortest(plan) && <Note>{t('movePlan.notes.notFinished')}</Note>}
       {shift > 3 * tol && <Note>{t('movePlan.notes.ownFrame')}</Note>}
       {plan.extraMovesFromPins > 0 && <Note tone="warn">{t('movePlan.notes.pinsAdd', { count: plan.extraMovesFromPins })}</Note>}
     </div>
@@ -201,6 +196,7 @@ function NumbersTable({ plan, piles }: { plan: Plan; piles: readonly Pile[] }) {
               ))}
           </tbody>
         </table>
+        {plan.moves.length > 0 && isShortest(plan) && <p className="mt-2 text-xs text-muted-foreground">{t('movePlan.notes.proven')}</p>}
       </CollapsibleContent>
     </Collapsible>
   );
@@ -216,19 +212,20 @@ export function MovePlanCard() {
       </CardHeader>
       <CardContent className="space-y-4 px-4">
         <Summary plan={plan} piles={piles} />
-        {plan.status === 'ok' && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-move" /> {t('movePlan.legend.stakeNow')}
-            </span>
-            <span>{t('movePlan.legend.design')}</span>
-            <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-full border border-dashed border-ok bg-ok/10" /> {t('movePlan.legend.tolerance')}
-            </span>
-            <span>{t('movePlan.legend.orientation')}</span>
-          </div>
+        {/* a pin that disagrees can only be taken off here */}
+        {plan.status === 'ok' || plan.status === 'pinconflict' ? (
+          <CardsGrid plan={plan} piles={piles} setout={setout} />
+        ) : (
+          setout.length > 0 && (
+            <Fold title={t('movePlan.setout.title')} note={String(setout.length)}>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(165px,1fr))] gap-3">
+                {setout.map((s) => (
+                  <SetoutCard key={s.pile.id} step={s} piles={piles} />
+                ))}
+              </div>
+            </Fold>
+          )
         )}
-        <CardsGrid plan={plan} piles={piles} setout={setout} />
         <AfterMoving />
         <Notes plan={plan} />
         <NumbersTable plan={plan} piles={piles} />

@@ -4,8 +4,7 @@ export const framing = {
   none: 'None',
   undo: 'Undo',
   redo: 'Redo',
-  notStructural:
-    'This counts material. The starting sizes are what shops sell, not what is strong enough: whether the timber of a roof holds is on the Loads tab. Foundations and fixings are not checked. Have an engineer check the design before you build.',
+  notStructural: 'Sizes are a starting point, not proof of strength: have an engineer check the design.',
   basis: {
     typical: 'typical size, not from a standard — ask the supplier',
     typicalShort: 'typical',
@@ -154,7 +153,6 @@ export const framing = {
   },
   add: {
     title: 'Presets',
-    description: 'Ready-made starts. Put one in, then change any part of it.',
     roof: 'Roof',
     house: 'House frame',
     container: 'Container',
@@ -174,6 +172,7 @@ export const framing = {
     clampsOf: 'Clamps: {{name}}',
   },
   piles: {
+    more: 'Plate, level, position',
     title: 'Piles',
     description: 'Piles in rows. In the 2D drawing you can place each one where you need it.',
     name: 'Piles',
@@ -195,14 +194,9 @@ export const framing = {
     name: 'Roof: {{name}}',
     newContainer: 'New {{type}}′ container, {{height}}',
     replace: 'Replace “{{name}}”',
-    part: { shape: 'Shape', frame: 'Frame', ground: 'Support', layers: 'Layers' },
+    part: { shape: 'Shape', frame: 'Frame', ground: 'Support', layers: 'Roofing and layers', edges: 'Overhangs' },
     mount: 'What carries it',
     mounts: { posts: 'Long posts beside the container', top: 'The container: beams on top of it' },
-    mountHints: {
-      posts:
-        'Posts from piles up, held to the container by clamps in the corner fittings, brackets on the top rail and M12 bolts — all in the order.',
-      top: 'Beams lie on the corner fittings and are tied down to clamps, brackets on the top rail and M12 bolts — all in the order.',
-    },
     longPost: 'Long posts',
     ground: 'Ground level',
     piles: 'Pile under each post',
@@ -274,7 +268,7 @@ export const framing = {
     },
   },
   note: {
-    label: 'Notes on what was built',
+    label: 'Check before you build:',
     splicedRafter: 'Rafters are longer than stock and are joined over a support. A joint there needs its own design.',
     floatingJoint: 'Some long parts are joined where nothing supports the joint. Move the joint or use longer stock.',
     thinPacking: 'The gap under one beam is only {{value}}: too small for a post, so it needs packing.',
@@ -315,6 +309,7 @@ export const framing = {
     openingsOverlap: 'Two openings are too close to each other.',
   },
   preset: {
+    more: 'My sizes and materials',
     title: 'Standard sizes',
     builtIn: 'By country',
     mine: 'My sizes',
@@ -380,12 +375,10 @@ export const framing = {
     all: 'Swap the parts too',
   },
   materials: {
-    title: 'Materials',
     add: 'Add my own',
     show_one: 'Show {{count}} size and its source',
     show_other: 'Show all {{count}} sizes and their sources',
     perMetre: '{{value}} kg/m',
-    hint: 'No prices are built in: type your supplier’s on the Order tab.',
   },
   custom: {
     title: 'My own material',
@@ -426,13 +419,13 @@ export const framing = {
     title: 'In total',
     order: 'Order list',
     pieces: 'Sticks',
-    net: 'Timber in place',
     bought: 'Timber to buy',
     steel: 'Steel to buy',
     piles: 'Piles',
     hardware: 'Hardware',
   },
   order: {
+    prices: 'Prices',
     title: 'Order list',
     empty: 'Nothing to order yet. Draw something, or start from a preset.',
     toModel: 'To the design',
@@ -470,7 +463,6 @@ export const framing = {
   },
   cut: {
     title: 'Cutting list',
-    hint: 'What to cut, and from which sticks. Lengths include the slant of angled ends.',
     waste: '{{value}} % left over',
     boardFeet: '{{value}} board ft to buy',
     bar: 'Pieces {{pieces}}, left over {{rest}}',

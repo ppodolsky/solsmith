@@ -1,12 +1,13 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { distance } from '@buildkit/geometry';
 import { awaitsRemeasure, correctedLength, knownCorrection, type Measurement, type Pile } from '@buildkit/pile-field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { fmt, sfmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useFieldwork } from '../model/derived';
@@ -57,7 +58,19 @@ function CorrectionField({ m, end, pile }: { m: Measurement; end: 'A' | 'B'; pil
   );
 }
 
-function Row({ m, piles, unused, tol }: { m: Measurement; piles: readonly Pile[]; unused: boolean; tol: number }) {
+function Row({
+  m,
+  piles,
+  unused,
+  tol,
+  corrections,
+}: {
+  m: Measurement;
+  piles: readonly Pile[];
+  unused: boolean;
+  tol: number;
+  corrections: boolean;
+}) {
   const { t } = useTranslation('fieldwork');
   const { updateMeasurement, deleteMeasurement } = useProject.getState();
   const a = piles.find((p) => p.id === m.a);
@@ -126,17 +139,25 @@ function Row({ m, piles, unused, tol }: { m: Measurement; piles: readonly Pile[]
           {t('measurements.farOff', { value: fmt(distance(a!, b!), 0) })}
         </p>
       )}
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <div className="shrink-0">
+      <div
+        className={cn(
+          'mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground',
+          !corrections && !stale && 'sm:hidden',
+        )}
+      >
+        <div className={cn('shrink-0', !corrections && 'flex items-center gap-2')}>
           <MiniMap piles={piles} highlight={[m.a, m.b]} line={[m.a, m.b]} width={52} />
           {/* phones: the reading needs the width of the first line */}
           <div className={cn('text-center font-mono sm:hidden', deltaTone)}>{deltaText}</div>
         </div>
         {stale && <span className="font-semibold text-warn">{t('measurements.remeasure')}</span>}
-        <span className="hidden sm:inline">{t('measurements.corrections')}</span>
-        <CorrectionField m={m} end="A" pile={a} />
-        <CorrectionField m={m} end="B" pile={b} />
-        {m.correctionA || m.correctionB ? <span className="font-mono">= {len != null ? fmt(len) : '—'}</span> : null}
+        {corrections && (
+          <>
+            <CorrectionField m={m} end="A" pile={a} />
+            <CorrectionField m={m} end="B" pile={b} />
+            {m.correctionA || m.correctionB ? <span className="font-mono">= {len != null ? fmt(len) : '—'}</span> : null}
+          </>
+        )}
       </div>
     </li>
   );
@@ -148,6 +169,10 @@ export function MeasurementsCard() {
   const { piles, plan, next } = useFieldwork();
   const measurements = useProject((s) => s.fieldwork.measurements);
   const tol = useProject((s) => s.fieldwork.tolerance);
+  // a tape hooked behind a pile is rare: its fields come out when asked for, or when some are filled
+  const [asked, setAsked] = useState(false);
+  const filled = measurements.some((m) => m.correctionA || m.correctionB);
+  const corrections = asked || filled;
   const { fillDesignReadings, fillDemoReadings } = useProject.getState();
   // the demo must never overwrite real readings
   const untouched = piles.length > 1 && measurements.every((m) => m.reading == null && m.previous == null);
@@ -169,14 +194,12 @@ export function MeasurementsCard() {
         <CardDescription>{t('measurements.description')}</CardDescription>
       </CardHeader>
       <CardContent className="px-4">
-        {measurements.length ? (
+        {measurements.length > 0 && (
           <ul>
             {measurements.map((m) => (
-              <Row key={m.id} m={m} piles={piles} tol={tol} unused={derived.has(m.a) || derived.has(m.b)} />
+              <Row key={m.id} m={m} piles={piles} tol={tol} corrections={corrections} unused={derived.has(m.a) || derived.has(m.b)} />
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('measurements.empty')}</p>
         )}
         <Button variant="outline" className="mt-3 w-full border-dashed" onClick={add} disabled={piles.length < 2}>
           <Plus /> {t('measurements.add')}
@@ -192,9 +215,12 @@ export function MeasurementsCard() {
             </Button>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted-foreground">
-          <Trans t={t} i18nKey="measurements.help" components={{ b: <b className="font-medium text-foreground" /> }} />
-        </p>
+        {measurements.length > 0 && (
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <Switch checked={corrections} disabled={filled} onCheckedChange={setAsked} /> {t('measurements.corrections')}
+          </label>
+        )}
+        {corrections && <p className="mt-1.5 text-xs text-muted-foreground">{t('measurements.help')}</p>}
       </CardContent>
     </Card>
   );

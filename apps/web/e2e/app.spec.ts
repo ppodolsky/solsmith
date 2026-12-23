@@ -33,7 +33,7 @@ test.describe('field work', () => {
 
     await page.getByRole('button', { name: 'Demo errors' }).click();
     if (isMobile) await page.getByRole('button', { name: 'Move plan' }).click();
-    await expect(page.getByText(/out of 4 measured piles|All measured piles are within tolerance/)).toBeVisible();
+    await expect(page.getByText(/for 4 measured piles|All measured piles are within tolerance/)).toBeVisible();
     await expect(page.getByText('On the string C1 → C3').first()).toBeVisible();
     await noHorizontalOverflow(page);
 
@@ -50,7 +50,7 @@ test.describe('field work', () => {
     const cards = await page.getByRole('button', { name: 'I moved it' }).count();
     await page.getByRole('button', { name: 'I moved it' }).first().click();
     if (cards > 1) await page.getByRole('button', { name: 'I moved it' }).first().click();
-    await expect(page.getByText(/out of 4 measured piles/)).toBeVisible();
+    await expect(page.getByText(/for 4 measured piles/)).toBeVisible();
     await page.getByRole('button', { name: /Re-measure \d+ readings?/ }).click();
     // jumps to the Measure panel (phones) with the first reading to redo focused
     const focused = page.locator('[data-reading]:focus');
@@ -66,6 +66,7 @@ test.describe('field work', () => {
     await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Add', exact: true }).click(); // C1 ↔ C3
     await page.locator('[data-reading]').first().fill('6058');
+    await page.getByLabel('Corrections').click();
     await page.getByLabel('Correction at C1, mm').fill('100');
     await expect(page.getByText('= 5,958')).toBeVisible();
     await page.getByLabel('Correction at C3, mm').fill('50');
@@ -109,6 +110,7 @@ test.describe('field work', () => {
 
   test('flags a misread tape', async ({ page }) => {
     await fresh(page, '/drawing/fieldwork');
+    await page.getByText('Settings', { exact: true }).click();
     await page.getByRole('radio', { name: 'Measure', exact: true }).click(); // all piles measured → more checks
     await page.getByRole('button', { name: 'Fill design values' }).click();
     const first = page.locator('[data-reading]').first();
@@ -138,6 +140,7 @@ test.describe('design (constraint sketch)', () => {
     await page.getByRole('button', { name: "Hide 20'" }).first().click();
     await expect(page.getByRole('button', { name: "Show 20'" })).toHaveCount(1);
     // save the design as my preset and find it in the library
+    await page.getByText('My presets').click();
     await page.getByLabel('Preset name').fill('Two sheds');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved “Two sheds” to My presets.')).toBeVisible();
@@ -582,6 +585,7 @@ test.describe('nothing gets lost', () => {
     await expect(page.getByText('Pile C7')).toBeVisible();
     await page.getByRole('radio', { name: 'Set out from neighbours' }).click();
     await page.getByRole('link', { name: 'Field work' }).click();
+    await page.getByText('How to set out the others:').click();
     await expect(page.getByText(/Swing two tapes|On the string/).last()).toBeVisible();
     expect(errors).toEqual([]);
   });

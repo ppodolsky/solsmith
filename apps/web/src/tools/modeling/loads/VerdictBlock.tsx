@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Ask, Check, PartVerdict, Verdict } from '@buildkit/framing';
 import { DOCS, type NoteCode } from '@buildkit/norms';
+import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '../model/store';
-import { Fold } from '../ui';
 import { useJudged, useLoadUnits, useRegulated } from './site';
 
 export const VERDICT_LOOK = {

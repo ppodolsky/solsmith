@@ -24,6 +24,7 @@ import {
   type Triple,
 } from '@buildkit/mesh';
 import type { BooleanOp, KernelError } from '@buildkit/mesh/kernel';
+import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -138,13 +139,28 @@ export function BodyCard({
   return (
     <Section title={one ? <span className="break-all">{one.name}</span> : t('selected', { count: picked.length })}>
       <Check bodies={picked} />
-      <p className="text-xs text-muted-foreground">
-        <span className={cn('font-medium', fitsBed(size, bed) === 'tooBig' ? 'text-err' : 'text-ok')}>
-          {t(`fit.${fitsBed(size, bed)}`)}
-        </span>
+      <p className={cn('text-xs font-medium', fitsBed(size, bed) === 'tooBig' ? 'text-err' : 'text-ok')}>
+        {t(`fit.${fitsBed(size, bed)}`)}
       </p>
 
-      <Group label={t('size.title')}>
+      {picked.length > 1 && (
+        <div role="group" aria-label={t('combine.title')} className="space-y-2">
+          <p className="text-xs text-muted-foreground">{t('combine.first', { name: picked[0]!.name })}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void combine('union')}>
+              <Merge /> {t('combine.union')}
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void combine('subtract')}>
+              <Minus /> {t('combine.subtract')}
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void combine('intersect')}>
+              <SquaresIntersect /> {t('combine.intersect')}
+            </Button>
+          </div>
+        </div>
+      )}
+      <div role="group" aria-label={t('size.title')} className="space-y-2">
+        <h3 className="text-sm font-medium">{t('size.title')}</h3>
         <div className="grid grid-cols-3 gap-2">
           {AXES.map((a, k) => (
             <Typed key={a} label={a} value={size[k as AxisIndex]} min={0.01} onCommit={(v) => resize(k as AxisIndex, v)} />
@@ -170,7 +186,7 @@ export function BodyCard({
             {t('size.inch')}
           </Button>
         </div>
-      </Group>
+      </div>
 
       <Group label={t('move.title')}>
         <div className="grid grid-cols-3 gap-2">
@@ -277,23 +293,6 @@ export function BodyCard({
         </div>
       </Group>
 
-      <Group label={t('combine.title')}>
-        <p className="text-xs text-muted-foreground">
-          {picked.length < 2 ? t('combine.needTwo') : t('combine.first', { name: picked[0]!.name })}
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" disabled={busy || picked.length < 2} onClick={() => void combine('union')}>
-            <Merge /> {t('combine.union')}
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy || picked.length < 2} onClick={() => void combine('subtract')}>
-            <Minus /> {t('combine.subtract')}
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy || picked.length < 2} onClick={() => void combine('intersect')}>
-            <SquaresIntersect /> {t('combine.intersect')}
-          </Button>
-        </div>
-      </Group>
-
       <div className="flex flex-wrap gap-1.5">
         <Button variant="outline" size="sm" onClick={duplicate}>
           <Copy /> {t('duplicate')}
@@ -322,9 +321,8 @@ export function BodyCard({
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="space-y-2 border-t pt-3">
-      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
-      {children}
+    <div role="group" aria-label={label} className="border-t pt-2">
+      <Fold title={label}>{children}</Fold>
     </div>
   );
 }

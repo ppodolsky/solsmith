@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Field, FieldRow } from '@/components/field';
+import { FoldCard } from '@/components/fold';
 import { NumberInput } from '@/components/number-input';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { LengthInput } from '../LengthInput';
 import { usePreset } from '../model/derived';
 import { useFraming } from '../model/store';
-import { Section } from '../ui';
 
 /** What the take-off assumes. */
 export function SettingsCard() {
@@ -16,7 +16,7 @@ export function SettingsCard() {
   const { currency, units } = usePreset();
   const named = (label: string) => (units === 'mm' ? `${label}, ${t('mm')}` : label);
   return (
-    <Section title={t('settings.title')}>
+    <FoldCard title={t('settings.title')}>
       <FieldRow cols={2}>
         <Field label={named(t('settings.kerf'))} htmlFor="s-kerf">
           <LengthInput id="s-kerf" value={s.kerf} min={0} max={50} digits={1} onValue={(v) => v != null && set({ kerf: v })} />
@@ -59,6 +59,6 @@ export function SettingsCard() {
         <Switch checked={s.fasteners} onCheckedChange={(v) => set({ fasteners: v })} /> {t('settings.fasteners')}
       </label>
       <p className="text-xs leading-relaxed text-muted-foreground">{t('settings.how')}</p>
-    </Section>
+    </FoldCard>
   );
 }

@@ -24,9 +24,9 @@ import {
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { Switch } from '@/components/ui/switch';
 import { uid } from '@/lib/id';
+import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useFraming } from '../model/store';
-import { NotStructural } from '../ui';
 import { freeSpot, PILE_CAP, pileLength, roundFor } from './start';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 import { useAttempt } from './attempt';
@@ -123,6 +123,7 @@ function basesOf(model: FramingModel, newContainer: (type: ContainerType, height
 export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes: (n: readonly Note[]) => void }) {
   const { t } = useTranslation('framing');
   const attempt = useAttempt();
+  const u = useUnits();
   const model = useFraming((s) => s.model);
   const { preset } = model;
   const [spec, setSpec] = useState<Spec>(() => (remembered?.preset === preset ? remembered.spec : startSpec(preset)));
@@ -169,6 +170,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
   };
 
   const none = t('none');
+  const named = (id: string | null | undefined) => (id ? u.name(find(id)!) : none);
   const single = spec.shape !== 'gable';
   const canopy = spec.shape === 'canopy';
   const pile = spec.piles ?? null;
@@ -197,7 +199,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
           options={(['canopy', 'mono', 'gable'] as const).map((s) => ({ value: s, label: t(`roof.shapes.${s}`) }))}
         />
         {base.clampable && (
-          <div className="space-y-1 sm:col-span-2">
+          <div className="sm:col-span-2">
             <Choice
               id="r-mount"
               label={t('roof.mount')}
@@ -205,7 +207,6 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
               onValue={(mountBy) => set({ mountBy })}
               options={(['top', 'posts'] as const).map((v) => ({ value: v, label: t(`roof.mounts.${v}`) }))}
             />
-            <p className="text-xs text-muted-foreground">{t(`roof.mountHints.${by}`)}</p>
           </div>
         )}
         <Num id="r-pitch" label={t('roof.pitch')} value={spec.pitch} min={1} max={60} onValue={(pitch) => set({ pitch })} />
@@ -228,10 +229,12 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
             onValue={(canopySpan) => set({ canopySpan })}
           />
         )}
+      </Part>
+      <Part title={t('roof.part.edges')} note={`${u.len(spec.eaves)}, ${u.len(spec.sides)}`}>
         <Len id="r-eaves" label={t('roof.eaves')} value={spec.eaves} max={2000} onValue={(eaves) => set({ eaves })} />
         <Len id="r-sides" label={t('roof.sides')} value={spec.sides} max={2000} onValue={(sides) => set({ sides })} />
       </Part>
-      <Part title={t('roof.part.frame')}>
+      <Part title={t('roof.part.frame')} note={named(spec.rafter)}>
         <Mat id="r-rafter" label={t('roof.rafter')} kinds={['stick']} value={spec.rafter} onValue={(v) => v && set({ rafter: v })} />
         <Len
           id="r-rafter-step"
@@ -297,7 +300,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
         )}
       </Part>
       {(beside || canopy) && (
-        <Part title={t('roof.part.ground')}>
+        <Part title={t('roof.part.ground')} note={named(pile?.material)}>
           <Len id="r-ground" label={t('roof.ground')} value={ground} min={-100_000} max={100_000} onValue={setGround} />
           <Mat
             id="r-pile"
@@ -320,7 +323,7 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
           )}
         </Part>
       )}
-      <Part title={t('roof.part.layers')}>
+      <Part title={t('roof.part.layers')} note={named(spec.covering)}>
         <Mat
           id="r-covering"
           label={t('roof.covering')}
@@ -391,7 +394,6 @@ export function RoofDialog({ onClose, onNotes }: { onClose: () => void; onNotes:
           <Switch checked={replace} onCheckedChange={setReplace} /> {t('roof.replace', { name: old.name })}
         </label>
       )}
-      <NotStructural />
     </FormDialog>
   );
 }

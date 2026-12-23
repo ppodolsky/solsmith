@@ -32,8 +32,9 @@ test.describe('3D modeling', () => {
   test('a roof over a container becomes an order list with volumes, prices and CSV', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
-    await expect(page.getByText('Foundations and fixings are not checked')).toBeVisible();
+    await expect(page.getByText('Sizes are a starting point, not proof of strength')).toBeVisible();
     await buildRoof(page);
+    await page.getByText('Check before you build:').click();
     await expect(page.getByText(/Highest point of the frame above the ground: 3,901 mm/)).toBeVisible();
     await noHorizontalOverflow(page);
     await page.getByRole('link', { name: 'Order list' }).click();
@@ -42,9 +43,12 @@ test.describe('3D modeling', () => {
     const rafters = page.getByRole('list', { name: 'Order list' }).getByRole('listitem').filter({ hasText: 'Board 50×200' }).first();
     await expect(rafters).toContainText('6 m × 13 pcs');
     await expect(rafters).toContainText('0.78 m³');
+    // prices are typed only by those who want them
+    await expect(page.getByLabel('Price: Board 50×200')).toHaveCount(0);
+    await page.getByLabel('Prices').click();
     await page.getByLabel('Price: Board 50×200').fill('20000');
     await expect(rafters).toContainText('15,600 ₽');
-    await expect(page.getByText('This counts material')).toBeVisible();
+    await expect(page.getByText('Sizes are a starting point, not proof of strength')).toBeVisible();
     // it lies on the container: 4 clamps in its upper corners with 4 bolts each and 4 brackets on the rails with 2
     const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
     await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('4 pcs');
@@ -122,6 +126,7 @@ test.describe('3D modeling', () => {
 
   test('an own preset is kept on the device and travels in the project file', async ({ page }) => {
     await fresh(page, '/modeling/design');
+    await page.getByText('My sizes and materials').click();
     await page.getByRole('button', { name: 'Save as my sizes' }).click();
     await page.getByLabel('Name', { exact: true }).fill('My sawmill');
     await page.getByLabel('Rafters', { exact: true }).selectOption({ label: 'Board 50×150' });
@@ -130,6 +135,7 @@ test.describe('3D modeling', () => {
     const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
     await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
     await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await page.getByText('Frame Board 50×150').click();
     await expect(page.getByLabel('Rafters', { exact: true }).locator('option:checked')).toHaveText('Board 50×150');
     await page.getByRole('button', { name: 'Build the roof' }).click();
 
@@ -167,6 +173,7 @@ test.describe('3D modeling', () => {
     await expect.poll(async () => (await model(page)).items.length).toBe(15);
 
     // an own steel section is drawn with like any other
+    await page.getByText('My sizes and materials').click();
     await page.getByRole('button', { name: 'Add my own' }).click();
     await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Steel by length' });
     await page.getByLabel('Name', { exact: true }).fill('My tube');
@@ -230,9 +237,11 @@ test.describe('3D modeling', () => {
     await page.getByLabel('Shape', { exact: true }).selectOption({ label: 'One slope' });
     await expect(page.getByLabel('Pile under each post')).toBeHidden();
     await carries.selectOption({ label: 'Long posts beside the container' });
+    await page.getByRole('group', { name: 'Support' }).getByText('Support').click();
     await expect(page.getByLabel('Pile under each post')).toBeVisible();
     await carries.selectOption({ label: 'The container: beams on top of it' });
     await page.getByRole('button', { name: 'Build the roof' }).click();
+    await page.getByText('Check before you build:').click();
     await expect(page.getByText(/pack that gap under the beams/)).toBeVisible();
     const parts = ((await model(page)).items as { kind: string; part?: string; role?: string }[]).filter((i) => i.part === 'corner-clamp');
     expect(parts).toHaveLength(4);
@@ -360,6 +369,7 @@ test('works offline once opened, solid modelling included', async ({ page, conte
   await page.evaluate(() => localStorage.setItem('buildkit/language', 'en'));
   await page.reload();
   await page.getByRole('button', { name: 'Add to the bed' }).click();
+  await page.getByText('Cut with a plane').click();
   await page.getByRole('button', { name: 'Cut in two' }).click();
   await expect(page.getByText('2 models on the bed')).toBeVisible({ timeout: 15_000 });
 });

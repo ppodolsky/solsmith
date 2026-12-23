@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { Bin, StickTakeoff, Takeoff } from '@buildkit/framing';
+import { FoldCard } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
-import { Section } from '../ui';
 
 /** Pieces by length, and how to get them out of the sticks bought. */
 export function CuttingList({ take }: { take: Takeoff }) {
@@ -11,14 +11,13 @@ export function CuttingList({ take }: { take: Takeoff }) {
   const sticks = take.sticks.filter((s) => !s.material.pile);
   if (!sticks.length) return null;
   return (
-    <Section title={t('cut.title')}>
-      <p className="text-xs text-muted-foreground">{t('cut.hint')}</p>
+    <FoldCard title={t('cut.title')}>
       <div className="space-y-6">
         {sticks.map((s) => (
           <Stick key={s.material.id} s={s} />
         ))}
       </div>
-    </Section>
+    </FoldCard>
   );
 }
 

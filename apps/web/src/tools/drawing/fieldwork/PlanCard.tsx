@@ -103,7 +103,8 @@ function PlanLayers() {
 
 export function PlanCard() {
   const { t } = useTranslation('fieldwork');
-  const { piles } = useFieldwork();
+  const { piles, plan } = useFieldwork();
+  const hasPlan = plan.status === 'ok';
   const { extent } = useBackgroundGeometry();
   const doc = useProject((s) => s.design.doc);
   const view = useProject((s) => s.view);
@@ -117,19 +118,21 @@ export function PlanCard() {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4">
         <CardTitle>{t('plan.title')}</CardTitle>
         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          <label className="flex items-center gap-2">
-            {t('plan.arrows')}
-            <span className="w-5 font-mono font-semibold text-foreground">{view.exaggeration}</span>
-            <Slider
-              aria-label={t('plan.arrows')}
-              className="w-28"
-              min={1}
-              max={50}
-              step={1}
-              value={[view.exaggeration]}
-              onValueChange={([e]) => setView({ exaggeration: e! })}
-            />
-          </label>
+          {hasPlan && (
+            <label className="flex items-center gap-2">
+              {t('plan.arrows')}
+              <span className="w-5 font-mono font-semibold text-foreground">{view.exaggeration}</span>
+              <Slider
+                aria-label={t('plan.arrows')}
+                className="w-28"
+                min={1}
+                max={50}
+                step={1}
+                value={[view.exaggeration]}
+                onValueChange={([e]) => setView({ exaggeration: e! })}
+              />
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <Switch checked={view.showLines} onCheckedChange={(showLines) => setView({ showLines })} /> {t('plan.lines')}
           </label>
@@ -140,7 +143,7 @@ export function PlanCard() {
           <Grid />
           <PlanLayers />
         </Viewport>
-        <p className="px-1 text-xs text-muted-foreground">{t('plan.legend', { n: fmt(view.exaggeration, 0) })}</p>
+        {hasPlan && <p className="px-1 text-xs text-muted-foreground">{t('plan.legend', { n: fmt(view.exaggeration, 0) })}</p>}
       </CardContent>
     </Card>
   );

@@ -11,7 +11,6 @@ import { findIn, useFraming } from '../model/store';
 import { NotStructural } from '../ui';
 import { PresetsCard } from './PresetsCard';
 import { Inspector } from './Inspector';
-import { MaterialsCard } from './MaterialsCard';
 import { SizesCard } from './SizesCard';
 import { itemLayer, shapesOf } from './scene';
 import { SummaryCard } from './SummaryCard';
@@ -184,10 +183,9 @@ export default function DesignMode() {
       </section>
       <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
         <Inspector />
+        <SummaryCard />
         <PresetsCard />
         <SizesCard />
-        <SummaryCard />
-        <MaterialsCard />
         <NotStructural />
       </aside>
     </div>

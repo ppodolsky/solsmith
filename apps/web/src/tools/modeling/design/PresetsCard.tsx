@@ -2,6 +2,7 @@ import { ArrowDownToLine, Container, House, Triangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Note } from '@buildkit/framing';
+import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '../model/derived';
 import { Section } from '../ui';
@@ -19,7 +20,6 @@ export function PresetsCard() {
   const close = () => setOpen(null);
   return (
     <Section title={t('add.title')}>
-      <p className="text-sm text-muted-foreground">{t('add.description')}</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('roof')}>
           <Triangle /> {t('add.roof')}
@@ -35,11 +35,13 @@ export function PresetsCard() {
         </Button>
       </div>
       {notes.length > 0 && (
-        <ul className="space-y-1 text-xs text-muted-foreground" aria-label={t('note.label')}>
-          {notes.map((n) => (
-            <li key={n.code}>• {t(`note.${n.code}`, { value: u.len(n.value ?? 0) })}</li>
-          ))}
-        </ul>
+        <Fold title={t('note.label')} note={String(notes.length)}>
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+            {notes.map((n) => (
+              <li key={n.code}>{t(`note.${n.code}`, { value: u.len(n.value ?? 0) })}</li>
+            ))}
+          </ul>
+        </Fold>
       )}
       {open === 'container' && <ContainerDialog onClose={close} />}
       {open === 'piles' && <PilesDialog onClose={close} />}

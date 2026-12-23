@@ -2,6 +2,7 @@ import { BookmarkPlus, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUILT_IN, ownPresetFrom, PRESETS, sizeChanges, type BuiltInId, type OwnPreset, type SizeChange } from '@buildkit/framing';
+import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import {
   AlertDialog,
@@ -20,6 +21,7 @@ import { drawWith, useEditor } from '../model/editor';
 import { idOf, nameOf, presetById, startPreset, usePresets } from '../model/presets';
 import { useFraming } from '../model/store';
 import { Section } from '../ui';
+import { Materials } from './Materials';
 import { PresetDialog } from './PresetDialog';
 
 type Ref = BuiltInId | OwnPreset;
@@ -91,44 +93,47 @@ export function SizesCard() {
           </optgroup>
         )}
       </NativeSelect>
-      <p className="text-xs text-muted-foreground">
-        {[
-          ...(mine ? [t('preset.basedOn', { name: PRESETS[mine.base].name[lang] })] : []),
-          `${t('preset.grade')}: ${preset.grade[lang]}`,
-          t(`preset.units.${preset.units}`),
-          currency,
-        ].join(' · ')}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {mine && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(mine)}>
-            <Pencil /> {t('preset.edit')}
+      <Fold title={t('preset.more')}>
+        <p className="text-xs text-muted-foreground">
+          {[
+            ...(mine ? [t('preset.basedOn', { name: PRESETS[mine.base].name[lang] })] : []),
+            `${t('preset.grade')}: ${preset.grade[lang]}`,
+            t(`preset.units.${preset.units}`),
+            currency,
+          ].join(' · ')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {mine && (
+            <Button variant="outline" size="sm" onClick={() => setEditing(mine)}>
+              <Pencil /> {t('preset.edit')}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setEditing(ownPresetFrom(current, uid('p-'), t('preset.copyName', { name: nameOf(current, lang) }), model.customMaterials))
+            }
+          >
+            <BookmarkPlus /> {t('preset.saveAs')}
           </Button>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setEditing(ownPresetFrom(current, uid('p-'), t('preset.copyName', { name: nameOf(current, lang) }), model.customMaterials))
-          }
-        >
-          <BookmarkPlus /> {t('preset.saveAs')}
-        </Button>
-        {mine && own.some((p) => p.id === mine.id) && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => drop(mine)}>
-            <Trash2 /> {t('preset.delete')}
-          </Button>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {isStandard ? (
-          t('preset.isDefault')
-        ) : (
-          <Button variant="link" size="sm" className="h-auto p-0 text-xs whitespace-normal" onClick={() => setStandard(idOf(current))}>
-            {t('preset.makeDefault')}
-          </Button>
-        )}
-      </p>
+          {mine && own.some((p) => p.id === mine.id) && (
+            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => drop(mine)}>
+              <Trash2 /> {t('preset.delete')}
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {isStandard ? (
+            t('preset.isDefault')
+          ) : (
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs whitespace-normal" onClick={() => setStandard(idOf(current))}>
+              {t('preset.makeDefault')}
+            </Button>
+          )}
+        </p>
+        <Materials />
+      </Fold>
       {editing && <PresetDialog key={editing.id} initial={editing} onClose={() => setEditing(null)} onSave={saveOwn} />}
       {asked && (
         <SwapDialog

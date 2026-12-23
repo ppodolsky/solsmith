@@ -18,23 +18,21 @@ export const design = {
     showConstraints: 'constraints',
     canvas: 'Drawing',
     hint: {
-      place:
-        'Click to place. It snaps to points, midpoints, other points’ axes, round angles from the selected point (90° is stickiest) and round distances — and keeps those relations as constraints.',
-      placeTouch:
-        'Tap to place. It snaps to points, midpoints, other points’ axes and round distances, and keeps those relations as constraints.',
-      line: 'Click points (or empty space) one after another. Click the first point again to close the shape; Esc to finish.',
-      lineTouch: 'Tap points (or empty space) one after another. Tap the first point again to close the shape; choose Select to finish.',
-      rect: 'Pick two opposite corners. The size snaps to round numbers and stays as dimensions you can edit.',
-      circle: 'Pick the centre, then a point on the circle. The radius snaps to round numbers.',
+      place: 'Click to place; it snaps to points and round sizes.',
+      placeTouch: 'Tap to place; it snaps to points and round sizes.',
+      line: 'Click point after point. Close the shape on its first point, or press Esc to finish.',
+      lineTouch: 'Tap point after point. Close the shape on its first point, or choose Select to finish.',
+      rect: 'Pick two opposite corners.',
+      circle: 'Pick the centre, then a point on the circle.',
       text: 'Pick where the text goes, then type it in the panel.',
-      select:
-        'Click to select; Shift-click / box / multi-select for more. Drag to move — dimensions follow. Pan: right-drag, Space+drag or touch; zoom: wheel or pinch.',
-      selectTouch: 'Tap to select; turn on multi-select for more. Drag a point to move it. One finger moves the view, two zoom.',
-      constrain: 'Constrain the selection with the buttons above (in pick order), or drag to move.',
+      select: 'Click to select, drag to move.',
+      selectTouch: 'Tap to select, drag a point to move it.',
+      constrain: 'Drag to move, or tie them together with the buttons above.',
     },
   },
   /** Inspector: properties of the selection or of a constraint. */
   inspector: {
+    how: 'How to draw',
     constraint: 'Constraint',
     plan: 'Plan',
     conflicting_one: '{{count}} conflicting',
@@ -43,9 +41,9 @@ export const design = {
     free_one: '{{count}} free',
     free_other: '{{count}} free',
     planHelp:
-      'Click a pile, point or line to select it — Shift-click or drag a box for more, then constrain from the toolbar. Drag to move: dimensions follow. Click a value on the drawing to edit it. Blue = can still move; black = fully constrained.',
+      'Shift-click or drag a box to select several. Click a value on the drawing to change it. Right-drag or hold Space to move the view, wheel to zoom. Blue can still move; black is fixed.',
     planHelpTouch:
-      'Tap a pile, point or line to select it; turn on multi-select for more, then constrain from the toolbar. Drag to move: dimensions follow. Tap a value on the drawing to edit it. Blue = can still move; black = fully constrained.',
+      'Turn on multi-select to select several. Tap a value on the drawing to change it. One finger moves the view, two zoom. Blue can still move; black is fixed.',
     pile: 'Pile {{label}}',
     point: 'Point',
     line: 'Line',
@@ -87,8 +85,7 @@ export const design = {
   },
   /** PileTypeCard: which piles they are. */
   pileType: {
-    title: 'Which piles',
-    description: 'For the 3D view and the order. Switch to 3D above the drawing to see them.',
+    title: 'Piles in 3D',
     standards: { ru: 'Russia (GOST, TU)', us: 'USA (ASTM, ICC-ES, PCI)' },
     pile: 'Pile',
     depth: 'Below ground, mm',
@@ -106,15 +103,12 @@ export const design = {
   /** LayersCard: the drawing, its piles and the background drawings. */
   layers: {
     title: 'Layers',
-    description:
-      'Your drawing plus background drawings — reference geometry such as container outlines: shown and snapped to, not edited here.',
     drawing: 'Drawing',
     shapes_one: '{{count}} object',
     shapes_other: '{{count}} objects',
     pileField: 'Piles',
     piles_one: '{{count}} pile',
     piles_other: '{{count}} piles',
-    none: 'No background drawings — add one from Presets.',
     show: 'Show {{name}}',
     hide: 'Hide {{name}}',
     lock: 'Lock {{name}}',
@@ -128,7 +122,6 @@ export const design = {
   },
   presets: {
     title: 'Presets',
-    description: 'Ready-made starts. Use one to start over, or add it next to the drawing.',
     blank: 'Blank drawing',
     containers: 'Containers',
     pileFields: 'Pile fields',
@@ -140,20 +133,17 @@ export const design = {
     dy: 'Spacing along Y, mm',
     gridLimit: '{{n}} piles — up to {{limit}} at once.',
     mine: 'My presets',
-    empty: 'Save a design here to reuse it.',
     use: 'Use',
     add: 'Add',
     useName: 'Use {{name}}',
     addName: 'Add {{name}}',
     useTitle: 'Start from {{name}}?',
     addTitle: 'Add {{name}}',
-    useWarning:
-      'Replaces everything drawn, background drawings and piles included. Measurements belong to the piles they were taken between, so they are removed too. Undo brings everything back.',
+    useWarning: 'Replaces everything drawn and its measurements. Undo brings it back.',
     addHint: 'Placed to the right of the drawing; pile numbers continue.',
     head: 'Pile head (square), mm',
     inset: 'Inset, mm',
-    insetHelp:
-      'Inset: container outer edge (string line) → outer side of the head. 0 = head flush with the edge, so corner piles are inset + head/2 from the edges.',
+    insetHelp: 'Inset: from the container’s outer edge to the outer side of the head.',
     saveAs: 'Save the drawing as a preset',
     saveName: 'Preset name',
     save: 'Save',

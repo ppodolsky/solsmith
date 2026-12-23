@@ -2,9 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { materialName, substanceOf, type Language, type PileMaterial } from '@buildkit/framing';
 import { isPileMaterial, PRESETS } from '@buildkit/framing';
 import { Field, FieldRow } from '@/components/field';
+import { FoldCard } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { fmt } from '@/lib/format';
 import { PILE_ABOVE, PILE_DEPTH, sheetPile } from '@/tools/bridge/sheet';
 import { usualPile } from '@/tools/bridge/sync';
@@ -53,6 +53,7 @@ export function PileSelect({
 /** Which piles the drawing is about, and how deep: what the 3D view shows and the order counts. */
 export function PileTypeCard() {
   const { t } = useTranslation(['design', 'common']);
+  const lang = useLanguage();
   const defaults = useProject((s) => s.design.defaults);
   const setDefaults = useProject((s) => s.setDefaults);
   const { piles } = useDesign();
@@ -62,31 +63,25 @@ export function PileTypeCard() {
   const length = depth + above;
   const sold = pile.stock.find((l) => l >= length - 1);
   return (
-    <Card className="gap-3 py-4">
-      <CardHeader className="px-4">
-        <CardTitle>{t('pileType.title')}</CardTitle>
-        <CardDescription>{t('pileType.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 px-4">
-        <Field label={t('pileType.pile')} htmlFor="pile-type">
-          <PileSelect id="pile-type" value={pile.id} onValue={(id) => setDefaults({ pile: id })} />
+    <FoldCard title={t('pileType.title')} note={materialName(pile, lang)}>
+      <Field label={t('pileType.pile')} htmlFor="pile-type">
+        <PileSelect id="pile-type" value={pile.id} onValue={(id) => setDefaults({ pile: id })} />
+      </Field>
+      <FieldRow cols={2}>
+        <Field label={t('pileType.depth')} htmlFor="pile-depth">
+          <NumberInput id="pile-depth" value={depth} min={100} max={60_000} onValue={(v) => v != null && setDefaults({ depth: v })} />
         </Field>
-        <FieldRow cols={2}>
-          <Field label={t('pileType.depth')} htmlFor="pile-depth">
-            <NumberInput id="pile-depth" value={depth} min={100} max={60_000} onValue={(v) => v != null && setDefaults({ depth: v })} />
-          </Field>
-          <Field label={t('pileType.above')} htmlFor="pile-above">
-            <NumberInput id="pile-above" value={above} min={0} max={10_000} onValue={(v) => v != null && setDefaults({ above: v })} />
-          </Field>
-        </FieldRow>
-        <p className="text-xs text-muted-foreground">
-          {sold
-            ? t('pileType.sold', { length: fmt(length, 0), sold: fmt(sold / 1000, 2) })
-            : t('pileType.tooLong', { length: fmt(length, 0) })}{' '}
-          {pile.source}
-          {substanceOf(pile) === 'steel' ? '' : `. ${t('pileType.noHead')}`}
-        </p>
-      </CardContent>
-    </Card>
+        <Field label={t('pileType.above')} htmlFor="pile-above">
+          <NumberInput id="pile-above" value={above} min={0} max={10_000} onValue={(v) => v != null && setDefaults({ above: v })} />
+        </Field>
+      </FieldRow>
+      <p className="text-xs text-muted-foreground">
+        {sold
+          ? t('pileType.sold', { length: fmt(length, 0), sold: fmt(sold / 1000, 2) })
+          : t('pileType.tooLong', { length: fmt(length, 0) })}{' '}
+        {pile.source}
+        {substanceOf(pile) === 'steel' ? '' : `. ${t('pileType.noHead')}`}
+      </p>
+    </FoldCard>
   );
 }

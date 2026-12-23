@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
-import { Fold } from '../ui';
 import { Library } from './Library';
 import { useJudged, useRegulated, useSite } from './site';
 import { SiteCard } from './SiteCard';

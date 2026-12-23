@@ -1,9 +1,9 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DOCS, type CodeId, type NormDoc } from '@buildkit/norms';
+import { Fold } from '@/components/fold';
 import { Badge } from '@/components/ui/badge';
 import { useMaterialLanguage } from '../model/derived';
-import { Fold } from '../ui';
 import { useLoadUnits } from './site';
 
 /** The documents behind the numbers: of the chosen code first, the rest folded away. */

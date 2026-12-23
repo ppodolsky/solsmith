@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boxMesh, cylinderMesh, fitsBed, joinBounds, sizeOfBounds, type Mesh, type Triple } from '@buildkit/mesh';
 import { Field, FieldRow } from '@/components/field';
+import { FoldCard } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -25,30 +26,7 @@ export function BedCard({ onAdd }: { onAdd: (name: string, mesh: Mesh) => void }
 
   return (
     <>
-      <Section title={t('bed.title')}>
-        <FieldRow cols={3}>
-          {(['X', 'Y', 'Z'] as const).map((axis, k) => (
-            <Field key={axis} label={`${axis}, ${t('mm')}`} htmlFor={`bed-${axis}`}>
-              <NumberInput
-                id={`bed-${axis}`}
-                value={bed[k as 0]}
-                min={10}
-                max={5000}
-                digits={1}
-                onValue={(v) => v && setBed(with1(bed, k as 0, v))}
-              />
-            </Field>
-          ))}
-        </FieldRow>
-        {total && (
-          <p className="text-xs text-muted-foreground">
-            {t('bed.all')} <span className="font-mono">{total.map((v) => fmt(v, 1)).join(' × ')}</span> —{' '}
-            <span className={cn('font-medium', fit === 'tooBig' ? 'text-err' : 'text-ok')}>{t(`fit.${fit!}`)}</span>
-          </p>
-        )}
-      </Section>
       <Section title={t('shape.title')}>
-        <p className="text-xs text-muted-foreground">{t('shape.hint')}</p>
         <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as 'box')} aria-label={t('shape.kind')}>
           <option value="box">{t('shape.box')}</option>
           <option value="cylinder">{t('shape.cylinder')}</option>
@@ -80,6 +58,31 @@ export function BedCard({ onAdd }: { onAdd: (name: string, mesh: Mesh) => void }
           {t('shape.add')}
         </Button>
       </Section>
+      <FoldCard
+        title={t('bed.title')}
+        note={fit === 'tooBig' ? <span className="font-medium text-err">{t('fit.tooBig')}</span> : `${bed.join(' × ')} ${t('mm')}`}
+      >
+        <FieldRow cols={3}>
+          {(['X', 'Y', 'Z'] as const).map((axis, k) => (
+            <Field key={axis} label={`${axis}, ${t('mm')}`} htmlFor={`bed-${axis}`}>
+              <NumberInput
+                id={`bed-${axis}`}
+                value={bed[k as 0]}
+                min={10}
+                max={5000}
+                digits={1}
+                onValue={(v) => v && setBed(with1(bed, k as 0, v))}
+              />
+            </Field>
+          ))}
+        </FieldRow>
+        {total && (
+          <p className="text-xs text-muted-foreground">
+            {t('bed.all')} <span className="font-mono">{total.map((v) => fmt(v, 1)).join(' × ')}</span> —{' '}
+            <span className={cn('font-medium', fit === 'tooBig' ? 'text-err' : 'text-ok')}>{t(`fit.${fit!}`)}</span>
+          </p>
+        )}
+      </FoldCard>
     </>
   );
 }

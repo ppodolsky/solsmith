@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { isCircle, isText } from '@buildkit/cad';
 import { constraintPoints } from '@buildkit/sketch';
 import { ConstraintRow, useCadEditor, type CadOps } from '@/cad';
+import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
 import { Badge } from '@/components/ui/badge';
@@ -60,8 +61,12 @@ export function Inspector({ ops }: { ops: CadOps }) {
               </Badge>
             )}
           </CardTitle>
-          <CardDescription>{t(touch ? 'inspector.planHelpTouch' : 'inspector.planHelp')}</CardDescription>
         </CardHeader>
+        <CardContent className="px-4">
+          <Fold title={t('inspector.how')}>
+            <p className="text-muted-foreground">{t(touch ? 'inspector.planHelpTouch' : 'inspector.planHelp')}</p>
+          </Fold>
+        </CardContent>
       </Card>
     );
 

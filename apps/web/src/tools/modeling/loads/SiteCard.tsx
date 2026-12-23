@@ -2,11 +2,12 @@ import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LoadSite } from '@buildkit/framing';
 import { CODE_IDS, CODES, DOCS, emptySite, gradeOf, RU_TOWNS, TIMBER, type CodeId, type DocId } from '@buildkit/norms';
+import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
-import { Fold, Section } from '../ui';
+import { Section } from '../ui';
 import { setSite, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
@@ -165,16 +166,7 @@ function Place({ site }: { site: LoadSite }) {
         </Field>
       )}
       {!known && help}
-      <Fold
-        title={
-          <>
-            {t('site.more')}{' '}
-            <span className="font-normal text-muted-foreground">
-              {terrains[site.terrain]} · {gradeName(grade)}
-            </span>
-          </>
-        }
-      >
+      <Fold title={t('site.more')} note={`${terrains[site.terrain]} · ${gradeName(grade)}`}>
         <Field label={t('site.terrain')} htmlFor="l-terrain">
           <NativeSelect
             id="l-terrain"

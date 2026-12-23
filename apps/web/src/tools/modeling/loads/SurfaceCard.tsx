@@ -3,11 +3,12 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { DOCS, type Design, type Load, type NoteCode } from '@buildkit/norms';
+import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { Fold, Section } from '../ui';
+import { Section } from '../ui';
 import { useLoadUnits, type Judged } from './site';
 import { Notes, VerdictBlock } from './VerdictBlock';
 

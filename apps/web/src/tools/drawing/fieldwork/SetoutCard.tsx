@@ -68,7 +68,6 @@ export function SetoutCard({ step, piles }: { step: SetoutStep; piles: readonly 
         </>
       )}
       {!ins && <div className="py-4 text-sm text-muted-foreground">{t('movePlan.setout.noRefs')}</div>}
-      <div className="mt-auto text-xs font-semibold text-primary">{t('movePlan.setout.after')}</div>
     </div>
   );
 }

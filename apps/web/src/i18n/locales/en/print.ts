@@ -6,8 +6,8 @@ export const print = {
   redo: 'Redo',
   open: 'Open a model',
   reading: 'Reading…',
-  hint: 'Tap a model to select it, Shift-tap or tick the list for several. Drag to turn the view.',
-  hintEmpty: 'Open an STL, OBJ or 3MF file, drop one here, or bring in what you drew.',
+  hint: 'Tap a model to select it, drag to turn the view.',
+  hintEmpty: 'Open an STL, OBJ or 3MF file, or bring in what you drew.',
   stage: 'Print bed',
   opened_one: 'Opened {{file}}: {{count}} model.',
   opened_other: 'Opened {{file}}: {{count}} models.',
@@ -81,7 +81,6 @@ export const print = {
   },
   combine: {
     title: 'Combine',
-    needTwo: 'Select two or more models.',
     first: 'The first one selected is “{{name}}”: the others are taken from it.',
     union: 'Join',
     subtract: 'Subtract',
@@ -92,7 +91,6 @@ export const print = {
   bed: { title: 'Print bed', all: 'All together:' },
   shape: {
     title: 'Add a shape',
-    hint: 'Use a shape to make a hole (Subtract) or to add material (Join). It appears in the middle of the selected model.',
     kind: 'Shape',
     box: 'Box',
     cylinder: 'Cylinder',

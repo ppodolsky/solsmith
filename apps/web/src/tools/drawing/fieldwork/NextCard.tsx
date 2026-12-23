@@ -13,12 +13,11 @@ import { focusReading, pairKind } from './helpers';
 /** "What to measure next": one pair at a time, why, and progress. */
 export function NextCard() {
   const { t } = useTranslation('fieldwork');
-  const { piles, plan, next } = useFieldwork();
+  const { piles, next } = useFieldwork();
   const measurements = useProject((s) => s.fieldwork.measurements);
   const waiting = measurements.filter(awaitsRemeasure);
   if (waiting.length) return <AfterMoveCard piles={piles} waiting={waiting} />;
   if (!next) return null;
-  const derived = plan.derived.length;
   const tone = next.kind === 'remeasure' ? 'err' : next.kind === 'done' ? 'ok' : 'primary';
   const progress = next.kind === 'remeasure' ? null : next.progress;
   const kind = next.kind === 'done' ? null : pairKind(piles, next.a, next.b);
@@ -95,7 +94,7 @@ export function NextCard() {
             ? t('next.fix', { count: next.progress.need - next.progress.rank })
             : next.kind === 'check'
               ? t('next.check', { done: fmt(next.progress.recommendedDone, 0), total: fmt(next.progress.recommendedTotal, 0) })
-              : t('next.done', { total: fmt(next.progress.recommendedTotal, 0) }) + (derived ? t('next.doneDerived') : '')}
+              : t('next.done', { total: fmt(next.progress.recommendedTotal, 0) })}
       </p>
     </Card>
   );
@@ -130,7 +129,6 @@ function AfterMoveCard({
         </div>
         <Button onClick={() => focusReading(m.id)}>{t('next.goToRow')}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('afterMove.hint')}</p>
     </Card>
   );
 }

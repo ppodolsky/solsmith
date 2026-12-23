@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MaterialKind } from '@buildkit/framing';
 import { Field } from '@/components/field';
+import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,7 @@ export function FormDialog({
       <DialogContent className="flex max-h-[92dvh] flex-col gap-3 p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription className="sr-only">{description}</DialogDescription>
         </DialogHeader>
         <form
           className="contents"
@@ -63,7 +64,16 @@ export function FormDialog({
   );
 }
 
-export function Part({ title, children }: { title: string; children: ReactNode }) {
+/** Fields that belong together; with a `note` of what is chosen they are folded away. */
+export function Part({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  if (note != null)
+    return (
+      <div role="group" aria-label={title} className="border-t pt-2">
+        <Fold title={title} note={note}>
+          <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+        </Fold>
+      </div>
+    );
   return (
     <fieldset className="space-y-3">
       <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</legend>
