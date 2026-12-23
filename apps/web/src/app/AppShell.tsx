@@ -46,8 +46,8 @@ export function AppShell() {
   return (
     <div className="flex h-full flex-col">
       <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
-        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-2 sm:gap-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-1 px-2 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5 max-sm:shrink-0">
             {/* phones: the sections open from the logo, so the bar has room */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -88,7 +88,7 @@ export function AppShell() {
                   to={`/${tool.id}/${m.id}`}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
+                      'flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
                       isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
                     )
                   }
@@ -96,8 +96,8 @@ export function AppShell() {
                   {({ isActive }) => (
                     <>
                       <m.icon className="size-4" />
-                      {/* phones: only the current mode is spelled out, so the bar fits */}
-                      <span className={cn(!isActive && 'max-sm:sr-only')}>
+                      {/* phones and tablets: only the current mode is spelled out, so the bar fits; on narrow ones four modes are icons */}
+                      <span className={cn(isActive ? tool.modes.length > 3 && 'max-[389px]:sr-only' : 'max-lg:sr-only')}>
                         {t(`modes.${m.id}` as 'modes.design', { defaultValue: m.name })}
                       </span>
                     </>

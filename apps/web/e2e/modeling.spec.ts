@@ -246,10 +246,17 @@ test.describe('3D modeling', () => {
     await page.getByRole('button', { name: 'Крыша', exact: true }).click();
     await noHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Построить крышу' }).click();
-    for (const mode of ['order', 'print', 'design']) {
+    for (const mode of ['order', 'loads', 'print', 'design']) {
       await page.goto(`./#/modeling/${mode}`);
       await expect(page.getByRole('heading').first()).toBeVisible();
-      await noHorizontalOverflow(page);
+      for (const width of [768, 360]) {
+        await page.setViewportSize({ width, height: 740 });
+        await noHorizontalOverflow(page);
+      }
+      // the modes do not slide over the logo either
+      const [logo, modes] = [page.getByRole('button', { name: 'Разделы' }), page.getByRole('navigation', { name: 'Режим' })];
+      const right = await logo.evaluate((e) => e.getBoundingClientRect().right);
+      expect(await modes.evaluate((e) => e.getBoundingClientRect().left)).toBeGreaterThanOrEqual(right);
     }
   });
 });
