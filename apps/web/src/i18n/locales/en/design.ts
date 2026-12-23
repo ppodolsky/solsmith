@@ -61,6 +61,8 @@ export const design = {
     head: 'Head, mm',
     diameter: 'Diameter, mm',
     depth: 'Depth, mm',
+    model: 'Which pile',
+    modelUsual: 'As the others',
     inFieldWork: 'In field work',
     measure: 'Measure it',
     derive: 'Set out from neighbours',
@@ -82,6 +84,18 @@ export const design = {
     deleteLine: 'Delete line',
     deleteItems_one: 'Delete {{count}} item',
     deleteItems_other: 'Delete {{count}} items',
+  },
+  /** PileTypeCard: which piles they are. */
+  pileType: {
+    title: 'Which piles',
+    description: 'For the 3D view and the order. Switch to 3D above the drawing to see them.',
+    standards: { ru: 'Russia (GOST, TU)', us: 'USA (ASTM, ICC-ES, PCI)' },
+    pile: 'Pile',
+    depth: 'Below ground, mm',
+    above: 'Head above ground, mm',
+    sold: 'Length {{length}} mm, ordered as {{sold}} m.',
+    tooLong: 'Length {{length}} mm: longer than this pile is made.',
+    noHead: 'A concrete pile has no plate: the head drawn here is only a mark',
   },
   /** PileList: all piles. */
   list: {

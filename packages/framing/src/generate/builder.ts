@@ -1,6 +1,7 @@
 import { rollFor } from '../geometry';
 import type { StickMaterial } from '../materials';
-import type { Group, Item, Member, Panel, Role } from '../model';
+import type { Group, Item, Member, Panel, Part, Role, Turn } from '../model';
+import type { PartId } from '../parts';
 import { sub, type Vec3 } from '../vec3';
 
 /** Something the user should know about a generated frame; the app words it. */
@@ -11,6 +12,9 @@ export interface Note {
     | 'thinPacking' // gap under a beam too small for a post
     | 'lowHeadroom' // clear height under the canopy beam
     | 'insulationTooThick'
+    | 'clampsNotRated' // nobody has tested the clamps for a roof's loads
+    | 'edgeDistance' // bolts nearer to the side of the post than usual for timber
+    | 'closePiles' // piles that would touch
     | 'highSide'; // level of the highest point
   readonly value?: number;
 }
@@ -38,6 +42,8 @@ export interface StickOptions {
   readonly up?: Vec3;
   readonly cutStart?: number;
   readonly cutEnd?: number;
+  /** Side of the plate on the head of a pile. */
+  readonly cap?: number | null;
 }
 
 /** Collects the items of one group under ids that are the same for the same input. */
@@ -60,6 +66,7 @@ export class Builder {
       roll: Math.abs(roll) < 1e-9 ? 0 : roll,
       cutStart: o.cutStart ?? 0,
       cutEnd: o.cutEnd ?? 0,
+      ...(o.cap ? { cap: o.cap } : {}),
     };
     this.items.push(m);
     return m;
@@ -67,6 +74,12 @@ export class Builder {
 
   panel(role: Role, material: string, points: readonly Vec3[], holes: readonly (readonly Vec3[])[] = []): Panel {
     const p: Panel = { id: this.id(), kind: 'panel', group: this.group, role, material, points, holes };
+    this.items.push(p);
+    return p;
+  }
+
+  part(part: PartId, at: Vec3, turn: Turn, length?: number): Part {
+    const p: Part = { id: this.id(), kind: 'part', group: this.group, part, at, turn, ...(length ? { length } : {}) };
     this.items.push(p);
     return p;
   }

@@ -5,12 +5,12 @@ import {
   DEFAULT_PARTS,
   DEFAULT_SPACINGS,
   findMaterial,
-  kindsFor,
   materialName,
   PRESETS,
   presetOf,
   PRICED_BY,
   resetPreset,
+  suits,
   type Material,
   type OwnPreset,
   type PresetDefaults,
@@ -92,7 +92,7 @@ export function PresetDialog({ initial, onClose, onSave }: { initial: OwnPreset;
                 >
                   {optional && <option value="">{t('none')}</option>}
                   {used.materials
-                    .filter((m) => kindsFor(part).includes(m.kind))
+                    .filter((m) => suits(part, m))
                     .map((m) => (
                       <option key={m.id} value={m.id}>
                         {name(m)}

@@ -1,4 +1,5 @@
 import { boxCorners, itemPoints } from './geometry';
+import { fittingPoints } from './iso-container';
 import type { Material } from './materials';
 import type { Item } from './model';
 import { add, dist, dot, lerp, scale, sub, vec, type Vec3 } from './vec3';
@@ -32,7 +33,10 @@ export function anchors(items: readonly Item[], find: (id: string) => Material |
     } else if (i.kind === 'panel') {
       for (const ring of [i.points, ...i.holes]) for (const p of ring) out.push({ point: p, kind: 'corner' });
       middles(i.points);
+    } else if (i.kind === 'part') {
+      out.push({ point: i.at, kind: 'end' });
     } else {
+      for (const p of fittingPoints(i)) out.push({ point: p, kind: 'end' });
       const c = boxCorners(i);
       for (const p of c) out.push({ point: p, kind: 'corner' });
       middles(c.slice(0, 4));

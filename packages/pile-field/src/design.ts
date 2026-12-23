@@ -17,6 +17,10 @@ export interface PileElement extends Element {
   readonly diameter?: number;
   /** Depth below ground, mm. */
   readonly depth?: number;
+  /** Height of the head above ground, mm, where it is not the drawing's usual one. */
+  readonly above?: number;
+  /** Which pile it is: an id in the materials library; the drawing's usual one when left out. */
+  readonly model?: string;
   readonly setout: SetoutRole;
   /** One pile carrying the corner castings of two neighbouring containers. */
   readonly shared?: boolean;

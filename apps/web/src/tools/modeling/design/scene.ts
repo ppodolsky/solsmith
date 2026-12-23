@@ -1,18 +1,20 @@
-import { itemSolid, type FramingModel, type Item } from '@buildkit/framing';
+import { itemSolid, materialOf, substanceOf, type FramingModel, type Item } from '@buildkit/framing';
 import type { Shape } from '@/stage/Stage';
 import { layerOf, type Layer } from '../model/editor';
 import { findIn } from '../model/store';
 
 const COLOURS: Readonly<Record<Layer, string>> = {
-  existing: '--mat-steel',
+  existing: '--mat-container',
   frame: '--mat-wood',
+  fixings: '--mat-fixing',
+  piles: '--mat-steel',
   battens: '--mat-batten',
   roofing: '--mat-roof',
   sheathing: '--mat-sheet',
   insulation: '--mat-insulation',
 };
 
-export const itemLayer = (i: Item): Layer => layerOf(i.kind === 'box' ? 'box' : i.role);
+export const itemLayer = (i: Item): Layer => layerOf(i.kind === 'box' || i.kind === 'part' ? i.kind : i.role);
 
 /** Items as shapes for the 3D view, hidden layers left out. */
 export function shapesOf(model: FramingModel, selection: readonly string[], hidden: readonly Layer[]): Shape[] {
@@ -23,7 +25,10 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
     const layer = itemLayer(i);
     if (hidden.includes(layer)) continue;
     // an unknown material has no size to draw
-    if (i.kind !== 'box' && !find(i.material)) continue;
+    const id = materialOf(i);
+    const made = id ? find(id) : undefined;
+    if (id && !made) continue;
+    const substance = made && substanceOf(made);
     out.push({
       id: i.id,
       source: i,
@@ -31,7 +36,7 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
         const s = itemSolid(i, find);
         return { positions: s ? s.positions.flatMap((p) => [p.x, p.y, p.z]) : [], triangles: s?.triangles ?? [] };
       },
-      color: COLOURS[layer],
+      color: substance === 'steel' ? '--mat-steel' : substance === 'concrete' ? '--mat-concrete' : COLOURS[layer],
       edges: true,
       selected: picked.has(i.id),
       ...(layer === 'roofing' ? { opacity: 0.55 } : layer === 'insulation' ? { opacity: 0.6 } : {}),

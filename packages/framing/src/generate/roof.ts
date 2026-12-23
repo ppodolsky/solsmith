@@ -1,8 +1,11 @@
 import { evenly, splitRun } from '../layout';
 import type { Material, StickMaterial } from '../materials';
 import type { Footprint, Role } from '../model';
+import { CLAMP } from '../parts';
 import { RAD, vec, type Vec3 } from '../vec3';
+import { FITTING } from '../iso-container';
 import { Builder, SpecError, type Generated } from './builder';
+import { drivePile, fixPost, MIN_POST_WIDTH, type PileUnder } from './fixings';
 
 /**
  * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
@@ -44,7 +47,18 @@ export interface RoofSpec {
   readonly insulation: string | null;
   readonly fascia: string | null;
   readonly covering: string | null;
+  /**
+   * Stands the roof on long posts from the ground up, held to the container (whose underside is at
+   * `bottom`) by clamps in its corner fittings and brackets on its top rails. Without it the roof
+   * rests on the base.
+   */
+  readonly mount?: { readonly bottom: number } | null;
+  /** A pile under every post that stands on the ground. */
+  readonly piles?: PileUnder | null;
 }
+
+/** Clear height between a container's top and the beams over it: room for the rail brackets, mm. */
+export const MOUNT_CLEARANCE = 60;
 
 type Find = (id: string) => Material | undefined;
 
@@ -84,39 +98,47 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   const cos = Math.cos(spec.pitch * RAD);
   const beamH = beam?.height ?? 0;
   const beamW = beam?.width ?? rafter.width;
-  const inset = spec.inset ?? beamW / 2;
+  const mount = spec.mount ?? null;
+  if (mount && !beam) throw new SpecError('beamNeeded');
+  if (mount && post.width < MIN_POST_WIDTH) throw new SpecError('postTooNarrow', MIN_POST_WIDTH);
+  // long posts stand outside the container, a clamp's thickness off its side
+  const outside = mount ? CLAMP.thickness + post.height : 0;
+  const inset = mount ? post.height / 2 - outside : (spec.inset ?? beamW / 2);
+  const bearsAt = mount ? top + MOUNT_CLEARANCE : top;
+  /** Where posts from the ground start: on their piles, level with the container, or on the ground. */
+  const footing = mount && spec.piles ? mount.bottom : spec.ground;
   if (inset * 2 >= W) throw new SpecError('inset');
   const longest = (m: StickMaterial) => Math.max(...m.stock);
 
   // support lines across the building, relative to the base
   const [yA, yB] = [inset, W - inset];
   const lines = [
-    { y: yA, level: top },
-    { y: yB, level: top },
+    { y: yA, level: bearsAt },
+    { y: yB, level: bearsAt },
   ];
   if (spec.shape === 'canopy') {
     if (!(spec.canopySpan >= 300)) throw new SpecError('canopySpan');
     if (!beam) throw new SpecError('beamNeeded');
-    lines.push({ y: yB + spec.canopySpan, level: spec.ground });
+    lines.push({ y: yB + spec.canopySpan, level: footing });
   }
 
+  const bearing = bearsAt + beamH;
   const slopes: Slope[] = [];
   if (spec.shape === 'gable') {
     const mid = W / 2;
     const half = (optional(spec.ridge)?.width ?? 0) / 2;
-    const bearing = top + beamH;
     slopes.push(
-      { under: (y) => bearing + (y - yA) * tan, y0: -spec.eaves, y1: mid - half, rise: 1, supports: [yA] },
-      { under: (y) => bearing + (yB - y) * tan, y0: mid + half, y1: W + spec.eaves, rise: -1, supports: [yB] },
+      { under: (y) => bearing + (y - yA) * tan, y0: -outside - spec.eaves, y1: mid - half, rise: 1, supports: [yA] },
+      { under: (y) => bearing + (yB - y) * tan, y0: mid + half, y1: W + outside + spec.eaves, rise: -1, supports: [yB] },
     );
   } else {
     const rise = spec.fall === 'back' ? 1 : -1;
     // as low as it goes with every beam on the base clear of it
     const c = Math.max(...lines.slice(0, 2).map((l) => l.level + beamH - rise * l.y * tan));
-    const front = spec.shape === 'canopy' ? lines[2]!.y + beamW / 2 : W;
+    const front = spec.shape === 'canopy' ? lines[2]!.y + Math.max(beamW, mount ? post.height : 0) / 2 : W + outside;
     slopes.push({
       under: (y) => c + rise * y * tan,
-      y0: -spec.eaves,
+      y0: -outside - spec.eaves,
       y1: front + spec.eaves,
       rise,
       supports: lines.map((l) => l.y),
@@ -125,6 +147,9 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
 
   const [x0, x1] = [-spec.sides, L + spec.sides];
   const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
+  /** Posts along the container: at its corner fittings, and evenly between them. */
+  const mounted = mount ? evenly(L - 2 * FITTING.x, spec.postSpacing, 0).map((x) => x + FITTING.x) : null;
+
   const at = (x: number, y: number, z: number): Vec3 => vec(o.x + x, o.y + y, z);
 
   /** Sticks along the building, joined over `supports` where they are longer than stock. */
@@ -138,16 +163,36 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   for (const l of lines) {
     const slope = slopes.length > 1 && l.y > W / 2 ? slopes[1]! : slopes[0]!;
     const under = slope.under(l.y);
-    const gap = under - beamH - l.level;
+    const long = mount && l !== lines[2];
+    const level = long ? footing : l.level;
+    const gap = under - beamH - level;
     const onPosts = gap > 1;
     if (l === lines[2]) {
       if (gap < MIN_POST) throw new SpecError('canopyBelowGround');
       if (gap < 2000) b.note({ code: 'lowHeadroom', value: gap });
     } else if (onPosts && !beam) throw new SpecError('beamNeeded');
     else if (onPosts && gap < MIN_POST) b.note({ code: 'thinPacking', value: gap });
-    const posts = onPosts ? evenly(L, spec.postSpacing, post.width) : [];
-    for (const x of posts) b.stick('post', post, at(x, l.y, l.level), at(x, l.y, l.level + gap));
+    const posts = onPosts ? (mounted ?? evenly(L, spec.postSpacing, post.width)) : [];
+    posts.forEach((x, i) => {
+      b.stick('post', post, at(x, l.y, level), at(x, l.y, level + gap));
+      if (long)
+        fixPost(b, {
+          at: at(x, l === lines[0] ? 0 : W, top),
+          turn: l === lines[0] ? 2 : 0,
+          depth: post.height,
+          from: level,
+          bottom: mount.bottom,
+          corner: i === 0 || i === posts.length - 1,
+        });
+      if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
+    });
     if (beam) along(onPosts ? 'beam' : 'plate', beam, l.y, under - beamH / 2, posts, undefined, !onPosts);
+  }
+
+  if (mount) {
+    b.note({ code: 'clampsNotRated' });
+    const edge = post.width / 2 - CLAMP.holes.x;
+    if (edge < 3 * 12) b.note({ code: 'edgeDistance', value: edge });
   }
 
   const insulation = spec.insulation ? find(spec.insulation) : undefined;
@@ -237,8 +282,9 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     if (tie)
       rafterXs.forEach((x, i) => {
         const beside = x + (i === rafterXs.length - 1 ? -1 : 1) * ((rafter.width + tie.width) / 2);
-        const z = top + beamH + tie.height / 2;
-        b.stick('tie', tie, at(beside, 0, z), at(beside, W, z));
+        const z = bearing + tie.height / 2;
+        const past = outside && beamW / 2 - inset; // over the beams, which stand outside the container
+        b.stick('tie', tie, at(beside, -past, z), at(beside, W + past, z));
       });
   }
 

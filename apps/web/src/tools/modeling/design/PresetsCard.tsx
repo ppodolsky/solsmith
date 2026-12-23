@@ -1,4 +1,4 @@
-import { Container, House, Triangle } from 'lucide-react';
+import { ArrowDownToLine, Container, House, Triangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Note } from '@buildkit/framing';
@@ -7,19 +7,20 @@ import { useUnits } from '../model/derived';
 import { Section } from '../ui';
 import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
+import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
 
-/** Ready-made starts: a container to build on, a roof, a house frame. */
+/** Ready-made starts: a container to build on, a roof, a house frame, piles. */
 export function PresetsCard() {
   const { t } = useTranslation('framing');
-  const [open, setOpen] = useState<'container' | 'roof' | 'house' | null>(null);
+  const [open, setOpen] = useState<'container' | 'roof' | 'house' | 'piles' | null>(null);
   const [notes, setNotes] = useState<readonly Note[]>([]);
   const u = useUnits();
   const close = () => setOpen(null);
   return (
     <Section title={t('add.title')}>
       <p className="text-sm text-muted-foreground">{t('add.description')}</p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('roof')}>
           <Triangle /> {t('add.roof')}
         </Button>
@@ -28,6 +29,9 @@ export function PresetsCard() {
         </Button>
         <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('container')}>
           <Container /> {t('add.container')}
+        </Button>
+        <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('piles')}>
+          <ArrowDownToLine /> {t('add.piles')}
         </Button>
       </div>
       {notes.length > 0 && (
@@ -38,6 +42,7 @@ export function PresetsCard() {
         </ul>
       )}
       {open === 'container' && <ContainerDialog onClose={close} />}
+      {open === 'piles' && <PilesDialog onClose={close} />}
       {open === 'roof' && <RoofDialog onClose={close} onNotes={setNotes} />}
       {open === 'house' && <HouseDialog onClose={close} onNotes={setNotes} />}
     </Section>

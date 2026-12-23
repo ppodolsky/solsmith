@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  cutLength,
-  itemSolid,
-  memberCorners,
-  memberFrame,
-  memberVolume,
-  panelArea,
-  panelExtent,
-  panelSolid,
-  rollFor,
-  solidVolume,
-} from './geometry';
+import { cutLength, itemSolid, memberCorners, memberFrame, memberVolume, panelArea, panelExtent, panelSolid, rollFor } from './geometry';
+import { solidVolume } from './solid';
 import { findMaterial } from './presets';
 import type { StickMaterial } from './materials';
 import type { Member, Panel } from './model';

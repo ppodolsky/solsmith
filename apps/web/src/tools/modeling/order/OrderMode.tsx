@@ -38,7 +38,12 @@ export default function OrderMode() {
     );
 
   const amount = (l: OrderLine) => {
-    const parts = [l.volume ? u.volume(l.volume) : '', l.area ? u.area(l.area) : '', l.rough ? t('order.rough') : ''];
+    const parts = [
+      l.mass ? u.mass(l.mass) : '',
+      l.volume ? u.volume(l.volume) : '',
+      l.area ? u.area(l.area) : '',
+      l.rough ? t('order.rough') : '',
+    ];
     return parts.filter(Boolean).join(', ');
   };
   const count = (l: OrderLine) => t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) });
@@ -49,7 +54,7 @@ export default function OrderMode() {
   const copy = async () => {
     const text = [
       name,
-      `${t('order.grade')}: ${grade}`,
+      take.timberBought > 0 ? `${t('order.grade')}: ${grade}` : '',
       ...lines.map((l) => `${[l.name, long(l)].filter(Boolean).join(', ')} — ${count(l)}${amount(l) ? ` (${amount(l)})` : ''}`),
       take.oversize.length ? t('order.oversize', { count: take.oversize.length }) : '',
       t('order.disclaimer'),
@@ -64,7 +69,17 @@ export default function OrderMode() {
   };
 
   const csv = () => {
-    const perUnit = { m3: t('unit.m3'), m2: t('unit.m2'), m: t('unit.m'), pcs: t('unit.pcs'), bf: t('unit.bf'), ft: t('unit.ft') };
+    const perUnit = {
+      m3: t('unit.m3'),
+      m2: t('unit.m2'),
+      m: t('unit.m'),
+      pcs: t('unit.pcs'),
+      bf: t('unit.bf'),
+      ft: t('unit.ft'),
+      kg: t('unit.kg'),
+      t: t('unit.t'),
+      lb: t('unit.lb'),
+    };
     const text = orderCsv(lines, {
       headers: [
         t('order.col.name'),
@@ -73,6 +88,7 @@ export default function OrderMode() {
         t('order.col.unit'),
         t('unit.m3'),
         t('unit.m2'),
+        t('unit.kg'),
         t('order.col.price'),
         t('order.col.per'),
         currency ? `${t('order.total')}, ${currency}` : t('order.total'),
@@ -130,13 +146,23 @@ export default function OrderMode() {
             ))}
           </ul>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t pt-3 text-sm">
-            <span>
-              {t('order.timber')} <span className="font-mono font-semibold">{u.volume(take.timberBought)}</span>{' '}
-              <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.volume(take.timberNet) })}</span>
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {t('order.grade')}: {grade}
-            </span>
+            {take.timberBought > 0 && (
+              <span>
+                {t('order.timber')} <span className="font-mono font-semibold">{u.volume(take.timberBought)}</span>{' '}
+                <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.volume(take.timberNet) })}</span>
+              </span>
+            )}
+            {take.steelBought > 0 && (
+              <span>
+                {t('order.steel')} <span className="font-mono font-semibold">{u.mass(take.steelBought)}</span>{' '}
+                <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.mass(take.steelNet) })}</span>
+              </span>
+            )}
+            {take.timberBought > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {t('order.grade')}: {grade}
+              </span>
+            )}
             {total > 0 && (
               <span>
                 {t('order.total')}{' '}

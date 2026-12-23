@@ -5,7 +5,7 @@ dimensioned plans — lines, rectangles, circles, texts, piles, all held by geom
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 **3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
-presets (roof, house frame, container), and turns it into volumes, a cutting plan and an order list. It also
+presets (roof, house frame, container, piles), and turns it into volumes, a cutting plan and an order list. It also
 opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
@@ -152,6 +152,11 @@ joint is strong enough, and the pages say so. An engineer or the local span tabl
 - **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a
   sheet or covering) and boxes (containers). Millimetres, X along the building, Y across, **Z up**. The
   generators (`generateRoof`, `generateHouse`) make the same ordinary parts that are drawn by hand.
+- **Steel, piles and hardware** — steel sections by EN, GOST, AISC and AS/NZS (`presets/steel.ts`), screw, tube and
+  concrete piles by Russian and US standards (`presets/piles.ts`), clamps for container corner fittings, rail
+  brackets and bolts (`parts.ts`). A roof over a container stands on long posts clamped to its corners.
+- **2D ⇄ 3D** — `tools/bridge`: the switch above the drawing takes piles and containers from the plan to the model and
+  back. `plan.ts` keeps what only one side knows (levels and pile lengths in 3D, constraints in 2D).
 - **Standard sizes** — `packages/framing/src/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
   material names its source, or is marked as typical. No prices are built in. A size that people add,
   or a whole preset of their own, travels inside the project file. Material ids are saved in projects:

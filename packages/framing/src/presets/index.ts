@@ -1,4 +1,4 @@
-import { invalidFields, type Material } from '../materials';
+import { invalidFields, isPileMaterial, type Material } from '../materials';
 import { au } from './au';
 import { ca } from './ca';
 import { eu } from './eu';
@@ -42,8 +42,7 @@ export function presetOf(p: BuiltInId | OwnPreset): Preset {
   if (typeof p === 'string') return PRESETS[p];
   const base = PRESETS[p.base];
   const added = new Map(p.added.map((m) => [m.id, m]));
-  const known = (part: DefaultPart, id: string | null) =>
-    id == null ? OPTIONAL.includes(part) : KIND_OF[part].some((k) => k === findMaterial(id, p.added)?.kind);
+  const known = (part: DefaultPart, id: string | null) => (id == null ? OPTIONAL.includes(part) : suits(part, findMaterial(id, p.added)));
   const mine = Object.entries(p.defaults).filter(([k, v]) => typeof v === 'number' || known(k as DefaultPart, v ?? null));
   const defaults: PresetDefaults = { ...base.defaults, ...Object.fromEntries(mine) };
   // a size that something starts with is always on offer
@@ -86,6 +85,7 @@ const KIND_OF: Readonly<Record<Exclude<keyof PresetDefaults, `${string}Spacing`>
   plate: ['stick'],
   header: ['stick'],
   joist: ['stick'],
+  pile: ['stick'],
   covering: ['cover', 'roll'],
   sheathing: ['sheet'],
   membrane: ['roll'],
@@ -93,6 +93,9 @@ const KIND_OF: Readonly<Record<Exclude<keyof PresetDefaults, `${string}Spacing`>
 };
 export type DefaultPart = keyof typeof KIND_OF;
 export const DEFAULT_PARTS = Object.keys(KIND_OF) as DefaultPart[];
+/** Whether a material can stand in for a part: a pile only for piles, and only a pile for them. */
+export const suits = (part: DefaultPart, m: Material | undefined): boolean =>
+  !!m && KIND_OF[part].includes(m.kind) && isPileMaterial(m) === (part === 'pile');
 export const kindsFor = (part: DefaultPart): readonly Material['kind'][] => KIND_OF[part];
 export const DEFAULT_SPACINGS = ['rafterSpacing', 'battenSpacing', 'studSpacing', 'joistSpacing'] as const;
 
@@ -103,6 +106,6 @@ export function brokenDefaults(p: Preset): DefaultPart[] {
     const id = p.defaults[part];
     if (id == null) return !OPTIONAL.includes(part);
     const m = by.get(id);
-    return !m || !KIND_OF[part].includes(m.kind) || invalidFields(m).length > 0;
+    return !m || !suits(part, m) || invalidFields(m).length > 0;
   });
 }

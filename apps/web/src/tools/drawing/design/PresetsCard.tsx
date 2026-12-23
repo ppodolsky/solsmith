@@ -105,7 +105,7 @@ export function PresetsCard() {
       entry.kind === 'grid'
         ? { ...defaults, head: options.grid.head }
         : entry.kind === 'builtin' && options.piles
-          ? { head: options.grid.head, inset: options.inset }
+          ? { ...defaults, head: options.grid.head, inset: options.inset }
           : defaults;
     if (mode === 'use') store.useTemplate(content, used);
     else {

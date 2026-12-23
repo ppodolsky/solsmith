@@ -1,5 +1,7 @@
 import type { Material } from '../materials';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
+import { US_PILES } from './piles';
+import { NA_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -32,6 +34,8 @@ export const us: Preset = {
     osb('na-osb-1932', '19/32"', 19 / 32),
     osb('na-osb-2332', '23/32"', 23 / 32),
     ...NA_ROOFING,
+    ...NA_STEEL,
+    ...US_PILES,
   ],
   defaults: {
     ...LUMBER_DEFAULTS,

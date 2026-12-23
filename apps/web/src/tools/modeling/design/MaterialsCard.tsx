@@ -1,11 +1,13 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invalidFields, type Material } from '@buildkit/framing';
+import { invalidFields, massPerMetre, type Material } from '@buildkit/framing';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { fmt } from '@/lib/format';
 import { useMaterials, useUnits } from '../model/derived';
 import { useFraming } from '../model/store';
+import { grouped } from '../model/groups';
 import { Section } from '../ui';
 import { MaterialDialog } from './MaterialDialog';
 
@@ -34,13 +36,21 @@ export function MaterialsCard() {
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ul className="mt-2 max-h-72 divide-y overflow-y-auto text-xs">
-            {materials.map((m) => (
-              <li key={m.id} className="py-1.5">
-                <div className="font-medium">{u.name(m)}</div>
-                <div className="text-muted-foreground">
-                  {m.kind === 'stick' && `${stockText(m.stock.map(u.long))} · `}
-                  {from(m)}
-                </div>
+            {grouped(materials).map((g) => (
+              <li key={g.group}>
+                <h3 className="sticky top-0 bg-card py-1.5 text-xs font-semibold">{t(`kind.${g.group}`)}</h3>
+                <ul className="divide-y">
+                  {g.materials.map((m) => (
+                    <li key={m.id} className="py-1.5">
+                      <div className="font-medium">{u.name(m)}</div>
+                      <div className="text-muted-foreground">
+                        {m.kind === 'stick' && `${stockText(m.stock.map(u.long))} · `}
+                        {m.kind === 'stick' && massPerMetre(m) ? `${t('materials.perMetre', { value: fmt(massPerMetre(m)!, 2) })} · ` : ''}
+                        {from(m)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>

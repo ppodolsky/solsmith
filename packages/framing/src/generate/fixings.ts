@@ -1,0 +1,90 @@
+import { CONTAINER_WIDTH, CONTAINERS } from '@buildkit/pile-field';
+import { containerKind, FITTING, ROOF_DROP } from '../iso-container';
+import { isPileMaterial, type Material, type StickMaterial } from '../materials';
+import type { Box, Item, Turn } from '../model';
+import { BRACKET, CLAMP, quarter, screwLength, turnBy } from '../parts';
+import { add, vec, type Vec3 } from '../vec3';
+import { Builder, SpecError, type Generated } from './builder';
+
+/** A clamp's plate is this wide, and a post has to cover it. */
+export const MIN_POST_WIDTH = 130;
+
+/** Which pile goes under a post. */
+export interface PileUnder {
+  readonly material: string;
+  readonly length: number;
+  /** Side of the plate on its head, mm; null for none. */
+  readonly cap: number | null;
+}
+
+/** A pile straight down from its head. */
+export function drivePile(b: Builder, spec: PileUnder, material: StickMaterial, head: Vec3): void {
+  if (!material.pile) throw new SpecError('needsPile');
+  if (!(spec.length >= 300 && spec.length <= 60_000)) throw new SpecError('pileLength');
+  b.stick('pile', material, head, add(head, vec(0, 0, -spec.length)), { cap: spec.cap });
+}
+
+interface PostFixing {
+  /** On the side of the container at the middle of the post, level with the container's top. */
+  readonly at: Vec3;
+  /** Which way that side looks. */
+  readonly turn: Turn;
+  /** Thickness of the post, square to the container. */
+  readonly depth: number;
+  /** Level the post starts at, and of the container's underside. */
+  readonly from: number;
+  readonly bottom: number;
+  /** At a corner fitting; the posts between are held by the top rail. */
+  readonly corner: boolean;
+}
+
+/** Holds a post to the side of a container: clamps in the corner fittings, or a bracket on the rail. */
+export function fixPost(b: Builder, p: PostFixing): void {
+  const length = screwLength(p.depth);
+  /** A point by its distance along the side, out from it, and level. */
+  const on = (x: number, out: number, z: number): Vec3 => {
+    const q = quarter(vec(x, out, 0), p.turn);
+    return vec(p.at.x + q.x, p.at.y + q.y, z);
+  };
+  const bolt = (x: number, z: number) => b.part('bolt-m12', on(x, CLAMP.thickness + p.depth, z), p.turn, length);
+  if (!p.corner) {
+    const roof = p.at.z - ROOF_DROP;
+    b.part('rail-bracket', on(0, 0, roof), p.turn);
+    for (const d of BRACKET.holes.web) bolt(0, roof + BRACKET.bar - d);
+    return;
+  }
+  for (const z of [p.at.z - FITTING.side.z, p.bottom + FITTING.side.z]) {
+    if (z - CLAMP.height / 2 < p.from) continue; // the post starts above it
+    b.part('corner-clamp', on(0, 0, z), p.turn);
+    for (const x of [-1, 1]) for (const up of [-1, 1]) bolt(x * CLAMP.holes.x, z + up * CLAMP.holes.z);
+  }
+}
+
+/** Piles whose shafts or blades would share space with another's, seen from above. */
+export function closePiles(items: readonly Item[], find: (id: string) => Material | undefined): string[] {
+  const piles = items.flatMap((i) => {
+    const m = i.kind === 'member' ? find(i.material) : undefined;
+    if (i.kind !== 'member' || !isPileMaterial(m)) return [];
+    return [{ id: i.id, at: i.start, r: (m.pile!.helix?.diameter ?? m.width) / 2 }];
+  });
+  return piles.filter((p, n) => piles.some((q, k) => k !== n && Math.hypot(p.at.x - q.at.x, p.at.y - q.at.y) < p.r + q.r)).map((p) => p.id);
+}
+
+/** Clamps in the corner fittings of a container, on its long sides. */
+export function cornerClamps(box: Box, which: 'top' | 'all', group: string, name: string): Generated {
+  const kind = containerKind(box);
+  if (!kind) throw new SpecError('notContainer');
+  const b = new Builder(group);
+  const L = CONTAINERS[kind.type].length;
+  const { origin: o, size } = box;
+  const levels = which === 'all' ? [FITTING.side.z, size.z - FITTING.side.z] : [size.z - FITTING.side.z];
+  for (const x of [FITTING.x, L - FITTING.x])
+    for (const [y, turn] of [
+      [0, 2],
+      [CONTAINER_WIDTH, 0],
+    ] as const)
+      for (const z of levels)
+        if (kind.turned) b.part('corner-clamp', vec(o.x + size.x - y, o.y + x, o.z + z), turnBy(turn, 1));
+        else b.part('corner-clamp', vec(o.x + x, o.y + y, o.z + z), turn);
+  return b.done({ name });
+}

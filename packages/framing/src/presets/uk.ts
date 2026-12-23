@@ -1,4 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
+import { ALL_PILES } from './piles';
+import { UK_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -62,7 +64,7 @@ export const uk: Preset = {
     typical('uk-cls-38x89', 'CLS stud', 'Стойка CLS', 38, 89, [2400, 3000, 3600, 4200, 4800]),
     typical('uk-cls-38x140', 'CLS stud', 'Стойка CLS', 38, 140, [2400, 3000, 3600, 4200, 4800]),
     typical('uk-100x100', 'Post', 'Столб', 100, 100, [2400, 3000, 3600]),
-    typical('uk-150x150', 'Post', 'Столб', 150, 150, [2400, 3000, 3600]),
+    typical('uk-150x150', 'Post', 'Столб', 150, 150, [2400, 3000, 3600, 4800]),
     typical('uk-batten-25x50', 'Roofing batten', 'Рейка кровельная', 25, 50, [3600, 4200, 4800]),
     typical('uk-fascia-22x150', 'Sawn board', 'Доска обрезная', 22, 150),
     osb(2400, 1200, 9),
@@ -88,6 +90,8 @@ export const uk: Preset = {
     },
     wool(100),
     wool(140),
+    ...UK_STEEL,
+    ...ALL_PILES,
   ],
   defaults: {
     rafter: 'uk-47x150',
@@ -104,6 +108,7 @@ export const uk: Preset = {
     plate: 'uk-47x150',
     header: 'uk-47x200',
     joist: 'uk-47x200',
+    pile: 'ru-pile-screw-108x4',
     rafterSpacing: 600,
     battenSpacing: 345,
     studSpacing: 600,

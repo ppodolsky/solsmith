@@ -1,6 +1,8 @@
-import earcut from 'earcut';
+import { containerSolid } from './iso-container';
 import { sectionArea, type Material, type StickMaterial } from './materials';
 import type { Box, Item, Member, Panel } from './model';
+import { partSolid } from './parts';
+import { blade, merge, placed, prism, rect, section, spike, type Flat, type Solid } from './solid';
 import { add, cross, dist, dot, RAD, rotateAbout, scale, sub, unit, vec, ZERO, type Vec3 } from './vec3';
 
 /** Orthonormal axes of a member: `dir` along it, `up` along the larger side, `side` along the smaller. */
@@ -79,12 +81,6 @@ export function panelExtent(p: Pick<Panel, 'points'>): { across: number; along: 
   return { across: span(f.dir), along: span(f.up) };
 }
 
-/** Triangles of a closed solid; indices run anticlockwise seen from outside. */
-export interface Solid {
-  readonly positions: readonly Vec3[];
-  readonly triangles: readonly number[];
-}
-
 /** The four corners of a member's end face, anticlockwise about `dir`. */
 function endFace(m: Member, mat: StickMaterial, f: Frame, at: 'start' | 'end'): Vec3[] {
   const [w, h] = [mat.width / 2, mat.height / 2];
@@ -104,60 +100,51 @@ export function memberCorners(m: Member, mat: StickMaterial): Vec3[] {
   return [...endFace(m, mat, f, 'start'), ...endFace(m, mat, f, 'end')];
 }
 
+/** Thickness of the plate on the head of a pile, mm; typical, for drawing only. */
+export const CAP_THICKNESS = 5;
+
 export function memberSolid(m: Member, mat: StickMaterial): Solid {
-  // side × up = dir: the corners run anticlockwise seen from the end, so the start face is turned over
-  const quad = (a: number, b: number, c: number, d: number) => [a, b, c, a, c, d];
-  return {
-    positions: memberCorners(m, mat),
-    triangles: [
-      ...quad(3, 2, 1, 0),
-      ...quad(4, 5, 6, 7),
-      ...[0, 1, 2, 3].flatMap((i) => {
-        const j = (i + 1) % 4;
-        return quad(i, j, j + 4, i + 4);
-      }),
-    ],
-  };
+  if (mat.pile) return pileSolid(m, mat);
+  const f = memberFrame(m);
+  const { outline, holes } = section(mat);
+  const [t0, t1] = [Math.tan(m.cutStart * RAD), Math.tan(m.cutEnd * RAD)];
+  // side × up = dir, so the outline runs anticlockwise seen from the end
+  return prism(outline, holes, ([s, u], end) =>
+    add(add(end ? m.end : m.start, scale(f.side, s)), add(scale(f.up, u), scale(f.dir, u * (end ? t1 : t0)))),
+  );
+}
+
+/** A pile from its head down: the plate, the shaft, the tip and the blade of a screw pile. */
+function pileSolid(m: Member, mat: StickMaterial): Solid {
+  const [head, foot] = m.end.z > m.start.z ? [m.end, m.start] : [m.start, m.end];
+  const f = memberFrame({ start: head, end: foot, roll: m.roll });
+  const length = dist(head, foot);
+  const at = ([s, u]: Flat, d: number) => add(head, add(add(scale(f.side, s), scale(f.up, u)), scale(f.dir, d)));
+  const { tip, helix } = mat.pile!;
+  const { outline, holes } = section(mat);
+  const cap = m.cap ? Math.min(CAP_THICKNESS, length / 2) : 0;
+  // a screw pile's point is part of its length, a cast one comes on top of it
+  const cone = tip === 'cone' ? Math.min(mat.width, length / 3) : 0;
+  const parts = [prism(outline, holes, (p, end) => at(p, end ? length - cone : cap))];
+  if (cap) parts.push(prism(rect(-m.cap! / 2, m.cap! / 2, -m.cap! / 2, m.cap! / 2), [], (p, end) => at(p, end ? cap : 0)));
+  if (tip === 'cone') parts.push(spike(outline, (p) => at(p, length - cone), at([0, 0], length)));
+  if (tip === 'point') parts.push(spike(outline, (p) => at(p, length), at([0, 0], length + 0.8 * mat.width)));
+  if (helix) {
+    const low = Math.max(helix.pitch + cap, length - cone - 0.25 * mat.width);
+    const b = blade(mat.width / 2, helix.diameter / 2, helix.thickness, helix.pitch);
+    parts.push(placed(b, (p) => at([p.x, p.y], low - helix.pitch - helix.thickness + p.z)));
+  }
+  return merge(parts);
 }
 
 /** A panel as a plate `thickness` thick, growing outwards from its points. */
 export function panelSolid(p: Panel, thickness: number): Solid {
   const f = panelFrame(p);
-  const signed = (ring: readonly Vec3[]) => dot(areaVector(ring), f.side);
-  const outer = [...p.points];
-  // holes run the other way round than the outline
-  const holes = p.holes.map((h) => (signed(h) > 0 ? [...h].reverse() : [...h]));
-  const rings = [outer, ...holes];
-  const bottom = rings.flat();
-  const starts: number[] = [];
-  let at = outer.length;
-  for (const h of holes) {
-    starts.push(at);
-    at += h.length;
-  }
-  const flat = bottom.flatMap((q) => [dot(q, f.dir), dot(q, f.up)]);
-  const faces = earcut(flat, starts);
-  const n = bottom.length;
-  const top = bottom.map((q) => add(q, scale(f.side, thickness)));
-  const triangles: number[] = [];
-  for (let i = 0; i < faces.length; i += 3) {
-    const a = faces[i]!;
-    let [b, c] = [faces[i + 1]!, faces[i + 2]!];
-    const area =
-      (flat[b * 2]! - flat[a * 2]!) * (flat[c * 2 + 1]! - flat[a * 2 + 1]!) -
-      (flat[c * 2]! - flat[a * 2]!) * (flat[b * 2 + 1]! - flat[a * 2 + 1]!);
-    if (area < 0) [b, c] = [c, b];
-    triangles.push(a + n, b + n, c + n, a, c, b);
-  }
-  let from = 0;
-  for (const ring of rings) {
-    ring.forEach((_, i) => {
-      const [a, b] = [from + i, from + ((i + 1) % ring.length)];
-      triangles.push(a, b, b + n, a, b + n, a + n);
-    });
-    from += ring.length;
-  }
-  return { positions: [...bottom, ...top], triangles };
+  const flat = (ring: readonly Vec3[]) => ring.map((q): Flat => [dot(q, f.dir), dot(q, f.up)]);
+  const level = dot(p.points[0]!, f.side);
+  return prism(flat(p.points), p.holes.map(flat), ([u, v], end) =>
+    add(add(scale(f.dir, u), scale(f.up, v)), scale(f.side, level + (end ? thickness : 0))),
+  );
 }
 
 export function boxCorners(b: Pick<Box, 'origin' | 'size'>): Vec3[] {
@@ -176,26 +163,16 @@ export function boxCorners(b: Pick<Box, 'origin' | 'size'>): Vec3[] {
 
 /** Closed solid of a drawn item; null when its material is unknown. */
 export function itemSolid(item: Item, find: (id: string) => Material | undefined): Solid | null {
-  if (item.kind === 'box') {
-    const quad = (a: number, b: number, c: number, d: number) => [a, b, c, a, c, d];
-    const sides = [0, 1, 2, 3].flatMap((i) => quad(i, (i + 1) % 4, ((i + 1) % 4) + 4, i + 4));
-    return { positions: boxCorners(item), triangles: [...quad(3, 2, 1, 0), ...quad(4, 5, 6, 7), ...sides] };
-  }
+  if (item.kind === 'box') return containerSolid(item) ?? boxSolid(item);
+  if (item.kind === 'part') return partSolid(item);
   const mat = find(item.material);
   if (!mat) return null;
   if (item.kind === 'member') return mat.kind === 'stick' ? memberSolid(item, mat) : null;
   return mat.kind === 'stick' ? null : panelSolid(item, mat.thickness);
 }
 
-/** Signed volume of a closed solid, mm³ (positive when its faces look outwards). */
-export function solidVolume(s: Solid): number {
-  let v = 0;
-  for (let i = 0; i < s.triangles.length; i += 3) {
-    const [a, b, c] = [s.positions[s.triangles[i]!]!, s.positions[s.triangles[i + 1]!]!, s.positions[s.triangles[i + 2]!]!];
-    v += dot(a, cross(b, c)) / 6;
-  }
-  return v;
-}
+const boxSolid = ({ origin: o, size: s }: Box): Solid =>
+  prism(rect(o.x, o.x + s.x, o.y, o.y + s.y), [], ([x, y], end) => vec(x, y, o.z + (end ? s.z : 0)));
 
 export interface Bounds {
   readonly min: Vec3;
@@ -217,6 +194,7 @@ export function boundsOf(points: readonly Vec3[]): Bounds | null {
 export function itemPoints(item: Item, find: (id: string) => Material | undefined): readonly Vec3[] {
   if (item.kind === 'box') return boxCorners(item);
   if (item.kind === 'panel') return item.points;
+  if (item.kind === 'part') return [item.at];
   const mat = find(item.material);
   return mat?.kind === 'stick' ? memberCorners(item, mat) : [item.start, item.end];
 }

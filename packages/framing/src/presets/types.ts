@@ -22,6 +22,7 @@ export interface PresetDefaults {
   readonly plate: string;
   readonly header: string;
   readonly joist: string;
+  readonly pile: string;
   /** mm between centres. */
   readonly rafterSpacing: number;
   readonly battenSpacing: number;

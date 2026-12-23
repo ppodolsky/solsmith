@@ -1,5 +1,5 @@
 import { Circle, CircleDot, LandPlot, MousePointer2, PenLine, Square, SquareDashedMousePointer, Type, Waypoints } from 'lucide-react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackgroundLayer, CadCanvas, isLineTool, SelectionToolbar, useCadEditor, type CadTool } from '@/cad';
 import { Switch } from '@/components/ui/switch';
@@ -7,6 +7,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCoarsePointer } from '@/lib/pointer';
+import { ViewSwitch } from '@/tools/bridge/ViewSwitch';
 import { useBackgroundGeometry, useBackgrounds, useDesign } from '../model/derived';
 import { isTyping, useHistoryKeys } from '../model/history';
 import { useDrawingOps } from '../model/ops';
@@ -17,6 +18,18 @@ import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
 import { LayersCard } from './LayersCard';
 import { PresetsCard } from './PresetsCard';
+
+/** Loaded on its own: it brings the materials library along. */
+const PileTypeCard = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileTypeCard })));
+
+/** Whether the 3D project open on this device names the drawing. */
+function mayBeIn3d(sheet: string): boolean {
+  try {
+    return !!localStorage.getItem('buildkit/framing/v1')?.includes(`"sheet":"${sheet}"`);
+  } catch {
+    return false;
+  }
+}
 
 /** Drawing tools; the name is `mode.tools.<id>` in the `design` namespace. */
 const TOOLS = [
@@ -70,6 +83,10 @@ export default function DesignMode() {
   const touch = useCoarsePointer();
   useHistoryKeys();
   useEffect(() => restart(), [sketchId, restart]);
+  useEffect(() => {
+    // the open 3D project may show this drawing: only then is the 3D side loaded
+    if (mayBeIn3d(useProject.getState().sketch.id)) void import('@/tools/bridge/sync').then((s) => s.refresh2d());
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -112,6 +129,7 @@ export default function DesignMode() {
     <div className="mx-auto grid h-full max-w-[1600px] grid-cols-1 gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <section className="flex min-h-[64vh] flex-col gap-2 lg:min-h-0">
         <div className="flex flex-wrap items-center gap-2">
+          <ViewSwitch value="2d" />
           <ToggleGroup
             type="single"
             variant="outline"
@@ -168,6 +186,9 @@ export default function DesignMode() {
         <Inspector ops={ops} />
         <LayersCard />
         <PresetsCard />
+        <Suspense>
+          <PileTypeCard />
+        </Suspense>
         <PileList />
       </aside>
     </div>

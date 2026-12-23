@@ -1,5 +1,7 @@
 import type { Material } from '../materials';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
+import { US_PILES } from './piles';
+import { NA_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -27,7 +29,22 @@ export const ca: Preset = {
   units: 'mm',
   currency: 'C$',
   priceUnit: 'pcs',
-  materials: [...LUMBER, osb(9.5), osb(11), osb(12), osb(15), osb(18), osb(22), ply(9.5), ply(12.5), ply(15.5), ply(18.5), ...NA_ROOFING],
+  materials: [
+    ...LUMBER,
+    osb(9.5),
+    osb(11),
+    osb(12),
+    osb(15),
+    osb(18),
+    osb(22),
+    ply(9.5),
+    ply(12.5),
+    ply(15.5),
+    ply(18.5),
+    ...NA_ROOFING,
+    ...NA_STEEL,
+    ...US_PILES,
+  ],
   defaults: {
     ...LUMBER_DEFAULTS,
     covering: 'na-metal-36',

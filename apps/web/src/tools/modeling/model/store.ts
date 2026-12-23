@@ -44,10 +44,11 @@ interface FramingActions {
 
 export const FRAMING_KEY = 'buildkit/framing/v1';
 
-/** Groups that no item belongs to any more are dropped. */
+/** Groups that no item belongs to any more are dropped; the link to a 2D drawing stays while there is anything. */
 const prune = (m: FramingModel): FramingModel => {
   const used = new Set(m.items.map((i) => i.group));
-  return m.groups.every((g) => used.has(g.id)) ? m : { ...m, groups: m.groups.filter((g) => used.has(g.id)) };
+  const keep = (g: FramingModel['groups'][number]) => used.has(g.id) || (!!g.plan && m.items.length > 0);
+  return m.groups.every(keep) ? m : { ...m, groups: m.groups.filter(keep) };
 };
 
 export const useFraming = create<FramingState & FramingActions>()(

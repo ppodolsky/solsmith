@@ -1,4 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
+import { RU_PILES } from './piles';
+import { RU_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -133,6 +135,8 @@ export const ru: Preset = {
     wool(50),
     wool(100),
     wool(150),
+    ...RU_STEEL,
+    ...RU_PILES,
   ],
   defaults: {
     rafter: 'ru-50x200',
@@ -149,6 +153,7 @@ export const ru: Preset = {
     plate: 'ru-50x150',
     header: 'ru-50x200',
     joist: 'ru-50x200',
+    pile: 'ru-pile-screw-108x4',
     rafterSpacing: 600,
     battenSpacing: 350,
     studSpacing: 600,

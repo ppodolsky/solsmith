@@ -1,4 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
+import { ALL_PILES } from './piles';
+import { AU_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -93,6 +95,8 @@ export const au: Preset = {
     },
     batt(90, 430),
     batt(140, 580),
+    ...AU_STEEL,
+    ...ALL_PILES,
   ],
   defaults: {
     rafter: 'au-190x45',
@@ -109,6 +113,7 @@ export const au: Preset = {
     plate: 'au-90x45',
     header: 'au-190x45',
     joist: 'au-190x45',
+    pile: 'ru-pile-screw-108x4',
     rafterSpacing: 600,
     battenSpacing: 900,
     studSpacing: 450,

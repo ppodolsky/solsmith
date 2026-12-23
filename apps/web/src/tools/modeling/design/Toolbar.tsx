@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ViewSwitch } from '@/tools/bridge/ViewSwitch';
 import { LAYERS, useEditor, type FrameTool } from '../model/editor';
 import { useFraming } from '../model/store';
 import { TOOL_KEYS } from './tools';
@@ -18,6 +19,7 @@ export function Toolbar() {
   const { undo, redo, pastStates, futureStates } = useStore(useFraming.temporal);
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <ViewSwitch value="3d" />
       <ToggleGroup
         type="single"
         variant="outline"

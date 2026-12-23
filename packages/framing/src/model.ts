@@ -1,4 +1,6 @@
 import type { Material } from './materials';
+import type { PartId } from './parts';
+import type { PlanLink } from './plan';
 import type { BuiltInId, OwnPreset } from './presets';
 import type { Vec3 } from './vec3';
 
@@ -23,6 +25,7 @@ export const ROLES = [
   'sheathing',
   'membrane',
   'insulation',
+  'pile',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -32,7 +35,7 @@ interface ItemBase {
   readonly group?: string;
 }
 
-/** A stick: a rectangular section swept along its centre line. */
+/** A stick: a section swept along its centre line. A pile's tip is at its lower end. */
 export interface Member extends ItemBase {
   readonly kind: 'member';
   readonly role: Role;
@@ -44,6 +47,8 @@ export interface Member extends ItemBase {
   /** End cuts, degrees from square, in the plane of the larger side. */
   readonly cutStart: number;
   readonly cutEnd: number;
+  /** Side of the square plate on the head of a pile, mm. */
+  readonly cap?: number;
 }
 
 /** A flat surface covered with a sheet material; `points` run anticlockwise seen from outside. */
@@ -63,7 +68,25 @@ export interface Box extends ItemBase {
   readonly size: Vec3;
 }
 
-export type Item = Member | Panel | Box;
+/** Quarter turns about the vertical, anticlockwise from above. */
+export type Turn = 0 | 1 | 2 | 3;
+
+/** A piece of hardware bought whole: a clamp, a bracket, a bolt. */
+export interface Part extends ItemBase {
+  readonly kind: 'part';
+  readonly part: PartId;
+  /** Its reference point, see `parts`. */
+  readonly at: Vec3;
+  /** Which way its face looks: 0 is +Y. */
+  readonly turn: Turn;
+  /** Length of a bolt, mm. */
+  readonly length?: number;
+}
+
+export type Item = Member | Panel | Box | Part;
+
+/** The material of an item; containers and hardware have none. */
+export const materialOf = (i: Item): string | null => (i.kind === 'member' || i.kind === 'panel' ? i.material : null);
 
 /** Where a roof can sit: a rectangle in plan and the level of its top. */
 export interface Footprint {
@@ -78,6 +101,8 @@ export interface Group {
   readonly id: string;
   readonly name: string;
   readonly footprint?: Footprint;
+  /** The 2D drawing these items come from, and how both looked when they last matched. */
+  readonly plan?: PlanLink;
 }
 
 export interface TakeoffSettings {
@@ -95,8 +120,8 @@ export interface TakeoffSettings {
   readonly prices: Readonly<Record<string, Price>>;
 }
 
-/** `bf`: a board foot; `ft`: a running foot. */
-export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft'] as const;
+/** `bf`: a board foot; `ft`: a running foot; `t`: a tonne. */
+export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft', 'kg', 't', 'lb'] as const;
 export type PriceUnit = (typeof PRICE_UNITS)[number];
 
 export interface Price {

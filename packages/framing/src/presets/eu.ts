@@ -1,4 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
+import { ALL_PILES } from './piles';
+import { EU_STEEL } from './steel';
 import type { Preset } from './types';
 
 /**
@@ -122,6 +124,8 @@ export const eu: Preset = {
     wool(100),
     wool(160),
     wool(200),
+    ...EU_STEEL,
+    ...ALL_PILES,
   ],
   defaults: {
     rafter: 'eu-kvh-60x200',
@@ -138,6 +142,7 @@ export const eu: Preset = {
     plate: 'eu-c24-45x145',
     header: 'eu-c24-45x195',
     joist: 'eu-c24-45x220',
+    pile: 'ru-pile-screw-108x4',
     rafterSpacing: 625,
     battenSpacing: 350,
     studSpacing: 625,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { containerBox, type ContainerHeight } from '@buildkit/framing';
+import { containerBox, cornerClamps, type ContainerHeight } from '@buildkit/framing';
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { uid } from '@/lib/id';
 import { useEditor } from '../model/editor';
@@ -13,9 +13,12 @@ export function ContainerDialog({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState<ContainerType>('20');
   const [height, setHeight] = useState<ContainerHeight>('standard');
   const [at, setAt] = useState(() => freeSpot(useFraming.getState().model.items));
+  const [clamps, setClamps] = useState<'none' | 'top' | 'all'>('none');
   const add = () => {
     const box = containerBox(uid('b'), type, height, at);
-    useFraming.getState().edit((items) => [...items, box]);
+    if (clamps === 'none') useFraming.getState().edit((items) => [...items, box]);
+    else
+      useFraming.getState().addGenerated(cornerClamps(box, clamps, `clamps-${box.id}`, t('container.clampsOf', { name: box.name })), [box]);
     useEditor.getState().select([box.id]);
     onClose();
   };
@@ -42,6 +45,13 @@ export function ContainerDialog({ onClose }: { onClose: () => void }) {
           value={height}
           onValue={setHeight}
           options={(['standard', 'high'] as const).map((h) => ({ value: h, label: t(`container.heights.${h}`) }))}
+        />
+        <Choice
+          id="c-clamps"
+          label={t('container.clamps')}
+          value={clamps}
+          onValue={setClamps}
+          options={(['none', 'top', 'all'] as const).map((c) => ({ value: c, label: t(`container.clampsAt.${c}`) }))}
         />
       </Part>
       <Part title={t('add.position')}>

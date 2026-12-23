@@ -1,12 +1,14 @@
 import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
 import type { Material } from './materials';
 import type { FramingModel, Item, Member } from './model';
+import { turnBy } from './parts';
 import { add, lerp, scale, sub, vec, type Vec3 } from './vec3';
 
 /** The item with every point passed through `f`. */
 function mapPoints(item: Item, f: (p: Vec3) => Vec3): Item {
   if (item.kind === 'member') return { ...item, start: f(item.start), end: f(item.end) };
   if (item.kind === 'panel') return { ...item, points: item.points.map(f), holes: item.holes.map((h) => h.map(f)) };
+  if (item.kind === 'part') return { ...item, at: f(item.at) };
   return { ...item, origin: f(item.origin) };
 }
 
@@ -38,6 +40,7 @@ export function quarterTurn(items: readonly Item[], ids: ReadonlySet<string>, pi
       const corner = turn(add(i.origin, vec(0, i.size.y, 0)));
       return { ...i, origin: { ...corner, z: i.origin.z }, size: vec(i.size.y, i.size.x, i.size.z) };
     }
+    if (i.kind === 'part') return { ...i, at: turn(i.at), turn: turnBy(i.turn, 1) };
     const moved = mapPoints(i, turn);
     if (moved.kind !== 'member' || i.kind !== 'member') return moved;
     // upright sticks have no level reference of their own, so their section has to be turned along

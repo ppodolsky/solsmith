@@ -16,7 +16,14 @@ export interface DesignState {
   readonly backgrounds: readonly BackgroundDrawing[];
   readonly doc: PileDesign;
   /** Defaults for new piles and template inserts. */
-  readonly defaults: { readonly head: number; readonly inset: number };
+  readonly defaults: {
+    readonly head: number;
+    readonly inset: number;
+    /** The pile it is about: an id in the materials library, the depth below ground and the height above it, mm. */
+    readonly pile?: string;
+    readonly depth?: number;
+    readonly above?: number;
+  };
 }
 
 /** Field work: tape measurements taken on site and how the move plan is computed. */

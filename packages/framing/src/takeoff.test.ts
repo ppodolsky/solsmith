@@ -86,13 +86,13 @@ describe('order', () => {
     const csv = orderCsv(lines, {
       headers: ['Name', 'mm', 'n', 'unit', 'm3', 'm2', 'price', 'per', 'total'],
       units: { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs' },
-      per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft' },
+      per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft', kg: 'kg', t: 't', lb: 'lb' },
       decimal: ',',
       roughMark: 'rough',
     });
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const rows = csv.slice(1).split('\r\n');
-    expect(rows[1]).toBe(`"'=HYPERLINK(""x"")";3000;1;pcs;0,023;;;;`);
-    expect(rows[2]).toBe('OSB-3 2500×1250×12;;1;sheets;0,038;3,13;;;');
+    expect(rows[1]).toBe(`"'=HYPERLINK(""x"")";3000;1;pcs;0,023;;;;;`);
+    expect(rows[2]).toBe('OSB-3 2500×1250×12;;1;sheets;0,038;3,13;;;;');
   });
 });

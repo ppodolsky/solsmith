@@ -1,12 +1,14 @@
-import { invalidFields, type Material } from './materials';
+import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
 import { DEFAULT_SETTINGS, PRICE_UNITS, ROLES, type FramingModel, type Group, type Item, type Price, type TakeoffSettings } from './model';
+import { PART_IDS, turnBy } from './parts';
+import type { PlanBox, PlanLink, PlanPile } from './plan';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
 import { LENGTH_UNITS } from './units';
 import { vec, type Vec3 } from './vec3';
 
 export const FILE_KIND = 'buildkit.framing';
-/** 2: presets; 1 had a `region` in their place. */
-export const FILE_VERSION = 2;
+/** 3: steel, piles, hardware and the link to a 2D drawing; 2: presets; 1 had a `region` in their place. */
+export const FILE_VERSION = 3;
 
 /** Why a file cannot be opened. */
 export type FileProblem = 'notJson' | 'otherKind' | 'newer' | 'damaged';
@@ -90,10 +92,27 @@ const ring = (v: unknown): Vec3[] => {
   return r.length >= 3 ? r : fail();
 };
 
+/** The size of a small thing, mm. */
+const size = (v: unknown): number => {
+  const n = number(v);
+  return n > 0 && n <= 100_000 ? n : fail();
+};
+
 function readItem(v: unknown): Item {
   const o = object(v);
   const base = { id: text(o.id), ...(o.group == null ? {} : { group: text(o.group) }) };
   if (o.kind === 'box') return { ...base, kind: 'box', name: text(o.name), origin: point(o.origin), size: point(o.size) };
+  if (o.kind === 'part') {
+    const part = PART_IDS.find((p) => p === o.part) ?? fail();
+    return {
+      ...base,
+      kind: 'part',
+      part,
+      at: point(o.at),
+      turn: turnBy(0, Math.round(number(o.turn))),
+      ...(o.length == null ? {} : { length: size(o.length) }),
+    };
+  }
   const role = ROLES.find((r) => r === o.role) ?? fail();
   const material = text(o.material);
   if (o.kind === 'panel') return { ...base, kind: 'panel', role, material, points: ring(o.points), holes: list(o.holes).map(ring) };
@@ -109,36 +128,97 @@ function readItem(v: unknown): Item {
     roll: number(o.roll),
     cutStart: cut(o.cutStart),
     cutEnd: cut(o.cutEnd),
+    ...(o.cap == null ? {} : { cap: size(o.cap) }),
   };
 }
 
 function readGroup(v: unknown): Group {
   const o = object(v);
-  const g = { id: text(o.id), name: text(o.name) };
+  const g = { id: text(o.id), name: text(o.name), ...(o.plan == null ? {} : { plan: readPlan(o.plan) }) };
   if (o.footprint == null) return g;
   const f = object(o.footprint);
   return { ...g, footprint: { origin: point(f.origin), length: number(f.length), width: number(f.width), top: number(f.top) } };
+}
+
+function readPlan(v: unknown): PlanLink {
+  const o = object(v);
+  const last = object(o.last);
+  const each = <T>(raw: unknown, read: (r: Raw) => T): Record<string, T> =>
+    Object.fromEntries(Object.entries(object(raw)).map(([id, r]) => [id, read(object(r))]));
+  return {
+    sheet: text(o.sheet),
+    last: {
+      piles: each(last.piles, (p): PlanPile => ({
+        x: number(p.x),
+        y: number(p.y),
+        top: number(p.top),
+        material: text(p.material),
+        length: size(p.length),
+        ...(p.cap == null ? {} : { cap: size(p.cap) }),
+      })),
+      boxes: each(last.boxes, (b): PlanBox => ({
+        x: number(b.x),
+        y: number(b.y),
+        z: number(b.z),
+        length: size(b.length),
+        width: size(b.width),
+      })),
+    },
+  };
+}
+
+function readProfile(v: unknown): Profile {
+  const o = object(v);
+  const shape = PROFILE_SHAPES.find((s) => s === o.shape) ?? fail();
+  if (shape === 'round') return { shape };
+  if (shape === 'channel' || shape === 'beam') return { shape, web: number(o.web), flange: number(o.flange) };
+  return { shape, wall: number(o.wall) };
+}
+
+function readPile(v: unknown): PileSpec {
+  const o = object(v);
+  const tip = (['point', 'cone', 'open'] as const).find((t) => t === o.tip) ?? fail();
+  if (o.helix == null) return { tip };
+  const h = object(o.helix);
+  return { tip, helix: { diameter: number(h.diameter), thickness: number(h.thickness), pitch: number(h.pitch) } };
 }
 
 function readMaterial(v: unknown): Material {
   const o = object(v);
   const label = object(o.label);
   const base = { id: text(o.id), label: { en: text(label.en), ru: text(label.ru) }, basis: 'custom' as const };
-  const size = (key: string) => number(o[key]);
+  const side = (key: string) => number(o[key]);
   let m: Material;
   switch (o.kind) {
     case 'stick':
-      m = { ...base, kind: 'stick', width: size('width'), height: size('height'), stock: list(o.stock).map(number) };
+      m = {
+        ...base,
+        kind: 'stick',
+        width: side('width'),
+        height: side('height'),
+        stock: list(o.stock).map(number),
+        ...(o.profile == null ? {} : { profile: readProfile(o.profile) }),
+        ...(o.substance == null ? {} : { substance: (['wood', 'steel', 'concrete'] as const).find((s) => s === o.substance) ?? fail() }),
+        ...(o.mass == null ? {} : { mass: number(o.mass) }),
+        ...(o.pile == null ? {} : { pile: readPile(o.pile) }),
+      };
       break;
     case 'sheet':
     case 'slab':
-      m = { ...base, kind: o.kind, length: size('length'), width: size('width'), thickness: size('thickness') };
+      m = {
+        ...base,
+        kind: o.kind,
+        length: side('length'),
+        width: side('width'),
+        thickness: side('thickness'),
+        ...(o.kind === 'sheet' && o.substance === 'steel' ? { substance: 'steel' } : {}),
+      } as Material;
       break;
     case 'cover':
-      m = { ...base, kind: 'cover', coverWidth: size('coverWidth'), thickness: size('thickness'), maxLength: size('maxLength') };
+      m = { ...base, kind: 'cover', coverWidth: side('coverWidth'), thickness: side('thickness'), maxLength: side('maxLength') };
       break;
     case 'roll':
-      m = { ...base, kind: 'roll', area: size('area'), unit: o.unit === 'pack' ? 'pack' : 'roll', thickness: size('thickness') };
+      m = { ...base, kind: 'roll', area: side('area'), unit: o.unit === 'pack' ? 'pack' : 'roll', thickness: side('thickness') };
       break;
     default:
       return fail();

@@ -5,7 +5,10 @@
   --mat-sheet: oklch(0.76 0.06 85);
   --mat-roof: oklch(0.55 0.05 245);
   --mat-insulation: oklch(0.87 0.09 100);
-  --mat-steel: oklch(0.72 0.03 225);
+  --mat-steel: oklch(0.66 0.02 250);
+  --mat-container: oklch(0.72 0.05 215);
+  --mat-fixing: oklch(0.63 0.14 45);
+  --mat-concrete: oklch(0.78 0.01 95);
   --mat-print: oklch(0.72 0.07 205);
 }
 
@@ -15,6 +18,9 @@
   --mat-sheet: oklch(0.64 0.055 85);
   --mat-roof: oklch(0.52 0.055 245);
   --mat-insulation: oklch(0.76 0.09 100);
-  --mat-steel: oklch(0.55 0.03 225);
+  --mat-steel: oklch(0.6 0.02 250);
+  --mat-container: oklch(0.52 0.045 215);
+  --mat-fixing: oklch(0.64 0.14 45);
+  --mat-concrete: oklch(0.68 0.01 95);
   --mat-print: oklch(0.66 0.07 205);
 }

@@ -7,12 +7,14 @@ import { Section } from '../ui';
 /** Pieces by length, and how to get them out of the sticks bought. */
 export function CuttingList({ take }: { take: Takeoff }) {
   const { t } = useTranslation('framing');
-  if (!take.sticks.length) return null;
+  // piles come whole
+  const sticks = take.sticks.filter((s) => !s.material.pile);
+  if (!sticks.length) return null;
   return (
     <Section title={t('cut.title')}>
       <p className="text-xs text-muted-foreground">{t('cut.hint')}</p>
       <div className="space-y-6">
-        {take.sticks.map((s) => (
+        {sticks.map((s) => (
           <Stick key={s.material.id} s={s} />
         ))}
       </div>
@@ -29,7 +31,7 @@ function Stick({ s }: { s: StickTakeoff }) {
         {u.name(s.material)}
         <span className="text-xs font-normal text-muted-foreground">
           {t('cut.waste', { value: fmt(s.waste * 100, 0) })}
-          {u.units === 'ftin' && ` · ${t('cut.boardFeet', { value: fmt(s.boardFeet, 0) })}`}
+          {u.units === 'ftin' && s.boardFeet > 0 && ` · ${t('cut.boardFeet', { value: fmt(s.boardFeet, 0) })}`}
         </span>
       </h3>
       <ul className="flex flex-wrap gap-1.5 text-xs">

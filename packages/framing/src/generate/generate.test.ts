@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN, findMaterial, PRESETS } from '../presets';
-import { boundsOf, cutLength, itemSolid, memberCorners, panelArea, solidVolume } from '../geometry';
+import { boundsOf, cutLength, itemSolid, memberCorners, panelArea } from '../geometry';
+import { solidVolume } from '../solid';
 import { evenly, onModule, splitRun } from '../layout';
 import type { StickMaterial } from '../materials';
 import type { Item, Member, Panel, Role } from '../model';

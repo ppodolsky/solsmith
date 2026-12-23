@@ -1,4 +1,4 @@
-import { itemSolid, materialName, type FramingModel, type Item } from '@buildkit/framing';
+import { itemSolid, materialName, partName, type FramingModel, type Item } from '@buildkit/framing';
 import { writeMeshFile, type Mesh, type MeshFormat, type NamedMesh } from '@buildkit/mesh';
 import i18n from '@/i18n';
 import { findIn } from './store';
@@ -9,14 +9,15 @@ export function drawingMeshes(model: FramingModel, items: readonly Item[] = mode
   const lang = i18n.language === 'ru' ? 'ru' : 'en';
   return items.flatMap((i, n) => {
     if (i.kind === 'box') return [];
-    const m = find(i.material);
-    const s = m && itemSolid(i, find);
-    if (!m || !s) return [];
+    const m = i.kind === 'part' ? undefined : find(i.material);
+    const name = i.kind === 'part' ? partName(i.part, lang, i.length) : m && materialName(m, lang);
+    const s = itemSolid(i, find);
+    if (!name || !s) return [];
     const mesh: Mesh = {
       positions: Float64Array.from(s.positions.flatMap((p) => [p.x, p.y, p.z])),
       triangles: Uint32Array.from(s.triangles),
     };
-    return [{ name: `${n + 1} ${materialName(m, lang)}`, mesh }];
+    return [{ name: `${n + 1} ${name}`, mesh }];
   });
 }
 

@@ -12,8 +12,9 @@ export function SummaryCard() {
   const { t } = useTranslation('framing');
   const take = useTakeoff();
   const u = useUnits();
-  const pieces = take.sticks.reduce((s, x) => s + x.count, 0);
-  if (!pieces && !take.panels.length) return null;
+  const pieces = take.sticks.reduce((s, x) => s + x.count, 0) - take.piles;
+  const hardware = take.parts.reduce((s, x) => s + x.count, 0);
+  if (!pieces && !take.panels.length && !take.piles && !hardware) return null;
   return (
     <Section
       title={t('summary.title')}
@@ -28,16 +29,21 @@ export function SummaryCard() {
       <dl className="grid grid-cols-3 gap-2 text-sm">
         {(
           [
-            [t('summary.pieces'), fmt(pieces, 0)],
-            [t('summary.net'), u.volume(take.timberNet)],
-            [t('summary.bought'), u.volume(take.timberBought)],
+            [t('summary.pieces'), pieces && fmt(pieces, 0)],
+            [t('summary.net'), take.timberNet && u.volume(take.timberNet)],
+            [t('summary.bought'), take.timberBought && u.volume(take.timberBought)],
+            [t('summary.steel'), take.steelBought && u.mass(take.steelBought)],
+            [t('summary.piles'), take.piles && fmt(take.piles, 0)],
+            [t('summary.hardware'), hardware && fmt(hardware, 0)],
           ] as const
-        ).map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-xs text-muted-foreground">{k}</dt>
-            <dd className="font-mono font-medium">{v}</dd>
-          </div>
-        ))}
+        )
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-xs text-muted-foreground">{k}</dt>
+              <dd className="font-mono font-medium">{v}</dd>
+            </div>
+          ))}
       </dl>
       {take.oversize.length > 0 && (
         <button

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
-import { anchors, pick, v3, type Snap, type Vec3 } from '@buildkit/framing';
+import { anchors, pick, planLinkOf, v3, type Snap, type Vec3 } from '@buildkit/framing';
 import { AXIS_COLOURS, type GuideLine, type Stage, type TapEvent } from '@/stage/Stage';
 import { StageView } from '@/stage/StageView';
 import { addStick, addSurface, copySelection, deleteSelection, moveSelection } from '../model/actions';
@@ -32,6 +32,13 @@ export default function DesignMode() {
   const { preset, customMaterials } = model;
   const find = useMemo(() => findIn({ preset, customMaterials }), [preset, customMaterials]);
   const u = useUnits();
+
+  // its 2D drawing may have been changed since
+  const isLinked = !!planLinkOf(model);
+  useEffect(() => {
+    if (isLinked) void import('@/tools/bridge/sync').then((s) => s.refresh3d());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the editor opens
+  }, []);
 
   // an undo can take selected items away
   useEffect(() => {

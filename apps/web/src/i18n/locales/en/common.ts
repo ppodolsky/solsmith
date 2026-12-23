@@ -10,6 +10,16 @@ export const common = {
   close: 'Close',
   theme: { label: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
   language: { label: 'Language' },
+  /** The same project in 2D or 3D. */
+  view: {
+    label: '2D or 3D',
+    to2d: 'Flat, from above (2D)',
+    to3d: 'In space (3D)',
+    container: 'Container',
+    model: '3D model',
+    skipped_one: '{{count}} container stands at an angle and is not shown: here they stand along X or Y.',
+    skipped_other: '{{count}} containers stand at an angle and are not shown: here they stand along X or Y.',
+  },
   nav: { mode: 'Mode', sections: 'Sections' },
   tools: {
     drawing: {

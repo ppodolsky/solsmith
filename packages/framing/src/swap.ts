@@ -1,5 +1,5 @@
-import type { Material, PanelMaterial, StickMaterial } from './materials';
-import type { FramingModel, Item } from './model';
+import { sectionArea, substanceOf, type Material, type PanelMaterial, type StickMaterial } from './materials';
+import { materialOf, type FramingModel, type Item } from './model';
 import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from './presets';
 
 /** The project's own materials: its extra ones and those of its own preset. */
@@ -13,13 +13,24 @@ export const offered = (m: Pick<FramingModel, 'preset' | 'customMaterials'>): re
   return [...sold, ...m.customMaterials.filter((x) => !ids.has(x.id))];
 };
 
+/** Things that can stand in for each other: timber for timber, a tube for a tube, a screw pile for a screw pile. */
+function family(m: Material): string {
+  if (m.kind !== 'stick') return `${m.kind} ${substanceOf(m)}`;
+  if (!m.pile) return `${substanceOf(m)} ${m.profile?.shape ?? ''}`;
+  return `pile ${m.pile.helix ? 'screw' : substanceOf(m) === 'concrete' ? 'concrete' : 'section'}`;
+}
+
 /** The closest material of the same kind by size. */
 export function nearestMaterial(m: Material, among: readonly Material[]): Material | undefined {
   const score = (c: Material): number => {
-    if (m.kind === 'stick') return Math.abs((c as StickMaterial).width - m.width) * 2 + Math.abs((c as StickMaterial).height - m.height);
+    if (m.kind === 'stick') {
+      const s = c as StickMaterial;
+      const size = Math.abs(s.width - m.width) * 2 + Math.abs(s.height - m.height);
+      return m.profile ? size + (Math.abs(sectionArea(s) - sectionArea(m)) / sectionArea(m)) * 20 : size;
+    }
     return Math.abs((c as PanelMaterial).thickness - (m as PanelMaterial).thickness);
   };
-  return among.filter((c) => c.kind === m.kind).sort((a, b) => score(a) - score(b))[0];
+  return among.filter((c) => family(c) === family(m)).sort((a, b) => score(a) - score(b))[0];
 }
 
 /** Parts whose material changes with the preset. */
@@ -34,7 +45,9 @@ export interface SizeChange {
 const TOLERANCE = 0.05; // 38.1 for 38 is the same stick
 const isSmaller = (from: Material, to: Material): boolean =>
   from.kind === 'stick' && to.kind === 'stick'
-    ? to.width < from.width - TOLERANCE || to.height < from.height - TOLERANCE
+    ? to.width < from.width - TOLERANCE ||
+      to.height < from.height - TOLERANCE ||
+      (!!from.profile && sectionArea(to) < sectionArea(from) * 0.99)
     : from.kind !== 'stick' && to.kind !== 'stick' && to.thickness < from.thickness - TOLERANCE;
 
 /** What swapping every part to the nearest size of another preset would change; smaller ones first. */
@@ -43,7 +56,10 @@ export function sizeChanges(model: FramingModel, to: BuiltInId | OwnPreset): Siz
   const ids = new Set(among.map((m) => m.id));
   const own = ownMaterials(model);
   const counts = new Map<string, number>();
-  for (const i of model.items) if (i.kind !== 'box' && !ids.has(i.material)) counts.set(i.material, (counts.get(i.material) ?? 0) + 1);
+  for (const i of model.items) {
+    const m = materialOf(i);
+    if (m && !ids.has(m)) counts.set(m, (counts.get(m) ?? 0) + 1);
+  }
   return [...counts]
     .flatMap(([id, count]) => {
       const from = findMaterial(id, own);
@@ -61,9 +77,11 @@ export function withPreset(model: FramingModel, to: BuiltInId | OwnPreset, swap 
   let items: readonly Item[] = model.items;
   if (swap) {
     const next = new Map(sizeChanges(model, to).map((c) => [c.from.id, c.to.id]));
-    items = items.map((i) => (i.kind !== 'box' && next.has(i.material) ? { ...i, material: next.get(i.material)! } : i));
+    items = items.map((i) =>
+      (i.kind === 'member' || i.kind === 'panel') && next.has(i.material) ? { ...i, material: next.get(i.material)! } : i,
+    );
   }
-  const used = new Set(items.flatMap((i) => (i.kind === 'box' ? [] : [i.material])));
+  const used = new Set(items.map(materialOf));
   const kept = new Set([...model.customMaterials, ...(typeof to === 'string' ? [] : to.added)].map((m) => m.id));
   const carried = typeof model.preset === 'string' ? [] : model.preset.added.filter((m) => used.has(m.id) && !kept.has(m.id));
   const { settings } = model;

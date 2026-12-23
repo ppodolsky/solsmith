@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { parseFeetInches, type Material, type MaterialKind } from '@buildkit/framing';
+import {
+  invalidFields,
+  parseFeetInches,
+  PROFILE_SHAPES,
+  type Material,
+  type MaterialKind,
+  type Profile,
+  type ProfileShape,
+} from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Input } from '@/components/ui/input';
 import { parseNum } from '@/lib/format';
@@ -12,7 +20,9 @@ import { Choice, FormDialog, Len, Num, Part } from './form';
 export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (m: Material) => void }) {
   const { t } = useTranslation('framing');
   const { units } = usePreset();
-  const [kind, setKind] = useState<MaterialKind>('stick');
+  const [kind, setKind] = useState<MaterialKind | 'metal'>('stick');
+  const [shape, setShape] = useState<ProfileShape | 'flat'>('tube');
+  const [id] = useState(() => uid('own-'));
   const [name, setName] = useState('');
   const [stock, setStock] = useState(units === 'mm' ? '3000 6000' : "8' 12' 16'");
   const [size, setSize] = useState({
@@ -24,6 +34,10 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
     coverWidth: 1000,
     maxLength: 6000,
     area: 75,
+    across: 60,
+    up: 60,
+    wall: 3,
+    flange: 5,
   });
   const set = (patch: Partial<typeof size>) => setSize({ ...size, ...patch });
 
@@ -33,17 +47,36 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
     .filter(Boolean)
     .map((s) => (units === 'mm' ? parseNum(s) : parseFeetInches(s)) ?? NaN)
     .sort((a, b) => a - b);
-  const badStock = kind === 'stick' && (!lengths.length || lengths.some((l) => !(l > 0 && l <= 30_000)));
-  const error = !name.trim() ? t('custom.needsName') : badStock ? t('custom.badStock') : null;
-
-  const add = () => {
-    const base = { id: uid('own-'), label: { en: name.trim(), ru: name.trim() }, basis: 'custom' as const };
-    const { width, height, length, sheetWidth, thickness, coverWidth, maxLength, area } = size;
-    if (kind === 'stick') onAdd({ ...base, kind, width: Math.min(width, height), height: Math.max(width, height), stock: lengths });
-    else if (kind === 'cover') onAdd({ ...base, kind, coverWidth, thickness, maxLength });
-    else if (kind === 'roll') onAdd({ ...base, kind, area, unit: 'roll', thickness });
-    else onAdd({ ...base, kind, length, width: sheetWidth, thickness });
+  const long = kind === 'stick' || kind === 'metal';
+  const round = shape === 'pipe' || shape === 'round';
+  const badStock = long && (!lengths.length || lengths.some((l) => !(l > 0 && l <= 30_000)));
+  const make = (): Material => {
+    const base = { id, label: { en: name.trim(), ru: name.trim() }, basis: 'custom' as const };
+    const { width, height, length, sheetWidth, thickness, coverWidth, maxLength, area, across, up, wall, flange } = size;
+    if (kind === 'stick') return { ...base, kind, width: Math.min(width, height), height: Math.max(width, height), stock: lengths };
+    if (kind === 'metal') {
+      const profile: Profile | undefined =
+        shape === 'flat'
+          ? undefined
+          : shape === 'round'
+            ? { shape }
+            : shape === 'channel' || shape === 'beam'
+              ? { shape, web: wall, flange }
+              : { shape, wall };
+      const steel = { ...base, kind: 'stick', substance: 'steel', stock: lengths, ...(profile ? { profile } : {}) } as const;
+      return { ...steel, width: across, height: round ? across : up };
+    }
+    if (kind === 'cover') return { ...base, kind, coverWidth, thickness, maxLength };
+    if (kind === 'roll') return { ...base, kind, area, unit: 'roll', thickness };
+    return { ...base, kind, length, width: sheetWidth, thickness };
   };
+  const badSize = kind === 'metal' && !badStock && invalidFields(make()).length > 0;
+  const error = !name.trim() ? t('custom.needsName') : badStock ? t('custom.badStock') : badSize ? t('custom.badSection') : null;
+  const stockField = (
+    <Field label={units === 'mm' ? `${t('custom.stock')}, ${t('mm')}` : t('custom.stock')} htmlFor="x-stock">
+      <Input id="x-stock" className="font-mono" value={stock} onChange={(e) => setStock(e.target.value)} />
+    </Field>
+  );
 
   return (
     <FormDialog
@@ -51,7 +84,7 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
       description={t('custom.description')}
       error={error}
       submit={t('add.submit')}
-      onSubmit={add}
+      onSubmit={() => onAdd(make())}
       onClose={onClose}
     >
       <Part title={t('custom.what')}>
@@ -60,7 +93,7 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
           label={t('custom.kind')}
           value={kind}
           onValue={setKind}
-          options={(['stick', 'sheet', 'cover', 'roll', 'slab'] as const).map((k) => ({ value: k, label: t(`kind.${k}`) }))}
+          options={(['stick', 'metal', 'sheet', 'cover', 'roll', 'slab'] as const).map((k) => ({ value: k, label: t(`kind.${k}`) }))}
         />
         <Field label={t('custom.name')} htmlFor="x-name">
           <Input id="x-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
@@ -71,9 +104,43 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
           <>
             <Len id="x-w" label={t('custom.width')} value={size.width} min={1} max={2000} onValue={(width) => set({ width })} />
             <Len id="x-h" label={t('custom.height')} value={size.height} min={1} max={2000} onValue={(height) => set({ height })} />
-            <Field label={units === 'mm' ? `${t('custom.stock')}, ${t('mm')}` : t('custom.stock')} htmlFor="x-stock">
-              <Input id="x-stock" className="font-mono" value={stock} onChange={(e) => setStock(e.target.value)} />
-            </Field>
+            {stockField}
+          </>
+        )}
+        {kind === 'metal' && (
+          <>
+            <Choice
+              id="x-shape"
+              label={t('custom.shape')}
+              value={shape}
+              onValue={setShape}
+              options={([...PROFILE_SHAPES, 'flat'] as const).map((s) => ({ value: s, label: t(`custom.shapes.${s}`) }))}
+            />
+            {!round && (
+              <Len
+                id="x-up"
+                label={t(shape === 'flat' ? 'custom.thickness' : 'custom.sectionHeight')}
+                value={size.up}
+                min={1}
+                max={2000}
+                onValue={(up) => set({ up })}
+              />
+            )}
+            <Len
+              id="x-across"
+              label={t(round ? 'custom.diameter' : 'custom.sectionWidth')}
+              value={size.across}
+              min={1}
+              max={2000}
+              onValue={(across) => set({ across })}
+            />
+            {shape !== 'round' && shape !== 'flat' && (
+              <Len id="x-wall" label={t('custom.wall')} value={size.wall} min={0.1} max={200} onValue={(wall) => set({ wall })} />
+            )}
+            {(shape === 'channel' || shape === 'beam') && (
+              <Len id="x-flange" label={t('custom.flange')} value={size.flange} min={0.1} max={200} onValue={(flange) => set({ flange })} />
+            )}
+            {stockField}
           </>
         )}
         {(kind === 'sheet' || kind === 'slab') && (
@@ -105,7 +172,7 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
             onValue={(area) => set({ area })}
           />
         )}
-        {kind !== 'stick' && (
+        {!long && (
           <Len
             id="x-t"
             label={t('custom.thickness')}

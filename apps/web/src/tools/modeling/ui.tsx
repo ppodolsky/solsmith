@@ -2,10 +2,11 @@ import './strings';
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MaterialKind } from '@buildkit/framing';
+import { isPileMaterial, type MaterialKind } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { cn } from '@/lib/utils';
 import { useMaterials, useUnits } from './model/derived';
+import { grouped } from './model/groups';
 import { find } from './model/store';
 
 /** Said wherever quantities are shown: this tool counts, it does not check strength. */
@@ -31,20 +32,20 @@ export function Section({ title, action, children }: { title: ReactNode; action?
   );
 }
 
-const KIND_ORDER: readonly MaterialKind[] = ['stick', 'sheet', 'cover', 'roll', 'slab'];
-
-/** Picks a material on offer; `none` adds an empty choice with that label. */
+/** Picks a material on offer, or with `piles` a pile; `none` adds an empty choice with that label. */
 export function MaterialSelect({
   kinds,
   value,
   onValue,
   none,
+  piles = false,
   ...rest
 }: {
   kinds: readonly MaterialKind[];
   value: string | null;
   onValue: (id: string | null) => void;
   none?: string;
+  piles?: boolean;
   id?: string;
   'aria-label'?: string;
 }) {
@@ -54,20 +55,19 @@ export function MaterialSelect({
   // a material from another preset stays visible while something uses it
   const current = value ? find(value) : undefined;
   const all = current && !offered.includes(current) ? [current, ...offered] : offered;
+  const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles)));
   return (
     <NativeSelect className="[&>select]:font-sans" value={value ?? ''} onChange={(e) => onValue(e.target.value || null)} {...rest}>
       {(none != null || !value) && <option value="">{none ?? '—'}</option>}
-      {KIND_ORDER.filter((k) => kinds.includes(k)).map((k) => {
-        const options = all
-          .filter((m) => m.kind === k)
-          .map((m) => (
-            <option key={m.id} value={m.id}>
-              {u.name(m)}
-              {m.basis === 'typical' ? ` · ${t('basis.typicalShort')}` : ''}
-            </option>
-          ));
-        return kinds.length > 1 ? (
-          <optgroup key={k} label={t(`kind.${k}`)}>
+      {groups.map(({ group, materials }) => {
+        const options = materials.map((m) => (
+          <option key={m.id} value={m.id}>
+            {u.name(m)}
+            {m.basis === 'typical' ? ` · ${t('basis.typicalShort')}` : ''}
+          </option>
+        ));
+        return groups.length > 1 ? (
+          <optgroup key={group} label={t(`kind.${group}`)}>
             {options}
           </optgroup>
         ) : (

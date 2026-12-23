@@ -1,7 +1,20 @@
 import { cutLength, memberVolume, panelArea, panelExtent } from './geometry';
-import { boardFeet, sectionArea, type CoverMaterial, type Material, type PanelMaterial, type StickMaterial } from './materials';
+import {
+  boardFeet,
+  DENSITY,
+  isWood,
+  massPerMetre,
+  sectionArea,
+  sheetMass,
+  substanceOf,
+  type CoverMaterial,
+  type Material,
+  type PanelMaterial,
+  type StickMaterial,
+} from './materials';
 import type { FramingModel, Member, Panel, Role, TakeoffSettings } from './model';
-import { packStock, type Packing } from './packing';
+import { packStock, type Bin, type Packing, type Piece } from './packing';
+import type { PartId } from './parts';
 
 const MM3 = 1e9;
 const MM2 = 1e6;
@@ -29,8 +42,10 @@ export interface StickTakeoff {
   readonly boughtVolume: number;
   /** Offcuts and saw cuts as a share of what is bought, 0–1. */
   readonly waste: number;
-  /** Board feet bought, by nominal size where there is one. */
+  /** Board feet bought, by nominal size where there is one; 0 for anything but wood. */
   readonly boardFeet: number;
+  /** kg bought; undefined for wood. */
+  readonly boughtMass?: number;
 }
 
 export interface PanelTakeoff {
@@ -47,6 +62,16 @@ export interface PanelTakeoff {
   /** m³, for sheets and insulation. */
   readonly netVolume?: number;
   readonly boughtVolume?: number;
+  /** kg, for steel sheets. */
+  readonly boughtMass?: number;
+}
+
+/** Hardware of one kind and length, and the plates on the heads of piles. */
+export interface PartTakeoff {
+  readonly part: PartId | 'pile-cap';
+  /** Of a bolt; of a plate, its side, mm. */
+  readonly length?: number;
+  readonly count: number;
 }
 
 /** Rough counts from common practice, not a fixing design. */
@@ -61,10 +86,15 @@ export const FASTENER_RATES = { roofScrews: 7, sheetScrews: 20, frameScrews: 8, 
 export interface Takeoff {
   readonly sticks: readonly StickTakeoff[];
   readonly panels: readonly PanelTakeoff[];
+  readonly parts: readonly PartTakeoff[];
   readonly fasteners: readonly FastenerTakeoff[];
   /** m³ of timber in place and bought. */
   readonly timberNet: number;
   readonly timberBought: number;
+  /** kg of steel in place and bought, piles included, hardware not. */
+  readonly steelNet: number;
+  readonly steelBought: number;
+  readonly piles: number;
   /** Ids of members longer than any stock length. */
   readonly oversize: readonly string[];
   /** Items whose material is unknown; they are not counted. */
@@ -74,7 +104,13 @@ export interface Takeoff {
 export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (id: string) => Material | undefined): Takeoff {
   const members = new Map<StickMaterial, Member[]>();
   const surfaces = new Map<PanelMaterial, Panel[]>();
+  const parts = new Map<string, { part: PartTakeoff['part']; length?: number; count: number }>();
   const unknown: string[] = [];
+  const count = (part: PartTakeoff['part'], length?: number) => {
+    const key = `${part}@${length ?? 0}`;
+    const row = parts.get(key) ?? { part, ...(length ? { length } : {}), count: 0 };
+    parts.set(key, { ...row, count: row.count + 1 });
+  };
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
     const list = m.get(k);
     if (list) list.push(v);
@@ -82,27 +118,63 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
   };
   for (const item of model.items) {
     if (item.kind === 'box') continue;
+    if (item.kind === 'part') {
+      count(item.part, item.length);
+      continue;
+    }
     const mat = find(item.material);
-    if (item.kind === 'member' && mat?.kind === 'stick') push(members, mat, item);
-    else if (item.kind === 'panel' && mat && mat.kind !== 'stick') push(surfaces, mat, item);
+    if (item.kind === 'member' && mat?.kind === 'stick') {
+      push(members, mat, item);
+      if (mat.pile && item.cap) count('pile-cap', item.cap);
+    } else if (item.kind === 'panel' && mat && mat.kind !== 'stick') push(surfaces, mat, item);
     else unknown.push(item.id);
   }
 
   const sticks = [...members]
     .map(([m, list]) => stickTakeoff(m, list, model.settings))
-    .sort((a, b) => sectionArea(b.material) - sectionArea(a.material) || (a.material.id < b.material.id ? -1 : 1));
+    .sort(
+      (a, b) =>
+        family(a.material) - family(b.material) ||
+        sectionArea(b.material) - sectionArea(a.material) ||
+        (a.material.id < b.material.id ? -1 : 1),
+    );
   const panels = [...surfaces].map(([m, list]) => panelTakeoff(m, list, model.settings));
+  const wood = sticks.filter((t) => isWood(t.material));
+  const steel = sticks.filter((t) => substanceOf(t.material) === 'steel');
+  const sum = <T>(list: readonly T[], f: (t: T) => number) => list.reduce((s, t) => s + f(t), 0);
   const order = ['cover', 'sheet', 'roll', 'slab'];
   panels.sort((a, b) => order.indexOf(a.material.kind) - order.indexOf(b.material.kind) || (a.material.id < b.material.id ? -1 : 1));
   return {
     sticks,
     panels,
-    fasteners: model.settings.fasteners ? fasteners(sticks, panels) : [],
-    timberNet: sticks.reduce((s, t) => s + t.netVolume, 0),
-    timberBought: sticks.reduce((s, t) => s + t.boughtVolume, 0),
+    parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : (a.length ?? 0) - (b.length ?? 0))),
+    fasteners: model.settings.fasteners ? fasteners(wood, panels) : [],
+    timberNet: sum(wood, (t) => t.netVolume),
+    timberBought: sum(wood, (t) => t.boughtVolume),
+    steelNet:
+      sum(steel, (t) => (t.netLength / 1000) * massPerMetre(t.material)!) +
+      sum(panels, (p) => (sheetMass(p.material) ? (p.netVolume ?? 0) * DENSITY.steel : 0)),
+    steelBought: sum(steel, (t) => t.boughtMass!) + sum(panels, (p) => p.boughtMass ?? 0),
+    piles: sum(sticks, (t) => (t.material.pile ? t.count : 0)),
     oversize: sticks.flatMap((t) => t.packing.oversize.map((p) => p.id)),
     unknown,
   };
+}
+
+/** Timber first, then steel, then piles. */
+const family = (m: StickMaterial): number => (m.pile ? 2 : isWood(m) ? 0 : 1);
+
+/** Piles are bought whole: each the shortest length made that is long enough, never cut from another. */
+function wholePiles(pieces: readonly Piece[], stock: readonly number[]): Packing {
+  const sizes = [...stock].sort((a, b) => a - b);
+  const bins: Bin[] = [];
+  const oversize: Piece[] = [];
+  for (const p of pieces) {
+    const size = sizes.find((s) => s + 0.01 >= p.length);
+    if (size) bins.push({ stock: size, pieces: [p], used: p.length });
+    else oversize.push(p);
+  }
+  return { bins, oversize };
 }
 
 function stickTakeoff(material: StickMaterial, list: readonly Member[], s: TakeoffSettings): StickTakeoff {
@@ -123,7 +195,7 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
     rows.set(l, row);
   });
   const usable = s.maxStock ? material.stock.filter((l) => l <= s.maxStock!) : material.stock;
-  const packing = packStock(pieces, usable, s.kerf);
+  const packing = material.pile ? wholePiles(pieces, material.stock) : packStock(pieces, usable, s.kerf);
   const counts = new Map<number, number>();
   for (const b of packing.bins) counts.set(b.stock, (counts.get(b.stock) ?? 0) + 1);
   const boughtLength = packing.bins.reduce((sum, b) => sum + b.stock, 0);
@@ -139,7 +211,8 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
     boughtLength,
     boughtVolume: (boughtLength * sectionArea(material)) / MM3,
     waste: boughtLength ? 1 - cutFromStock / boughtLength : 0,
-    boardFeet: boardFeet(material, boughtLength),
+    boardFeet: isWood(material) ? boardFeet(material, boughtLength) : 0,
+    ...(isWood(material) ? {} : { boughtMass: (boughtLength / 1000) * massPerMetre(material)! }),
   };
 }
 
@@ -153,7 +226,15 @@ function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: Takeof
   const boughtArea = pieces * each;
   if (material.kind === 'roll') return { ...base, pieces, boughtArea };
   const t = material.thickness / 1000;
-  return { ...base, pieces, boughtArea, netVolume: net * t, boughtVolume: boughtArea * t };
+  const whole = sheetMass(material);
+  return {
+    ...base,
+    pieces,
+    boughtArea,
+    netVolume: net * t,
+    boughtVolume: boughtArea * t,
+    ...(whole ? { boughtMass: pieces * whole } : {}),
+  };
 }
 
 /** Roofing cut to length: whole sheets side by side, each as long as the slope (halved while too long to order). */
@@ -176,9 +257,10 @@ function coverSheets(m: CoverMaterial, list: readonly Panel[]): Pick<PanelTakeof
 
 function fasteners(sticks: readonly StickTakeoff[], panels: readonly PanelTakeoff[]): FastenerTakeoff[] {
   const area = (kind: Material['kind']) => panels.filter((p) => p.material.kind === kind).reduce((s, p) => s + p.netArea, 0);
+  const woodSheets = panels.filter((p) => p.material.kind === 'sheet' && isWood(p.material)).reduce((s, p) => s + p.netArea, 0);
   const rows = [
     { id: 'roofScrews', count: Math.ceil(area('cover') * FASTENER_RATES.roofScrews) },
-    { id: 'sheetScrews', count: Math.ceil(area('sheet') * FASTENER_RATES.sheetScrews) },
+    { id: 'sheetScrews', count: Math.ceil(woodSheets * FASTENER_RATES.sheetScrews) },
     { id: 'frameScrews', count: sticks.reduce((s, t) => s + t.count, 0) * FASTENER_RATES.frameScrews },
     { id: 'staples', count: Math.ceil(area('roll') * FASTENER_RATES.staples) },
   ] as const;

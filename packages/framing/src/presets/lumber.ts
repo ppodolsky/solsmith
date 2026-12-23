@@ -48,6 +48,7 @@ export const LUMBER_DEFAULTS = {
   plate: 'na-2x6',
   header: 'na-2x10',
   joist: 'na-2x10',
+  pile: 'us-pile-helix-2.875x0.203',
   rafterSpacing: 2 * FT,
   battenSpacing: 2 * FT,
   studSpacing: 406.4,

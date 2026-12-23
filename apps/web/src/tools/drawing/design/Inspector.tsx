@@ -1,4 +1,5 @@
 import { CircleCheck, CircleDashed, LandPlot, Trash2 } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isCircle, isText } from '@buildkit/cad';
 import { constraintPoints } from '@buildkit/sketch';
@@ -16,6 +17,8 @@ import { fmt } from '@/lib/format';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useDesign } from '../model/derived';
 import { useProject } from '../model/store';
+
+const PileSelect = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileSelect })));
 
 /** Properties of the selection — point (with its pile, circles and texts) or line, and their constraints — or of a constraint. */
 export function Inspector({ ops }: { ops: CadOps }) {
@@ -195,6 +198,16 @@ export function Inspector({ ops }: { ops: CadOps }) {
                 />
               </Field>
             </FieldRow>
+            <Field label={t('inspector.model')} htmlFor="pile-model">
+              <Suspense fallback={<div className="h-9" />}>
+                <PileSelect
+                  id="pile-model"
+                  value={pile.model ?? ''}
+                  usual={t('inspector.modelUsual')}
+                  onValue={(id) => updatePile(pile.id, { model: id || undefined })}
+                />
+              </Suspense>
+            </Field>
             <div className="space-y-1.5">
               <Label>{t('inspector.inFieldWork')}</Label>
               <ToggleGroup

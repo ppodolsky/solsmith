@@ -114,6 +114,7 @@ export function Mat({
   value,
   onValue,
   none,
+  piles,
 }: {
   id: string;
   label: string;
@@ -121,10 +122,11 @@ export function Mat({
   value: string | null;
   onValue: (v: string | null) => void;
   none?: string;
+  piles?: boolean;
 }) {
   return (
     <Field label={label} htmlFor={id}>
-      <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} />
+      <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} piles={piles} />
     </Field>
   );
 }

@@ -34,7 +34,7 @@ test.describe('3D modeling', () => {
     await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
     await expect(page.getByText('It does not check strength')).toBeVisible();
     await buildRoof(page);
-    await expect(page.getByText(/Highest point of the frame above the ground: 3,844 mm/)).toBeVisible();
+    await expect(page.getByText(/Highest point of the frame above the ground: 3,963 mm/)).toBeVisible();
     await noHorizontalOverflow(page);
     await page.getByRole('link', { name: 'Order list' }).click();
 
@@ -45,11 +45,16 @@ test.describe('3D modeling', () => {
     await page.getByLabel('Price: Board 50×200').fill('20000');
     await expect(rafters).toContainText('15,600 ₽');
     await expect(page.getByText('This counts material')).toBeVisible();
+    // it stands on long posts: 4 fitted to the container's corners, 8 clamps with 4 bolts each and 4 brackets with 2
+    const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
+    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
+    await expect(order.filter({ hasText: 'Top rail bracket' })).toContainText('4 pcs');
+    await expect(order.filter({ hasText: 'Bolt M12' })).toContainText('40 pcs');
     await noHorizontalOverflow(page);
 
     const csv = await saved(page, () => page.getByRole('button', { name: 'CSV' }).click());
     expect(csv.name).toBe('order.csv');
-    expect(csv.data.toString()).toContain('Board 50×200,6000,13,pcs,0.78,,20000,m³,15600');
+    expect(csv.data.toString()).toContain('Board 50×200,6000,13,pcs,0.78,,,20000,m³,15600');
 
     // it is all still there after a reload
     await page.reload();
@@ -144,6 +149,75 @@ test.describe('3D modeling', () => {
       .locator('input[type=file][accept*=json]')
       .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
     await expect(page.getByText('This file belongs to another tool.')).toBeVisible();
+  });
+
+  test('steel, piles and clamps go into the order next to timber', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await page.getByRole('button', { name: 'Container', exact: true }).click();
+    await page.getByLabel('Clamps in the corner fittings').selectOption({ label: 'At the top and bottom, 8' });
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(async () => (await model(page)).items.length).toBe(9);
+
+    await page.getByRole('button', { name: 'Piles', exact: true }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await noHorizontalOverflow(page);
+    await expect.poll(async () => (await model(page)).items.length).toBe(15);
+
+    // an own steel section is drawn with like any other
+    await page.getByRole('button', { name: 'Add my own' }).click();
+    await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Steel by length' });
+    await page.getByLabel('Name', { exact: true }).fill('My tube');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('radio', { name: 'Draw a stick' }).click();
+    await page.getByLabel('Material', { exact: true }).selectOption({ label: 'My tube 60×60×3' });
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({ position: { x: box.width * 0.4, y: box.height * 0.85 } });
+    await page.getByRole('radio', { name: 'Along Z' }).click();
+    await page.getByLabel('Length', { exact: true }).fill('3000');
+    await page.getByRole('button', { name: 'Apply the length' }).click();
+    await expect.poll(async () => (await model(page)).items.length).toBe(16);
+
+    await page.goto('./#/modeling/order');
+    const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
+    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
+    await expect(order.filter({ hasText: 'Screw pile' })).toContainText('6 pcs');
+    await expect(order.filter({ hasText: 'My tube' })).toContainText('3 m × 1 pc');
+    await expect(order.filter({ hasText: 'My tube' })).toContainText('kg');
+    await expect(page.getByText(/Steel to buy/)).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
+  test('a pile plan is seen in 3D, and what is changed there comes back to it', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/drawing/design');
+    const view = page.getByRole('radiogroup', { name: '2D or 3D' });
+    await view.getByRole('radio', { name: 'In space (3D)' }).click();
+    await expect(page).toHaveURL(/#\/modeling\/design$/);
+    const items = async () => (await model(page)).items as { kind: string; role?: string; start: { x: number }; end: { x: number } }[];
+    const piles = async () => (await items()).filter((i) => i.role === 'pile').length;
+    await expect.poll(piles).toBe(6);
+    expect((await items()).filter((i) => i.kind === 'box')).toHaveLength(1);
+    await noHorizontalOverflow(page);
+
+    // two more in 3D, next to the drawn ones
+    await page.getByRole('button', { name: 'Piles', exact: true }).click();
+    await page.getByLabel('Piles in a row', { exact: true }).fill('2');
+    await page.getByLabel('Rows', { exact: true }).fill('1');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(piles).toBe(8);
+
+    await view.getByRole('radio', { name: 'Flat, from above (2D)' }).click();
+    await expect(page).toHaveURL(/#\/drawing\/design$/);
+    await expect(page.getByText('Piles (8)')).toBeVisible();
+    await noHorizontalOverflow(page);
+    // and once more there: nothing is doubled
+    await view.getByRole('radio', { name: 'In space (3D)' }).click();
+    await expect(page).toHaveURL(/#\/modeling\/design$/);
+    await page.waitForTimeout(500);
+    expect(await piles()).toBe(8);
   });
 
   test('fits a narrow phone in Russian', async ({ page, isMobile }) => {

@@ -49,6 +49,8 @@ export interface ProjectActions {
   updateBackground(id: string, patch: Partial<Omit<BackgroundDrawing, 'id' | 'shapes'>>): void;
   removeBackground(id: string): void;
   setDefaults(patch: Partial<DesignState['defaults']>): void;
+  /** Several changes at once, as one step to undo. */
+  setDesign(design: DesignState): void;
   /** A new point (bare, or with a pile on it) plus auto-constraints from snapping. */
   place(kind: 'point' | 'pile', at: Vec2, infer?: (id: string) => ConstraintDraft[], setout?: PileElement['setout']): string;
   addLine(a: string, b: string, construction?: boolean): string;
@@ -62,7 +64,7 @@ export interface ProjectActions {
   updateElement(id: string, patch: { r?: number; construction?: boolean; label?: string; height?: number }): void;
   /** Puts a pile on an existing bare point. */
   addPileOn(point: string): string;
-  updatePile(id: string, patch: Partial<Pick<PileElement, 'label' | 'setout' | 'head' | 'diameter' | 'depth'>>): void;
+  updatePile(id: string, patch: Partial<Pick<PileElement, 'label' | 'setout' | 'head' | 'diameter' | 'depth' | 'above' | 'model'>>): void;
   movePoint(id: string, to: Vec2): void;
   setPointPosition(id: string, to: Vec2): void;
   addConstraints(drafts: readonly ConstraintDraft[]): { added: string[]; redundant: number };
@@ -124,7 +126,7 @@ function initialProject(): ProjectData {
   return newProject();
 }
 
-const nextLabel = (elements: readonly DrawingElement[]): string => {
+export const nextLabel = (elements: readonly DrawingElement[]): string => {
   const piles = elements.filter(isPile);
   const used = new Set(piles.map((e) => e.label));
   for (let n = piles.length + 1; ; n++) if (!used.has(`C${n}`)) return `C${n}`;
@@ -232,6 +234,8 @@ export const useProject = create<ProjectStore>()(
         removeBackground: (id) => set((s) => ({ design: { ...s.design, backgrounds: s.design.backgrounds.filter((b) => b.id !== id) } })),
 
         setDefaults: (patch) => set((s) => ({ design: { ...s.design, defaults: { ...s.design.defaults, ...patch } } })),
+
+        setDesign: (design) => set((s) => ({ design, fieldwork: prune(s.fieldwork, design.doc) })),
 
         place: (kind, at, infer, setout = 'measure') => {
           const point = uid('pt');

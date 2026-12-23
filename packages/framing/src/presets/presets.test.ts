@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { fromFile, readModel, readPreset, toFile } from '../file';
-import { itemSolid, solidVolume } from '../geometry';
+import { itemSolid } from '../geometry';
+import { solidVolume } from '../solid';
 import { containerBox, footprintOf } from '../generate/container';
 import { generateRoof } from '../generate/roof';
 import { generateHouse } from '../generate/walls';
-import { invalidFields, materialName, type Material } from '../materials';
+import { invalidFields, isWood, materialName, type Material } from '../materials';
 import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member } from '../model';
 import { orderLines, quantity, type OrderWords } from '../order';
 import { offered, ownMaterials, sizeChanges, withPreset } from '../swap';
@@ -125,7 +126,7 @@ describe('built-in presets', () => {
 
   it('share dressed lumber between the USA and Canada, not sheets, units or currency', () => {
     const { us, ca } = PRESETS;
-    const ids = (p: typeof us, kind: Material['kind']) => p.materials.filter((m) => m.kind === kind).map((m) => m.id);
+    const ids = (p: typeof us, kind: Material['kind']) => p.materials.filter((m) => m.kind === kind && isWood(m)).map((m) => m.id);
     expect(ids(ca, 'stick')).toEqual(ids(us, 'stick'));
     expect(ids(ca, 'sheet').filter((id) => ids(us, 'sheet').includes(id))).toEqual([]);
     expect([us.units, ca.units, us.currency, ca.currency]).toEqual(['ftin', 'mm', '$', 'C$']);

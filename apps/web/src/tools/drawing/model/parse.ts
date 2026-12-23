@@ -53,6 +53,9 @@ function clean(raw: Raw): ProjectData | null {
     defaults: {
       head: num(defaults.head) ? defaults.head : base.design.defaults.head,
       inset: num(defaults.inset) ? defaults.inset : base.design.defaults.inset,
+      ...(str(defaults.pile) ? { pile: defaults.pile } : {}),
+      ...(positive(defaults.depth) ? { depth: defaults.depth } : {}),
+      ...(num(defaults.above) && defaults.above >= 0 ? { above: defaults.above } : {}),
     },
   };
   const view = isObject(raw.view) ? raw.view : {};
