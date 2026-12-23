@@ -117,7 +117,7 @@ describe.skipIf(!FREECADCMD)('FreeCAD (freecadcmd)', () => {
       stdio: 'ignore',
     });
     const r = JSON.parse(readFileSync(join(dir, 'r.json'), 'utf8')) as { layers: string[]; shapes: { edges: number; vertexes: number }[] };
-    expect(r.layers).toEqual(['0', 'SKETCH', 'CONSTRUCTION', 'PILES', 'LABELS']);
+    expect(r.layers).toEqual(['0', 'SKETCH', 'CONSTRUCTION', 'PILES', 'LABELS', 'SKETCH_TEXT']);
     const kinds = r.shapes.map((s) => (s.edges === 0 ? 'point' : s.edges === 4 ? 'square' : s.vertexes === 1 ? 'circle' : 'line'));
     expect(['point', 'line', 'square', 'circle'].map((k) => kinds.filter((x) => x === k).length)).toEqual([11, 5, 5, 4]);
   });
