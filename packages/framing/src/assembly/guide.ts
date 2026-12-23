@@ -74,6 +74,8 @@ export interface Facts {
   readonly middle?: number;
   readonly perArea?: number;
   readonly nail?: number;
+  /** Brackets on the top rail of a container: given only when there are any. */
+  readonly brackets?: number;
   /** Sticks joined end to end on a support. */
   readonly spliced?: number;
   /** Posts taller than this need braces: given only when there are any. */
@@ -228,6 +230,10 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           },
           refs: [{ doc: 'metalTile', clause: METAL_TILE.diagonals.clause }],
         };
+      }
+      case 'mounts': {
+        const brackets = items.filter((i) => i.kind === 'part' && i.part === 'rail-bracket').length;
+        return { facts: brackets ? { brackets } : {}, refs: [] };
       }
       case 'battens':
         return { facts: spacingFact(sticks), refs: [] };

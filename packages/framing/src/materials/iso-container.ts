@@ -30,6 +30,24 @@ export const ROOF_DROP = 6;
 /** Top side rail: a square tube, usual size. */
 const RAIL = { size: 60, inset: 10 } as const;
 
+/** Corrugated side wall: from the end of the container, and how deep its ridges and hollows lie behind the side. */
+const WALL = { from: FITTING.length - 20, ridge: 14, hollow: 50 } as const;
+/** One wave of a corrugated wall, a usual length, and where in it (0 to 1) the ridge ends and the hollow lies. */
+const WAVE = { length: 278, ridge: 0.26, hollow: [0.5, 0.76] } as const;
+
+/** Whole waves between two ends: where each starts, and their length. */
+function waves(x0: number, x1: number): { readonly starts: readonly number[]; readonly length: number } {
+  const n = Math.max(1, Math.round((x1 - x0) / WAVE.length));
+  const length = (x1 - x0) / n;
+  return { starts: Array.from({ length: n }, (_, i) => x0 + i * length), length };
+}
+
+/** Middles of the hollows of a container's side walls, from its end: only there is room under the top rail for what hooks behind it. */
+export function wallHollows(containerLength: number): number[] {
+  const { starts, length } = waves(WALL.from, containerLength - WALL.from);
+  return starts.map((x) => x + (length * (WAVE.hollow[0] + WAVE.hollow[1])) / 2);
+}
+
 export interface ContainerKind {
   readonly type: ContainerType;
   /** Its long side runs along Y. */
@@ -114,7 +132,7 @@ function shell(type: ContainerType, H: number): Solid {
     const [y0, y1] = Y(8, 44);
     solidFrom.forEach((x, i) => parts.push(block(x, solidTo[i]!, y0, y1, 12, 170)));
     for (const [a, c] of pockets) parts.push(block(a, c, y0, y1, 12, 30), block(a, c, y0, y1, 145, 170));
-    parts.push(corrugated(from - 20, to + 20, ...Y(14, 50), 170, roof - RAIL.size, side === 1));
+    parts.push(corrugated(WALL.from, L - WALL.from, ...Y(WALL.ridge, WALL.hollow), 170, roof - RAIL.size, side === 1));
   }
   // front end: sill, header and a corrugated wall; the doors are at the other end
   const [y0, y1] = [F.width, W - F.width];
@@ -182,15 +200,11 @@ function fitting(X: Along, Y: Along, Z: Along): Solid[] {
 
 /** Upright corrugated sheet along X between two depths; `back` starts it at the far one. */
 function corrugated(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, back: boolean): Solid {
-  const WAVE = 278;
-  const n = Math.max(1, Math.round((x1 - x0) / WAVE));
-  const w = (x1 - x0) / n;
+  const { starts, length: w } = waves(x0, x1);
   const [out, deep] = back ? [y1, y0] : [y0, y1];
   const line: Flat[] = [];
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * w;
-    line.push([x, out], [x + w * 0.26, out], [x + w * 0.5, deep], [x + w * 0.76, deep]);
-  }
+  const [a, b] = WAVE.hollow;
+  for (const x of starts) line.push([x, out], [x + w * WAVE.ridge, out], [x + w * a, deep], [x + w * b, deep]);
   line.push([x1, out]);
   const sheet = 3;
   const other = line.map(([x, y]): Flat => [x, y + sheet]).reverse();

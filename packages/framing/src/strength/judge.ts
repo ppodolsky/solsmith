@@ -1,5 +1,5 @@
 import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type Report } from '@buildkit/norms';
-import { Contacts, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
+import { Contacts, type Bar, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
 import { firmGroundOf } from '../model/ground';
 import { containerKind } from '../materials/iso-container';
 import type { Material } from '../materials/materials';
@@ -96,6 +96,9 @@ interface Cases extends Brought {
   readonly sideways: number;
 }
 
+/** Shorter than this a post is a block, which does not tip over, mm. */
+const BLOCK = 300;
+
 /** Roofs on common supports, from the battens to the soil. */
 class Structure {
   private readonly margin: number;
@@ -107,7 +110,7 @@ class Structure {
 
   constructor(
     private readonly roofs: readonly Roof[],
-    contacts: Contacts,
+    private readonly contacts: Contacts,
     private readonly model: Model,
     private readonly site: LoadSite,
     private readonly find: Find,
@@ -173,6 +176,15 @@ class Structure {
       return beam && post ? [Math.min(beam.mat.width, post.mat.width, post.mat.height)] : [];
     });
     return wide.length ? Math.min(...wide) : 100;
+  }
+
+  /** Every beam under the rafters stands on posts, whatever those stand on: nothing else keeps them upright. */
+  private isOnStilts({ meetings }: Flow): boolean {
+    const rafters = new Set(this.roofs.flatMap(({ r }) => r.bearers.map((b) => b.id)));
+    const beams = new Set(meetings.flatMap((m) => (rafters.has(m.upper) ? (this.contacts.bar(m.lower) ?? []) : [])));
+    const isOnPosts = (b: Bar) =>
+      !this.contacts.bed(b) && this.contacts.below(b).every(({ rest }) => rest.on === 'post' && rest.post.length > BLOCK);
+    return beams.size > 0 && [...beams].every(isOnPosts);
   }
 
   verdict(): Verdict {
@@ -247,7 +259,7 @@ class Structure {
         batten: battenStep && spacing && edge ? (edge * battenStep * spacing) / 1e6 : null,
         sheet: { down: Math.max(...designs('down')), up: edge, step: known ? battenStep : null },
         sideways,
-        onPosts: onPosts && pressing.sticks.some((s) => s.kind === 'post'),
+        onPosts: (onPosts && pressing.sticks.some((s) => s.kind === 'post')) || this.isOnStilts(pressing),
         boxes,
         feet,
         walls,

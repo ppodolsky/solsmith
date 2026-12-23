@@ -1,8 +1,9 @@
 import { ArrowDownToLine, Container, House, Triangle } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
+import { baseAmong } from '@buildkit/framing';
+import { useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { Section } from '../ui';
@@ -10,29 +11,36 @@ import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
 import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
+import { baseName } from './selection';
 
-/** Ready-made starts: a container to build on, a roof, a house frame, piles. */
+const PRESETS = [
+  { id: 'roof', icon: Triangle },
+  { id: 'house', icon: House },
+  { id: 'container', icon: Container },
+  { id: 'piles', icon: ArrowDownToLine },
+] as const;
+
+/** Ready-made starts: a container to build on, a roof, a house frame, piles. A roof and piles go to the container or house that is selected. */
 export function PresetsCard() {
   const { t } = useTranslation('framing');
-  const [open, setOpen] = useState<'container' | 'roof' | 'house' | 'piles' | null>(null);
-  const { notes } = useEditor();
+  const { notes, making, selection, patch } = useEditor();
+  const model = useProject((s) => s.model);
   const u = useUnits();
-  const close = () => setOpen(null);
+  const base = baseAmong(model, selection);
+  const close = () => patch({ making: null });
   return (
     <Section title={t('add.title')}>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('roof')}>
-          <Triangle /> {t('add.roof')}
-        </Button>
-        <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('house')}>
-          <House /> {t('add.house')}
-        </Button>
-        <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('container')}>
-          <Container /> {t('add.container')}
-        </Button>
-        <Button variant="outline" className="h-auto flex-col py-3" onClick={() => setOpen('piles')}>
-          <ArrowDownToLine /> {t('add.piles')}
-        </Button>
+        {PRESETS.map(({ id, icon: Icon }) => (
+          <Button key={id} variant="outline" className="h-auto min-w-0 flex-col py-3" onClick={() => patch({ making: id })}>
+            <Icon /> {t(`add.${id}`)}
+            {base && (id === 'roof' || id === 'piles') && (
+              <span className="max-w-full truncate text-xs font-normal text-muted-foreground">
+                {t(`add.to.${id}`, { name: baseName(t, base) })}
+              </span>
+            )}
+          </Button>
+        ))}
       </div>
       {notes.length > 0 && (
         <Fold title={t('note.label')} note={String(notes.length)}>
@@ -43,10 +51,10 @@ export function PresetsCard() {
           </ul>
         </Fold>
       )}
-      {open === 'container' && <ContainerDialog onClose={close} />}
-      {open === 'piles' && <PilesDialog onClose={close} />}
-      {open === 'roof' && <RoofDialog onClose={close} />}
-      {open === 'house' && <HouseDialog onClose={close} />}
+      {making === 'container' && <ContainerDialog onClose={close} />}
+      {making === 'piles' && <PilesDialog onClose={close} />}
+      {making === 'roof' && <RoofDialog onClose={close} />}
+      {making === 'house' && <HouseDialog onClose={close} />}
     </Section>
   );
 }

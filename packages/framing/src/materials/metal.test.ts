@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DENSITY, outlineOf, sectionArea } from '@buildkit/physics';
+import type { Flat } from '@buildkit/geometry';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { fromFile, toFile } from '../file/world';
 import { cornerClamps } from '../generate/fixings';
@@ -7,11 +8,11 @@ import { containerBox, footprintOf } from '../generate/container';
 import { generatePiles } from '../generate/piles';
 import { generateRoof, MOUNT_CLEARANCE, type RoofSpec } from '../generate/roof';
 import { boundsOf, itemSolid } from '../model/geometry';
-import { containerKind, fittingPoints } from './iso-container';
+import { containerKind, fittingPoints, ROOF_DROP } from './iso-container';
 import { isPileMaterial, massPerMetre, materialName, substanceOf, type StickMaterial } from './materials';
 import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member, type Part } from '../model/model';
 import { orderLines, quantity, type OrderWords } from '../order/order';
-import { PART_IDS, partSolid, screwLength } from './parts';
+import { BRACKET, PART_IDS, partSolid, screwLength } from './parts';
 import { applySheet, hull, modelSheet, planItemId, sheetChanges, type PlanPile, type PlanSheet } from '../model/plan';
 import { BUILT_IN, findMaterial, PRESETS } from './presets';
 import { openEdges, solidVolume, type Solid } from '../model/solid';
@@ -208,6 +209,24 @@ describe('container', () => {
   });
 });
 
+/** Points along the outline of a solid cut level at `z`, a few millimetres apart. */
+const cutLevel = ({ positions, triangles }: Solid, z: number): Flat[] => {
+  const out: Flat[] = [];
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => positions[triangles[t + k]!]!) as [Vec3, Vec3, Vec3];
+    const ends = [[a, b], [b, c], [c, a]].flatMap(([q, r]) => {
+      if (q!.z < z === r!.z < z) return [];
+      const f = (z - q!.z) / (r!.z - q!.z);
+      return [[q!.x + f * (r!.x - q!.x), q!.y + f * (r!.y - q!.y)] as const];
+    }); // prettier-ignore
+    if (ends.length < 2) continue;
+    const [[x0, y0], [x1, y1]] = ends as [Flat, Flat];
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5);
+    for (let i = 0; i <= n; i++) out.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+  }
+  return out;
+};
+
 describe('roof on long posts clamped to a container', () => {
   const box = containerBox('c', '20', 'standard', vec(0, 0, 300));
   const spec: RoofSpec = {
@@ -290,6 +309,29 @@ describe('roof on long posts clamped to a container', () => {
     expect(Math.max(...parts('rail-bracket').map((p) => b(p).max.z))).toBeLessThan(top + MOUNT_CLEARANCE);
     // the short leg passes under the 60 mm rail
     expect(Math.min(...parts('rail-bracket').map((p) => b(p).min.z))).toBeLessThan(top - 6 - 60);
+  });
+
+  it('brackets reach under the rail where the wall leaves room, whatever the container and the spacing', () => {
+    for (const type of ['10', '20', '40'] as const)
+      for (const by of ['posts', 'top'] as const)
+        for (const postSpacing of [900, 1400, 2000, 2500]) {
+          const own = containerBox('box', type, 'standard', vec(0, 0, 300));
+          const base = { ...spec.base, length: own.size.x };
+          const { items } = generateRoof({ ...spec, base, postSpacing, mount: { by, bottom: 300 }, piles: null }, find, 'r', 'Roof');
+          const brackets = items.filter((i) => i.kind === 'part' && i.part === 'rail-bracket').map(b);
+          const what = `${type} ${by} ${postSpacing}`;
+          expect(brackets.length, what).toBeGreaterThan(0);
+          // the container, cut level where the short legs are
+          const walls = cutLevel(
+            itemSolid(own, find)!,
+            own.origin.z + own.size.z - ROOF_DROP + BRACKET.bar / 2 - BRACKET.web + BRACKET.bar,
+          );
+          const reach = BRACKET.short - BRACKET.out;
+          const hits = brackets.filter(({ min, max }) =>
+            walls.some(([x, y]) => x > min.x && x < max.x && (y < base.width / 2 ? y < reach : y > base.width - reach)),
+          );
+          expect(hits, what).toEqual([]);
+        }
   });
 
   describe('on beams on top of it', () => {

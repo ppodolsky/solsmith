@@ -69,6 +69,7 @@ export const assembly = {
     },
     mounts: {
       place: 'Put the clamps and brackets in place, bolts by hand only.',
+      hollow: 'A bracket hooks under the top rail only where the wall has a hollow: slide it to the nearest one.',
       level: 'Bring their tops to one level, then tighten.',
     },
     posts: {

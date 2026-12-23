@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { act, at, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
+import { act, at, baseAmong, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
 import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
@@ -12,7 +12,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const tried = useTrial();
   const model = useProject((s) => s.model);
   const usual = (group?.made?.with as PileFieldSpec | undefined) ?? usualPiles(model, find);
-  const [spec, setSpec] = useState(usual);
+  const [spec, setSpec] = useState(() => (group ? usual : usualPiles(model, find, baseAmong(model, useEditor.getState().selection))));
   const set = (patch: Partial<PileFieldSpec>) => setSpec((s) => ({ ...s, ...patch }));
   const steel = takesCap(find(spec.material));
   const { origin, ...said } = difference(usual, spec);

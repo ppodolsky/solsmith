@@ -1,5 +1,6 @@
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { partName, type FramingModel, type Group, type Item } from '@buildkit/framing';
+import { partName, type FramingModel, type Group, type Item, type RoofBase } from '@buildkit/framing';
 import { useMaterialLanguage } from '../model/derived';
 
 /** What the picked things are called: "Rafter", or how many there are. */
@@ -13,6 +14,10 @@ export function useTitle(items: readonly Item[]): string {
   if (first.kind === 'part') return partName(first.part, lang, first.length);
   return t(`role.${first.role}`);
 }
+
+/** What a container or a house is called where one is chosen. */
+export const baseName = (t: TFunction<'framing'>, b: Pick<RoofBase, 'name' | 'isBox'>): string =>
+  b.isBox ? t('role.box', { name: b.name }) : b.name;
 
 /** What a group is called; piles and containers of the drawing are one, named by the app. */
 export function useGroupName(): (g: Pick<Group, 'name' | 'plan'>) => string {

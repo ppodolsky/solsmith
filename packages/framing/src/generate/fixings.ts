@@ -1,6 +1,6 @@
 import { CONTAINER_WIDTH, CONTAINERS } from '@buildkit/pile-field';
 import { add, vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { containerKind, FITTING, ROOF_DROP } from '../materials/iso-container';
+import { containerKind, FITTING, ROOF_DROP, wallHollows } from '../materials/iso-container';
 import { isPileMaterial, type Material, type StickMaterial } from '../materials/materials';
 import type { Box, Item, Turn } from '../model/model';
 import { BRACKET, CLAMP, quarter, screwLength, turnBy } from '../materials/parts';
@@ -22,6 +22,24 @@ export function drivePile(b: Builder, spec: PileUnder, material: StickMaterial, 
   if (!material.pile) throw new SpecError('needsPile');
   if (!(spec.length >= 300 && spec.length <= 60_000)) throw new SpecError('pileLength');
   b.stick('pile', material, head, add(head, vec(0, 0, -spec.length)), { cap: spec.cap });
+}
+
+/**
+ * Where a roof is held along a container, from its end: at the corner fittings, and between them so
+ * that what carries it stands no further apart than `spacing`. Rail brackets reach under the rail, so
+ * they go where the wall has a hollow. `shift`: how far beside its bracket a beam lies on its packing.
+ */
+export function fixingPlaces(length: number, spacing: number, shift: number): number[] {
+  const hollows = wallHollows(length);
+  const nearest = (x: number) => hollows.reduce((a, h) => (Math.abs(h - x) < Math.abs(a - x) ? h : a));
+  const [first, last] = [FITTING.x, length - FITTING.x];
+  for (let gaps = Math.max(1, Math.ceil((last - first) / spacing - 1e-6)); ; gaps++) {
+    const between = Array.from({ length: gaps - 1 }, (_, i) => nearest(first + ((last - first) * (i + 1)) / gaps - shift));
+    const carried = [first, ...between.map((x) => x + shift), last];
+    // more than the wall has hollows for: as many as there are
+    if (gaps > hollows.length || carried.every((x, i) => i === 0 || x - carried[i - 1]! <= spacing + 1e-6))
+      return [...new Set([first, ...between, last])];
+  }
 }
 
 interface PostFixing {

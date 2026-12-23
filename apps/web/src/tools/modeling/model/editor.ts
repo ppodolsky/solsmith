@@ -35,6 +35,9 @@ export function layerOf(role: Role | 'box' | 'part'): Layer {
 /** Where the picked line runs in the section of a new stick. */
 export type StickAlign = 'bottom' | 'centre' | 'top';
 
+/** What the dialogs of the presets make. */
+export type Preset = 'container' | 'roof' | 'house' | 'piles';
+
 interface EditorState {
   readonly tool: FrameTool;
   readonly selection: readonly string[];
@@ -55,13 +58,15 @@ interface EditorState {
   readonly message: string | null;
   /** What there is to know about the last thing made from a preset. */
   readonly notes: readonly Note[];
+  /** The preset whose dialog is open. */
+  readonly making: Preset | null;
   setTool(tool: FrameTool): void;
   select(ids: readonly string[]): void;
   patch(
     p: Partial<
       Pick<
         EditorState,
-        'multi' | 'hover' | 'lock' | 'level' | 'grid' | 'align' | 'copies' | 'stick' | 'surface' | 'picked' | 'message' | 'notes'
+        'multi' | 'hover' | 'lock' | 'level' | 'grid' | 'align' | 'copies' | 'stick' | 'surface' | 'picked' | 'message' | 'notes' | 'making'
       >
     >,
   ): void;
@@ -89,6 +94,7 @@ export const useEditor = create<EditorState>()((set) => ({
   hidden: [],
   message: null,
   notes: [],
+  making: null,
   setTool: (tool) => set({ tool, picked: [], hover: null, lock: null, message: null }),
   select: (selection) => set({ selection }),
   patch: (p) => set(p),

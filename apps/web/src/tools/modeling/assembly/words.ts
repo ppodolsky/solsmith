@@ -11,7 +11,7 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   box: { place: [], level: [] },
   floor: { joists: ['spacing'], sheets: ['edges', 'middle'] },
   walls: { base: [], frame: ['spacing'], raise: [], square: ['diagonal'], sheets: ['edges', 'middle'] },
-  mounts: { place: [], level: [] },
+  mounts: { place: [], hollow: ['brackets'], level: [] },
   posts: { plumb: [], tops: [], brace: ['braceOver'], ends: [] },
   base: { lay: [], splice: ['spliced'], check: [] },
   beams: { lay: [], splice: ['spliced'], check: [] },
@@ -26,7 +26,7 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   covering: { lay: [], screw: ['perArea'], walk: ['perArea'], cut: ['perArea'] },
   other: { place: [] },
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced'];
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets'];
 const SOIL: readonly Fact[] = ['cut', 'fill'];
 
 /** What to say about a step: names of its lines, whose texts are in `assembly.do`. */

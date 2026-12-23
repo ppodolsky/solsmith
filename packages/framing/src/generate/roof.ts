@@ -3,9 +3,9 @@ import { evenly, splitRun } from './layout';
 import type { Material, StickMaterial } from '../materials/materials';
 import type { Footprint, Role } from '../model/model';
 import { CLAMP } from '../materials/parts';
-import { FITTING, ROOF_DROP } from '../materials/iso-container';
+import { ROOF_DROP } from '../materials/iso-container';
 import { Builder, SpecError, type Generated } from './builder';
-import { drivePile, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
+import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
 
 /**
  * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
@@ -20,6 +20,8 @@ export interface RoofSpec {
   readonly ground: number;
   /** Degrees. */
   readonly pitch: number;
+  /** How much higher than it could lie, mm: posts fill the gap. */
+  readonly raise?: number;
   /** Which way a single slope runs down: `back` to the far side (A), `front` to the near one. */
   readonly fall: 'back' | 'front';
   /** From support line B to the row of posts, centre to centre. */
@@ -29,6 +31,8 @@ export interface RoofSpec {
   /** Level overhang past the edges, mm. */
   readonly eaves: number;
   readonly sides: number;
+  /** Overhang on the right, where X grows, when it is another one than on the left; so a roof can be moved along. */
+  readonly right?: number | null;
   readonly rafter: string;
   readonly rafterSpacing: number;
   /** `continuous` rafters run over the middle support where stock allows; `split` ones are joined there. */
@@ -91,7 +95,10 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   if (!(spec.pitch >= 1 && spec.pitch <= 60)) throw new SpecError('pitch');
   if (!(spec.base.length >= 500 && spec.base.width >= 500)) throw new SpecError('baseTooSmall');
   if (!(spec.rafterSpacing >= 100 && spec.battenSpacing >= 50 && spec.postSpacing >= 200)) throw new SpecError('spacing');
-  if (!(spec.eaves >= 0 && spec.sides >= 0)) throw new SpecError('overhang');
+  const [left, right] = [spec.sides, spec.right ?? spec.sides];
+  const raise = spec.raise ?? 0;
+  if (!(raise >= 0 && raise <= 10_000)) throw new SpecError('raise');
+  if (!(spec.eaves >= 0 && left >= 0 && right >= 0)) throw new SpecError('overhang');
 
   const b = new Builder(group);
   const { origin: o, length: L, width: W, top } = spec.base;
@@ -129,7 +136,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     lines.push({ y: yB + spec.canopySpan, level: footing });
   }
 
-  const bearing = bearsAt + beamH;
+  const bearing = bearsAt + beamH + raise;
   const slopes: Slope[] = [];
   if (spec.shape === 'gable') {
     const mid = W / 2;
@@ -141,7 +148,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   } else {
     const rise = spec.fall === 'back' ? 1 : -1;
     // as low as it goes with every beam on the base clear of it
-    const c = Math.max(...lines.slice(0, 2).map((l) => l.level + beamH - rise * l.y * tan));
+    const c = Math.max(...lines.slice(0, 2).map((l) => l.level + beamH - rise * l.y * tan)) + raise;
     const front = spec.shape === 'canopy' ? lines[2]!.y + Math.max(beamW, beside ? post.height : 0) / 2 : W + outside;
     slopes.push({
       under: (y) => c + rise * y * tan,
@@ -152,19 +159,27 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     });
   }
 
-  const [x0, x1] = [-spec.sides, L + spec.sides];
+  const [x0, x1] = [-left, L + right];
   const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
-  /** Fixings along the container: at its corner fittings, and evenly between them. */
   const shift = cleat ? packShift(rafter) : 0;
-  const mounted = mount ? evenly(L - 2 * FITTING.x, spec.postSpacing - shift, 0).map((x) => x + FITTING.x) : null;
+  const mounted = mount ? fixingPlaces(L, spec.postSpacing, shift) : null;
   /** Where beams on top of a container lie on their packing: joints and posts go right over it. */
   const packed = mounted?.map((x, i) => (i === 0 || i === mounted.length - 1 ? x : x + shift));
 
   const at = (x: number, y: number, z: number): Vec3 => vec(o.x + x, o.y + y, z);
 
   /** Sticks along the building, joined over `supports` where they are longer than stock. */
-  const along = (role: Role, m: StickMaterial, y: number, z: number, supports: readonly number[], up?: Vec3, resting = false) => {
-    const { runs, floating } = splitRun(x0, x1, supports, longest(m));
+  const along = (
+    role: Role,
+    m: StickMaterial,
+    y: number,
+    z: number,
+    supports: readonly number[],
+    up?: Vec3,
+    resting = false,
+    ends: readonly [number, number] = [x0, x1],
+  ) => {
+    const { runs, floating } = splitRun(...ends, supports, longest(m));
     if (floating && !resting) b.note({ code: 'floatingJoint' });
     for (const r of runs) b.stick(role, m, at(r.from, y, z), at(r.to, y, z), up ? { up } : {});
   };
@@ -200,7 +215,8 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
         blocks,
         at,
       });
-      if (sill) along('plate', beam, l.y, level + beamH / 2, packed!, undefined, true);
+      // it carries posts only, so it need not reach out with the roof
+      if (sill) along('plate', beam, l.y, level + beamH / 2, packed!, undefined, true, [0, L]);
       else {
         along('plate', beam, l.y, under - beamH / 2, packed!, undefined, true);
         continue;
@@ -229,7 +245,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
       if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
     });
     // on a wall a joint may lie anywhere but near its ends, where the piece past it would tip over
-    const inner = Math.max(1200, 4 * spec.sides);
+    const inner = Math.max(1200, 4 * Math.max(left, right));
     const lies = Array.from({ length: Math.max(0, Math.floor((L - 2 * inner) / 100) + 1) }, (_, i) => inner + i * 100);
     if (beam) along(onPosts ? 'beam' : 'plate', beam, l.y, under - beamH / 2, onPosts ? posts : lies, undefined, !onPosts);
   }

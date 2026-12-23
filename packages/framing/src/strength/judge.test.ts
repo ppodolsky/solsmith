@@ -19,6 +19,17 @@ describe('verdict on a roof', () => {
     expect(ask(v, 'box')!.count).toBe(1);
   });
 
+  it('follows the load of a raised roof as well, and asks for braces between its posts', () => {
+    for (const by of ['top', 'posts'] as const)
+      for (const shape of ['canopy', 'mono', 'gable'] as const)
+        for (const raise of [100, 1000]) {
+          const v = judge('ru', [box, ...roof('ru', { shape, mount: { by, bottom: 0 }, raise })]);
+          expect(codes(v), `${shape} ${by} ${raise}`).toEqual([]);
+          // by a little it lies on blocks
+          if (raise === 1000) expect(need(v, 'braces'), `${shape} ${by}`).toBeDefined();
+        }
+  });
+
   it('loses no load on the way', () => {
     for (const mount of [
       { by: 'top', bottom: 0 },

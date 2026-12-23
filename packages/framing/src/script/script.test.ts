@@ -1,6 +1,8 @@
 import { manual, ScriptError, Timeline, writeScript } from '@buildkit/script';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
+import { dist } from '@buildkit/geometry/vec3';
+import { fittingPoints } from '../materials/iso-container';
 import { emptyModel } from '../model/model';
 import { fromFile, toFile } from '../file/world';
 import { ABOUT_BUILDING, act, BUILDING, type Project } from './index';
@@ -64,6 +66,26 @@ describe('the language of the building site', () => {
     const once = run(source);
     expect(run(writeScript(once.commands)).state).toEqual(once.state);
     expect(once.commands.length).toBe(4 + (run(`${source}\nfind("beam").filter((b) => b.length > 3000).length`).value as number));
+  });
+
+  it('takes the clamps of a container wherever it goes, and leaves those of others and of a roof', () => {
+    const two = 'const a = container({ size: "20", clamps: "all" }); const b = container({ size: "20", clamps: "top", at: [9000, 0, 0] })';
+    /** How many clamps are in a fitting of some container, and how many there are. */
+    const seated = (source: string) => {
+      const { items } = run(`${two}\n${source}`).state.model;
+      const holes = items.flatMap((i) => (i.kind === 'box' ? fittingPoints(i) : []));
+      const clamps = items.flatMap((i) => (i.kind === 'part' && i.part === 'corner-clamp' ? [i.at] : []));
+      return [clamps.filter((c) => holes.some((h) => dist(h, c) < 1)).length, clamps.length];
+    };
+    expect(seated('')).toEqual([12, 12]);
+    expect(seated('remove(a)')).toEqual([4, 4]);
+    expect(seated('remove(a); remove(b)')).toEqual([0, 0]);
+    expect(seated('move(a, [0, 7000, 500])')).toEqual([12, 12]);
+    expect(seated('copy(a, [0, 7000, 0], 2)')).toEqual([28, 28]);
+    expect(seated('turn(a)')).toEqual([12, 12]);
+    // those of a roof are taken away with the roof
+    expect(seated('roof({ on: b }); remove(b)')).toEqual([8, 12]);
+    expect(seated('roof({ on: b, name: "R" }); remove(b); remove("R")')).toEqual([8, 8]);
   });
 
   it('tells what holds and what does not', () => {

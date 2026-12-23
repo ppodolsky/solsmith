@@ -268,7 +268,7 @@ test.describe('3D modeling', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect.poll(async () => (await model(page)).items.length).toBe(9);
 
-    await page.getByRole('button', { name: 'Piles', exact: true }).click();
+    await page.getByRole('button', { name: 'Piles under Container 20′' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await noHorizontalOverflow(page);
     await expect.poll(async () => (await model(page)).items.length).toBe(15);
@@ -383,6 +383,41 @@ test.describe('3D modeling', () => {
     if (isMobile) await page.getByRole('button', { name: 'Sections' }).click();
     await expect(page.getByRole(isMobile ? 'menuitem' : 'link', { name: 'Shop' })).toBeVisible();
     await expect(page.getByRole(isMobile ? 'menuitem' : 'link', { name: '2D drawing' })).toHaveCount(0);
+  });
+
+  test('a roof and piles go to the container that is selected, and the roof can be moved along it', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    for (const length of ['20′', '40′']) {
+      await page.getByRole('button', { name: 'Container', exact: true }).click();
+      await page.getByLabel('Length', { exact: true }).selectOption({ label: length });
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+    }
+    const covers = page.getByLabel('What it covers');
+    // the one just added is selected
+    await page.getByRole('button', { name: 'Roof over Container 40′' }).click();
+    await expect(covers.locator('option:checked')).toHaveText('Container 40′');
+    await page.getByText('Position and overhangs').click();
+    await page.getByLabel('Raise it by').fill('500');
+    await page.getByLabel('Overhang on the left').fill('0');
+    await page.getByLabel('Overhang on the right').fill('1000');
+    await noHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+    const { items } = await model(page);
+    const [, long] = items.filter((i: { kind: string }) => i.kind === 'box');
+    const xs = items.flatMap((i: { points?: { x: number }[] }) => (i.points ?? []).map((p) => p.x - long.origin.x));
+    expect([Math.min(...xs), Math.max(...xs)].map(Math.round)).toEqual([0, 12192 + 1000]);
+
+    // nothing is selected now: it is the one without a roof
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await expect(covers.locator('option:checked')).toHaveText('Container 20′');
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+    // both have one: it has to be said
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await expect(covers.locator('option:checked')).toHaveText('Choose…');
+    await expect(page.getByRole('button', { name: 'Build the roof' })).toBeDisabled();
+    await covers.selectOption({ label: 'Container 20′' });
+    await expect(page.getByRole('button', { name: 'Build the roof' })).toBeEnabled();
   });
 
   test('fits a narrow phone in Russian', async ({ page, isMobile }) => {

@@ -3,7 +3,7 @@ import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
-import { containerKind } from '../materials/iso-container';
+import { containerKind, FITTING } from '../materials/iso-container';
 import { isPileMaterial, isWood, substanceOf, type Material } from '../materials/materials';
 import type { Box, Footprint, FramingModel, Item } from '../model/model';
 import { presetOf } from '../materials/presets';
@@ -81,11 +81,13 @@ export function usualRoof(model: Pick<FramingModel, 'preset' | 'site'>, find: Fi
   return {
     shape: 'canopy',
     pitch: 10,
+    raise: 0,
     fall: 'back',
     canopySpan: 2438, // equal to the span over the container
     inset: null,
     eaves: round(300),
     sides: round(300),
+    right: null,
     rafter: d.rafter,
     rafterSpacing: d.rafterSpacing,
     rafterRun: 'continuous',
@@ -114,6 +116,7 @@ export interface RoofBase {
   readonly key: string;
   readonly name: string;
   readonly footprint: Footprint;
+  readonly isBox?: boolean;
   /** An ISO container along X: its corner fittings take clamps. */
   readonly clampable?: boolean;
 }
@@ -121,6 +124,7 @@ export interface RoofBase {
 const boxBase = (b: Box): RoofBase => ({
   key: b.id,
   name: b.name,
+  isBox: true,
   footprint: footprintOf(b),
   clampable: containerKind(b)?.turned === false,
 });
@@ -135,6 +139,22 @@ export function roofBases(model: Pick<FramingModel, 'items' | 'groups'>): RoofBa
     return [{ ...boxBase(i), name: n > 1 ? `${i.name} (${n})` : i.name }];
   });
   return [...boxes, ...model.groups.flatMap((g) => (g.footprint ? [{ key: g.id, name: g.name, footprint: g.footprint }] : []))];
+}
+
+/** The one container or house that picked things are, or belong to, or stand on as its roof; null when it is not clear. */
+export function baseAmong(model: Pick<FramingModel, 'items' | 'groups'>, picked: readonly string[]): RoofBase | null {
+  const ids = new Set(picked);
+  const groups = new Set(model.items.flatMap((i) => (ids.has(i.id) && i.group ? [i.group] : [])));
+  const under = model.groups.flatMap((g) => (groups.has(g.id) && g.made?.by === 'roof' ? [g.made.with.on] : []));
+  const found = roofBases(model).filter((b) => ids.has(b.key) || groups.has(b.key) || under.includes(b.key));
+  return found.length === 1 ? found[0]! : null;
+}
+
+/** What a new roof goes on when nobody says: what is picked, else the only thing that has none yet; null when it has to be asked. */
+export function nextBase(model: Pick<FramingModel, 'items' | 'groups'>, picked: readonly string[]): RoofBase | null {
+  const all = roofBases(model);
+  const bare = all.filter((b) => !model.groups.some((g) => g.made?.by === 'roof' && g.made.with.on === b.key));
+  return baseAmong(model, picked) ?? (all.length === 1 ? all[0]! : bare.length === 1 ? bare[0]! : null);
 }
 
 /** Containers that could be added to carry a roof. */
@@ -195,10 +215,24 @@ export function usualHouse(model: Pick<FramingModel, 'preset'>): HouseChoice {
   };
 }
 
-/** Three by two piles, their heads a little over the ground. */
-export function usualPiles(model: Pick<FramingModel, 'items' | 'preset' | 'site' | 'land'>, find: Find): PileFieldSpec {
+/** Three by two piles, their heads a little over the ground; or under something: at its corners and evenly between them. */
+export function usualPiles(
+  model: Pick<FramingModel, 'items' | 'preset' | 'site' | 'land'>,
+  find: Find,
+  under: RoofBase | null = null,
+): PileFieldSpec {
   const { defaults, units } = presetOf(model.preset);
   const round = roundFor(units);
+  const ground = groundOf(model);
+  if (under) {
+    const { origin: o, length, width } = under.footprint;
+    // a container bears at its corner fittings, a house at its edges
+    const [x, y] = [under.clampable ? FITTING.x : EDGE, under.clampable ? FITTING.y : EDGE];
+    const [stepX, columns] = spread(length - 2 * x);
+    const [stepY, rows] = spread(width - 2 * y);
+    const above = Math.max(0, o.z - ground(o.x, o.y));
+    return { ...pileUnder(model, find, defaults.pile, above), columns, rows, stepX, stepY, origin: vec(o.x + x, o.y + y, o.z) };
+  }
   const spot = freeSpot(model.items, find);
   const above = round(300);
   return {
@@ -207,6 +241,13 @@ export function usualPiles(model: Pick<FramingModel, 'items' | 'preset' | 'site'
     rows: 2,
     stepX: round(2000),
     stepY: round(2000),
-    origin: { ...spot, z: above + Math.round(groundOf(model)(spot.x, spot.y)) },
+    origin: { ...spot, z: above + Math.round(ground(spot.x, spot.y)) },
   };
 }
+/** From the edge of a house to the middle of its piles, and the furthest that piles stand apart, mm. */
+const [EDGE, PILE_STEP] = [75, 3000];
+/** The step between piles over a length, and how many there are. */
+const spread = (length: number): [number, number] => {
+  const gaps = Math.max(1, Math.ceil(length / PILE_STEP));
+  return [Math.round(length / gaps), gaps + 1];
+};

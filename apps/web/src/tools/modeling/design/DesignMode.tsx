@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { anchors, pick, v3, type Snap, type Vec3 } from '@buildkit/framing';
+import { anchors, pick, v3, type Snap, type Vec3, withClamps } from '@buildkit/framing';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useAssistant } from '@/project/assistant';
@@ -174,8 +174,11 @@ export default function DesignMode() {
   }, [picked, last, target, hover?.axis, lock]);
 
   const carry = useMemo(
-    () => (isCarrying(tool) && last && target ? { ids: selection, by: v3.sub(target, last), copy: tool === 'copy' } : null),
-    [tool, last, target, selection],
+    () =>
+      isCarrying(tool) && last && target
+        ? { ids: [...withClamps(model, new Set(selection))], by: v3.sub(target, last), copy: tool === 'copy' }
+        : null,
+    [tool, last, target, selection, model],
   );
 
   // what the tool waits for now

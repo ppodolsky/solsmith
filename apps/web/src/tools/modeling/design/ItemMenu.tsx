@@ -1,6 +1,6 @@
-import { BoxSelect, Copy, Layers2, Move3d, RotateCw, Scissors, SquareMousePointer, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, BoxSelect, Copy, Layers2, Move3d, RotateCw, Scissors, SquareMousePointer, Trash2, Triangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { isPileMaterial } from '@buildkit/framing';
+import { baseAmong, isPileMaterial } from '@buildkit/framing';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,13 +33,15 @@ export function ItemMenu({
   const { t } = useTranslation('framing');
   const groupName = useGroupName();
   const model = useProject((s) => s.model);
-  const { selection, select } = useEditor();
+  const { selection, select, patch } = useEditor();
   const items = model.items.filter((i) => selection.includes(i.id));
   const title = useTitle(items);
   const one = model.items.find((i) => i.id === id);
   const oneTitle = useTitle(one ? [one] : []);
   if (!one || !items.length) return null;
   const whole = wholeOf(items, model);
+  // on a container or a house, not on the roof over it
+  const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
   const alike = alikeIn(model.items, one);
   const canSplit = items.length === 1 && one.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
   return (
@@ -67,6 +69,17 @@ export function ItemMenu({
           <DropdownMenuItem onSelect={() => splitInHalf(one.id)}>
             <Scissors /> {t('inspect.split')}
           </DropdownMenuItem>
+        )}
+        {base && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => patch({ making: 'roof' })}>
+              <Triangle /> {t('menu.roof')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => patch({ making: 'piles' })}>
+              <ArrowDownToLine /> {t('menu.piles')}
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         {items.length > 1 && (

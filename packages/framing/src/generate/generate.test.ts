@@ -5,10 +5,12 @@ import { boundsOf, cutLength, itemSolid, memberCorners, panelArea } from '../mod
 import { solidVolume } from '../model/solid';
 import { evenly, onModule, splitRun } from './layout';
 import type { StickMaterial } from '../materials/materials';
-import type { Item, Member, Panel, Role } from '../model/model';
+import { emptyModel, type FramingModel, type Item, type Member, type Panel, type Role } from '../model/model';
 import { SpecError } from './builder';
 import { containerBox, footprintOf } from './container';
+import { generatePiles } from './piles';
 import { generateRoof, type RoofSpec } from './roof';
+import { baseAmong, nextBase, roofBases, roofOn, usualPiles, usualRoof } from './start';
 import { generateHouse, type HouseSpec } from './walls';
 
 const find = (id: string) => findMaterial(id);
@@ -237,5 +239,70 @@ describe('house frame', () => {
         expect(overlap, `${m.role} ${m.id} × ${o.m.role} ${o.m.id}`).toBe(false);
       }
     });
+  });
+});
+
+describe('what a preset goes on', () => {
+  const [a, b] = [containerBox('a', '20', 'standard', vec(0, 0, 300)), containerBox('b', '40', 'high', vec(0, 5000, 0))];
+  const model = (...items: Item[]): FramingModel => ({ ...emptyModel('ru'), items });
+  const roofed = (m: FramingModel, on: string): FramingModel => {
+    const spec = usualRoof(m, findMaterial);
+    const group = {
+      id: `roof-${on}`,
+      name: 'Roof',
+      made: { by: 'roof', with: { ...spec, on } },
+    } as unknown as FramingModel['groups'][number];
+    const rafter = { id: `r-${on}`, kind: 'member', role: 'rafter', material: 'ru-50x200', start: vec(0, 0, 0), end: vec(0, 1000, 0), roll: 0, cutStart: 0, cutEnd: 0, group: group.id } as Item; // prettier-ignore
+    return { ...m, items: [...m.items, rafter], groups: [...m.groups, group] };
+  };
+  const next = (m: FramingModel, ...picked: string[]) => nextBase(m, picked)?.key ?? null;
+
+  it('is what is picked, or carries the picked roof', () => {
+    expect(next(model(a, b), 'b')).toBe('b');
+    expect(next(roofed(model(a, b), 'a'), 'r-a')).toBe('a');
+  });
+  it('without that, the only thing there is or the only one without a roof; else it has to be asked', () => {
+    expect(next(model())).toBeNull();
+    expect(next(model(a))).toBe('a');
+    expect(next(model(a, b))).toBeNull();
+    expect(next(model(a, b), 'a', 'b')).toBeNull();
+    expect(next(roofed(model(a, b), 'a'))).toBe('b');
+  });
+  it('piles go under its corners', () => {
+    for (const box of [a, b]) {
+      const m = model(box);
+      const piles = generatePiles(usualPiles(m, findMaterial, baseAmong(m, [box.id])), findMaterial, 'p', '').items as Member[];
+      const xs = [...new Set(piles.map((p) => p.start.x))];
+      expect([xs[0], xs.at(-1)!]).toEqual([101.5, expect.closeTo(box.size.x - 101.5, -0.5)]);
+      expect([...new Set(piles.map((p) => p.start.y - box.origin.y))]).toEqual([89, box.size.y - 89]);
+      expect(piles.every((p) => p.start.z === box.origin.z)).toBe(true);
+      expect(Math.max(...xs.slice(1).map((x, i) => x - xs[i]!))).toBeLessThanOrEqual(3000);
+    }
+  });
+  it('a roof can be raised: everything over the posts goes up by so much', () => {
+    const m = model(a);
+    for (const shape of ['mono', 'gable', 'canopy'] as const)
+      for (const mountBy of ['top', 'posts'] as const) {
+        const made = (raise: number) => {
+          const spec = roofOn(roofBases(m)[0]!, { ...usualRoof(m, findMaterial), shape, mountBy, raise });
+          return generateRoof(spec, findMaterial, 'r', '').items as Member[];
+        };
+        const lowest = (items: Member[]) => Math.min(...items.filter((i) => i.role === 'rafter').flatMap((r) => [r.start.z, r.end.z]));
+        const what = `${shape} ${mountBy}`;
+        for (const raise of [60, 400, 1000]) expect(lowest(made(raise)) - lowest(made(0)), what).toBeCloseTo(raise);
+      }
+  });
+  it('a roof can reach further on one side', () => {
+    const m = model(a);
+    const spec = (right: number | null) => roofOn(roofBases(m)[0]!, { ...usualRoof(m, findMaterial), sides: 300, right });
+    const reach = (right: number | null) => {
+      const { items } = generateRoof(spec(right), findMaterial, 'r', '');
+      const xs = items.flatMap((i) => (i.kind === 'panel' ? i.points.map((p) => p.x) : []));
+      return [Math.min(...xs), Math.max(...xs)];
+    };
+    expect(reach(null)).toEqual([-300, 6358]);
+    expect(reach(900)).toEqual([-300, 6958]);
+    expect(reach(0)).toEqual([-300, 6058]);
+    expect(() => reach(-1)).toThrow();
   });
 });

@@ -38,7 +38,11 @@ const MODEL_KEY = 'buildkit/framing/v1';
 const drawn = { sketch: { id: 's1', name: 'Site' }, ...newProject() };
 const model = { ...emptyModel('ru'), items: [containerBox('b', '40', 'high', vec(0, 0, 0))] };
 
-beforeEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  // a delayed save of one test must not come in the storage of the next
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
 
 describe('what earlier versions left open', () => {
   it('a drawing and an unrelated model become two projects', async () => {

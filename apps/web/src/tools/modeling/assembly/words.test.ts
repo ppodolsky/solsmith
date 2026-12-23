@@ -17,7 +17,7 @@ const UNITS = {
 } satisfies Units;
 const ALL = {
   spacing: 600, count: 4, diagonal: 7211, top: 0, least: 2500, most: 2500, pitch: 10, cut: 3, fill: 2, edges: 150, middle: 300,
-  perArea: 7, nail: 50, spliced: 2, braceOver: 610, slack: 10, sag: 20, lap: 150 }; // prettier-ignore
+  perArea: 7, nail: 50, spliced: 2, brackets: 4, braceOver: 610, slack: 10, sag: 20, lap: 150 }; // prettier-ignore
 
 describe('the words of the guide', () => {
   it.each(['en', 'ru'] as const)('say every line of every step with its sizes: %s', (lng) => {

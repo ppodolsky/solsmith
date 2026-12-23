@@ -1,5 +1,6 @@
-import { add, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { add, dist, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
+import { fittingPoints } from '../materials/iso-container';
 import type { Material } from '../materials/materials';
 import type { FramingModel, Item, Made, Member } from './model';
 import { turnBy } from '../materials/parts';
@@ -21,6 +22,17 @@ export const moveItems = (items: readonly Item[], ids: ReadonlySet<string>, by: 
 export function madeTogether(items: readonly Item[], id: string): string[] {
   const group = items.find((i) => i.id === id)?.group;
   return group ? items.filter((i) => i.group === group).map((i) => i.id) : [id];
+}
+
+/** These things and the clamps in the corner fittings of the containers among them, which go wherever those go. A roof keeps its own. */
+export function withClamps(model: Pick<FramingModel, 'items' | 'groups'>, ids: ReadonlySet<string>): ReadonlySet<string> {
+  const holes = model.items.flatMap((i) => (i.kind === 'box' && ids.has(i.id) ? fittingPoints(i) : []));
+  if (!holes.length) return ids;
+  const roofs = new Set(model.groups.flatMap((g) => (g.made?.by === 'roof' ? [g.id] : [])));
+  const clamps = model.items.filter(
+    (i) => i.kind === 'part' && i.part === 'corner-clamp' && !(i.group && roofs.has(i.group)) && holes.some((h) => dist(h, i.at) < 1),
+  );
+  return new Set([...ids, ...clamps.map((i) => i.id)]);
 }
 
 /**

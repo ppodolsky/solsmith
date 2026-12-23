@@ -9,6 +9,7 @@ import {
   splitMember,
   spreadItems,
   turnAbout,
+  withClamps,
   withLength,
   type Spread,
 } from '../model/edit';
@@ -56,7 +57,7 @@ export const CHANGE = {
     takes: 'what, [x, y, z]',
     example: 'move("Roof", [0, 0, 100])',
     run: (p, [what, by]) => {
-      const ids = idsOf(some(p.model, what));
+      const ids = withClamps(p.model, idsOf(some(p.model, what)));
       const v = pointIn(by, 'how far');
       return change(p, { items: moveItems(p.model.items, ids, v), groups: carryFootprints(p.model, ids, (c) => add(c, v)) });
     },
@@ -68,7 +69,7 @@ export const CHANGE = {
     run: (p, [what, by, times], id) => {
       const n = numberOf(times, 'how many', 1);
       if (!Number.isInteger(n) || n < 1 || n > 500) throw new ScriptError('the number of copies is a whole number up to 500');
-      const c = copyItems(p.model, idsOf(some(p.model, what)), pointIn(by, 'how far'), n, id);
+      const c = copyItems(p.model, withClamps(p.model, idsOf(some(p.model, what))), pointIn(by, 'how far'), n, id);
       return new DoneWith(change(p, { items: [...p.model.items, ...c.items], groups: [...p.model.groups, ...c.groups] }), c.items.map((i) => i.id)); // prettier-ignore
     },
   },
@@ -93,7 +94,7 @@ export const CHANGE = {
     example: 'turn("House")',
     run: (p, [what, times, about]) => {
       const picked = some(p.model, what);
-      const ids = idsOf(picked);
+      const ids = withClamps(p.model, idsOf(picked));
       const pivot = about === undefined ? lowestCorner(picked, finder(p.model)) : pointIn(about, 'about');
       const n = ((numberOf(times, 'quarter turns', 1) % 4) + 4) % 4;
       let { model } = p;
@@ -145,11 +146,11 @@ export const CHANGE = {
     },
   },
   remove: {
-    says: 'takes things away',
+    says: 'takes things away; a container goes with the clamps in its corner fittings, here and in move, copy and turn',
     takes: 'what',
     example: 'remove("batten")',
     run: (p, [what]) => {
-      const ids = idsOf(some(p.model, what));
+      const ids = withClamps(p.model, idsOf(some(p.model, what)));
       return change(p, { items: p.model.items.filter((i) => !ids.has(i.id)) });
     },
   },
