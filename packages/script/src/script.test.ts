@@ -25,6 +25,7 @@ const language: Language<Doc> = {
       example: 'set("n1-1", 4)',
       run: (d, [id, n]) => ({ items: d.items.map((i) => (i.id === id ? { ...i, n: n as number } : i)) }),
     },
+    load: { says: 'another list', takes: 'list', example: 'load([])', replaces: true, run: (_, [d]) => d as unknown as Doc },
     nothing: { says: 'does nothing', takes: '', example: 'nothing()', run: (d) => d },
   },
   queries: { all: { says: 'all numbers', takes: '', example: 'all()', answer: (d) => d.items.map((i) => i.n) } },
@@ -95,6 +96,8 @@ describe('a script', () => {
     expect(() => run('for (;;) 1')).toThrow(/too long/);
     expect(() => run('const f = () => f(); f()')).toThrow(ScriptError);
     expect(() => run('let s = "aaaaaaaa"; for (;;) s = s + s')).toThrow(/too long/);
+    expect(() => run('const a = []; for (;;) a.push(1, 2, 3)')).toThrow(/too long/);
+    expect(() => run('const a = [1]; const b = a.map(() => 1); for (;;) b.push(...b)')).toThrow(ScriptError);
     // only what is in an object itself can be seen
     expect(run('({}).constructor').value).toBeNull();
     expect(run('({ "__proto__": 1 }).constructor').value).toBeNull();
@@ -143,6 +146,20 @@ describe('a log', () => {
     expect(numbers(t.at(t.go(log, 0)))).toEqual([0, 1, 2, 3, 4, 5, 6]);
     const again = t.do(t.begin(t.at(log)), [add(1)]);
     expect(new Set(again.state.items.map((i) => i.id)).size).toBe(13);
+  });
+
+  it('gives no id that came with another document', () => {
+    let { log } = t.do(t.begin(EMPTY), [add(1)]);
+    const came = { items: ['n1-1', 'n2-1', 'n3-1', 'n3-2'].map((id, n) => ({ id, n })) };
+    ({ log } = t.do(log, [command('load', came), add(1)]));
+    ({ log } = t.do(log, [add(2), add(3)]));
+    const ids = (d: Doc) => d.items.map((i) => i.id);
+    expect(ids(t.at(log))).toEqual(['n1-1', 'n2-1', 'n3-1', 'n3-2', 'n2-2', 'n3-3', 'n3-4']);
+    const stored = JSON.parse(JSON.stringify(log)) as unknown;
+    expect(new Timeline(language, 5).restore(stored, t.at(log), (b) => b as Doc).steps).toHaveLength(3);
+    // a script gives the same ones
+    const ran = runScript(`load(${JSON.stringify(came)}); add(1)`, EMPTY, language, { step: 3 });
+    expect(ids(ran.state).at(-1)).toBe('n3-3');
   });
 
   it('takes dragging and typing as one step', () => {

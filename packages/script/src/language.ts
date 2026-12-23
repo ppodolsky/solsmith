@@ -13,6 +13,8 @@ interface Word {
 export interface Verb<S> extends Word {
   /** `id` makes new ids, the same ones every time the command is run at its place. */
   run(state: S, args: readonly Json[], id: () => string): S | Done<S>;
+  /** Puts another document in the place of this one. */
+  readonly replaces?: true;
 }
 export interface Done<S> {
   readonly state: S;
@@ -36,10 +38,29 @@ export class DoneWith<S> implements Done<S> {
   ) {}
 }
 
+/** Ids for what one step of a history makes: `n<step>-1`, `n<step>-2`, past those that are in the document already. */
+export class Ids {
+  private last: number | null = null;
+  constructor(private readonly step: number) {}
+  next(document: unknown): string {
+    if (this.last === null) {
+      const used = JSON.stringify(document).matchAll(new RegExp(`"n${this.step}-(\\d+)`, 'g'));
+      this.last = [...used].reduce((most, m) => Math.max(most, Number(m[1])), 0);
+    }
+    return `n${this.step}-${++this.last}`;
+  }
+  /** Another document came: it may have some of these. */
+  startOver(): void {
+    this.last = null;
+  }
+}
+
 /** Runs one command on a document. */
-export function perform<S>(language: Language<S>, state: S, c: Command, id: () => string): Done<S> {
+export function perform<S>(language: Language<S>, state: S, c: Command, ids: Ids): Done<S> {
   if (!Object.hasOwn(language.verbs, c.do)) throw new ScriptError(`there is no command "${c.do}"`);
-  const r = language.verbs[c.do]!.run(state, c.args, id);
+  const verb = language.verbs[c.do]!;
+  const r = verb.run(state, c.args, () => ids.next(state));
+  if (verb.replaces) ids.startOver();
   return r instanceof DoneWith ? r : { state: r as S, value: null };
 }
 

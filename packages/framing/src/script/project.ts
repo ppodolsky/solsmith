@@ -90,6 +90,7 @@ export const PROJECT = {
     says: 'puts another project in place of this one, in the form `world()` gives',
     takes: 'world',
     example: 'load({ solsmith: 5, sizes: "ru", things: [] })',
+    replaces: true,
     run: (_, [world]) => checked(() => modelOf(world)),
   },
 } as const satisfies Verbs;

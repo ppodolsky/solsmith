@@ -3,10 +3,11 @@ import { METRE, SurveyError, type ReadSurvey } from './types';
 type Axis = 'x' | 'y' | 'z';
 /** A whole word, with a unit after it or not: "Y", "East (m)", "z_m", but not the "name" or "number" of a point. */
 const headed = (words: string) => new RegExp(`^(${words})([^a-zа-я].*)?$`, 'i');
-const HEADS: Readonly<Record<Axis, RegExp>> = {
-  x: headed('x|e|east|easting|восток'),
-  y: headed('y|n|north|northing|север'),
-  z: headed('z|h|height|elev|elevation|level|alt|altitude|отметка|высота'),
+/** The surest names first: next to a Y, an "N" is the number of a point. */
+const HEADS: Readonly<Record<Axis, readonly RegExp[]>> = {
+  x: [headed('x|х'), headed('e|east|easting|восток')],
+  y: [headed('y|у'), headed('n|north|northing|север')],
+  z: [headed('z|h|height|elev|elevation|level|alt|altitude|отметка|высота')],
 };
 
 const cellsOf = (line: string, by: RegExp) => line.trim().split(by).map((c) => c.trim().replace(/^"|"$/g, '')); // prettier-ignore
@@ -25,23 +26,30 @@ function separator(lines: readonly string[]): { by: RegExp; comma: boolean } {
   return { by: /\s+/, comma: false };
 }
 
-/** Which columns hold X, Y and Z: by the header, else the last three numbers of a point that may have a name before them. */
-function columnsOf(head: readonly string[] | null, rows: readonly (readonly number[])[]): Record<Axis, number> {
-  if (head) {
-    const at = (a: Axis) => head.findIndex((c) => HEADS[a].test(c));
-    const found = { x: at('x'), y: at('y'), z: at('z') };
-    if (Object.values(found).every((i) => i >= 0)) return found;
-  }
-  const first = rows[0]!;
-  const numbers = first.flatMap((v, i) => (Number.isFinite(v) ? [i] : []));
-  // "1 512.3 408.1 134.52 grass": the point's number is not a coordinate
-  const counts = rows.length > 1 && rows.every((r, i) => !i || r[0]! - rows[i - 1]![0]! === 1);
-  const from = numbers.length > 3 && counts ? 1 : 0;
-  const [a, b, z] = [numbers[from], numbers[from + 1], numbers[from + 2]];
-  if (a === undefined || b === undefined || z === undefined) throw new SurveyError('format');
+type Columns = Readonly<Record<Axis, number>>;
+const turned = ({ x, y, z }: Columns): Columns => ({ x: y, y: x, z });
+const everyOther = (rows: readonly (readonly number[])[], ok: (r: readonly number[], before: readonly number[]) => boolean) =>
+  rows.length > 1 && rows.every((r, i) => !i || ok(r, rows[i - 1]!));
+
+/** Which columns hold X (east), Y (north) and Z: by the header, else the first three numbers that are not the number of the point. */
+function columnsOf(head: readonly string[] | null, rows: readonly (readonly number[])[]): Columns {
   // projected grids: northings have seven digits, eastings six
-  const north = rows.every((r) => Math.abs(r[a]!) >= 1e6 && Math.abs(r[b]!) < 1e6);
-  return north ? { x: b, y: a, z } : { x: a, y: b, z };
+  const isNorth = (c: Columns) => rows.every((r) => Math.abs(r[c.x]!) >= 1e6 && Math.abs(r[c.y]!) < 1e6);
+  if (head) {
+    const at = (a: Axis) => HEADS[a].map((name) => head.findIndex((c) => name.test(c))).find((i) => i >= 0) ?? -1;
+    const found = { x: at('x'), y: at('y'), z: at('z') };
+    if (Object.values(found).every((i) => i >= 0)) {
+      // Russian surveyors point X to the north
+      const isRussian = head.some((c) => /[а-я№]/i.test(c)) && HEADS.x[0]!.test(head[found.x]!) && HEADS.y[0]!.test(head[found.y]!);
+      return isRussian || isNorth(found) ? turned(found) : found;
+    }
+  }
+  const numbers = rows[0]!.flatMap((v, i) => (Number.isFinite(v) ? [i] : []));
+  // "1 512.3 408.1 134.52 grass": whole numbers that only grow count the points, with gaps or without
+  const counts = everyOther(rows, (r, before) => Number.isInteger(r[0]) && r[0]! > before[0]!);
+  const [x, y, z] = numbers.slice(numbers.length > 3 && counts ? 1 : 0);
+  if (x === undefined || y === undefined || z === undefined) throw new SurveyError('format');
+  return isNorth({ x, y, z }) ? turned({ x, y, z }) : { x, y, z };
 }
 
 /** A list of points: CSV, or numbers in columns, with a header, names and codes or without. */

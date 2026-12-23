@@ -92,9 +92,11 @@ function cleanDoc(raw: Raw): PileDesign | null {
       .flatMap((e) => {
         if (e.type === 'circle') return positive(e.r) ? [{ ...e, label: '' }] : [];
         if (e.type === 'text') return positive(e.height) && str(e.label) ? [e] : [];
-        return num(e.head)
-          ? [{ ...e, type: 'pile', label: str(e.label) ? e.label : '?', setout: e.setout === 'derive' ? 'derive' : 'measure' }]
-          : [];
+        if (!num(e.head)) return [];
+        const { depth, diameter, ...pile } = e;
+        const label = str(e.label) ? e.label : '?';
+        const sizes = { ...(positive(depth) && { depth }), ...(positive(diameter) && { diameter }) };
+        return [{ ...pile, ...sizes, type: 'pile', label, setout: e.setout === 'derive' ? 'derive' : 'measure' }];
       }),
   } as unknown as PileDesign;
 }

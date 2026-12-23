@@ -1,7 +1,7 @@
 import { parse } from 'acorn';
 import type * as E from 'acorn';
 import { plain, ScriptError, type Command, type Json } from './command';
-import { perform, type Language } from './language';
+import { Ids, perform, type Language } from './language';
 
 export interface Ran<S> {
   readonly state: S;
@@ -20,8 +20,12 @@ export interface Around<S> {
 
 type Value = unknown;
 type Fn = (...args: Value[]) => Value;
-/** Loops end after so many steps, and texts and lists stay below so many places. */
-const [STEPS, SIZE] = [200_000, 100_000];
+/** A script ends after so many steps and so many ms; its texts and lists stay below so many places. */
+const [STEPS, TIME, SIZE] = [200_000, 10_000, 100_000];
+const ENDLESS = 'this takes too long: is there a loop that never ends?';
+
+/** What a question about the document counts for: it is answered from all of it. */
+const ASKED = 20;
 
 const LISTS: readonly string[] = ['map', 'filter', 'find', 'some', 'every', 'reduce', 'slice', 'sort', 'includes', 'concat', 'push', 'join', 'forEach', 'indexOf', 'flat', 'flatMap']; // prettier-ignore
 const TEXTS: readonly string[] = ['includes', 'startsWith', 'endsWith', 'toLowerCase', 'toUpperCase', 'trim', 'slice', 'split', 'replace'];
@@ -57,7 +61,7 @@ export function runScript<S>(source: string, state: S, language: Language<S>, ar
 
 class Run<S> {
   private left = STEPS;
-  private made = 0;
+  private readonly until = Date.now() + TIME;
   private readonly commands: Command[] = [];
   private readonly calls = new Map<string, Fn>();
   private readonly math = new Map<string, Fn>(MATHS.map((k) => [k, (Math as unknown as Record<string, Fn>)[k]!]));
@@ -67,11 +71,11 @@ class Run<S> {
     language: Language<S>,
     around: Around<S>,
   ) {
-    const id = () => `n${around.step}-${++this.made}`;
+    const ids = new Ids(around.step);
     for (const name of Object.keys(language.verbs))
       this.calls.set(name, (...args) => {
         const c: Command = { do: name, args: args.map(plain) };
-        const { state: next, value } = perform(language, this.state, c, id);
+        const { state: next, value } = perform(language, this.state, c, ids);
         this.state = next;
         this.commands.push(c);
         return value;
@@ -81,7 +85,11 @@ class Run<S> {
   }
   /** Answers are copies: sorting a list in a script must not sort the document. */
   private asks(name: string, answer: (state: S, args: readonly Json[]) => Json): void {
-    this.calls.set(name, (...args) => plain(answer(this.state, args.map(plain))));
+    this.calls.set(name, (...args) => {
+      const said = plain(answer(this.state, args.map(plain)));
+      this.spend(ASKED);
+      return said;
+    });
   }
 
   program(tree: E.Program): Ran<S> {
@@ -97,9 +105,15 @@ class Run<S> {
     return { state: this.state, commands: this.commands, value };
   }
 
+  /** Counts work; what goes through a whole list or text in one go counts by its length. */
+  private spend(steps: number, node?: E.Node): void {
+    this.left -= steps;
+    if (this.left < 0 || Date.now() > this.until) throw new ScriptError(ENDLESS, node?.loc?.start.line);
+  }
+
   /** Runs a piece of the tree, and puts the line on what goes wrong in it. */
   private guarded<T>(node: E.Node, work: () => T): T {
-    if (--this.left < 0) throw new ScriptError('this takes too long: is there a loop that never ends?', node.loc?.start.line);
+    this.spend(1, node);
     try {
       return work();
     } catch (e) {
@@ -201,7 +215,13 @@ class Run<S> {
       const known = typeof of === 'string' ? TEXTS : LISTS;
       if (typeof key === 'string' && known.includes(key)) {
         const own = (of as unknown as Record<string, Fn>)[key]!;
-        return (...args: Value[]) => sized(own.apply(of, args));
+        return (...args: Value[]) => {
+          this.spend(of.length / 100);
+          // `push` makes the list itself longer
+          const result = own.apply(of, args);
+          sized(of);
+          return sized(result);
+        };
       }
     } else if (of !== null && typeof of === 'object') {
       return Object.hasOwn(of, String(key)) ? (of as Record<string, Value>)[String(key)] : undefined;

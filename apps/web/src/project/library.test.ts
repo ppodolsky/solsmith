@@ -4,16 +4,34 @@ import { newProject } from '@/tools/drawing/model/project';
 
 /** The app as it starts with this in the browser's storage. */
 async function appWith(stored: Readonly<Record<string, unknown>>) {
-  const kept = new Map(Object.entries(stored).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+  return tab(new Map(Object.entries(stored).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])));
+}
+/** A tab of the browser: tabs share what is kept, `room` characters at most. */
+async function tab(kept: Map<string, string>, room = { left: Infinity }) {
+  const used = () => [...kept].reduce((s, [k, v]) => s + k.length + v.length, 0);
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => void kept.set(k, v),
+    setItem: (k: string, v: string) => {
+      if (used() - (kept.get(k)?.length ?? 0) + v.length > room.left) throw new Error('QuotaExceededError');
+      kept.set(k, v);
+    },
     removeItem: (k: string) => void kept.delete(k),
   });
-  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+  const heard = new Map<string, () => void>();
+  vi.stubGlobal('window', { addEventListener: (what: string, f: () => void) => heard.set(what, f), removeEventListener: () => {} });
   vi.resetModules();
   const [lib, store] = [await import('./library'), await import('./store')];
-  return { kept, ...lib, state: () => store.useProject.getState(), doing: store.doing };
+  const { useStorageTrouble } = await import('@/lib/storage');
+  const hear = (what: 'pagehide' | 'storage') => heard.get(what)!();
+  return {
+    kept,
+    hear,
+    used,
+    ...lib,
+    state: () => store.useProject.getState(),
+    doing: store.doing,
+    trouble: () => useStorageTrouble.getState().unsaved,
+  };
 }
 const DRAWING_KEY = 'buildkit/pile-field/v2';
 const MODEL_KEY = 'buildkit/framing/v1';
@@ -99,4 +117,99 @@ describe('the library', () => {
     expect(countsIn('41')).toMatchObject({ pieces: 41 });
     expect(countsIn(undefined)).toMatchObject({ pieces: 0 });
   });
+});
+
+describe('no work is lost', () => {
+  const names = (app: { listProjects: () => readonly { name: string }[] }) => app.listProjects().map((m) => m.name).sort(); // prettier-ignore
+
+  it('to a tab that was only looked at', async () => {
+    const first = await appWith({});
+    first.startAutosave();
+    first.doing.now('rename', 'Shed');
+    first.doing.now('container', { size: '20' });
+    first.saveCurrent();
+    const older = await tab(first.kept);
+    older.startAutosave();
+    first.doing.now('container', { size: '40' });
+    first.saveCurrent();
+    older.hear('pagehide');
+    expect(older.state().model.items.filter((i) => i.kind === 'box')).toHaveLength(3); // the example has one
+    expect(names(older)).toEqual(['Shed']);
+    expect(older.state().model).toEqual(first.state().model);
+  });
+
+  it('when two tabs change the same project: both stay', async () => {
+    const [first, kept] = await (async () => {
+      const app = await appWith({});
+      app.startAutosave();
+      app.doing.now('rename', 'Shed');
+      app.saveCurrent();
+      return [app, app.kept] as const;
+    })();
+    const second = await tab(kept);
+    second.startAutosave();
+    first.doing.now('container', { size: '40' });
+    first.saveCurrent();
+    second.doing.now('container', { size: '20' });
+    second.hear('storage');
+    expect(names(second)).toEqual(['Shed', 'Shed (copy)']);
+    expect(second.state().name).toBe('Shed (copy)');
+    second.doing.now('remove', 'container');
+    second.saveCurrent();
+    expect(names(second)).toEqual(['Shed', 'Shed (copy)']);
+  });
+
+  it('when the storage is nearly full: what was done last is there after a reload', async () => {
+    const room = { left: Infinity };
+    const app = await tab(new Map(), room);
+    app.startAutosave();
+    app.doing.now('rename', 'Shed');
+    app.saveCurrent();
+    room.left = app.used() + 400;
+    for (let i = 0; i < 12; i++) {
+      app.doing.now('add', { role: 'post', material: 'ru-100x100', from: [i * 100, 0, 0], to: [i * 100, 0, 3000] });
+      app.saveCurrent();
+      const after = await tab(new Map(app.kept));
+      after.startAutosave();
+      // either it is there, or the app says that it is not
+      if (!app.trouble()) expect(after.state().model.items).toHaveLength(app.state().model.items.length);
+    }
+    expect(app.trouble()).toBe(true);
+    room.left = Infinity;
+    app.saveCurrent();
+    app.doing.now('rename', 'Barn');
+    expect(app.trouble()).toBe(false);
+  });
+
+  it('of an earlier version that the library has in another state', async () => {
+    const entry = { id: 'f1', tool: 'framing', name: 'Garage', updatedAt: 5 };
+    const old = {
+      [MODEL_KEY]: { state: { id: 'f1', name: 'Garage', model } },
+      [DRAWING_KEY]: { state: drawn },
+      'buildkit/library/v1': [entry],
+    };
+    const changed = await appWith({ ...old, 'buildkit/library/v1/f1': { ...entry, data: emptyModel('ru') } });
+    changed.startAutosave();
+    expect(names(changed)).toEqual(['Garage', 'Garage (copy)', 'Site']);
+    const same = await appWith({ ...old, 'buildkit/library/v1/f1': { ...entry, data: model } });
+    same.startAutosave();
+    expect(names(same)).toEqual(['Garage', 'Site']);
+  });
+});
+
+it('a change that could not be opened again is refused', async () => {
+  const app = await appWith({});
+  const before = app.state().model;
+  const [pile] = app.state().design.doc.elements;
+  for (const depth of [100_000_000_000, -5, 'deep']) expect(() => app.doing.now('setPile', pile!.id, { depth })).toThrow();
+  expect(() => app.doing.now('move', 'pile', [1e10, 0, 0])).toThrow();
+  expect(() => app.doing.now('set', 'pile', { length: 1e12 })).toThrow();
+  expect(app.state().model).toBe(before);
+});
+
+it('a drawing follows when all of 3D is removed', async () => {
+  const app = await appWith({});
+  app.doing.now('remove', 'all');
+  expect(app.state().design.doc.elements).toEqual([]);
+  expect(app.state().model).toMatchObject({ items: [], groups: [] });
 });

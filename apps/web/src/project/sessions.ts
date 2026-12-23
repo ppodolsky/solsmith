@@ -12,6 +12,15 @@ import type { OpenProject } from './store';
  * and the model apart, or something to start from.
  */
 
+/** One the library has nothing of yet. */
+export const unsaved = (id: string, whole: Whole, view = blankProject().view): OpenProject => ({
+  id,
+  view,
+  ...whole,
+  from: 0,
+  edited: true,
+});
+
 export const DRAWING_KEY = 'buildkit/pile-field/v2';
 export const MODEL_KEY = 'buildkit/framing/v1';
 
@@ -77,14 +86,11 @@ let earlier: readonly OpenProject[] | undefined;
 function readEarlier(): OpenProject[] {
   const [drawing, model] = [earlierDrawing(), earlierModel()];
   const { view } = newProject();
-  const withModel = (m: NonNullable<typeof model>, d: typeof drawing): OpenProject => ({
-    id: m.id,
-    view: d?.data.view ?? view,
-    ...joined({ name: m.name, model: m.model }, d?.data ?? null),
-  });
+  const withModel = (m: NonNullable<typeof model>, d: typeof drawing): OpenProject =>
+    unsaved(m.id, joined({ name: m.name, model: m.model }, d?.data ?? null), d?.data.view ?? view);
   if (model && drawing && planLinkOf(model.model)?.sheet === drawing.id) return [withModel(model, drawing)];
   const all = [
-    ...(drawing ? [{ id: drawing.id, view: drawing.data.view, ...joined({ name: drawing.name, model: emptyModel(startPreset()) }, drawing.data) }] : []), // prettier-ignore
+    ...(drawing ? [unsaved(drawing.id, joined({ name: drawing.name, model: emptyModel(startPreset()) }, drawing.data), drawing.data.view)] : []), // prettier-ignore
     ...(model?.model.items.length ? [withModel(model, null)] : []),
   ];
   return startsIn3d() ? all.reverse() : all;
@@ -99,5 +105,4 @@ function startsIn3d(): boolean {
 export const example = (): Whole => joined({ name: '', model: emptyModel(startPreset()) }, newProject());
 export const blank = (): Whole => joined({ name: '', model: emptyModel(startPreset()) }, null);
 
-export const firstProject = (): OpenProject =>
-  earlierProjects()[0] ?? { id: uid('f'), view: blankProject().view, ...(startsIn3d() ? blank() : example()) };
+export const firstProject = (): OpenProject => earlierProjects()[0] ?? unsaved(uid('f'), startsIn3d() ? blank() : example());

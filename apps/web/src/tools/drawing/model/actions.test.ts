@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyModel } from '@buildkit/framing';
 import { continueLabels } from '@/project/drawing';
 import { joined, type Whole } from '@/project/language';
+import { unsaved } from '@/project/sessions';
 import { undo, useProject } from '@/project/store';
 import { drawing } from './actions';
-import { blankProject, newProject } from './project';
+import { newProject } from './project';
 import { instantiate, builtInTemplates } from './templates';
 
 const s = () => useProject.getState();
-const open = (p: Whole) => s().load({ id: 'd', view: blankProject().view, ...p });
+const open = (p: Whole) => s().load(unsaved('d', p));
 const blank = () => open(joined({ name: '', model: emptyModel('ru') }, null));
 const id = (label: string) => s().design.doc.elements.find((e) => e.label === label)!.id;
 

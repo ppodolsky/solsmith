@@ -23,6 +23,17 @@ export class LandError extends Error {
   }
 }
 
+/** Without the points that no triangle uses: a stray one would stretch the land to where it lies. */
+function used({ points, triangles }: Survey): Survey {
+  if (!triangles) return { points, triangles };
+  const place = new Map<number, number>();
+  for (const k of triangles) if (!place.has(k)) place.set(k, place.size);
+  if (place.size === points.length / 3) return { points, triangles };
+  const out = new Float64Array(place.size * 3);
+  for (const [from, to] of place) out.set(points.subarray(from * 3, from * 3 + 3), to * 3);
+  return { points: out, triangles: triangles.map((k) => place.get(k)!) };
+}
+
 const LINES = 120; // of the grid along the longer side: 15 000 levels at most are saved with the project
 const FINEST = 100; // mm
 const HUGE = 20e6; // mm: 20 km is a wrong unit, not a plot
@@ -72,7 +83,8 @@ export interface LandOptions {
 }
 
 /** A grid of levels from a survey. The middle of the land becomes the middle of the project, at its own level. */
-export function makeLand({ points: raw, triangles }: Survey, { name, unit }: LandOptions): Land {
+export function makeLand(survey: Survey, { name, unit }: LandOptions): Land {
+  const { points: raw, triangles } = used(survey);
   if (raw.length < 9) throw new LandError('fewPoints');
   let points: Float64Array = raw.map((v) => v * unit);
   const b = boundsOf(points);

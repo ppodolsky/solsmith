@@ -9,6 +9,8 @@ export interface ReadSurvey {
   readonly unit: number;
   /** The file says its unit. */
   readonly sure: boolean;
+  /** The file has several surfaces, and this is the one taken. */
+  readonly oneOf?: { readonly name: string; readonly count: number };
 }
 
 export class SurveyError extends Error {

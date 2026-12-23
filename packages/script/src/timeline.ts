@@ -1,5 +1,5 @@
 import type { Command, Json } from './command';
-import { perform, type Language } from './language';
+import { Ids, perform, type Language } from './language';
 
 /** What was done at once: undone at once too. */
 export interface Step {
@@ -63,12 +63,11 @@ export class Timeline<S extends object> {
   }
 
   private after(state: S, step: Step, number: number): { state: S; values: Json[] } {
-    let n = 0;
-    const id = () => `n${number}-${++n}`;
+    const ids = new Ids(number);
     const values: Json[] = [];
     let now = state;
     for (const c of step.commands) {
-      const r = perform(this.language, now, c, id);
+      const r = perform(this.language, now, c, ids);
       now = r.state;
       values.push(r.value);
     }

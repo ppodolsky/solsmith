@@ -8,6 +8,7 @@ import {
   modelOf,
   ownMaterials,
   planLinkOf,
+  prune,
   PLAN_NAME,
   presetOf,
   applySheet,
@@ -64,7 +65,7 @@ function flattened(p: Whole, newId: () => string): Whole {
   if (!changes) return p;
   const usual = usualPile(p.model);
   const design = withChanges(p.design, changes, usual, (doc) => nextLabel(doc.elements), newId);
-  const model = settle(p.model, id, planSheetOf(design, usual).sheet, NEW_BOX, find);
+  const model = prune(settle(p.model, id, planSheetOf(design, usual).sheet, NEW_BOX, find));
   return { ...p, model, design, fieldwork: pruned(p.fieldwork, design.doc) };
 }
 
@@ -202,6 +203,17 @@ export function fromEntry(name: string, raw: unknown, empty: FramingModel, drawi
     return Array.isArray(raw.items) || sheet ? joined({ name, model }, sheet) : null;
   } catch {
     return null;
+  }
+}
+/** Whether it can be read again once it is stored, with everything in it. */
+export function isSound(p: Whole): boolean {
+  try {
+    const back = readWhole(p);
+    const parts = ({ model, design: { doc, backgrounds }, fieldwork }: Whole) =>
+      [model.items, doc.points, doc.lines, doc.constraints, doc.elements, backgrounds, fieldwork.measurements].map((l) => l.length).join();
+    return parts(back) === parts(p);
+  } catch {
+    return false;
   }
 }
 /** A project out of a stored history. */

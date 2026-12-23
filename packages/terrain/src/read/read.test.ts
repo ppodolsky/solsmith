@@ -22,6 +22,17 @@ describe('reading surveys', () => {
     expect(await points('a.txt', '# scan\n10,0 20,0 5,0\n30,0 20,0 6,0\nx\n10,0 40,0 7,0')).toEqual(THREE);
   });
 
+  it('does not take the number of a point for a coordinate', async () => {
+    // gaps in the numbers, and no header
+    expect(await points('a.txt', '1 10 20 5\n4 30 20 6\n17 10 40 7')).toEqual(THREE);
+    expect(await points('a.csv', 'N,X,Y,Z\n1,10,20,5\n2,30,20,6\n3,10,40,7')).toEqual(THREE);
+    // Russian surveyors point X to the north
+    expect(await points('a.csv', '№;X;Y;H\n1;20;10;5\n2;20;30;6\n3;40;10;7')).toEqual(THREE);
+    expect(await points('a.csv', 'X,Y,Z\n6184200,512300,1\n6184210,512300,2\n6184200,512320,3')).toEqual([512300, 6184200, 1, 512300, 6184210, 2, 512320, 6184200, 3]); // prettier-ignore
+    // an order of its own, not a count
+    expect(await points('a.txt', '10 20 5 1\n30 20 6 1\n10 40 7 1')).toEqual(THREE);
+  });
+
   it('knows a projected northing by its seven digits', () => {
     const { survey } = readPoints('6184200.1,512300.5,134.1\n6184210.1,512300.5,134.2\n6184200.1,512320.5,134.3');
     expect([...survey.points.slice(0, 3)]).toEqual([512300.5, 6184200.1, 134.1]);
@@ -54,6 +65,15 @@ describe('reading surveys', () => {
     expect([...r.survey.triangles!]).toEqual([0, 1, 2]);
     expect(r.sure).toBe(true);
     expect(r.unit).toBeCloseTo(304.8006, 4);
+  });
+
+  it('takes one surface of LandXML, not what is planned on top of it', async () => {
+    const surface = (name: string, up: number) =>
+      `<Surface name="${name}"><Definition><Pnts><P id="1">20 10 ${5 + up}</P><P id="2">20 30 ${6 + up}</P><P id="3">40 10 ${7 + up}</P></Pnts><Faces><F>1 2 3</F></Faces></Definition></Surface>`;
+    const xml = `<LandXML><Surfaces><Surface name="Empty"/>${surface('Existing', 0)}${surface('Design', 9)}</Surfaces></LandXML>`;
+    const r = await readSurvey('s.xml', bytes(xml.replace('<Surface name="Empty"/>', '')));
+    expect([...r.survey.points]).toEqual(THREE);
+    expect(r.oneOf).toEqual({ name: 'Existing', count: 2 });
   });
 
   it('takes from a drawing what has a level', async () => {

@@ -6,7 +6,7 @@ import { VERBS, type VerbName } from './verbs';
 
 export { difference } from './build';
 export { things, whatOf } from './read';
-export type { Project } from './state';
+export { prune, type Project } from './state';
 export { act, type VerbName } from './verbs';
 
 /** Everything that can be done to a building project, and asked about it. */

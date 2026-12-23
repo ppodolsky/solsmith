@@ -3,6 +3,7 @@ import {
   balancedLevel,
   contourInterval,
   earthwork,
+  extentOf,
   groundUnder,
   landMesh,
   landSize,
@@ -100,6 +101,20 @@ describe('land', () => {
     expect(levelAt(scan, { x: 5000, y: 2000 })! + zero).toBeCloseTo((slope(15, 7) + 0) * 1000, -2);
   });
 
+  it('is not stretched by a point that no triangle uses', () => {
+    const { points } = plot(10);
+    const all = Float64Array.from([...points, 9e6, 9e6, 0]);
+    const triangles = Uint32Array.of(0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5);
+    expect(landSize(makeLand({ points: all, triangles }, { name: '', unit: 1000 }))).toEqual({ x: 20_000, y: 10_000 });
+  });
+
+  it('goes on past its gaps as at the nearest measured spot', () => {
+    const gap = { ...land, levels: land.levels.map((z, k) => (k % land.columns > 50 ? null : z)) };
+    const at = (x: number, l = land) => naturalGround(l)(x, 0);
+    expect(at(2000, gap)).toBeCloseTo(at(0), 0);
+    expect(at(-1000, gap)).toBeCloseTo(at(-1000), 5);
+  });
+
   it('refuses what is no surface', () => {
     const of =
       (...p: number[]) =>
@@ -127,23 +142,43 @@ describe('land', () => {
 describe('earthwork', () => {
   const flat = () => 0;
   const pad = { min: { x: -2000, y: -1000 }, max: { x: 2000, y: 1000 } };
+  const around = (m: number, lowest = 0, highest = 0) => ({ min: { x: -m, y: -m }, max: { x: m, y: m }, lowest, highest });
 
   it('is a box with straight sides, and a frustum with banks', () => {
-    const straight = earthwork(flat, { ...pad, level: -1000, bank: 0 });
+    const straight = earthwork(flat, { ...pad, level: -1000, bank: 0 }, around(50_000));
     expect(straight.cut).toBeCloseTo(8, 5);
     expect(straight.fill).toBe(0);
     // 4 × 2 m at the bottom, banks 1 : 1 with round corners: 8 + 12 / 2 + π / 3
-    const banked = earthwork(flat, { ...pad, level: -1000, bank: 1 });
+    const banked = earthwork(flat, { ...pad, level: -1000, bank: 1 }, around(50_000));
     expect(banked.cut).toBeCloseTo(8 + 6 + Math.PI / 3, 0);
     expect(banked.area).toBeCloseTo(8 + 12 + Math.PI, 0);
-    expect(earthwork(flat, { ...pad, level: 1000, bank: 1 }).fill).toBeCloseTo(banked.cut, 5);
+    expect(earthwork(flat, { ...pad, level: 1000, bank: 1 }, around(50_000)).fill).toBeCloseTo(banked.cut, 5);
+  });
+
+  it('reaches a steep hill a little away from the place, and ends with the survey', () => {
+    // level for 3 m, then a wall of earth 20 m high
+    const hill = (x: number) => (x > 5000 ? 20_000 : 0);
+    const place = { ...pad, level: 0, bank: 1 };
+    const { cut } = earthwork(hill, place, around(100_000, 0, 20_000));
+    expect(cut).toBeGreaterThan(17 * 2 * 8); // over its two metres alone more than half of 17 × 17 m
+    expect(earthwork(hill, place, around(4000, 0, 20_000)).cut).toBe(0);
+  });
+
+  it('is worked out at once, whatever level is typed', () => {
+    const pad = { min: { x: -3000, y: -2000 }, max: { x: 3000, y: 2000 }, bank: 2 };
+    const holes = { ...land, levels: land.levels.map((z, k) => (k % 7 ? z : null)) };
+    const start = performance.now();
+    for (const level of [1, 13_000, -134_500, 9_000_000]) earthwork(naturalGround(holes), { ...pad, level }, extentOf(holes));
+    expect(performance.now() - start).toBeLessThan(1000);
+    const [there, around] = [extentOf(land), extentOf({ ...land, turn: 90 })];
+    expect([there.max.x - there.min.x, around.max.x - around.min.x].map(Math.round)).toEqual([20_000, 10_000]);
   });
 
   it('finds the level that needs no lorry', () => {
     const hill = (x: number) => x / 5;
-    const level = balancedLevel(hill, { ...pad, bank: 0 });
+    const level = balancedLevel(hill, { ...pad, bank: 0 }, around(50_000, -10_000, 10_000));
     expect(Math.abs(level)).toBeLessThan(3);
-    const { cut, fill } = earthwork(hill, { ...pad, bank: 0, level });
+    const { cut, fill } = earthwork(hill, { ...pad, bank: 0, level }, around(50_000, -10_000, 10_000));
     expect(cut).toBeGreaterThan(0.5);
     expect(cut / fill).toBeCloseTo(1, 1);
   });

@@ -20,6 +20,9 @@ import { useDesign } from '../model/derived';
 import { useProject } from '@/project/store';
 import { drawing } from '../model/actions';
 
+/** mm: what nobody means to type. */
+const MOST = { plate: 5000, depth: 60_000, away: 10_000_000 } as const;
+
 const PileSelect = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileSelect })));
 
 /** Properties of the selection — point (with its pile, circles and texts) or line, and their constraints — or of a constraint. */
@@ -172,10 +175,20 @@ export function Inspector({ ops }: { ops: CadOps }) {
               </Field>
             )}
             <Field label={t('inspector.x')}>
-              <NumberInput value={onePoint.x} onValue={(x) => x != null && ops.setPointPosition(onePoint.id, { x, y: onePoint.y })} />
+              <NumberInput
+                value={onePoint.x}
+                min={-MOST.away}
+                max={MOST.away}
+                onValue={(x) => x != null && ops.setPointPosition(onePoint.id, { x, y: onePoint.y })}
+              />
             </Field>
             <Field label={t('inspector.y')}>
-              <NumberInput value={onePoint.y} onValue={(y) => y != null && ops.setPointPosition(onePoint.id, { x: onePoint.x, y })} />
+              <NumberInput
+                value={onePoint.y}
+                min={-MOST.away}
+                max={MOST.away}
+                onValue={(y) => y != null && ops.setPointPosition(onePoint.id, { x: onePoint.x, y })}
+              />
             </Field>
           </FieldRow>
         )}
@@ -183,13 +196,19 @@ export function Inspector({ ops }: { ops: CadOps }) {
           <>
             <FieldRow cols={3}>
               <Field label={t('inspector.head')}>
-                <NumberInput value={pile.head} min={10} onValue={(head) => head != null && updatePile(pile.id, { head })} />
+                <NumberInput
+                  value={pile.head}
+                  min={10}
+                  max={MOST.plate}
+                  onValue={(head) => head != null && updatePile(pile.id, { head })}
+                />
               </Field>
               <Field label={t('inspector.diameter')}>
                 <NumberInput
                   value={pile.diameter ?? null}
                   allowEmpty
                   min={1}
+                  max={MOST.plate}
                   placeholder="—"
                   onValue={(d) => updatePile(pile.id, { diameter: d ?? undefined })}
                 />
@@ -199,6 +218,7 @@ export function Inspector({ ops }: { ops: CadOps }) {
                   value={pile.depth ?? null}
                   allowEmpty
                   min={1}
+                  max={MOST.depth}
                   placeholder="—"
                   onValue={(d) => updatePile(pile.id, { depth: d ?? undefined })}
                 />
@@ -247,7 +267,12 @@ export function Inspector({ ops }: { ops: CadOps }) {
                     />
                   </Field>
                   <Field label={t('inspector.diameter')}>
-                    <NumberInput value={2 * c.r} min={0.2} onValue={(d) => d != null && updateElement(c.id, { r: d / 2 })} />
+                    <NumberInput
+                      value={2 * c.r}
+                      min={0.2}
+                      max={MOST.away}
+                      onValue={(d) => d != null && updateElement(c.id, { r: d / 2 })}
+                    />
                   </Field>
                 </FieldRow>
               </div>
@@ -272,7 +297,12 @@ export function Inspector({ ops }: { ops: CadOps }) {
                   />
                 </Field>
                 <Field label={t('inspector.textHeight')}>
-                  <NumberInput value={e.height} min={1} onValue={(height) => height != null && updateElement(e.id, { height })} />
+                  <NumberInput
+                    value={e.height}
+                    min={1}
+                    max={MOST.away}
+                    onValue={(height) => height != null && updateElement(e.id, { height })}
+                  />
                 </Field>
               </FieldRow>
             </div>

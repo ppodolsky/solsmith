@@ -53,10 +53,10 @@ export const fromLand = (land: Land, p: Place): Place => turned({ x: p.x - land.
 
 export const landSize = (l: Land): Place => ({ x: (l.columns - 1) * l.step, y: (l.rows - 1) * l.step });
 
-const node = (l: Land, i: number, j: number): number | null => l.levels[j * l.columns + i] ?? null;
+const node = (l: Pick<Land, 'columns' | 'levels'>, i: number, j: number): number | null => l.levels[j * l.columns + i] ?? null;
 
-/** Surveyed level at a point of the land itself; null off it and where nothing was measured. */
-function surveyed(l: Land, { x, y }: Place): number | null {
+/** Level at a point of the land itself; null off its grid and where nothing was measured. */
+function levelOn(l: Pick<Land, 'step' | 'columns' | 'rows' | 'levels'>, { x, y }: Place): number | null {
   const [u, v] = [x / l.step, y / l.step];
   if (!(u >= 0 && v >= 0 && u <= l.columns - 1 && v <= l.rows - 1)) return null;
   const [i, j] = [Math.min(Math.floor(u), l.columns - 2), Math.min(Math.floor(v), l.rows - 2)];
@@ -70,7 +70,7 @@ function surveyed(l: Land, { x, y }: Place): number | null {
 
 /** Surveyed level in the project, or null where the survey has none. */
 export function levelAt(land: Land, p: Place): number | null {
-  const z = surveyed(land, toLand(land, p));
+  const z = levelOn(land, toLand(land, p));
   return z === null ? null : z - land.zero;
 }
 
@@ -93,21 +93,63 @@ export function groundUnder(land: Land): Ground {
   return pad ? (x, y) => levelled(pad, { x, y }, natural(x, y)) : natural;
 }
 
-/** The ground as surveyed; past the edges of the survey it goes on as at the nearest measured spot. */
-export function naturalGround(land: Land): Ground {
-  const nearest = (p: Place): number => {
-    let [best, far] = [land.zero, Infinity];
-    for (let j = 0; j < land.rows; j++)
-      for (let i = 0; i < land.columns; i++) {
-        const z = node(land, i, j);
-        const d = (i * land.step - p.x) ** 2 + (j * land.step - p.y) ** 2;
-        if (z !== null && d < far) [best, far] = [z, d];
+type Levels = Land['levels'];
+const whole = new WeakMap<Levels, Levels>();
+/** The levels with every gap filled from a measured spot next to it, spreading from there. */
+function filled({ levels, columns, rows }: Land): Levels {
+  const known = whole.get(levels);
+  if (known) return known;
+  const from = levels.map((z, k) => (z === null ? -1 : k));
+  const away = (k: number, source: number) =>
+    ((k % columns) - (source % columns)) ** 2 + (Math.floor(k / columns) - Math.floor(source / columns)) ** 2;
+  let edge = from.filter((k) => k >= 0);
+  while (edge.length) {
+    const next: number[] = [];
+    for (const k of edge)
+      for (const [di, dj] of AROUND) {
+        const [i, j] = [(k % columns) + di, Math.floor(k / columns) + dj];
+        if (i < 0 || j < 0 || i >= columns || j >= rows) continue;
+        const n = j * columns + i;
+        if (from[n]! >= 0 && away(n, from[k]!) >= away(n, from[n]!)) continue;
+        from[n] = from[k]!;
+        next.push(n);
       }
-    return best;
-  };
+    edge = next;
+  }
+  const all = from.map((k) => levels[k] ?? null);
+  whole.set(levels, all);
+  return all;
+}
+const AROUND = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j] as const)).filter(([i, j]) => i || j);
+
+/** The ground as surveyed; past the edges of the survey and in its gaps it goes on as at the nearest measured spot. */
+export function naturalGround(land: Land): Ground {
+  const grid = { ...land, levels: filled(land) };
+  const size = landSize(land);
+  const held = (v: number, most: number) => Math.min(most, Math.max(0, v));
   return (x, y) => {
     const p = toLand(land, { x, y });
-    return (surveyed(land, p) ?? nearest(p)) - land.zero;
+    return (levelOn(grid, { x: held(p.x, size.x), y: held(p.y, size.y) }) ?? land.zero) - land.zero;
+  };
+}
+
+/** What a survey covers in the project, by its corners, and its lowest and highest level there. */
+export interface Extent {
+  readonly min: Place;
+  readonly max: Place;
+  readonly lowest: number;
+  readonly highest: number;
+}
+export function extentOf(land: Land): Extent {
+  const { x, y } = landSize(land);
+  const corners = [{ x: 0, y: 0 }, { x, y: 0 }, { x, y }, { x: 0, y }].map((p) => fromLand(land, p)); // prettier-ignore
+  const of = (k: 'x' | 'y', pick: (...v: number[]) => number) => pick(...corners.map((c) => c[k]));
+  const { min, max } = levelRange(land);
+  return {
+    min: { x: of('x', Math.min), y: of('y', Math.min) },
+    max: { x: of('x', Math.max), y: of('y', Math.max) },
+    lowest: min - land.zero,
+    highest: max - land.zero,
   };
 }
 

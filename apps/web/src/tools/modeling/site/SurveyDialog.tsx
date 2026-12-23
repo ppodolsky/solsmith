@@ -30,15 +30,15 @@ export function SurveyDialog({
 }) {
   const { t } = useTranslation(['site', 'common']);
   const [unit, setUnit] = useState(() => nearest(opened.unit));
-  const [northFirst, setNorthFirst] = useState(false);
+  const [swap, setSwap] = useState(false);
+  const survey = useMemo(() => (swap ? swapped(opened.survey) : opened.survey), [opened, swap]);
   const made = useMemo((): { land: Land } | { error: unknown } => {
-    const { name, survey } = opened;
     try {
-      return { land: makeLand(northFirst ? swapped(survey) : survey, { name, unit: UNITS[unit] }) };
+      return { land: makeLand(survey, { name: opened.name, unit: UNITS[unit] }) };
     } catch (error) {
       return { error };
     }
-  }, [opened, unit, northFirst]);
+  }, [opened.name, survey, unit]);
   const isTooBig = 'error' in made && (made.error as { code?: string }).code === 'huge';
   // no unit makes a land of it
   useEffect(() => {
@@ -62,6 +62,10 @@ export function SurveyDialog({
             ? t('survey.size', { x: metres(size.x), y: metres(size.y), min: metres(levels.min, 2), max: metres(levels.max, 2) })
             : t('wrong.huge')}
         </p>
+        <p className="text-sm text-muted-foreground">
+          {t('survey.first', { east: fmt(survey.points[0]!, 2), north: fmt(survey.points[1]!, 2), height: fmt(survey.points[2]!, 2) })}
+          {opened.oneOf && ` ${t('survey.oneOf', opened.oneOf)}`}
+        </p>
         <Field label={t('survey.unit')} htmlFor="survey-unit">
           <NativeSelect id="survey-unit" className="[&>select]:font-sans" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             {ALL.map((u) => (
@@ -72,8 +76,8 @@ export function SurveyDialog({
           </NativeSelect>
         </Field>
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="survey-north">{t('survey.north')}</Label>
-          <Switch id="survey-north" checked={northFirst} onCheckedChange={setNorthFirst} />
+          <Label htmlFor="survey-swap">{t('survey.swap')}</Label>
+          <Switch id="survey-swap" checked={swap} onCheckedChange={setSwap} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

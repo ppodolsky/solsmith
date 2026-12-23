@@ -90,19 +90,22 @@ function account(): SyncedLibrary | null {
 export const library = {
   list: (tool: string): SketchMeta[] => local.entries(tool).filter(visible),
   has: (id: string): boolean => visible(local.meta(id)),
+  meta: (id: string): SketchMeta | null => [local.meta(id)].find(visible) ?? null,
   /** True if it belongs to an account other than the one signed in. */
   foreign: (id: string): boolean => {
     const m = local.meta(id);
     return !!m && !m.deleted && !visible(m);
   },
   load: <T>(id: string): StoredSketch<T> | null => (visible(local.meta(id)) ? local.load<T>(id) : null),
-  /** Saves on this device at once; the account follows in the background. */
-  save<T>(draft: SketchDraft<T>): void {
+  /** Saves on this device at once; the account follows in the background. Gives back its entry. */
+  save<T>(draft: SketchDraft<T>): SketchMeta {
     const before = local.meta(draft.id);
     const after = local.save(draft, owner(), tools.get(draft.tool)?.same);
-    if (before === after || before?.updatedAt === after.updatedAt) return;
-    changed();
-    void send(draft.id);
+    if (before?.updatedAt !== after.updatedAt) {
+      changed();
+      void send(draft.id);
+    }
+    return after;
   },
   remove(id: string): void {
     local.remove(id);

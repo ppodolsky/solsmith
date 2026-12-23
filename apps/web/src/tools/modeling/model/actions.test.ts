@@ -3,8 +3,8 @@ import { emptyModel } from '@buildkit/framing';
 import { emptySite } from '@buildkit/norms';
 import { historyScript } from '@/project/assistant';
 import { joined } from '@/project/language';
+import { unsaved } from '@/project/sessions';
 import { redo, undo, useProject } from '@/project/store';
-import { blankProject } from '@/tools/drawing/model/project';
 import { setSite } from '../loads/site';
 import { addStick, addSurface, copySelection, deleteSelection, moveSelection, setItems, turnSelection } from './actions';
 import { useEditor } from './editor';
@@ -15,7 +15,7 @@ const steps = () => state().log.steps.map((s) => s.commands.map((c) => c.do).joi
 
 beforeEach(() => {
   vi.useFakeTimers();
-  state().load({ id: 'f', view: blankProject().view, ...joined({ name: 'Shed', model: emptyModel('ru') }, null) });
+  state().load(unsaved('f', joined({ name: 'Shed', model: emptyModel('ru') }, null)));
   useEditor.getState().select([]);
 });
 

@@ -480,9 +480,11 @@ const VERBS = {
   },
 } as const satisfies Readonly<Record<string, Act>>;
 
+const SIZES = ['head', 'diameter', 'depth', 'r', 'height'] as const;
 /** Changes an element; null in the patch takes a field away. */
 function changed(s: Sheet, id: string, patch: Json | undefined): Sheet {
   const given = fields(patch);
+  for (const k of SIZES) if (given[k] != null && !(number(given[k], k) > 0)) throw new ScriptError(`${k} has to be above 0`);
   const elements = s.design.doc.elements.map((e) => {
     if (e.id !== id) return e;
     const all = { ...e, ...given, id: e.id, type: e.type, point: e.point };

@@ -36,7 +36,10 @@ export const site = {
     size: '{{x}} × {{y}} m, heights {{min}} to {{max}} m',
     unit: 'Units in the file',
     units: { m: 'metres', cm: 'centimetres', mm: 'millimetres', ft: 'feet', usft: 'US survey feet' },
-    north: 'First column goes north',
+    first: 'First point: {{east}} east, {{north}} north, height {{height}}.',
+    oneOf_one: '{{count}} surface in the file; “{{name}}” is taken.',
+    oneOf_other: '{{count}} surfaces in the file; “{{name}}” is taken.',
+    swap: 'Swap east and north',
     use: 'Use it',
   },
   wrong: {

@@ -1,4 +1,4 @@
-import { awayFrom, levelsUnder, type Ground, type Pad } from './land';
+import { awayFrom, levelsUnder, type Extent, type Ground, type Pad } from './land';
 
 /** m³ of soil as it lies, before it is loosened; the ground it takes, banks and all, m². */
 export interface Earthwork {
@@ -7,47 +7,63 @@ export interface Earthwork {
   readonly area: number;
 }
 
-const CELLS = 80; // along the longer side
+const CELLS = 80; // along the longer side of the place
+const WIDER = 1.12; // each cell past its edge than the one before it
 
-/** What has to be dug out and filled up for a level place on the ground. */
-export function earthwork(ground: Ground, pad: Pad): Earthwork {
-  const [w, h] = [pad.max.x - pad.min.x, pad.max.y - pad.min.y];
-  if (!(w > 0 && h > 0)) return { cut: 0, fill: 0, area: 0 };
-  const cell = Math.max(50, Math.max(w, h) / CELLS);
-  const [nx, ny] = [Math.max(1, Math.round(w / cell)), Math.max(1, Math.round(h / cell))];
-  const [dx, dy] = [w / nx, h / ny];
-  let [cut, fill, count] = [0, 0, 0];
-  /** Adds the ring of cells `k` away from the place; the place itself is ring 0. Tells whether a bank reaches it. */
-  const add = (i: number, j: number): boolean => {
-    const [x, y] = [pad.min.x + (i + 0.5) * dx, pad.min.y + (j + 0.5) * dy];
-    const out = awayFrom(pad, { x, y });
-    const off = ground(x, y) - pad.level;
-    const left = Math.abs(off) - (pad.bank > 0 ? out / pad.bank : out > 0 ? Infinity : 0);
-    if (left <= 0) return false;
-    if (off > 0) cut += left;
-    else fill += left;
-    count++;
-    return true;
+/** Lines of a grid along one axis: even across the place, then further and further apart to both sides. */
+function lines(from: number, to: number, cell: number, low: number, high: number): number[] {
+  const n = Math.max(1, Math.round((to - from) / cell));
+  const inside = Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+  const past = (start: number, end: number): number[] => {
+    const out: number[] = [];
+    const way = Math.sign(end - start);
+    for (let [at, step] = [start, cell]; way * (end - at) > 1e-6; step *= WIDER) {
+      at = way > 0 ? Math.min(end, at + step) : Math.max(end, at - step);
+      out.push(at);
+    }
+    return out;
   };
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) add(i, j);
-  const inside = nx * ny;
-  const own = count;
-  for (let k = 1; k <= 20 * CELLS; k++) {
-    let any = false;
-    for (let i = -k; i < nx + k; i++) for (const j of [-k, ny + k - 1]) any = add(i, j) || any;
-    for (let j = -k + 1; j < ny + k - 1; j++) for (const i of [-k, nx + k - 1]) any = add(i, j) || any;
-    if (!any) break;
-  }
-  const m2 = (dx * dy) / 1e6;
-  return { cut: (cut * m2) / 1000, fill: (fill * m2) / 1000, area: (inside + count - own) * m2 };
+  return [...(low < from ? past(from, low).reverse() : []), ...inside, ...(high > to ? past(to, high) : [])];
+}
+
+/** What has to be dug out and filled up for a level place on the ground; its banks end where the survey does. */
+export function earthwork(ground: Ground, pad: Pad, land: Extent): Earthwork {
+  const { min, max, level, bank } = pad;
+  const [w, h] = [max.x - min.x, max.y - min.y];
+  if (!(w > 0 && h > 0)) return { cut: 0, fill: 0, area: 0 };
+  // no bank goes past where it meets the highest or the lowest ground there is
+  const reach = bank * Math.max(land.highest - level, level - land.lowest, 0);
+  const along = (k: 'x' | 'y') =>
+    lines(
+      min[k],
+      max[k],
+      Math.max(50, Math.max(w, h) / CELLS),
+      Math.max(land.min[k], min[k] - reach),
+      Math.min(land.max[k], max[k] + reach),
+    );
+  const [xs, ys] = [along('x'), along('y')];
+  let [cut, fill, banks] = [0, 0, 0];
+  for (let i = 0; i + 1 < xs.length; i++)
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const at = { x: (xs[i]! + xs[i + 1]!) / 2, y: (ys[j]! + ys[j + 1]!) / 2 };
+      const m2 = ((xs[i + 1]! - xs[i]!) * (ys[j + 1]! - ys[j]!)) / 1e6;
+      const out = awayFrom(pad, at);
+      const off = ground(at.x, at.y) - level;
+      const left = Math.abs(off) - (out > 0 ? out / bank : 0);
+      if (left <= 0) continue;
+      if (off > 0) cut += left * m2;
+      else fill += left * m2;
+      if (out > 0) banks += m2;
+    }
+  return { cut: cut / 1000, fill: fill / 1000, area: (w * h) / 1e6 + banks };
 }
 
 /** The level at which what is dug out fills what is low, so nothing is carted in or away. */
-export function balancedLevel(ground: Ground, pad: Omit<Pad, 'level'>): number {
+export function balancedLevel(ground: Ground, pad: Omit<Pad, 'level'>, land: Extent): number {
   let { lowest: low, highest: high } = levelsUnder(ground, pad);
   for (let i = 0; i < 14 && high - low > 1; i++) {
     const level = (low + high) / 2;
-    const { cut, fill } = earthwork(ground, { ...pad, level });
+    const { cut, fill } = earthwork(ground, { ...pad, level }, land);
     if (cut > fill) low = level;
     else high = level;
   }

@@ -2,7 +2,8 @@ import { Crosshair, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { placeOf } from '@buildkit/framing';
-import { landSize, levelRange, LandError, shifted, type Land, type Survey } from '@buildkit/terrain';
+import { landSize, levelRange, LandError, shifted, type Land } from '@buildkit/terrain';
+import type { ReadSurvey } from '@buildkit/terrain/read';
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
@@ -15,11 +16,8 @@ import { Section } from '../ui';
 import { exampleLand, useFollowed, ZEROS, zeroOf } from './land';
 import { SurveyDialog } from './SurveyDialog';
 
-export interface OpenedSurvey {
+export interface OpenedSurvey extends ReadSurvey {
   readonly name: string;
-  readonly survey: Survey;
-  /** mm in a unit of the file. */
-  readonly unit: number;
 }
 
 // what files with surveys have, for the file dialog; the readers come once one is opened
@@ -41,8 +39,7 @@ export function LandCard({ placing, setPlacing }: { placing: boolean; setPlacing
     setWrong(null);
     try {
       const { readSurvey } = await import('@buildkit/terrain/read');
-      const { survey, unit } = await readSurvey(name, data);
-      setOpened({ name: name.replace(/\.[^.]+$/, ''), survey, unit });
+      setOpened({ name: name.replace(/\.[^.]+$/, ''), ...(await readSurvey(name, data)) });
     } catch (e) {
       const { code } = e as { code?: string };
       setWrong(t(`wrong.${(['format', 'empty', 'flat'] as const).find((c) => c === code) ?? 'damaged'}`));

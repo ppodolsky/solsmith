@@ -1,4 +1,4 @@
-import { earthwork, balancedLevel, naturalGround, type Earthwork, type Pad } from '@buildkit/terrain';
+import { earthwork, balancedLevel, extentOf, naturalGround, type Earthwork, type Pad } from '@buildkit/terrain';
 import { boundsOf, itemPoints } from './geometry';
 import { pileDepth, pileLength } from './generate/start';
 import { firmGroundOf, groundOf } from './ground';
@@ -119,8 +119,8 @@ export function placeOf(model: FramingModel, find: Find, margin = 0): Pick<Pad, 
 
 /** Soil to dig out and to fill in for the level place of a model; null without one. */
 export function earthworkOf({ land }: Pick<FramingModel, 'land'>): Earthwork | null {
-  return land?.pad ? earthwork(naturalGround(land), land.pad) : null;
+  return land?.pad ? earthwork(naturalGround(land), land.pad, extentOf(land)) : null;
 }
 /** The level of a place at which no soil is carted. */
 export const evenLevel = (land: NonNullable<FramingModel['land']>, pad: Omit<Pad, 'level'>): number =>
-  balancedLevel(naturalGround(land), pad);
+  balancedLevel(naturalGround(land), pad, extentOf(land));

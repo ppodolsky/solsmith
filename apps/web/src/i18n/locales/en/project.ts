@@ -28,8 +28,9 @@ export const project = {
     opened: 'Opened {{file}}',
     openFailed: 'Could not open {{file}}',
     unsupported: 'this file type cannot be opened',
-    conflictTitle: 'Changed on two devices',
-    conflict: 'This project was also changed on another device. Both versions are kept: what you had here is now “{{name}}”.',
+    conflictTitle: 'Changed in two places',
+    conflict:
+      'This project was also changed in another tab or on another device. Both versions are kept: what you had here is now “{{name}}”.',
   },
   file: {
     notJson: 'It is not a project file.',

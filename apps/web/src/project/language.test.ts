@@ -125,7 +125,7 @@ describe('its language', () => {
       }
     };
     expect(says('setPile("C99", { label: "x" })')).toContain('C99');
-    expect(says('setPile("C1", { head: "wide" })')).toContain('out of range');
+    expect(says('setPile("C1", { head: "wide" })')).toContain('head has to be a number');
     expect(says('point("here")')).toContain('no point "here"');
     expect(says('line("a", "b")')).toContain('no point "a"');
     expect(says('circle([0, 0], -1)')).toContain('above 0');

@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyModel, isPileMaterial, type Item } from '@buildkit/framing';
 import { drawing } from '@/tools/drawing/model/actions';
-import { blankProject, newProject } from '@/tools/drawing/model/project';
+import { newProject } from '@/tools/drawing/model/project';
 import { historyScript, runOnProject, selectedIn } from './assistant';
 import { joined } from './language';
+import { unsaved } from './sessions';
 import { doing, find, kept, redo, restored, undo, useProject } from './store';
 
 const state = () => useProject.getState();
 const items = () => state().model.items;
 const steps = () => state().log.steps.map((s) => s.commands.map((c) => c.do).join());
-const { view } = blankProject();
-const EMPTY = { id: 'f', view, ...joined({ name: 'Shed', model: emptyModel('ru') }, null) };
+const EMPTY = unsaved('f', joined({ name: 'Shed', model: emptyModel('ru') }, null));
 /** A 20′ container on six piles. */
-const DRAWN = { id: 'd', view, ...joined({ name: 'Shed', model: emptyModel('ru') }, newProject()) };
+const DRAWN = unsaved('d', joined({ name: 'Shed', model: emptyModel('ru') }, newProject()));
 
 beforeEach(() => {
   vi.useFakeTimers();
