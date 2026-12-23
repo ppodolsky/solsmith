@@ -41,10 +41,22 @@ function stored(key: string): string | null {
     return null;
   }
 }
+/** What earlier versions had stored when it was read. */
+const taken = new Map<string, string>();
+const take = (key: string): string | null => {
+  const raw = stored(key);
+  if (raw !== null) taken.set(key, raw);
+  return raw;
+};
+/** Removes what was read from earlier versions, once it is kept elsewhere. What one of them wrote since, in another tab, stays for the next start. */
+export function forgetEarlier(): void {
+  for (const [key, raw] of taken) if (stored(key) === raw) localStorage.removeItem(key);
+  taken.clear();
+}
 /** The state stored under a key by an earlier version. */
 function sessionAt(key: string): Record<string, unknown> | null {
   try {
-    const { state } = JSON.parse(stored(key) ?? 'null') as { state?: unknown };
+    const { state } = JSON.parse(take(key) ?? 'null') as { state?: unknown };
     return typeof state === 'object' ? (state as Record<string, unknown> | null) : null;
   } catch {
     return null;
@@ -62,7 +74,7 @@ function earlierDrawing(): { readonly id: string; readonly name: string; readonl
     setAside(DRAWING_KEY, raw);
     return null;
   }
-  const first = stored(V1_KEY);
+  const first = take(V1_KEY);
   if (first === null) return null;
   const data = migrateV1(first);
   if (!data) setAside(V1_KEY, first);

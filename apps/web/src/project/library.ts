@@ -9,13 +9,12 @@ import { uid } from '@/lib/id';
 import { sameJson } from '@/lib/same';
 import { writing } from '@/lib/storage';
 import { blankProject } from '@/tools/drawing/model/project';
-import { V1_KEY } from '@/tools/drawing/model/migrate';
 import { parseProject } from '@/tools/drawing/model/parse';
 import { TEMPLATE_TOOL } from '@/tools/drawing/model/templates';
 import { drawWith, useEditor } from '@/tools/modeling/model/editor';
 import { startPreset } from '@/tools/modeling/model/presets';
 import { fromEntry, toEntry, type Whole } from './language';
-import { blank, DRAWING_KEY, earlierProjects, example, MODEL_KEY, unsaved } from './sessions';
+import { blank, earlierProjects, example, forgetEarlier, unsaved } from './sessions';
 import { PROJECT_KEY, useProject, type OpenProject } from './store';
 
 /**
@@ -183,8 +182,7 @@ function keepEarlier(): void {
   }
   // the open one is in its new place before the old ones go
   useProject.setState((s) => ({ id: s.id }));
-  if (!localStorage.getItem(PROJECT_KEY)) return;
-  for (const key of [DRAWING_KEY, MODEL_KEY, V1_KEY]) localStorage.removeItem(key);
+  if (localStorage.getItem(PROJECT_KEY)) forgetEarlier();
 }
 
 /** Keeps the library copy of the open project up to date, here and in the account. Call once at start-up. */

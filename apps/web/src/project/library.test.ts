@@ -210,6 +210,20 @@ describe('no work is lost', () => {
     expect(app.trouble()).toBe(false);
   });
 
+  it('when an earlier version in another tab saves after this one has started', async () => {
+    const app = await appWith({ [MODEL_KEY]: { state: { id: 'f1', name: 'Garage', model } } });
+    const [late, later] = [{ state: drawn }, { state: { id: 'f1', name: 'Barn', model } }].map((s) => JSON.stringify(s));
+    app.kept.set(DRAWING_KEY, late!);
+    app.kept.set(MODEL_KEY, later!);
+    app.startAutosave();
+    expect(app.kept.get(DRAWING_KEY)).toBe(late);
+    expect(app.kept.get(MODEL_KEY)).toBe(later);
+    const next = await tab(app.kept);
+    next.startAutosave();
+    expect(names(next)).toEqual(['Barn (copy)', 'Garage', 'Site']);
+    expect(app.kept.has(DRAWING_KEY) || app.kept.has(MODEL_KEY)).toBe(false);
+  });
+
   it('and what an earlier version left open is taken over once, not at every change of view', async () => {
     const app = await appWith({ [MODEL_KEY]: { state: { id: 'f1', name: 'Garage', model } } });
     const stop = app.startAutosave();

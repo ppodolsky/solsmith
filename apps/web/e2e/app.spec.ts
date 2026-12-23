@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Opens `route` on a clean device (storage cleared, app started fresh). */
+/** A page of the same site where the app does not run, so that it cannot write to the storage meanwhile. */
+const besideTheApp = (page: Page) => page.goto('./icon.svg');
+/** Opens the app as on a new device. */
 const fresh = async (page: Page, route: string) => {
-  await page.goto(`./#${route}`);
+  await besideTheApp(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto(`./#${route}`);
 };
 
 // phones widen the layout viewport to fit what sticks out, so compare with the screen, not innerWidth
@@ -399,7 +402,7 @@ test('speaks Russian: menus, plurals and numbers', async ({ page }) => {
 });
 
 test('migrates a project saved by the previous version (template → background drawing)', async ({ page }) => {
-  await page.goto('./');
+  await besideTheApp(page);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem(
@@ -421,7 +424,6 @@ test('migrates a project saved by the previous version (template → background 
     );
   });
   await page.goto('./#/drawing/design');
-  await page.reload();
   await expect(page.getByText('Piles (8)')).toBeVisible();
   await expect(page.getByRole('button', { name: "Hide 10' + 20'" })).toBeVisible(); // the template became a drawing
   await page.getByRole('link', { name: 'Field work' }).click();
@@ -429,7 +431,7 @@ test('migrates a project saved by the previous version (template → background 
 });
 
 test('migrates a session saved by the first version', async ({ page }) => {
-  await page.goto('./');
+  await besideTheApp(page);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem(
@@ -457,7 +459,6 @@ test('migrates a session saved by the first version', async ({ page }) => {
     );
   });
   await page.goto('./#/drawing/fieldwork');
-  await page.reload(); // start the app again with only the old save present
   await expect(page.locator('[data-reading]')).toHaveCount(1);
   await expect(page.locator('[data-reading]').first()).toHaveValue('5880');
   await expect(page.getByText('= 5,858')).toBeVisible();
@@ -520,13 +521,13 @@ test.describe('nothing gets lost', () => {
   };
 
   test('opens a library drawing saved by the previous version', async ({ page }) => {
-    await fresh(page, '/drawing/fieldwork');
+    await besideTheApp(page);
     await page.evaluate((data) => {
       const meta = { id: 'old', tool: 'piles', name: 'Old house', updatedAt: 1700000000000, summary: '6 piles · 1 readings' };
       localStorage.setItem('buildkit/library/v1', JSON.stringify([meta]));
       localStorage.setItem('buildkit/library/v1/old', JSON.stringify({ ...meta, data }));
     }, oldItem);
-    await page.reload();
+    await page.goto('./#/drawing/fieldwork');
     await page.getByRole('button', { name: 'Project menu' }).click();
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     await page.getByRole('button', { name: 'Open Old house' }).click();
@@ -550,15 +551,18 @@ test.describe('nothing gets lost', () => {
   });
 
   test('recovers a session with broken content instead of a blank page', async ({ page }) => {
-    await fresh(page, '/drawing/design');
-    const instead = (key: string, state: unknown) =>
-      page.evaluate(([k, v]) => (localStorage.clear(), localStorage.setItem(k, v)), [key, JSON.stringify({ version: 1, state })] as const);
-    await instead(DRAWING_KEY, { ...oldItem, sketch: { id: 's1', name: 'Broken' } });
-    await page.reload();
+    const startWith = async (key: string, state: unknown) => {
+      await besideTheApp(page);
+      await page.evaluate(([k, v]) => (localStorage.clear(), localStorage.setItem(k, v)), [
+        key,
+        JSON.stringify({ version: 1, state }),
+      ] as const);
+      await page.goto('./#/drawing/design');
+    };
+    await startWith(DRAWING_KEY, { ...oldItem, sketch: { id: 's1', name: 'Broken' } });
     await expect(page.getByText('Piles (6)')).toBeVisible();
     for (const key of [DRAWING_KEY, PROJECT_KEY]) {
-      await instead(key, { design: 5 });
-      await page.reload();
+      await startWith(key, { design: 5 });
       await expect(page.getByText('Piles (6)')).toBeVisible(); // a new project …
       expect(await page.evaluate((k) => localStorage.getItem(`${k}/unreadable`), key)).toContain('"design":5'); // … and the old bytes kept
     }
