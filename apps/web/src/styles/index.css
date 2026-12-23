@@ -154,3 +154,19 @@
     font-size: 1rem !important;
   }
 }
+
+/* A sheet for paper is drawn beside the app: the screen shows the app, the printer the sheet alone. */
+.print-sheet {
+  display: none;
+}
+@page {
+  margin: 14mm;
+}
+@media print {
+  .print-sheet {
+    display: block;
+  }
+  body:has(> .print-sheet) > #root {
+    display: none;
+  }
+}

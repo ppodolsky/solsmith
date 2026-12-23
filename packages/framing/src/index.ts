@@ -31,6 +31,8 @@ export * from './regulated';
 export * from './ground';
 export * from './stands';
 export * from './strength';
+export * from './joints';
+export * from './guide';
 export * from './edit';
 export * from './infer';
 export * from './swap';

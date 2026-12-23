@@ -5,6 +5,7 @@
  */
 import { AISC360 } from './aisc360';
 import { ASCE7 } from './asce7-22';
+import { DCA6 } from './dca6';
 import type { DocId } from './docs';
 import { EN1990 } from './en1990';
 import { EN1991_1_1 } from './en1991-1-1';
@@ -16,8 +17,11 @@ import { EN1997 } from './en1997';
 import { EN338 } from './en338';
 import type { Entry } from './entry';
 import { IBC2024 } from './ibc2024';
+import { IRC } from './irc';
 import { ISO1496 } from './iso1496';
+import { METAL_TILE } from './metal-tile';
 import { NBC2020 } from './nbc2020';
+import { NBC9 } from './nbc9';
 import { NDS2018 } from './nds2018';
 import { O86 } from './o86';
 import { S16 } from './s16';
@@ -26,6 +30,7 @@ import { SP16 } from './sp16';
 import { SP20 } from './sp20';
 import { SP22 } from './sp22';
 import { SP24 } from './sp24';
+import { SP31 } from './sp31';
 import { SP64 } from './sp64';
 
 export type { Entry } from './entry';
@@ -41,6 +46,7 @@ export { US_FROST } from './frost/us';
 export {
   AISC360,
   ASCE7,
+  DCA6,
   EN1990,
   EN1991_1_1,
   EN1991_1_3,
@@ -50,8 +56,11 @@ export {
   EN1997,
   EN338,
   IBC2024,
+  IRC,
   ISO1496,
+  METAL_TILE,
   NBC2020,
+  NBC9,
   NDS2018,
   O86,
   S16,
@@ -60,6 +69,7 @@ export {
   SP20,
   SP22,
   SP24,
+  SP31,
   SP64,
 };
 
@@ -87,4 +97,9 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   o86: O86,
   s16: S16,
   iso1496: ISO1496,
+  sp31: SP31,
+  nbc9: NBC9,
+  irc: IRC,
+  dca6: DCA6,
+  metalTile: METAL_TILE,
 };

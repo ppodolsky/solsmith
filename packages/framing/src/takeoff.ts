@@ -13,6 +13,8 @@ import {
   type StickMaterial,
 } from './materials';
 import type { FramingModel, Member, Panel, Role, TakeoffSettings } from './model';
+import { METAL_TILE } from '@buildkit/norms';
+import type { Fastener, FixingCount } from './joints';
 import { packStock, type Bin, type Packing, type Piece } from './packing';
 import type { PartId } from './parts';
 
@@ -74,14 +76,14 @@ export interface PartTakeoff {
   readonly count: number;
 }
 
-/** Rough counts from common practice, not a fixing design. */
-export interface FastenerTakeoff {
-  readonly id: 'roofScrews' | 'sheetScrews' | 'frameScrews' | 'staples';
-  readonly count: number;
-}
+/** What holds things together: counted joint by joint, or roughly by area where `d` is left out. */
+/** By rates, or with their size from the joints one by one. */
+export type FastenerTakeoff =
+  { readonly id: keyof typeof FASTENER_RATES; readonly count: number } | ({ readonly id: Fastener } & Omit<FixingCount, 'what'>);
 
-/** Pieces per m² or per stick; typical site practice, unverified. */
-export const FASTENER_RATES = { roofScrews: 7, sheetScrews: 20, frameScrews: 8, staples: 10 } as const;
+const { least, most } = METAL_TILE.screws.value;
+/** Pieces per m²; those of sheets and membranes are typical site practice, unverified. */
+export const FASTENER_RATES = { roofScrews: (least + most) / 2, sheetScrews: 20, staples: 10 } as const;
 
 export interface Takeoff {
   readonly sticks: readonly StickTakeoff[];
@@ -101,6 +103,7 @@ export interface Takeoff {
   readonly unknown: readonly string[];
 }
 
+/** Everything but what the joints take, which `withFixings` adds. */
 export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (id: string) => Material | undefined): Takeoff {
   const members = new Map<StickMaterial, Member[]>();
   const surfaces = new Map<PanelMaterial, Panel[]>();
@@ -148,7 +151,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
     sticks,
     panels,
     parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : (a.length ?? 0) - (b.length ?? 0))),
-    fasteners: model.settings.fasteners ? fasteners(wood, panels) : [],
+    fasteners: model.settings.fasteners ? sheetFasteners(panels) : [],
     timberNet: sum(wood, (t) => t.netVolume),
     timberBought: sum(wood, (t) => t.boughtVolume),
     steelNet:
@@ -160,6 +163,12 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
     unknown,
   };
 }
+
+/** The same with the screws, nails and bolts of the joints, from `countFixings`. */
+export const withFixings = (t: Takeoff, fixings: readonly FixingCount[]): Takeoff => ({
+  ...t,
+  fasteners: [...fixings.map(({ what, ...f }) => ({ id: what, ...f })), ...t.fasteners],
+});
 
 /** Timber first, then steel, then piles. */
 const family = (m: StickMaterial): number => (m.pile ? 2 : isWood(m) ? 0 : 1);
@@ -255,13 +264,12 @@ function coverSheets(m: CoverMaterial, list: readonly Panel[]): Pick<PanelTakeof
   };
 }
 
-function fasteners(sticks: readonly StickTakeoff[], panels: readonly PanelTakeoff[]): FastenerTakeoff[] {
+function sheetFasteners(panels: readonly PanelTakeoff[]): FastenerTakeoff[] {
   const area = (kind: Material['kind']) => panels.filter((p) => p.material.kind === kind).reduce((s, p) => s + p.netArea, 0);
   const woodSheets = panels.filter((p) => p.material.kind === 'sheet' && isWood(p.material)).reduce((s, p) => s + p.netArea, 0);
   const rows = [
     { id: 'roofScrews', count: Math.ceil(area('cover') * FASTENER_RATES.roofScrews) },
     { id: 'sheetScrews', count: Math.ceil(woodSheets * FASTENER_RATES.sheetScrews) },
-    { id: 'frameScrews', count: sticks.reduce((s, t) => s + t.count, 0) * FASTENER_RATES.frameScrews },
     { id: 'staples', count: Math.ceil(area('roll') * FASTENER_RATES.staples) },
   ] as const;
   return rows.filter((r) => r.count > 0);

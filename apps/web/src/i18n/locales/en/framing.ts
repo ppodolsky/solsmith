@@ -476,8 +476,8 @@ export const framing = {
     maxStock: 'Longest I can carry',
     noLimit: 'no limit',
     currency: 'Currency',
-    fasteners: 'Add rough screw counts',
-    how: 'Parts are laid out on the lengths sold so that little is left over. Roofing is ordered in whole sheets as long as the slope. Screws come from common rates per m² and per stick, not from a design of the joints.',
+    fasteners: 'Count screws, nails and bolts',
+    how: 'Parts are laid out on the lengths sold so that little is left over. Roofing is ordered in whole sheets as long as the slope. Screws, nails and bolts of the frame are counted joint by joint, as Assembly shows them; those of roofing, sheets and membranes by m².',
   },
   cut: {
     title: 'Cutting list',
@@ -488,7 +488,10 @@ export const framing = {
   fastener: {
     roofScrews: 'Roofing screws',
     sheetScrews: 'Sheet screws',
-    frameScrews: 'Structural screws for the frame',
+    screw: 'Wood screw',
+    nail: 'Nail',
+    bolt: 'Through bolt with nut and washers',
+    strap: 'Steel strap 50×4, two to a joint',
     staples: 'Staples for the membrane',
   },
 } as const;

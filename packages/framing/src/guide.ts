@@ -1,0 +1,312 @@
+import { BANK, DCA6, METAL_TILE, sheetNails, type Ref } from '@buildkit/norms';
+import { boundsOf, cutLength, isUpright, itemPoints, panelFrame } from './geometry';
+import { usualCode } from './presets';
+import { isPileMaterial, type Material } from './materials';
+import type { FramingModel, Item, Member, Role } from './model';
+import type { Fixed } from './joints';
+import { earthworkOf, standsOf } from './stands';
+import { FASTENER_RATES } from './takeoff';
+import { dot, sub, unit, type Vec3 } from './vec3';
+
+/**
+ * How to build a model, step by step, from the ground up: what goes in at each step, what it is
+ * fastened with, and the sizes to keep. The order and the checks between the steps are those of the
+ * guides in the library: DCA 6 for posts and beams, SP 31-105 for walls and roofs. The app words it.
+ */
+export const STEP_KINDS = [
+  'level',
+  'setout',
+  'piles',
+  'box',
+  'floor',
+  'walls',
+  'mounts',
+  'posts',
+  'beams',
+  'rafters',
+  'insulation',
+  'membrane',
+  'counter',
+  'battens',
+  'sheathing',
+  'fascia',
+  'covering',
+  'other',
+] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
+/** Pieces to have at hand, alike ones together; `length` in mm to cut to. */
+export interface StepPiece {
+  readonly material?: string;
+  readonly part?: string;
+  readonly length?: number;
+  readonly count: number;
+}
+
+export interface Step {
+  readonly kind: StepKind;
+  /** What is put up in this step. */
+  readonly ids: readonly string[];
+  readonly pieces: readonly StepPiece[];
+  /** Joints made in this step: between its own parts, and to those already there. */
+  readonly joints: readonly Fixed[];
+  /** Sizes to keep, mm, and counts; what is not known is left out. */
+  readonly facts: Facts;
+  readonly refs: readonly Ref[];
+}
+export interface Facts {
+  /** Between centres, mm. */
+  readonly spacing?: number;
+  readonly count?: number;
+  /** From corner to corner of what is set out or framed: both have to be the same. */
+  readonly diagonal?: number;
+  /** Level of the top, and the least and the most of a length or a depth. */
+  readonly top?: number;
+  readonly least?: number;
+  readonly most?: number;
+  readonly pitch?: number;
+  /** m³ of soil. */
+  readonly cut?: number;
+  readonly fill?: number;
+  /** Nails of sheets at their edges and between, mm; screws per m². */
+  readonly edges?: number;
+  readonly middle?: number;
+  readonly perArea?: number;
+  readonly nail?: number;
+  /** Sticks joined end to end on a support. */
+  readonly spliced?: number;
+  /** Posts taller than this need braces: given only when there are any. */
+  readonly braceOver?: number;
+  /** How far the diagonals of a slope may differ; sag and lap of a membrane. */
+  readonly slack?: number;
+  readonly sag?: number;
+  readonly lap?: number;
+}
+
+type Find = (id: string) => Material | undefined;
+const WALL: readonly Role[] = ['stud', 'header', 'sill'];
+
+/** Which step every item belongs to. */
+function sorter(model: Pick<FramingModel, 'items'>, find: Find): (i: Item) => StepKind {
+  const has = (role: Role) => new Set(model.items.flatMap((i) => (i.kind === 'member' && i.role === role ? [i.group] : [])));
+  const [studded, raftered] = [has('stud'), has('rafter')];
+  return (i) => {
+    if (i.kind === 'box') return 'box';
+    if (i.kind === 'part') return 'mounts';
+    if (i.kind === 'panel') {
+      const isRoof = raftered.has(i.group);
+      if (i.role === 'covering' || i.role === 'membrane') return i.role;
+      if (i.role === 'insulation') return 'insulation';
+      if (isRoof) return 'sheathing';
+      if (!studded.has(i.group)) return i.role === 'sheathing' ? 'sheathing' : 'other';
+      return Math.abs(panelFrame(i).side.z) > 0.5 ? 'floor' : 'walls';
+    }
+    if (isPileMaterial(find(i.material))) return 'piles';
+    if (WALL.includes(i.role) || (i.role === 'plate' && studded.has(i.group))) return 'walls';
+    switch (i.role) {
+      case 'joist':
+        return 'floor';
+      case 'post':
+        return 'posts';
+      case 'beam':
+      case 'plate':
+        return 'beams';
+      case 'rafter':
+      case 'ridge':
+      case 'tie':
+        return 'rafters';
+      case 'counterBatten':
+        return 'counter';
+      case 'batten':
+        return 'battens';
+      case 'fascia':
+        return 'fascia';
+      default:
+        // cleats and packing come with the clamps they are bolted to
+        return i.group && raftered.has(i.group) ? 'mounts' : 'other';
+    }
+  };
+}
+
+/** The steps of building a model; none for an empty one. */
+export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[]): Step[] {
+  const stepOf = sorter(model, find);
+  // short posts on a beam wait for that beam
+  const raised = new Set(
+    joints.flatMap(({ joint: { kind, first, second, dir } }) => {
+      const upper = dir.z > 0 ? second : first;
+      return kind === 'beam' && upper?.role === 'post' ? [upper.id] : [];
+    }),
+  );
+  const byStep = new Map<StepKind, Item[]>();
+  const place = new Map<string, StepKind>();
+  for (const i of model.items) {
+    const kind = raised.has(i.id) ? 'beams' : stepOf(i);
+    byStep.set(kind, [...(byStep.get(kind) ?? []), i]);
+    place.set(i.id, kind);
+  }
+  const order = (kind: StepKind) => STEP_KINDS.indexOf(kind);
+  const jointsOf = new Map<StepKind, Fixed[]>();
+  for (const f of joints) {
+    const [a, b] = [f.joint.first, f.joint.second].map((m) => (m ? place.get(m.id)! : 'level')) as [StepKind, StepKind];
+    const kind = order(a) > order(b) ? a : b;
+    jointsOf.set(kind, [...(jointsOf.get(kind) ?? []), f]);
+  }
+
+  const stands = standsOf(model, find);
+  const code = model.site?.code ?? usualCode(model.preset);
+  const facts = (kind: StepKind, items: readonly Item[]): { facts: Facts; refs: Ref[] } => {
+    const sticks = items.filter((i): i is Member => i.kind === 'member');
+    const role = (...roles: Role[]) => sticks.filter((m) => roles.includes(m.role));
+    const top = () => Math.round(boundsOf(items.flatMap((i) => [...itemPoints(i, find)]))?.max.z ?? 0);
+    const nails = sheetNails(code);
+    const sheets = items.some((i) => i.kind === 'panel' && find(i.material)?.kind === 'sheet');
+    const nailed = sheets ? { edges: nails.edges, middle: nails.middle, nail: nails.length } : {};
+    switch (kind) {
+      case 'piles': {
+        const own = stands.filter((s) => s.kind === 'pile');
+        const heads = own.map((s) => s.above + s.ground);
+        const depths = own.map((s) => Math.round(s.depth));
+        const isEven = heads.length > 0 && Math.max(...heads) - Math.min(...heads) < 5;
+        return { facts: { count: own.length, least: Math.min(...depths), most: Math.max(...depths), ...(isEven && { top: Math.round(heads[0]!) }) }, refs: [{ doc: 'sp24', clause: '7.2.10' }] }; // prettier-ignore
+      }
+      case 'box':
+        return { facts: { count: items.length }, refs: [] };
+      case 'floor':
+        return { facts: { ...spacingFact(role('joist')), ...nailed }, refs: sheets ? [nails.ref] : [] };
+      case 'walls':
+        return {
+          facts: { ...spacingFact(role('stud')), top: top(), ...diagonalFact(items, find), ...nailed },
+          refs: sheets ? [nails.ref] : [],
+        };
+      case 'posts': {
+        const lengths = role('post').map((m) => Math.round(cut(m, find)));
+        return {
+          facts: {
+            count: lengths.length,
+            least: Math.min(...lengths),
+            most: Math.max(...lengths),
+            ...(Math.max(...lengths) > DCA6.brace.value.from && { braceOver: DCA6.brace.value.from }),
+          },
+          refs: [{ doc: 'dca6', clause: 'F 8A, F 10' }],
+        };
+      }
+      case 'beams':
+        return { facts: spliced(sticks), refs: [{ doc: 'dca6', clause: 'F 4, F 8A' }] };
+      case 'rafters': {
+        const pitch = role('rafter').map((m) => (Math.asin(Math.abs(unit(sub(m.end, m.start))!.z)) * 180) / Math.PI);
+        return {
+          facts: {
+            ...spacingFact(role('rafter')),
+            ...(pitch.length && { pitch: Math.round(Math.max(...pitch) * 10) / 10, slack: METAL_TILE.diagonals.value }),
+          },
+          refs: [{ doc: 'metalTile', clause: METAL_TILE.diagonals.clause }],
+        };
+      }
+      case 'battens':
+        return { facts: spacingFact(sticks), refs: [] };
+      case 'membrane':
+        return { facts: METAL_TILE.membrane.value, refs: [{ doc: 'metalTile', clause: METAL_TILE.membrane.clause }] };
+      case 'counter':
+      case 'fascia':
+        return { facts: {}, refs: [] };
+      case 'sheathing':
+        return { facts: nailed, refs: sheets ? [nails.ref] : [] };
+      case 'covering':
+        return items.some((i) => i.kind === 'panel' && find(i.material)?.kind === 'cover')
+          ? { facts: { perArea: FASTENER_RATES.roofScrews }, refs: [{ doc: 'metalTile', clause: METAL_TILE.screws.clause }] }
+          : { facts: {}, refs: [] };
+      default:
+        return { facts: {}, refs: [] };
+    }
+  };
+
+  const before: Step[] = [];
+  const soil = earthworkOf(model);
+  if (soil)
+    before.push({
+      ...EMPTY,
+      kind: 'level',
+      facts: { cut: soil.cut, fill: soil.fill, top: Math.round(model.land!.pad!.level) },
+      refs: [{ doc: 'ibc2024', clause: BANK.clause }],
+    });
+  if (stands.length > 2) before.push({ ...EMPTY, kind: 'setout', facts: { count: stands.length, ...diagonal(stands.map((s) => s.at)) } });
+  const steps = STEP_KINDS.flatMap((kind): Step[] => {
+    const items = byStep.get(kind);
+    if (!items) return [];
+    return [{ kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
+  });
+  return [...before, ...steps];
+}
+const EMPTY = { ids: [], pieces: [], joints: [], refs: [] } as const;
+
+const cut = (m: Member, find: Find): number => {
+  const mat = find(m.material);
+  return mat?.kind === 'stick' ? cutLength(m, mat) : 0;
+};
+
+function piecesOf(items: readonly Item[], find: Find): StepPiece[] {
+  const rows = new Map<string, StepPiece>();
+  const add = (p: Omit<StepPiece, 'count'>) => {
+    const key = `${p.material ?? p.part}@${p.length ?? 0}`;
+    rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
+  };
+  for (const i of items) {
+    if (i.kind === 'member') add({ material: i.material, length: Math.ceil(cut(i, find) - 0.01) });
+    else if (i.kind === 'panel') add({ material: i.material });
+    else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
+  }
+  return [...rows.values()].sort((a, b) => (a.material ?? '').localeCompare(b.material ?? '') || (b.length ?? 0) - (a.length ?? 0));
+}
+
+/** The usual way between neighbours that lie or stand side by side: the one most of them keep. */
+export function spacingOf(sticks: readonly Member[]): number | null {
+  const ways = new Map<number, number>();
+  const lines = new Map<string, [across: number, up: number][]>();
+  for (const m of sticks) {
+    const dir = unit(sub(m.end, m.start));
+    if (!dir) continue;
+    // studs stand in lines along walls; the rest is measured square to itself: along the slope for battens
+    const axes: Vec3[] = isUpright(m) ? [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }] : [acrossOf(dir)]; // prettier-ignore
+    for (const [n, a] of axes.entries()) {
+      const b = axes[1 - n];
+      const key = b ? `${n}/${Math.round(dot(m.start, b) / 20)}` : [a.x, a.y].map((v) => v.toFixed(2)).join();
+      lines.set(key, [...(lines.get(key) ?? []), [dot(m.start, a), Math.abs(dir.z) < 0.02 ? m.start.z : 0]]);
+    }
+  }
+  for (const at of lines.values()) {
+    const sorted = at.sort((p, q) => p[0] - q[0]);
+    sorted.slice(1).forEach((v, i) => {
+      const gap = Math.round(Math.hypot(v[0] - sorted[i]![0], v[1] - sorted[i]![1])); // up the slope
+      if (gap > 60) ways.set(gap, (ways.get(gap) ?? 0) + 1);
+    });
+  }
+  const best = [...ways].reduce<[number, number] | null>((p, q) => (!p || q[1] > p[1] ? q : p), null);
+  return best && best[0];
+}
+/** Level, and square to a stick. */
+const acrossOf = (dir: Vec3): Vec3 => {
+  const flat = Math.hypot(dir.x, dir.y);
+  const [x, y] = [-dir.y / flat, dir.x / flat];
+  return x < -1e-9 || (Math.abs(x) < 1e-9 && y < 0) ? { x: -x, y: -y, z: 0 } : { x, y, z: 0 };
+};
+const spacingFact = (sticks: readonly Member[]): Facts => {
+  const spacing = spacingOf(sticks);
+  return spacing ? { spacing } : {};
+};
+
+/** From corner to corner of the rectangle round some places; nothing when they are in a line. */
+function diagonal(at: readonly { readonly x: number; readonly y: number }[]): Facts {
+  const side = (k: 'x' | 'y') => Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k]));
+  const [x, y] = [side('x'), side('y')];
+  return x > 100 && y > 100 ? { diagonal: Math.round(Math.hypot(x, y)) } : {};
+}
+const diagonalFact = (items: readonly Item[], find: Find): Facts => diagonal(items.flatMap((i) => [...itemPoints(i, find)]));
+
+/** How many sticks go on in a line where another one ends; nothing when there are none. */
+function spliced(sticks: readonly Member[]): Facts {
+  const n = sticks.filter((m) =>
+    sticks.some((o) => o !== m && Math.hypot(o.start.x - m.end.x, o.start.y - m.end.y, o.start.z - m.end.z) < 5),
+  ).length;
+  return n ? { spliced: n } : {};
+}

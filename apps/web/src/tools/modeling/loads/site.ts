@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { groundOf, judge, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
+import { groundOf, judge, offered, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
 import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
-import { useMaterials, usePreset } from '../model/derived';
+import { perModel, usePreset } from '../model/derived';
 import { doing, findIn, useProject } from '@/project/store';
 
 const BY_PRESET: Readonly<Record<string, CodeId | null>> = { ru: 'ru', eu: 'eu', uk: 'eu', us: 'us', ca: 'ca', au: null };
@@ -15,10 +15,11 @@ export const baseOf = (preset: FramingModel['preset']): string => (typeof preset
 export function useSite(): LoadSite | null {
   const site = useProject((s) => s.model.site);
   const preset = useProject((s) => s.model.preset);
-  return useMemo(() => {
-    const code = site?.code ?? BY_PRESET[baseOf(preset)] ?? null;
-    return site ?? (code && { code, ...emptySite(code) });
-  }, [site, preset]);
+  return useMemo(() => siteOf({ site, preset }), [site, preset]);
+}
+function siteOf({ site, preset }: Pick<FramingModel, 'site' | 'preset'>): LoadSite | null {
+  const code = site?.code ?? BY_PRESET[baseOf(preset)] ?? null;
+  return site ?? (code && { code, ...emptySite(code) });
 }
 
 /** Takes over what was changed about the site, as a command that says only that. */
@@ -54,21 +55,20 @@ export const frostOf = (site: LoadSite): Frost | null => (site.soil ? frostDepth
 
 let last: { items: unknown; land: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
-export function useRegulated(): readonly Regulated[] {
-  const m = useProject((s) => s.model);
+function regulatedIn(m: FramingModel): readonly Regulated[] {
   if (!last || last.items !== m.items || last.land !== m.land || last.custom !== m.customMaterials || last.preset !== m.preset)
     last = { items: m.items, land: m.land, custom: m.customMaterials, preset: m.preset, value: regulated(m, findIn(m)) };
   return last.value;
 }
 
+export const useRegulated = (): readonly Regulated[] => regulatedIn(useProject((s) => s.model));
+
 /** Every regulated surface with its loads and, for roofs, whether what carries them holds. */
-export function useJudged(): readonly Judged[] {
-  const site = useSite();
-  const surfaces = useRegulated();
-  const catalogue = useMaterials();
-  const model = useProject((s) => s.model);
-  return useMemo(() => (site ? judge(model, site, findIn(model), catalogue, surfaces) : []), [site, surfaces, catalogue, model]);
-}
+export const judgedOf = perModel((m): readonly Judged[] => {
+  const site = siteOf(m);
+  return site ? judge(m, site, findIn(m), offered(m), regulatedIn(m)) : [];
+});
+export const useJudged = (): readonly Judged[] => judgedOf(useProject((s) => s.model));
 
 const LBF = 224.809; // in a kN
 const PSI = 0.00689476; // MPa

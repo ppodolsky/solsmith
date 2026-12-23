@@ -18,7 +18,9 @@ import { takeoff } from './takeoff';
 import { vec, type Vec3 } from './vec3';
 
 const find = (id: string) => findMaterial(id);
-const words: OrderWords = { fastener: { roofScrews: 'a', sheetScrews: 'b', frameScrews: 'c', staples: 'd' } };
+const words: OrderWords = {
+  fastener: { roofScrews: 'a', sheetScrews: 'b', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', staples: 'd' },
+};
 const sticks = [
   ...new Map(
     BUILT_IN.flatMap((id) => PRESETS[id].materials.filter((m): m is StickMaterial => m.kind === 'stick')).map((m) => [m.id, m]),
@@ -145,7 +147,7 @@ describe('order of steel and piles', () => {
   it('keeps wood and steel apart', () => {
     expect(t.timberNet).toBeCloseTo(0.0225);
     expect(t.steelNet).toBeCloseTo(4.25 * 5.8 + 2 * 2.3 * 10.26, 0);
-    expect([t.piles, t.fasteners.find((f) => f.id === 'frameScrews')!.count]).toEqual([2, 8]);
+    expect(t.piles).toBe(2);
   });
 
   it('a pile longer than any made is reported, not cut', () => {

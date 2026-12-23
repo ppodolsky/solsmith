@@ -54,7 +54,9 @@ test.describe('3D modeling', () => {
     const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
     await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('4 pcs');
     await expect(order.filter({ hasText: 'Top rail bracket' })).toContainText('4 pcs');
-    await expect(order.filter({ hasText: 'Bolt M12' })).toContainText('24 pcs');
+    await expect(order.filter({ hasText: /^Bolt M12/ })).toContainText('24 pcs');
+    // rafters are held by screws counted joint by joint: 13 pairs on 2 beams, 2 in each
+    await expect(order.filter({ hasText: 'Wood screw 8×280' })).toContainText('pcs');
     // and the 4 canopy posts stand on piles
     await expect(order.filter({ hasText: 'Screw pile' })).toContainText('4 pcs');
     await noHorizontalOverflow(page);
@@ -404,6 +406,57 @@ test.describe('3D modeling', () => {
       const right = await logo.evaluate((e) => e.getBoundingClientRect().right);
       expect(await modes.evaluate((e) => e.getBoundingClientRect().left)).toBeGreaterThanOrEqual(right);
     }
+  });
+});
+
+test.describe('Assembly', () => {
+  test('leads through the building step by step, and joints can be made another way', async ({ page }) => {
+    await fresh(page, '/modeling/assembly');
+    await expect(page.getByText('Nothing to build yet')).toBeVisible();
+    await page.goto('./#/modeling/design');
+    await buildRoof(page);
+    await page.goto('./#/modeling/assembly');
+    const steps = page.getByRole('combobox', { name: 'Steps' });
+    await expect(page.getByRole('heading', { name: 'Set out' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next step' }).click();
+    await expect(page.getByRole('heading', { name: 'Piles' })).toBeVisible();
+    await expect(page.getByText(/^Drive 4 piles, 2,500 mm into the ground/)).toBeVisible();
+
+    await steps.selectOption({ label: (await steps.locator('option', { hasText: 'Rafters' }).textContent())! });
+    await page.getByText(/^Take/).click();
+    await expect(page.getByText('Board 50×200').first()).toBeVisible();
+    await page.getByRole('button', { name: /^Rafter on a beam/ }).click();
+    await expect(page.getByRole('img', { name: 'Where they go: Rafter on a beam' })).toBeVisible();
+    await page.getByLabel('In each').fill('3');
+    await expect(page.getByRole('button', { name: /^Rafter on a beam 3 screws 8×280/ })).toBeVisible();
+    await page.getByLabel('With', { exact: true }).selectOption('nails');
+    await expect(page.getByRole('button', { name: /^Rafter on a beam 3 nails 3×80/ })).toBeVisible();
+    expect((await model(page)).joints).toEqual({ rafter: { by: 'nails' } });
+    await page.getByRole('button', { name: 'As usual' }).click();
+    await expect(page.getByRole('button', { name: /^Rafter on a beam 2 screws 8×280/ })).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
+  test('prints the whole guide with a picture to every step', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.evaluate(() => (window.print = () => document.body.setAttribute('data-printed', '')));
+    await page.goto('./#/modeling/assembly');
+    await page.getByRole('button', { name: 'Print the guide' }).click();
+    await expect(page.locator('body[data-printed]')).toHaveCount(1);
+    const steps = await page.getByRole('combobox', { name: 'Steps' }).locator('option').count();
+    await expect(page.locator('.print-sheet img')).toHaveCount(steps);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.print-sheet').getByRole('heading', { name: /Rafters/ })).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+  });
+
+  test('shows the joints of what is selected on the Design tab', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.getByText('Joints', { exact: true }).click();
+    await expect(page.getByRole('list', { name: 'Joints' }).getByText('Rafter on a beam')).toBeVisible();
   });
 });
 

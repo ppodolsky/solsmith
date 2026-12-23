@@ -39,6 +39,7 @@ export const common: Translation<typeof en> = {
     site: 'Участок',
     fieldwork: 'Разбивка',
     catalog: 'Каталог',
+    assembly: 'Сборка',
     order: 'Заказ',
     loads: 'Нагрузки',
     print: '3D-печать',

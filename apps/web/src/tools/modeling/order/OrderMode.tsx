@@ -10,11 +10,12 @@ import { Switch } from '@/components/ui/switch';
 import { download, fileBase } from '@/lib/file';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
-import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
+import { useCurrency, useMaterialLanguage, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
 import { CuttingList } from './CuttingList';
+import { useOrderLines } from './lines';
 import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
 import { SettingsCard } from './SettingsCard';
 

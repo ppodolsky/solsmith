@@ -26,7 +26,9 @@ const sheet = (id: string, material: string, w: number, h: number): Panel => ({
 });
 const run = (items: Item[], settings = {}) =>
   takeoff({ items, settings: { ...DEFAULT_SETTINGS, fasteners: false, ...settings } }, (id) => findMaterial(id));
-const words: OrderWords = { fastener: { roofScrews: 'Roof', sheetScrews: 'Sheet', frameScrews: 'Frame', staples: 'Staples' } };
+const words: OrderWords = {
+  fastener: { roofScrews: 'Roof', sheetScrews: 'Sheet', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', staples: 'Staples' },
+};
 
 describe('takeoff', () => {
   it('counts ten 50×150×2500 studs: 0.1875 m³ net, five 6 m boards = 0.225 m³ bought', () => {

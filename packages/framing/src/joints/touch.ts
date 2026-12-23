@@ -1,0 +1,242 @@
+import { memberFrame, memberLength } from '../geometry';
+import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials';
+import type { FramingModel, Member, Role } from '../model';
+import { add, dot, scale, sub, type Vec3 } from '../vec3';
+
+/**
+ * Where sticks meet, by what they do there. `first` is what the fastener goes through, `second`
+ * what it ends in: a rafter and its beam, a plate and the end of a stud.
+ */
+export const JOINT_KINDS = [
+  'pile', // the plate on the head of a pile to the post or beam on it
+  'joist', // joist on a beam or a plate
+  'rim', // joist across the ends of others
+  'sole', // bottom plate of a wall to the floor
+  'stud', // stud between plates, or on a header or a sill
+  'studs', // studs side by side
+  'header', // header or sill between studs
+  'plates', // one plate on another
+  'cleat', // upright piece beside a beam, which ties it down
+  'beam', // beam on a post, or a post on a beam
+  'rafter', // rafter on a beam or a plate
+  'ridge', // rafter against the ridge board
+  'tie', // tie beside a rafter
+  'counter', // batten along a rafter
+  'batten', // batten across rafters
+  'fascia', // board on the ends of rafters
+  'other', // any other two sticks
+  'steel', // anything with steel in it: welded or bolted by a drawing
+] as const;
+export type JointKind = (typeof JOINT_KINDS)[number];
+
+export interface Joint {
+  readonly id: string;
+  readonly kind: JointKind;
+  readonly first: Member;
+  /** Null for a floor under a wall. */
+  readonly second: Member | null;
+  /** The middle of where they touch, and from `first` into `second`. */
+  readonly at: Vec3;
+  readonly dir: Vec3;
+  /** Along the joint, and how long it is, mm; 0 where they cross. */
+  readonly along: Vec3;
+  readonly run: number;
+  /** Fastened through its side, slanted, because `first` is too thick to go through. */
+  readonly slanted: boolean;
+}
+
+type Find = (id: string) => Material | undefined;
+
+/** A stick as a box: its middle, its axes, and half of its size along each. */
+export interface Block {
+  readonly m: Member;
+  readonly mat: StickMaterial;
+  readonly mid: Vec3;
+  readonly axes: readonly [along: Vec3, up: Vec3, side: Vec3];
+  readonly half: readonly [number, number, number];
+}
+export function blockOf(m: Member, mat: StickMaterial): Block {
+  const f = memberFrame(m);
+  return {
+    m,
+    mat,
+    mid: scale(add(m.start, m.end), 0.5),
+    axes: [f.dir, f.up, f.side],
+    half: [memberLength(m) / 2, mat.height / 2, mat.width / 2],
+  };
+}
+/** From the middle of a block to its face, along `n`. */
+export const reach = (b: Block, n: Vec3): number => b.axes.reduce((s, a, i) => s + Math.abs(dot(a, n)) * b.half[i]!, 0);
+/** The same across the stick only: how thick it is where something goes through it. */
+export const thickness = (b: Block, n: Vec3): number => 2 * [1, 2].reduce((s, i) => s + Math.abs(dot(b.axes[i]!, n)) * b.half[i]!, 0);
+
+const TOUCH = 5; // mm between two sticks that still touch: a membrane, a rounding
+const SHARED = 8; // mm that their sides have to share, so that corners do not count
+
+/** The way from one block to the other when they touch or cut into each other; null when they do not. */
+export function touching(a: Block, b: Block): Vec3 | null {
+  const d = sub(b.mid, a.mid);
+  const gaps = [...a.axes, ...b.axes].map((n) => ({ n, gap: Math.abs(dot(d, n)) - reach(a, n) - reach(b, n) }));
+  const near = gaps.reduce((p, q) => (q.gap > p.gap + 1e-6 ? q : p));
+  if (near.gap > TOUCH) return null;
+  if (gaps.some(({ n, gap }) => Math.abs(dot(n, near.n)) < 0.9 && gap > -SHARED)) return null;
+  return scale(near.n, dot(d, near.n) < 0 ? -1 : 1);
+}
+
+const clamp = (v: number, by: number) => Math.min(by, Math.max(-by, v));
+
+/** The middle of the place where two blocks touch, on the face of `a` towards `b`. */
+function meeting(a: Block, b: Block, n: Vec3): { at: Vec3; along: Vec3; run: number } {
+  const [u, v] = [a.axes[0], b.axes[0]];
+  const d = sub(b.mid, a.mid);
+  const c = dot(u, v);
+  let [s, t]: [number, number] = [0, 0]; // along a, along b
+  let run = 0;
+  if (Math.abs(c) > 0.99) {
+    const mid = dot(d, u);
+    const [from, to] = [Math.max(-a.half[0], mid - b.half[0]), Math.min(a.half[0], mid + b.half[0])];
+    [s, run] = [(from + to) / 2, to - from];
+    t = clamp((s - mid) * Math.sign(c), b.half[0]);
+  } else {
+    s = clamp((dot(d, u) - c * dot(d, v)) / (1 - c * c), a.half[0]);
+    t = clamp(c * s - dot(d, v), b.half[0]);
+    s = clamp(dot(d, u) + c * t, a.half[0]);
+  }
+  const [p, q] = [add(a.mid, scale(u, s)), add(b.mid, scale(v, t))];
+  const between = scale(add(p, q), 0.5);
+  const face = dot(a.mid, n) + dot(sub(p, a.mid), n) + thickness(a, n) / 2 + (Math.abs(dot(u, n)) > 0.9 ? a.half[0] - Math.abs(s) : 0);
+  return { at: add(between, scale(n, face - dot(between, n))), along: u, run };
+}
+
+type Rule = readonly [first: readonly Role[], second: readonly Role[], kind: JointKind];
+const BEAMS = ['beam', 'plate'] as const;
+/** What goes through what; the first that fits is taken. */
+const RULES: readonly Rule[] = [
+  [['pile'], ['post', 'beam', 'plate', 'joist', 'rafter', 'stick', 'sill'], 'pile'],
+  [['ridge'], ['rafter'], 'ridge'],
+  [['rafter'], BEAMS, 'rafter'],
+  [['tie'], ['rafter'], 'tie'],
+  [['batten'], ['counterBatten', 'rafter'], 'batten'],
+  [['counterBatten'], ['rafter'], 'counter'],
+  [['fascia'], ['rafter'], 'fascia'],
+  [BEAMS, ['post'], 'beam'],
+  [['plate', 'header', 'sill'], ['stud'], 'stud'],
+  [['stud'], ['stud'], 'studs'],
+  [['plate'], ['plate'], 'plates'],
+  [['joist'], ['joist'], 'rim'],
+  [['joist'], BEAMS, 'joist'],
+  [['stick'], [...BEAMS, 'post', 'stick', 'rafter', 'joist'], 'other'],
+  [['beam'], BEAMS, 'other'],
+];
+const THICK = 60; // mm: a plate that a nail still goes through
+const STRAPPED = 90; // mm: a beam as high as that has room for bolts
+
+/** What two sticks make where they touch; null when nobody fastens them to each other. */
+function jointOf(a: Block, b: Block): Joint | null {
+  const n = touching(a, b);
+  if (!n) return null;
+  const parallel = Math.abs(dot(a.axes[0], b.axes[0])) > 0.99;
+  // pieces of one line end to end: both are fastened to what is under the joint; a post is, to its pile
+  if (parallel && a.m.role !== 'pile' && b.m.role !== 'pile' && Math.abs(dot(n, a.axes[0])) > 0.9) return null;
+  for (const [firsts, seconds, rule] of RULES) {
+    const asSaid = firsts.includes(a.m.role) && seconds.includes(b.m.role);
+    if (!asSaid && !(firsts.includes(b.m.role) && seconds.includes(a.m.role))) continue;
+    let [first, second, dir]: [Block, Block, Vec3] = asSaid ? [a, b, n] : [b, a, scale(n, -1)];
+    let kind = rule;
+    let slanted = false;
+    const isLevel = Math.abs(dir.z) < 0.5;
+    const swap = () => ([first, second, dir] = [second, first, scale(dir, -1)]);
+    if (kind === 'stud' && isLevel) {
+      // the end of a header or a sill against a stud: through the stud
+      if (first.m.role === 'plate') return null;
+      kind = 'header';
+      swap();
+    } else if (kind === 'stud' && first.m.role === 'header' && dir.z < 0)
+      return null; // the stud under it only bears it
+    else if (kind === 'stud' && thickness(first, dir) > THICK) {
+      swap();
+      slanted = true;
+    } else if (kind === 'rim') {
+      if (parallel) return null;
+      // through the one that lies across the end of the other
+      if (Math.abs(dot(first.axes[0], dir)) > 0.9) swap();
+    } else if (kind === 'studs') {
+      if (!parallel) return null;
+      if (thickness(first, dir) > thickness(second, dir)) swap(); // through the thinner way
+    } else if (kind === 'ridge' || kind === 'fascia') {
+      // square to the board, whatever way the rafter comes at it
+      const face = first.axes[thickness(first, first.axes[1]) < thickness(first, first.axes[2]) ? 1 : 2];
+      dir = scale(face, dot(face, dir) < 0 ? -1 : 1);
+    } else if (kind === 'rafter' || kind === 'joist') slanted = isLevel;
+    else if (kind === 'other' && isLevel && Math.abs(first.axes[0].z) > 0.9 && second.m.role !== 'stick') kind = 'cleat';
+    else if (kind === 'other')
+      slanted = Math.abs(dot(first.axes[0], dir)) > 0.9; // nobody drives a screw along the whole of a stick
+    else if (kind === 'plates' && isLevel)
+      return null; // at a corner of walls the plates above lap over it
+    else if (kind === 'beam') {
+      const lying = Math.abs(first.axes[0].z) < 0.5 ? first : second;
+      // no room for bolts in a plate that lies flat: the post is fastened to it through its sides
+      if (thickness(lying, dir) < STRAPPED) {
+        if (lying === first) swap();
+        slanted = true;
+      }
+    }
+    if (!isWood(second.mat) || !(isWood(first.mat) || isPileMaterial(first.mat))) kind = 'steel';
+    const { at, along, run } = meeting(first, second, dir);
+    const isEndOn = Math.abs(dot(first.axes[0], dir)) > 0.9;
+    return {
+      id: `${first.m.id}/${second.m.id}`,
+      kind,
+      first: first.m,
+      second: second.m,
+      at,
+      dir,
+      along,
+      run: isEndOn || !parallel ? 0 : run,
+      slanted,
+    };
+  }
+  return null;
+}
+
+/** Every place of a model where sticks are fastened to each other. */
+export function jointsOf(model: Pick<FramingModel, 'items'>, find: Find): Joint[] {
+  const blocks = model.items
+    .flatMap((i) => {
+      const mat = i.kind === 'member' ? find(i.material) : undefined;
+      return i.kind === 'member' && mat?.kind === 'stick' && memberLength(i) > 1 ? [blockOf(i, mat)] : [];
+    })
+    .map((b) => ({ b, from: b.mid.x - reach(b, X) - TOUCH, to: b.mid.x + reach(b, X) + TOUCH }))
+    .sort((p, q) => p.from - q.from);
+  const found: Joint[] = [];
+  blocks.forEach(({ b, to }, i) => {
+    for (let k = i + 1; k < blocks.length && blocks[k]!.from <= to; k++) {
+      const joint = jointOf(b, blocks[k]!.b);
+      if (joint) found.push(joint);
+    }
+  });
+  return [...found, ...solesOf(blocks.map((x) => x.b), found)]; // prettier-ignore
+}
+const X = { x: 1, y: 0, z: 0 };
+const DOWN = { x: 0, y: 0, z: -1 };
+
+/** Bottom plates of walls: with studs on them and no wood under them to be fastened to. */
+function solesOf(blocks: readonly Block[], joints: readonly Joint[]): Joint[] {
+  const over = new Set(joints.filter((j) => j.kind === 'stud' && j.dir.z > 0).map((j) => j.first.id));
+  const lying = new Set(
+    joints.filter((j) => j.kind !== 'stud' && j.kind !== 'rafter').flatMap((j) => (j.dir.z < 0 ? [j.first.id] : [j.second!.id])),
+  );
+  return blocks
+    .filter((b) => b.m.role === 'plate' && over.has(b.m.id) && !lying.has(b.m.id))
+    .map((b) => ({
+      id: `${b.m.id}/`,
+      kind: 'sole',
+      first: b.m,
+      second: null,
+      at: add(b.mid, scale(DOWN, thickness(b, DOWN) / 2)),
+      dir: DOWN,
+      along: b.axes[0],
+      run: 2 * b.half[0],
+      slanted: false,
+    }));
+}

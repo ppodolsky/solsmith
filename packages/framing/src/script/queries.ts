@@ -2,15 +2,17 @@ import type { Json, Query } from '@buildkit/script';
 import { boundsOf, itemPoints, memberLength, panelArea } from '../geometry';
 import { roofBases } from '../generate/start';
 import { materialName } from '../materials';
-import type { Item } from '../model';
+import type { FramingModel, Item } from '../model';
+import { countFixings, jointRows, jointsUnder } from '../joints';
+import { guideOf } from '../guide';
 import { offered } from '../swap';
 import { judge } from '../strength';
 import { regulated } from '../regulated';
-import { takeoff } from '../takeoff';
+import { takeoff, withFixings } from '../takeoff';
 import { orderLines } from '../order';
 import { presetOf } from '../presets';
 import { at, thingOf, worldOf } from '../world';
-import { finder, some, things } from './read';
+import { finder, idsOf, some, things } from './read';
 import type { Project } from './state';
 
 type Ask = Query<Project>;
@@ -23,6 +25,23 @@ const seen = (p: Project, i: Item) => {
     i.kind === 'member' ? { length: round(memberLength(i), 0.1) } : i.kind === 'panel' ? { area: round(panelArea(i) / 1e6) } : {};
   return { ...thingOf(i), ...(group && { group: group.name }), ...more };
 };
+
+const FASTENER = {
+  screw: 'Wood screw',
+  nail: 'Nail',
+  bolt: 'Bolt with washers and nut',
+  strap: 'Steel strap',
+  roofScrews: 'Roofing screws',
+  sheetScrews: 'Screws for sheets',
+  staples: 'Staples',
+};
+/** Judges the roofs first when snow and wind are known: joints have to hold what that finds. */
+function jointsIn(model: FramingModel) {
+  const { site } = model;
+  const find = finder(model);
+  const isKnown = site && site.snow != null && site.wind != null;
+  return jointsUnder(model, find, isKnown ? judge(model, site, find, offered(model), regulated(model, find)) : []);
+}
 
 export const QUERIES = {
   find: {
@@ -89,17 +108,48 @@ export const QUERIES = {
     takes: '',
     example: 'order().map((l) => l.name + " " + l.count)',
     answer: ({ model }) => {
-      const fastener = {
-        roofScrews: 'Roofing screws',
-        sheetScrews: 'Screws for sheets',
-        frameScrews: 'Screws for the frame',
-        staples: 'Staples',
-      };
-      const lines = orderLines(takeoff(model, finder(model)), 'en', { fastener }, model.settings.prices);
+      const { fasteners } = model.settings;
+      const all = withFixings(takeoff(model, finder(model)), fasteners ? countFixings(jointsIn(model)) : []);
+      const lines = orderLines(all, 'en', { fastener: FASTENER }, model.settings.prices);
       return json(
         lines.map(({ name, length, count, unit, volume, area, mass, total }) => ({ name, length, count, unit, volume, area, mass, total })),
       );
     },
+  },
+  joints: {
+    says: 'how sticks are fastened to each other, the same ones together: { kind, places, by, d, length, count or every, force, holds, state }; forces in kN, "weak" does not hold, "uncounted" cannot be relied on against the force',
+    takes: 'what?',
+    example: 'joints("rafter").filter((j) => j.state === "weak")',
+    answer: ({ model }, [what]) => {
+      const ids = what === undefined ? null : idsOf(things(model, what));
+      const all = jointsIn(model).filter(({ joint: j }) => !ids || ids.has(j.first.id) || (j.second && ids.has(j.second.id)));
+      return json(
+        jointRows(all).map(({ kind, fixing: { count, every, ...f }, joints: [one, ...more] }) => ({
+          kind,
+          places: more.length + 1,
+          ...f,
+          ...(every ? { every } : { count }),
+          ...(one!.force !== null && { force: round(one!.force) }),
+          ...(one!.holds !== null && { holds: round(one!.holds) }),
+          state: one!.state,
+        })),
+      );
+    },
+  },
+  guide: {
+    says: 'how to build it, step by step in order: { step, things, pieces, fixings, facts }; facts are sizes to keep, in mm',
+    takes: '',
+    example: 'guide().map((s) => s.step)',
+    answer: ({ model }) =>
+      json(
+        guideOf(model, finder(model), jointsIn(model)).map((s) => ({
+          step: s.kind,
+          things: s.ids.length,
+          pieces: s.pieces,
+          fixings: jointRows(s.joints).map((r) => ({ kind: r.kind, places: r.joints.length, ...r.fixing })),
+          facts: s.facts,
+        })),
+      ),
   },
   check: {
     says: 'whether roofs hold, for each: state "go", "no" or "unclear", how much of what is allowed each part uses (above 1 fails), what would do instead, what is in doubt, and what the site still has to tell',

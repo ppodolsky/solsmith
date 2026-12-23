@@ -6,19 +6,29 @@ import {
   FT3,
   materialName,
   offered,
-  orderLines,
   presetOf,
   takeoff,
   type FramingModel,
   type Language,
   type LengthUnits,
   type Material,
-  type OrderLine,
   type Preset,
   type Takeoff,
 } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
 import { findIn, useProject } from '@/project/store';
+
+/** Keeps what is worked out from a model for as long as that model is there, however many components ask. */
+export function perModel<T>(work: (m: FramingModel) => T): (m: FramingModel) => T {
+  const known = new WeakMap<FramingModel, { value: T }>();
+  return (m) => {
+    const old = known.get(m);
+    if (old) return old.value;
+    const value = work(m);
+    known.set(m, { value });
+    return value;
+  };
+}
 
 let last: { items: unknown; settings: unknown; custom: unknown; preset: unknown; value: Takeoff } | null = null;
 
@@ -107,20 +117,6 @@ function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2
     mass: (v) => `${fmt(v, v < 10 ? 1 : 0)} ${w.kg}`,
     name,
   };
-}
-
-export function useOrderLines(): OrderLine[] {
-  const { t } = useTranslation('framing');
-  const model = useProject((s) => s.model);
-  const lang = useMaterialLanguage();
-  const { units } = usePreset();
-  const fastener = {
-    roofScrews: t('fastener.roofScrews'),
-    sheetScrews: t('fastener.sheetScrews'),
-    frameScrews: t('fastener.frameScrews'),
-    staples: t('fastener.staples'),
-  };
-  return orderLines(takeoffOf(model), lang, { fastener }, model.settings.prices, units);
 }
 
 /** Materials on offer: the preset's and the project's own. */

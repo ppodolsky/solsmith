@@ -228,6 +228,12 @@ export class Stage {
     this.invalidate();
   }
 
+  /** What is seen now, as an image. */
+  picture(): string {
+    this.render();
+    return this.renderer.domElement.toDataURL('image/png'); // at once: the canvas is cleared after this turn
+  }
+
   /** The line of sight through a point of the window. */
   ray(clientX: number, clientY: number): { origin: Point3; dir: Point3 } {
     this.aim(clientX, clientY);

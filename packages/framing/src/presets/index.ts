@@ -1,3 +1,4 @@
+import type { CodeId } from '@buildkit/norms';
 import { invalidFields, isPileMaterial, type Material } from '../materials';
 import { au } from './au';
 import { ca } from './ca';
@@ -108,4 +109,10 @@ export function brokenDefaults(p: Preset): DefaultPart[] {
     const m = by.get(id);
     return !m || !suits(part, m) || invalidFields(m).length > 0;
   });
+}
+
+/** The code that goes with the sizes of a preset. */
+export function usualCode(preset: BuiltInId | OwnPreset): CodeId {
+  const base = typeof preset === 'string' ? preset : preset.base;
+  return base === 'ru' || base === 'us' || base === 'ca' ? base : 'eu';
 }

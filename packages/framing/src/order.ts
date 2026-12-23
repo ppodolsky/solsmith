@@ -1,5 +1,6 @@
 import { boardFeet, isWood, massPerMetre, materialName, type Language, type MaterialKind } from './materials';
 import type { Price, PriceUnit } from './model';
+import { fastenerSize } from './joints';
 import { partName, PARTS } from './parts';
 import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
 import type { LengthUnits } from './units';
@@ -118,8 +119,19 @@ export function orderLines(
       ...(mass ? { mass: mass * p.count } : {}),
     });
   }
-  for (const f of t.fasteners)
-    lines.push({ id: f.id, priceKey: f.id, kind: 'fastener', name: words.fastener[f.id], count: f.count, unit: 'pcs', rough: true });
+  for (const f of t.fasteners) {
+    const size =
+      'd' in f && f.d > 0 ? { id: `${f.id}-${f.d}x${f.length}`, name: ` ${fastenerSize(f.id, f, units)}` } : { id: f.id, name: '' };
+    lines.push({
+      id: size.id,
+      priceKey: size.id,
+      kind: 'fastener',
+      name: `${words.fastener[f.id]}${size.name}`,
+      count: f.count,
+      unit: 'pcs',
+      ...('d' in f ? {} : { rough: true }),
+    });
+  }
   return lines.map((l) => {
     const price = prices[l.id] ?? prices[l.priceKey];
     return price ? { ...l, price, total: price.value * quantity(l, price.per) } : l;

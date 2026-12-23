@@ -26,7 +26,12 @@ export type DocId =
   | 'iso1496'
   | 'broms'
   | 'sdpws'
-  | 'asnzs1170';
+  | 'asnzs1170'
+  | 'sp31'
+  | 'nbc9'
+  | 'irc'
+  | 'dca6'
+  | 'metalTile';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -394,6 +399,76 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'excerpts',
     clauses: [{ about: 'wall', clause: 'T 4.3A' }],
+  },
+  sp31: {
+    id: 'sp31',
+    code: 'ru',
+    number: 'СП 31-105-2002',
+    title: {
+      en: 'Houses with a timber frame: design and construction',
+      ru: 'Энергоэффективные одноквартирные жилые дома с деревянным каркасом',
+    },
+    edition: {
+      en: '2002; the newer SP 352.1325800.2017 has not been read here',
+      ru: '2002; более новый СП 352.1325800.2017 здесь не читали',
+    },
+    url: 'https://helpeng.ru/public/normdoc/sp/sp_31-105-2002.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'T 6-1, T 7-2, T 8-2, 8.5.5, 8.5.6' }],
+  },
+  nbc9: {
+    id: 'nbc9',
+    code: 'ca',
+    number: 'NBC, 9.23',
+    title: {
+      en: 'National Building Code of Canada, part 9: frames of houses',
+      ru: 'Национальный строительный кодекс Канады, часть 9: каркасы домов',
+    },
+    edition: {
+      en: 'as printed in the British Columbia Building Code 2018',
+      ru: 'по тексту Строительного кодекса Британской Колумбии 2018',
+    },
+    url: 'https://free.bcpublications.ca/civix/document/id/public/bcbc2018/bcbc_2018dbp9s923',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'T 9.23.3.1, T 9.23.3.4, T 9.23.3.5.-A' }],
+  },
+  irc: {
+    id: 'irc',
+    code: 'us',
+    number: 'IRC',
+    title: { en: 'International Residential Code: fastening schedule', ru: 'Международный жилищный кодекс: таблица крепления' },
+    edition: {
+      en: 'table as proposed by the ICC committee for the 2015 edition',
+      ru: 'таблица в том виде, в каком её предложил комитет ICC для редакции 2015',
+    },
+    url: 'https://www.iccsafe.org/wp-content/uploads/bcac/IRC-TableR60231.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'T R602.3(1)' }],
+  },
+  dca6: {
+    id: 'dca6',
+    code: 'us',
+    number: 'AWC DCA 6',
+    title: { en: 'Prescriptive residential wood deck construction guide', ru: 'Руководство по строительству деревянных террас' },
+    edition: { en: 'for the 2012 IRC', ru: 'к редакции IRC 2012' },
+    url: 'https://geneseony.gov/site/assets/files/2068/deckconstruction.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'F 4, F 6, F 8A, F 10' }],
+  },
+  metalTile: {
+    id: 'metalTile',
+    code: 'any',
+    number: 'Monterrey',
+    title: { en: 'Metal tile: a manual for putting it on', ru: 'Инструкция по монтажу металлочерепицы Монтеррей' },
+    edition: { en: 'a shop’s manual, not a code', ru: 'инструкция магазина, а не норматив' },
+    url: 'https://baucenter.ru/upload/iblock/627/Instruktsiya-po-montazhu-Metallocherepitsa-Monterrey-2_25kh1_19-m-grafit-0_45-mm_-RAL7024.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: '1, 3, 14' }],
   },
   iso1496: {
     id: 'iso1496',

@@ -17,6 +17,7 @@ import {
 } from './model';
 import { PART_IDS, turnBy } from './parts';
 import type { PlanBox, PlanLink, PlanPile } from './plan';
+import { JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from './joints';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
 import { LENGTH_UNITS } from './units';
 import { vec, type Vec3 } from './vec3';
@@ -47,6 +48,7 @@ export function readModel(raw: unknown): FramingModel {
     settings: readSettings(raw.settings),
     ...(raw.site == null ? {} : { site: readSite(raw.site) }),
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
+    ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),
   };
 }
 
@@ -95,6 +97,26 @@ const size = (v: unknown): number => {
   const n = number(v);
   return n > 0 && n <= 100_000 ? n : fail();
 };
+
+/** Checks how joints are to be made; `null` for as usual. */
+export function readJoints(v: unknown): JointSpecs {
+  return Object.fromEntries(
+    Object.entries(object(v)).map(([kind, raw]) => {
+      const ways = JOINT_KINDS.includes(kind as JointKind) ? WAYS[kind as JointKind] : fail();
+      const o = object(raw);
+      const whole = (n: unknown, least: number, most: number) =>
+        Number.isInteger(n) && size(n) >= least && size(n) <= most ? size(n) : fail();
+      const spec: JointSpec = {
+        ...(o.by === undefined ? {} : { by: ways.find((w) => w === o.by) ?? fail() }),
+        ...(o.d === undefined ? {} : { d: size(o.d) <= 30 ? size(o.d) : fail() }),
+        ...(o.length === undefined ? {} : { length: size(o.length) <= 1000 ? size(o.length) : fail() }),
+        ...(o.count === undefined ? {} : { count: whole(o.count, 1, 40) }),
+        ...(o.every === undefined ? {} : { every: size(o.every) >= 20 ? size(o.every) : fail() }),
+      };
+      return [kind, spec];
+    }),
+  );
+}
 
 /** Checks one item from outside. */
 export function readItem(v: unknown): Item {

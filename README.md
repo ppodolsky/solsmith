@@ -86,6 +86,7 @@ apps/web/                     the React app
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
     modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
     modeling/site/            Site mode — the land from a survey, piles fitted to it, a level place
+    modeling/assembly/        Assembly mode — the guide step by step, joints and what fastens them
     modeling/order/           Order mode — cutting plan, order list, prices, CSV
     modeling/loads/           Loads mode — site, loads on every surface and post, library of codes
     modeling/print/           3D print mode — open, check, edit and save models
@@ -211,6 +212,17 @@ covered, and the pages say so: an engineer has to check the design before anybod
 
 To add a country: a file in `presets/`, an entry in `presets/index.ts` and its name in
 `locales/*/framing.ts`. Tests check ids, sizes and sources.
+
+### Joints and the assembly guide
+
+`packages/framing/src/joints/` finds where sticks touch (`touch.ts`), names the joint by their roles, and fastens it (`fixing.ts`):
+nails by the tables of the code for houses, screws and bolts as many as the wind and snow of the Loads tab need. `place.ts` puts every
+one of them in space, for the 3D view, the drawings and the order list. The user changes a kind of joint, not one of them; only what
+was changed is saved (`joints` of the model, `joint("rafter", { by: "screws", d: 8, count: 3 })` in scripts).
+
+`guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
+`packages/norms/src/library`. The words are in `i18n/locales/*/assembly.ts`, one line to an instruction, and `assembly/words.ts` says
+which sizes a line needs: without them it is left out. A new step is a kind in `STEP_KINDS`, its lines in `LINES` and their texts.
 
 ## Shop
 

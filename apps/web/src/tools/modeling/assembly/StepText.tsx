@@ -1,0 +1,69 @@
+import { ExternalLink } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { partName, type PartId, type Step } from '@buildkit/framing';
+import { DOCS, type Ref } from '@buildkit/norms';
+import { Fold } from '@/components/fold';
+import { find, useProject } from '@/project/store';
+import { useLoadUnits } from '../loads/site';
+import { useMaterialLanguage, useUnits } from '../model/derived';
+import { factWords, linesOf } from './words';
+
+/** What to do in a step, in the order of work. */
+export function StepLines({ step }: { step: Step }) {
+  const hasFloor = useProject((s) => s.model.items.some((i) => i.kind === 'member' && i.role === 'joist'));
+  const { t } = useTranslation('assembly');
+  const words = factWords(step.facts, useUnits());
+  return (
+    <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+      {linesOf(step, hasFloor).map((line) => (
+        <li key={line}>{t(`do.${step.kind}.${line}` as 'do.other.place', { replace: words })}</li>
+      ))}
+    </ol>
+  );
+}
+
+/** What to have at hand for a step. */
+export function StepPieces({ step }: { step: Step }) {
+  const u = useUnits();
+  const lang = useMaterialLanguage();
+  const name = ({ material, part, length }: Step['pieces'][number]) => {
+    if (part) return partName(part as PartId, lang, length);
+    const m = find(material!);
+    return m ? u.name(m) : material;
+  };
+  return (
+    <ul className="space-y-1 text-sm">
+      {step.pieces.map((p) => (
+        <li key={`${p.material ?? p.part} ${p.length ?? 0}`} className="flex justify-between gap-3">
+          <span className="min-w-0">{name(p)}</span>
+          <span className="shrink-0 font-mono">
+            {p.material && p.length ? `${u.len(p.length)} × ` : ''}
+            <strong className="font-semibold">{p.count}</strong>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Documents behind a step and its joints, each named once. */
+export function StepSources({ step }: { step: Step }) {
+  const { t } = useTranslation('assembly');
+  const { clause } = useLoadUnits();
+  const refs = new Map<string, Ref>();
+  for (const r of [...step.refs, ...step.joints.flatMap((j) => j.ref ?? [])]) refs.set(`${r.doc} ${r.clause}`, r);
+  if (!refs.size) return null;
+  return (
+    <Fold title={t('sources')}>
+      <ul className="space-y-1">
+        {[...refs].map(([key, r]) => (
+          <li key={key}>
+            <a href={DOCS[r.doc].url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:underline">
+              {DOCS[r.doc].number}, {clause(r.clause)} <ExternalLink className="size-3.5 shrink-0" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Fold>
+  );
+}

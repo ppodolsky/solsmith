@@ -86,6 +86,7 @@ export const project: Translation<typeof en> = {
       material: 'Свой материал',
       settings: 'Настройки заказа',
       price: 'Цены',
+      joint: 'Узел',
       site: 'Участок',
       land: 'Участок земли',
       levelPlace: 'Ровная площадка',

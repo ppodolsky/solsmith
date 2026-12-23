@@ -1,0 +1,273 @@
+import type { Material, StickMaterial } from '../materials';
+import type { Member } from '../model';
+import type { Solid } from '../solid';
+import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '../vec3';
+import { sizesOf, STRAP, type Fixed } from './fixing';
+import { blockOf, reach, thickness, type Block } from './touch';
+
+/** One screw, nail or bolt where it goes, from its head to its end; mm. */
+export interface Placed {
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly d: number;
+}
+/** A strap: its middle, half of its length up, half of its width across, and which way it faces. */
+export interface PlacedStrap {
+  readonly mid: Vec3;
+  readonly up: Vec3;
+  readonly across: Vec3;
+  readonly out: Vec3;
+}
+export interface Placement {
+  readonly fasteners: readonly Placed[];
+  readonly straps: readonly PlacedStrap[];
+}
+
+type Find = (id: string) => Material | undefined;
+const EDGE = 25; // mm from the sides of a stick
+const CLOSEST = 1.25; // half of the way between two of them, in their Ø, however small the place
+const LEAN = Math.PI / 6; // of a slanted nail to the side it goes in at
+
+const spread = (n: number, half: number): number[] => (n < 2 ? [0] : Array.from({ length: n }, (_, i) => -half + (2 * half * i) / (n - 1)));
+/** Half of the room for fasteners in a face `half` wide. */
+const room = (half: number) => Math.max(half - EDGE, half * 0.4);
+
+/** Places `n` in a patch: in two rows when there is room, else in one along its longer side, in turn left and right so that the wood does not split. */
+function patch(n: number, d: number, a: number, b: number): [number, number][] {
+  if (a < b) return patch(n, d, b, a).map(([p, q]) => [q, p]);
+  const rows = n >= 4 && b >= 30 ? 2 : 1;
+  const inRow = Math.ceil(n / rows);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / inRow);
+    const here = Math.min(inRow, n - row * inRow);
+    return [
+      spread(here, Math.max(room(a), CLOSEST * d * (here - 1)))[i % inRow]!,
+      rows === 1 ? (n > 1 ? (i % 2 ? 1 : -1) * Math.min(8, 0.4 * b) : 0) : (row ? 1 : -1) * room(b),
+    ];
+  });
+}
+
+/** The place where two sticks really touch, in the face between them: its middle off `at`, and half its size. */
+function contact(
+  at: Vec3,
+  n: Vec3,
+  u: Vec3,
+  v: Vec3,
+  a: Block,
+  b: Block,
+): { mid: readonly [number, number]; half: readonly [number, number] } {
+  const isIn = (k: Block, p: Vec3) => k.axes.every((x, i) => Math.abs(dot(sub(p, k.mid), x)) <= k.half[i]! + 0.5);
+  const wide = [u, v].map((x) => Math.min(LOOK, 2 * Math.min(reach(a, x), reach(b, x)))) as [number, number];
+  const [low, high]: [[number, number], [number, number]] = [
+    [Infinity, Infinity],
+    [-Infinity, -Infinity],
+  ];
+  for (let i = -STEPS; i <= STEPS; i++)
+    for (let k = -STEPS; k <= STEPS; k++) {
+      const spot = [(i / STEPS) * wide[0], (k / STEPS) * wide[1]] as const;
+      const p = add(at, add(scale(u, spot[0]), scale(v, spot[1])));
+      if (!isIn(a, sub(p, scale(n, 6))) || !isIn(b, add(p, scale(n, 12)))) continue;
+      spot.forEach((s, x) => ([low[x], high[x]] = [Math.min(low[x]!, s), Math.max(high[x]!, s)]));
+    }
+  if (low[0] > high[0]) return { mid: [0, 0], half: [wide[0] / 2, wide[1] / 2] };
+  return { mid: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2], half: [(high[0] - low[0]) / 2, (high[1] - low[1]) / 2] };
+}
+const LOOK = 250; // mm to each side
+const STEPS = 12;
+
+/** Whether a joint is fastened at a slant, through the sides of its first stick. */
+export const isToed = ({ joint: j, fixing: f }: Pick<Fixed, 'joint' | 'fixing'>): boolean =>
+  j.kind !== 'pile' &&
+  f.by !== 'bolts' &&
+  f.by !== 'straps' &&
+  (j.slanted || (f.by === 'nails' && (j.kind === 'rafter' || j.kind === 'joist')));
+/** Across a stick where it is thinnest. */
+const thinWay = (b: Block): Vec3 => (reach(b, b.axes[2]) < reach(b, b.axes[1]) ? b.axes[2] : b.axes[1]);
+
+/** Where every fastener of a joint goes. */
+export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement {
+  const block = (m: Member | null): Block | null => {
+    const mat = m && find(m.material);
+    return m && mat?.kind === 'stick' ? blockOf(m, mat) : null;
+  };
+  const first = block(j.first);
+  const second = block(j.second);
+  if (!first) return { fasteners: [], straps: [] };
+  const n = j.dir;
+  const straight = (at: Vec3, out: number, length = f.length): Placed => {
+    const from = sub(at, scale(n, out));
+    return { from, to: add(from, scale(n, length)), d: f.d };
+  };
+  const { through } = sizesOf(j, find);
+  // two directions in the face where they touch: along the first stick when it lies there, and across
+  const lying = Math.abs(dot(first.axes[0], n)) < 0.9 ? first : (second ?? first);
+  const u = unit(sub(lying.axes[0], scale(n, dot(lying.axes[0], n)))) ?? vec(1, 0, 0);
+  const v = cross(n, u);
+  const free = { mid: [0, 0], half: [reach(first, u), reach(first, v)] } as const;
+  const { mid, half } = second ? contact(j.at, n, u, v, first, second) : free;
+  // of sticks that lie along each other the length is known, and longer than what was looked at
+  const [midU, midV] = j.run > 0 ? [0, mid[1]] : mid;
+  const middle = add(j.at, add(scale(u, midU), scale(v, midV)));
+  const on = (a: number, b: number) => add(middle, add(scale(u, a), scale(v, b)));
+
+  if (f.by === 'straps') return strapped(first, second, j.at, f);
+  if (j.run > 0) {
+    // along each other: one after another, from side to side when there is room
+    const side = Math.min(20, half[1] * 0.4);
+    return { straps: [], fasteners: spread(f.count, room(j.run / 2)).map((a, i) => straight(on(a, i % 2 ? side : -side), through)) }; // prettier-ignore
+  }
+  if (j.kind === 'pile') {
+    // through the plate on its head, which is wider than the pile
+    const plate = (axis: Vec3) => Math.min(j.first.cap ? j.first.cap / 2 : reach(first, axis), second ? reach(second, axis) : Infinity);
+    const [head, other] = [plate(u), plate(v)];
+    return {
+      straps: [],
+      fasteners: patch(f.count, f.d, head, other).map(([a, b]) => straight(add(j.at, add(scale(u, a), scale(v, b))), through)),
+    };
+  }
+  if (!isToed({ joint: j, fixing: f })) {
+    const out = f.by === 'bolts' ? through + 8 : through;
+    return { straps: [], fasteners: patch(f.count, f.d, half[0], half[1]).map(([a, b]) => straight(on(a, b), out)) };
+  }
+  // slanted: from the sides of the first stick near its end, in turn from one and from the other
+  const across = thinWay(first);
+  const run = unit(cross(n, across))!;
+  const start = (f.length / 3) * Math.cos(LEAN);
+  // on the middle line of the first stick, so that they start at its sides
+  const axisPoint = add(middle, scale(across, dot(sub(first.mid, middle), across)));
+  const places = spread(Math.ceil(f.count / 2), room(Math.min(Math.abs(dot(run, u)) > 0.5 ? half[0] : half[1], 60)));
+  const fasteners = Array.from({ length: f.count }, (_, i): Placed => {
+    const s = i % 2 ? -1 : 1;
+    const offset = places[Math.floor(i / 2)]! + (i % 2 ? 8 : -8);
+    const from = add(add(axisPoint, scale(across, s * reach(first, across))), add(scale(run, offset), scale(n, -start)));
+    const way = add(scale(n, Math.cos(LEAN)), scale(across, -s * Math.sin(LEAN)));
+    return { from, to: add(from, scale(way, f.length)), d: f.d };
+  });
+  return { straps: [], fasteners };
+}
+
+/** Two straps over the sides of a beam and a post, whichever of them is on top. */
+function strapped(a: Block, b: Block | null, at: Vec3, f: { d: number; length: number; count: number }): Placement {
+  const beam = Math.abs(a.axes[0].z) < 0.5 ? a : b;
+  const post = beam === a ? b : a;
+  if (!beam || !post) return { fasteners: [], straps: [] };
+  const out = beam.axes[2];
+  const along = beam.axes[0];
+  const isUnder = post.mid.z < beam.mid.z ? 1 : -1;
+  const half = Math.max(thickness(beam, out), thickness(post, out)) / 2;
+  const across = Math.min(room(reach(post, along)), 60);
+  const up = Math.min(thickness(beam, vec(0, 0, 1)) - EDGE, STRAP.end);
+  const fasteners = [up, -STRAP.end].flatMap((z) =>
+    spread(f.count, f.count > 1 ? across : 0).map((x): Placed => {
+      const mid = add(at, add(scale(along, x), vec(0, 0, z * isUnder)));
+      return { from: add(mid, scale(out, half + STRAP.thick + 8)), to: add(mid, scale(out, half + STRAP.thick + 8 - f.length)), d: f.d };
+    }),
+  );
+  const [top, bottom] = [up + EDGE, -STRAP.end - EDGE];
+  const straps = [1, -1].map((s): PlacedStrap => ({
+    mid: add(at, add(scale(out, s * (half + STRAP.thick / 2)), vec(0, 0, (isUnder * (top + bottom)) / 2))),
+    up: vec(0, 0, (top - bottom) / 2),
+    across: scale(along, f.count > 1 ? across + EDGE : STRAP.width / 2),
+    out: scale(out, STRAP.thick / 2),
+  }));
+  return { fasteners, straps };
+}
+
+/** Fasteners and straps as one body, to be seen between the sticks. */
+export function placementSolid(all: readonly Placement[]): Solid {
+  const positions: Vec3[] = [];
+  const triangles: number[] = [];
+  const skin = (a: readonly Vec3[], b: readonly Vec3[]) => {
+    const [at, k] = [positions.length, a.length];
+    positions.push(...a, ...b);
+    for (let i = 0; i < k; i++) {
+      const next = (i + 1) % k;
+      triangles.push(at + i, at + next, at + k + i, at + next, at + k + next, at + k + i);
+      if (i > 1) triangles.push(at, at + i, at + i - 1, at + k, at + k + i - 1, at + k + i);
+    }
+  };
+  for (const { fasteners, straps } of all) {
+    for (const { from, to, d } of fasteners) {
+      const n = unit(sub(to, from))!;
+      const u = unit(cross(n, Math.abs(n.z) > 0.9 ? vec(1, 0, 0) : vec(0, 0, 1)))!;
+      const v = cross(n, u);
+      const ring = (p: Vec3, r: number) =>
+        Array.from({ length: 6 }, (_, i) =>
+          add(p, add(scale(u, r * Math.cos((i * Math.PI) / 3)), scale(v, r * Math.sin((i * Math.PI) / 3)))),
+        );
+      skin(ring(from, d / 2), ring(to, d / 2));
+      skin(ring(sub(from, scale(n, d / 2)), d), ring(from, d)); // the head
+    }
+    for (const { mid, up, across, out } of straps) {
+      const face = (s: number) =>
+        ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).map(([a, b]) => add(add(mid, scale(out, s)), add(scale(across, a), scale(up, b)))); // prettier-ignore
+      skin(face(-1), face(1));
+    }
+  }
+  return { positions, triangles };
+}
+
+export interface JointDrawing {
+  /** Outlines of the sticks and of the straps, and the fasteners, on a sheet whose y goes up; mm from the joint. */
+  readonly sticks: readonly { readonly id: string; readonly outline: readonly Flat2[] }[];
+  readonly straps: readonly (readonly Flat2[])[];
+  readonly fasteners: readonly { readonly from: Flat2; readonly to: Flat2; readonly d: number }[];
+}
+type Flat2 = readonly [number, number];
+
+/** A joint as seen from `eye`, square to the paper. */
+export function drawing(fixed: Fixed, find: Find, eye: Vec3): JointDrawing {
+  const { at } = fixed.joint;
+  const flatUp = Math.abs(eye.z) > 0.9 ? vec(0, 1, 0) : vec(0, 0, 1);
+  const up = unit(sub(flatUp, scale(eye, dot(flatUp, eye))))!;
+  const right = cross(up, eye);
+  const flat = (p: Vec3): Flat2 => [dot(sub(p, at), right), dot(sub(p, at), up)];
+  const box = (mid: Vec3, axes: readonly Vec3[]) =>
+    hull([0, 1, 2, 3, 4, 5, 6, 7].map((k) => flat(axes.reduce((p, a, i) => add(p, scale(a, k & (1 << i) ? 1 : -1)), mid))));
+  const sticks = [fixed.joint.second, fixed.joint.first].flatMap((m) => {
+    const mat = m && (find(m.material) as StickMaterial | undefined);
+    if (!m || !mat) return [];
+    const b = blockOf(m, mat);
+    return [{ id: m.id, outline: box(b.mid, b.axes.map((a, i) => scale(a, b.half[i]!))) }]; // prettier-ignore
+  });
+  const { fasteners, straps } = placement(fixed, find);
+  return {
+    sticks,
+    straps: straps.map((s) => box(s.mid, [s.up, s.across, s.out])),
+    fasteners: fasteners.map((f) => ({ from: flat(f.from), to: flat(f.to), d: f.d })),
+  };
+}
+
+/** The outline round some points. */
+function hull(points: readonly Flat2[]): Flat2[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o: Flat2, a: Flat2, b: Flat2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: readonly Flat2[]) => {
+    const out: Flat2[] = [];
+    for (const q of list) {
+      while (out.length > 1 && turn(out.at(-2)!, out.at(-1)!, q) <= 1e-6) out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(p), ...half([...p].reverse())];
+}
+
+/** From where a joint shows best: along the stick that something lies across, so that both and the fastener are seen. */
+export function bestEye(fixed: Fixed, find: Find): Vec3 {
+  const { joint: j } = fixed;
+  const first = find(j.first.material) as StickMaterial;
+  // bolts from their heads: how far apart they are is what matters
+  if (fixed.fixing.by === 'bolts') return fromFront(j.dir);
+  // slanted ones along the face they lean in
+  if (isToed(fixed)) return fromFront(cross(j.dir, thinWay(blockOf(j.first, first))));
+  const mat = j.second && find(j.second.material);
+  const axes = [...(j.second && mat?.kind === 'stick' ? blockOf(j.second, mat).axes : []), j.along];
+  const side = axes.find((a) => Math.abs(dot(a, j.dir)) < 0.3) ?? cross(j.dir, j.along);
+  return fromFront(j.run > 0 ? cross(j.dir, side) : side);
+}
+/** From the front or the right, not from behind. */
+function fromFront(way: Vec3): Vec3 {
+  const eye = unit(way)!;
+  return eye.y > 1e-6 || (Math.abs(eye.y) <= 1e-6 && eye.x < 0) ? scale(eye, -1) : eye;
+}

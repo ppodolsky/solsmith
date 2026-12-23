@@ -127,6 +127,7 @@ export interface World {
   readonly sizes: FramingModel['preset'];
   readonly site?: LoadSite;
   readonly land?: FramingModel['land'];
+  readonly joints?: FramingModel['joints'];
   readonly things: readonly Thing[];
   /** What was made together, by id. */
   readonly groups: Readonly<Record<string, Omit<Group, 'id'>>>;
@@ -153,6 +154,7 @@ export function worldOf(name: string, m: FramingModel): World {
     sizes: m.preset,
     ...(m.site && { site: m.site }),
     ...(m.land && { land: m.land }),
+    ...(m.joints && { joints: m.joints }),
     things: m.items.map(thingOf),
     groups: Object.fromEntries(m.groups.map(({ id, ...g }) => [id, g])),
     materials: m.customMaterials,
@@ -175,6 +177,7 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
     settings: raw.settings ?? {},
     site: raw.site,
     land: raw.land,
+    joints: raw.joints,
   });
   return { name: typeof raw.name === 'string' ? raw.name : '', model };
 }

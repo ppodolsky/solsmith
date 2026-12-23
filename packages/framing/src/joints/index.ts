@@ -1,0 +1,94 @@
+import type { Judged } from '../strength';
+import type { FramingModel } from '../model';
+import type { Material } from '../materials';
+import { fixed, type Fastener, type Fixed, type Fixing, type JointForces } from './fixing';
+import { JOINT_KINDS, jointsOf, type JointKind } from './touch';
+import { gradeOf, type CodeId } from '@buildkit/norms';
+import { usualCode } from '../presets';
+
+/** How the sticks of a model are fastened to each other: found from where they touch, by the tables of the code and the forces. */
+export { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';
+export {
+  BOLT, fastenerSize, FIXERS, NAILS_SOLD, SCREW_SIZES, SCREWS_SOLD, WAYS,
+  type Fastener, type Fixed, type Fixer, type Fixing, type JointForces, type JointSpec, type JointSpecs, type JointState } from './fixing'; // prettier-ignore
+export { bestEye, drawing, isToed, placement, placementSolid, type JointDrawing, type Placed, type Placement } from './place';
+
+const PULLS: Readonly<Record<string, readonly JointKind[]>> = {
+  screws: ['rafter'],
+  battens: ['batten', 'counter'],
+  straps: ['beam'],
+  clamps: ['cleat'],
+};
+/** What the checks of the roofs found that joints have to take: the worst place counts for all of a kind. */
+export function forcesOf(judged: readonly Judged[]): JointForces {
+  const out: Partial<Record<JointKind, number>> = {};
+  const more = (kind: JointKind, force: number) => (out[kind] = Math.max(out[kind] ?? 0, force));
+  for (const { v } of judged) {
+    v?.needs.forEach((n) => {
+      PULLS[n.kind]?.forEach((k) => more(k, n.up));
+      if (n.kind === 'ties') more('tie', n.down);
+    });
+    v?.asks.forEach((a) => a.kind === 'pile' && more('pile', a.up));
+  }
+  return out;
+}
+
+/** Every joint of a model with what fastens it. Those with steel in them are left out. */
+export function fixedJoints(
+  model: Pick<FramingModel, 'items' | 'joints'>,
+  find: (id: string) => Material | undefined,
+  on: { readonly code: CodeId; readonly grade: string },
+  forces: JointForces = {},
+): Fixed[] {
+  return jointsOf(model, find).flatMap((j) => fixed(j, model.joints ?? {}, forces, { ...on, find }) ?? []);
+}
+
+/** The joints of a project under the code of its site, or that of its sizes until it has one. */
+export function jointsUnder(
+  model: Pick<FramingModel, 'items' | 'joints' | 'site' | 'preset'>,
+  find: (id: string) => Material | undefined,
+  judged: readonly Judged[] = [],
+): Fixed[] {
+  const code = model.site?.code ?? usualCode(model.preset);
+  return fixedJoints(model, find, { code, grade: gradeOf(code, model.site?.timber) }, forcesOf(judged));
+}
+
+/** Joints made the same way, together. */
+export interface JointRow {
+  readonly kind: JointKind;
+  readonly fixing: Fixing;
+  readonly joints: readonly Fixed[];
+}
+const ORDER = new Map(JOINT_KINDS.map((k, i) => [k, i]));
+export function jointRows(all: readonly Fixed[]): JointRow[] {
+  const rows = new Map<string, Fixed[]>();
+  for (const f of all) {
+    const { by, d, length, count, every } = f.fixing;
+    const key = [f.joint.kind, by, d, length, every ?? count, f.state].join();
+    rows.set(key, [...(rows.get(key) ?? []), f]);
+  }
+  return [...rows.values()]
+    .map((joints) => ({ kind: joints[0]!.joint.kind, fixing: joints[0]!.fixing, joints }))
+    .sort((a, b) => ORDER.get(a.kind)! - ORDER.get(b.kind)! || b.joints.length - a.joints.length);
+}
+
+/** What to buy for all joints, mm. */
+export interface FixingCount {
+  readonly what: Fastener;
+  readonly d: number;
+  readonly length: number;
+  readonly count: number;
+}
+const WHAT = { screws: 'screw', nails: 'nail', bolts: 'bolt', straps: 'bolt' } as const;
+export function countFixings(all: readonly Fixed[]): FixingCount[] {
+  const rows = new Map<string, FixingCount>();
+  const add = (what: FixingCount['what'], d: number, length: number, count: number) => {
+    const key = `${what}-${d}x${length}`;
+    rows.set(key, { what, d, length, count: (rows.get(key)?.count ?? 0) + count });
+  };
+  for (const { fixing: f } of all) {
+    add(WHAT[f.by], f.d, f.length, f.by === 'straps' ? 2 * f.count : f.count);
+    if (f.by === 'straps') add('strap', 0, 0, 2);
+  }
+  return [...rows.values()].sort((a, b) => a.what.localeCompare(b.what) || a.d - b.d || a.length - b.length);
+}

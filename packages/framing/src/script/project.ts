@@ -1,20 +1,15 @@
 import { ScriptError } from '@buildkit/script';
 import { CODE_IDS, emptySite, SOILS, type CodeId } from '@buildkit/norms';
-import { readMaterial, readPreset, readSettings, readSite } from '../file';
-import type { FramingModel, LoadSite, Price } from '../model';
-import { isBuiltIn, type BuiltInId, type OwnPreset } from '../presets';
+import { JOINT_KINDS, WAYS } from '../joints';
+import { readJoints, readMaterial, readPreset, readSettings, readSite } from '../file';
+import type { LoadSite, Price } from '../model';
+import { isBuiltIn, usualCode, type BuiltInId, type OwnPreset } from '../presets';
 import { withPreset } from '../swap';
 import { modelOf } from '../world';
 import { checked, oneOf, optionsOf, textOf } from './read';
 import { change, type Verbs } from './state';
 
 /** Verbs about the project as a whole: its code, materials and prices. */
-
-/** The code that goes with the sizes of a preset. */
-export function usualCode(preset: FramingModel['preset']): CodeId {
-  const base = typeof preset === 'string' ? preset : preset.base;
-  return base === 'ru' || base === 'us' || base === 'ca' ? base : 'eu';
-}
 
 export const PROJECT = {
   sizes: {
@@ -42,6 +37,20 @@ export const PROJECT = {
     run: (p, [given]) => {
       const o = optionsOf(given, ['kerf', 'sheetWaste', 'maxStock', 'fasteners', 'currency']);
       return change(p, { settings: checked(() => readSettings({ ...p.model.settings, ...o })) });
+    },
+  },
+  joint: {
+    says: 'how all joints of a kind are fastened: Ø and length in mm, `count` in each, `every` mm along; what is left out is worked out, null makes them as usual again',
+    takes: `"${JOINT_KINDS.join('" | "')}", { by?: "screws" | "nails" | "bolts" | "straps", d?, length?, count?, every? } | null`,
+    example: 'joint("rafter", { by: "screws", d: 8, count: 3 })',
+    run: (p, [kind, given]) => {
+      const k = oneOf(kind, JOINT_KINDS, 'the kind of joint');
+      const { [k]: _, ...others } = p.model.joints ?? {};
+      const o = given === null ? {} : optionsOf(given, ['by', 'd', 'length', 'count', 'every']);
+      if (o.by !== undefined) oneOf(o.by, WAYS[k], `a ${k} joint is made with, and that`);
+      const joints = checked(() => readJoints(Object.keys(o).length ? { ...others, [k]: o } : others));
+      const { joints: __, ...model } = p.model;
+      return { ...p, model: { ...model, ...(Object.keys(joints).length && { joints }) } };
     },
   },
   price: {

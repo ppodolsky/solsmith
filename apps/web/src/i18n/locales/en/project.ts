@@ -73,6 +73,7 @@ export const project = {
       material: 'Own material',
       settings: 'Order settings',
       price: 'Prices',
+      joint: 'Joint',
       site: 'Site',
       land: 'Land',
       levelPlace: 'Level place',

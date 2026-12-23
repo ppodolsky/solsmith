@@ -92,14 +92,21 @@ export function AppShell() {
                     cn(
                       'flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
                       isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
+                      tool.modes.length > 5 && 'max-[389px]:px-1.5',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
                       <m.icon className="size-4" />
-                      {/* phones and tablets: only the current mode is spelled out, so the bar fits; on narrow ones four modes are icons */}
-                      <span className={cn(isActive ? tool.modes.length > 3 && 'max-[389px]:sr-only' : 'max-lg:sr-only')}>
+                      {/* phones and tablets: only the current mode is spelled out, so the bar fits; the more modes, the sooner all are icons */}
+                      <span
+                        className={cn(
+                          isActive
+                            ? { 'max-[389px]:sr-only': tool.modes.length > 3, 'max-[519px]:sr-only': tool.modes.length > 5 }
+                            : 'max-lg:sr-only',
+                        )}
+                      >
                         {t(`modes.${m.id}` as 'modes.design', { defaultValue: m.name })}
                       </span>
                     </>

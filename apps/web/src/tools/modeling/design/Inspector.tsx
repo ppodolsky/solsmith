@@ -20,10 +20,13 @@ import {
   type StickMaterial,
 } from '@buildkit/framing';
 import { Field, FieldRow } from '@/components/field';
+import { Fold } from '@/components/fold';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
+import { JointRows } from '../assembly/JointRows';
+import { useFixed } from '../assembly/joints';
 import { deleteSelection, setItems, splitInHalf, turnSelection } from '../model/actions';
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
@@ -39,6 +42,7 @@ const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
 /** What is selected, and everything about it that can be typed. */
 export function Inspector() {
   const { t } = useTranslation('framing');
+  const { t: ta } = useTranslation('assembly');
   const groupName = useGroupName();
   const u = useUnits();
   const model = useProject((s) => s.model);
@@ -102,6 +106,11 @@ export function Inspector() {
           <span className="font-mono">{(['x', 'y', 'z'] as const).map((k) => u.bare(bounds.max[k] - bounds.min[k])).join(' × ')}</span>
         </p>
       )}
+      {members.length > 0 && (
+        <Fold title={ta('joints.title')} lazy>
+          <JointsOf ids={ids} />
+        </Fold>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={turnSelection}>
           <RotateCw /> {t('inspect.turn')}
@@ -140,6 +149,16 @@ export function Inspector() {
       {remaking && <MadeDialog id={remaking} onClose={() => setRemaking(null)} />}
     </Section>
   );
+}
+
+/** How the selected sticks are fastened to others. */
+function JointsOf({ ids }: { ids: readonly string[] }) {
+  const { t } = useTranslation('assembly');
+  const [open, setOpen] = useState<string | null>(null);
+  const picked = new Set(ids);
+  const mine = useFixed().filter(({ joint: { first, second } }) => picked.has(first.id) || (second && picked.has(second.id)));
+  if (!mine.length) return <p className="text-muted-foreground">{t('joints.none')}</p>;
+  return <JointRows fixed={mine} open={open} onOpen={setOpen} />;
 }
 
 function MemberFields({ m, mat }: { m: Member; mat: StickMaterial | undefined }) {

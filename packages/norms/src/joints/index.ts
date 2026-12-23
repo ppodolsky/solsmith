@@ -107,3 +107,5 @@ export function boltPasses(thinner: number, thicker: number): Allowed {
     ref: { doc: 'sp64', clause: '8.13, 8.14, T 18' },
   };
 }
+
+export * from './schedule';

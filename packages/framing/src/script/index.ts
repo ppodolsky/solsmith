@@ -5,7 +5,6 @@ import type { Project } from './state';
 import { VERBS, type VerbName } from './verbs';
 
 export { difference } from './build';
-export { usualCode } from './project';
 export { things, whatOf } from './read';
 export type { Project } from './state';
 export { act, type VerbName } from './verbs';
