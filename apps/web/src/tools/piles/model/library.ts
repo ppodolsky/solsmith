@@ -1,33 +1,15 @@
 import { useAuth } from '@/app/backend/auth';
-import { supabase } from '@/app/backend/supabase';
+import { library, registerSync } from '@/app/sketches';
 import i18n from '@/i18n';
-import { cloudSketchStore, localSketchStore, syncedSketchStore, type SketchStore } from '@/app/library';
+import { sameJson } from '@/lib/same';
+import { useCadEditor } from '@/cad';
 import { pilesOf } from './deps';
-import type { ProjectData } from './project';
+import { parseProject } from './parse';
+import { newProject, type DesignState, type ProjectData } from './project';
 import { useProject, type SketchIdentity } from './store';
+import { TEMPLATE_TOOL } from './templates';
 
 export const TOOL_ID = 'piles';
-
-let synced: ReturnType<typeof syncedSketchStore> | null = null;
-
-/** The library in use: this device, plus the cloud while signed in. */
-export function sketchStore(): SketchStore {
-  if (!supabase || !useAuth.getState().account) return localSketchStore;
-  synced ??= syncedSketchStore(localSketchStore, cloudSketchStore(supabase), (e) => console.warn('cloud sync:', e));
-  return synced;
-}
-
-// signing in brings this device and the account in step
-useAuth.subscribe((s, prev) => {
-  if (s.account?.id === prev.account?.id) return;
-  synced = null;
-  if (s.account)
-    void saveCurrent().then(async () => {
-      const store = sketchStore() as ReturnType<typeof syncedSketchStore>;
-      await store.sync(TOOL_ID);
-      await store.sync('piles-template'); // the user's design templates travel too
-    });
-});
 
 /** What a sketch's list entry shows, stored language-neutral (JSON) and translated when shown. */
 export interface SketchCounts {
@@ -53,39 +35,111 @@ export function summaryCounts(text: string | undefined): SketchCounts | null {
   return m ? { piles: Number(m[1]), readings: Number(m[2]) } : null;
 }
 
-/** Writes the current sketch to the library. */
-export function saveCurrent(): Promise<void> {
+/** Same design and field work, whichever version of the app saved them; the view doesn't count. */
+export function sameProject(a: unknown, b: unknown): boolean {
+  const [p, q] = [parseProject(a), parseProject(b)];
+  return !!p && !!q && sameJson(p.design, q.design) && sameJson(p.fieldwork, q.fieldwork);
+}
+
+const withoutIds = (d: DesignState) => ({ ...d, backgrounds: d.backgrounds.map((b) => ({ ...b, id: '' })) });
+
+/** A new sketch nobody has done anything with isn't worth a place in the library. */
+function untouched(name: string, d: ProjectData): boolean {
+  const fresh = newProject();
+  return (
+    name === i18n.t('project:sketch.untitled') &&
+    sameJson(d.fieldwork, fresh.fieldwork) &&
+    sameJson(withoutIds(d.design), withoutIds(fresh.design))
+  );
+}
+
+/** Writes the current sketch to the library (if it changed). */
+export function saveCurrent(): void {
   const { sketch, design, fieldwork, view } = useProject.getState();
   const data: ProjectData = { design, fieldwork, view };
-  return sketchStore().save({ id: sketch.id, tool: TOOL_ID, name: sketch.name, updatedAt: Date.now(), summary: summary(data), data });
+  if (library.foreign(sketch.id) || (!library.has(sketch.id) && untouched(sketch.name, data))) return;
+  library.save({ id: sketch.id, tool: TOOL_ID, name: sketch.name, summary: summary(data), data });
 }
 
-/** Keeps the library copy of the current sketch up to date (debounced). Call once at start-up. */
-export function startAutosave(): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  void saveCurrent();
-  const unsubscribe = useProject.subscribe((s, prev) => {
-    if (s.design === prev.design && s.fieldwork === prev.fieldwork && s.view === prev.view && s.sketch === prev.sketch) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void saveCurrent(), 400);
-  });
-  return () => {
-    clearTimeout(timer);
-    unsubscribe();
-  };
+function show(identity: SketchIdentity, data: ProjectData): void {
+  useProject.getState().open(identity, data);
+  useCadEditor.getState().select([]);
 }
 
-export async function openSketch(id: string): Promise<boolean> {
-  const stored = await sketchStore().load<ProjectData>(id);
-  if (!stored) return false;
-  await saveCurrent();
-  const identity: SketchIdentity = { id: stored.id, name: stored.name };
-  useProject.getState().open(identity, stored.data);
+export function startNew(): void {
+  saveCurrent();
+  useProject.getState().reset();
+  useCadEditor.getState().select([]);
+}
+
+/** Opens a sketch of the library; false if its content can't be read. */
+export function openSketch(id: string): boolean {
+  saveCurrent();
+  const stored = library.load(id);
+  const data = parseProject(stored?.data);
+  if (!stored || !data) return false;
+  show({ id: stored.id, name: stored.name }, data);
   return true;
 }
 
-export async function duplicateSketch(id: string, newId: string): Promise<void> {
-  const stored = await sketchStore().load<ProjectData>(id);
-  if (!stored) return;
-  await sketchStore().save({ ...stored, id: newId, name: i18n.t('project:sketch.copyName', { name: stored.name }), updatedAt: Date.now() });
+/** Opens a project that comes from a file, as a sketch of its own. */
+export function openAsNew(identity: SketchIdentity, data: ProjectData): void {
+  saveCurrent();
+  show(identity, data);
+}
+
+export function duplicateSketch(id: string, newId: string): void {
+  const s = library.load(id);
+  if (!s) return;
+  library.save({ id: newId, tool: s.tool, name: i18n.t('project:sketch.copyName', { name: s.name }), summary: s.summary, data: s.data });
+}
+
+/** The open sketch's entry changed underneath it: show what is there now. */
+function reload(id: string): void {
+  if (useProject.getState().sketch.id !== id) return;
+  const stored = library.load(id);
+  if (!stored) {
+    useProject.getState().reset();
+    return useCadEditor.getState().select([]);
+  }
+  const data = parseProject(stored.data);
+  if (data) show({ id, name: stored.name }, data);
+}
+
+const registerPiles = () =>
+  registerSync({
+    tool: TOOL_ID,
+    same: sameProject,
+    flush: saveCurrent,
+    onAdopted: reload,
+    onKeptBoth: (id, copy) => {
+      if (useProject.getState().sketch.id === id) useProject.setState({ sketch: { id: copy.id, name: copy.name } });
+    },
+  });
+
+/** Keeps the library copy of the current sketch up to date, here and in the account. Call once at start-up. */
+export function startAutosave(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const leaveForeign = () => {
+    if (library.foreign(useProject.getState().sketch.id)) startNew();
+  };
+  // before the first save: it carries the rule for what counts as a change
+  const stops = [
+    registerPiles(),
+    registerSync({ tool: TEMPLATE_TOOL }), // the user's design templates travel too
+    useProject.subscribe((s, prev) => {
+      if (s.design === prev.design && s.fieldwork === prev.fieldwork && s.view === prev.view && s.sketch === prev.sketch) return;
+      clearTimeout(timer);
+      timer = setTimeout(saveCurrent, 400);
+    }),
+    useAuth.subscribe((s, prev) => s.account?.id !== prev.account?.id && leaveForeign()),
+  ];
+  leaveForeign();
+  saveCurrent();
+  window.addEventListener('pagehide', saveCurrent);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', saveCurrent);
+    stops.forEach((stop) => stop());
+  };
 }

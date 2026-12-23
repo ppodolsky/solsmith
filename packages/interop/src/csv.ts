@@ -49,26 +49,77 @@ export function exportPointsCSV(doc: InteropDocument, opts: PointsCsvOptions = {
   return { output: [cols.join(sep), ...rows].join('\n') + '\n', warnings };
 }
 
-/** Points from a survey CSV (header row optional, delimiter detected). Point names become labels. */
+/**
+ * Points from a survey CSV (header row optional, delimiter detected). Point names become labels.
+ * Numbers may use a decimal comma when the comma isn't the delimiter.
+ */
 export function fromPointsCSV(text: string, opts: PointsCsvOptions = {}): ImportResult {
   const k = opts.unit === 'mm' ? 1 : 1000;
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  const sep = opts.delimiter ?? ([',', ';', '\t'] as const).find((d) => lines[0]?.includes(d)) ?? ',';
+  const lines = rowsOfText(text);
+  const sep = opts.delimiter ?? delimiterOf(lines);
   const warnings: string[] = [];
   const points: InteropPoint[] = [];
   lines.forEach((line, i) => {
     const c = split(line, sep);
     const [e, n] = opts.order === 'PNEZD' ? [c[2], c[1]] : [c[1], c[2]];
-    const x = Number(e);
-    const y = Number(n);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || e?.trim() === '' || n?.trim() === '') {
-      if (i > 0 || !/[a-z]/i.test(line)) warnings.push(`row ${i + 1} has no coordinates — skipped`);
+    const x = coordinate(e, sep);
+    const y = coordinate(n, sep);
+    if (x == null || y == null) {
+      if (i > 0 || !/\p{L}/u.test(line)) warnings.push(`row ${i + 1} has no coordinates — skipped`);
       return;
     }
     const label = c[0]?.trim();
     points.push({ id: `p${points.length + 1}`, x: um(x * k), y: um(y * k), ...(label ? { label } : {}) });
   });
   return { document: { units: 'mm', points, lines: [], constraints: [], piles: [] }, warnings };
+}
+
+export interface PointsCsvGuess {
+  readonly order: NonNullable<PointsCsvOptions['order']>;
+  readonly unit: NonNullable<PointsCsvOptions['unit']>;
+}
+
+/**
+ * What the file most likely means — a point list doesn't say its unit and rarely its column order,
+ * so ask the user and offer this first. From the header if it tells, else from the numbers.
+ */
+export function guessPointsCSV(text: string): PointsCsvGuess {
+  const lines = rowsOfText(text);
+  const sep = delimiterOf(lines);
+  const head = split(lines[0] ?? '', sep).map((c) => c.trim().toLowerCase());
+  const north = head.findIndex((c) => /^(n|north|northing|y|север)\b/.test(c) || c.startsWith('север'));
+  const east = head.findIndex((c) => /^(e|east|easting|x)\b/.test(c) || c.startsWith('восток'));
+  const rows = lines.flatMap((l) => {
+    const c = split(l, sep);
+    const [a, b] = [coordinate(c[1], sep), coordinate(c[2], sep)];
+    return a == null || b == null ? [] : [[a, b] as const];
+  });
+  // projected grids: northings have seven digits, eastings six
+  const grid = rows.length > 0 && rows.every(([a, b]) => Math.abs(a) >= 1e6 && Math.abs(b) < 1e6 && Math.abs(b) >= 1e5);
+  const order = north >= 0 && east >= 0 ? (north < east ? 'PNEZD' : 'PENZD') : grid ? 'PNEZD' : 'PENZD';
+  const spread = (i: 0 | 1) => Math.max(...rows.map((r) => r[i])) - Math.min(...rows.map((r) => r[i]));
+  const said = /[([, ]\s*(mm|мм|m|м)\s*[)\]]?$/.exec(head[Math.max(1, east)] ?? '')?.[1];
+  const unit = said ? (/^(mm|мм)$/.test(said) ? 'mm' : 'm') : rows.length && Math.max(spread(0), spread(1)) >= 1000 ? 'mm' : 'm';
+  return { order, unit };
+}
+
+const rowsOfText = (text: string): string[] =>
+  text
+    .replace(/^\ufeff/, '')
+    .split(/\r?\n/)
+    .filter((l) => l.trim());
+
+/** A semicolon or tab outside quotes separates cells whenever there is one — commas are then decimal. */
+function delimiterOf(lines: readonly string[]): NonNullable<PointsCsvOptions['delimiter']> {
+  const bare = (lines[0] ?? '').replace(/"[^"]*"/g, '');
+  return bare.includes(';') ? ';' : bare.includes('\t') ? '\t' : ',';
+}
+
+/** A coordinate cell as a number, or null. */
+function coordinate(cellText: string | undefined, sep: string): number | null {
+  const s = (cellText ?? '').replace(/[\s\u00a0\u202f]/g, '');
+  const v = Number(sep === ',' ? s : s.replace(',', '.'));
+  return s !== '' && Number.isFinite(v) ? v : null;
 }
 
 /** Rounds to 1 µm (drops float noise of the unit conversion). */

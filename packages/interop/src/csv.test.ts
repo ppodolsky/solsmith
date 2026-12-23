@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleDocument } from './fixtures';
-import { exportPointsCSV, fromPointsCSV, toPointsCSV } from './index';
+import { exportPointsCSV, fromPointsCSV, guessPointsCSV, toPointsCSV } from './index';
 
 describe('survey point CSV', () => {
   const doc = sampleDocument();
@@ -31,5 +31,22 @@ describe('survey point CSV', () => {
 
   it('skips rows without coordinates', () => {
     expect(fromPointsCSV('Point,E,N\nA,1,2\nB,,\n').warnings).toEqual(['row 3 has no coordinates — skipped']);
+  });
+
+  it('reads decimal commas when another delimiter separates the cells', () => {
+    const xy = (text: string) => fromPointsCSV(text).document.points.map((p) => [p.x, p.y]);
+    expect(xy('Point;E;N\nA;1,5;2,25\n')).toEqual([[1500, 2250]]);
+    expect(xy('A\t1,5\t2,25\n')).toEqual([[1500, 2250]]);
+    expect(xy('"A;1",1.5,2.25\n')).toEqual([[1500, 2250]]);
+    expect(xy('\ufeffТочка;Восток;Север\nA;1;2\n')).toEqual([[1000, 2000]]);
+  });
+
+  it('guesses the unit and the column order', () => {
+    expect(guessPointsCSV('A,100,100\nB,5958,100\n')).toEqual({ order: 'PENZD', unit: 'mm' });
+    expect(guessPointsCSV('A,0.1,0.1\nB,5.958,0.1\n')).toEqual({ order: 'PENZD', unit: 'm' });
+    expect(guessPointsCSV('Point,Northing,Easting\nA,1,2\nB,3,4\n')).toEqual({ order: 'PNEZD', unit: 'm' });
+    expect(guessPointsCSV('A,6179000.5,412000.1\nB,6179003,412006\n')).toEqual({ order: 'PNEZD', unit: 'm' });
+    expect(guessPointsCSV('Point,X (mm),Y (mm)\nA,1,2\nB,3,4\n')).toEqual({ order: 'PENZD', unit: 'mm' });
+    expect(guessPointsCSV('')).toEqual({ order: 'PENZD', unit: 'm' });
   });
 });

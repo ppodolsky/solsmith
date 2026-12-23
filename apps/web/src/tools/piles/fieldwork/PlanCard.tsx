@@ -117,6 +117,7 @@ export function PlanCard() {
             {t('plan.arrows')}
             <span className="w-5 font-mono font-semibold text-foreground">{view.exaggeration}</span>
             <Slider
+              aria-label={t('plan.arrows')}
               className="w-28"
               min={1}
               max={50}

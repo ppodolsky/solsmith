@@ -13,7 +13,8 @@
  */
 export * from './model';
 export { InteropError, checkDocument } from './doc';
-export { FORMATS, formatOf, exportWarnings, type FormatId, type FormatInfo } from './formats';
+export { FORMATS, formatOf, type FormatId, type FormatInfo } from './format-list';
+export { exportWarnings } from './formats';
 export { toDXF, exportDXF, DXF_LAYERS, type DxfOptions } from './dxf-write';
 export { fromDXF, type DxfImportOptions } from './dxf-read';
 export { toSLVS, toSLVSBytes, exportSLVS, HELPER_STYLE_NAME } from './slvs-write';
@@ -21,4 +22,4 @@ export { fromSLVS } from './slvs-read';
 export { slvsBytes, slvsText } from './slvs-format';
 export { toFCStd, exportFCStd } from './fcstd';
 export { toSVG, exportSVG, autoScale, STANDARD_SCALES, DEFAULT_SVG_CSS, type SvgOptions } from './svg';
-export { toPointsCSV, exportPointsCSV, fromPointsCSV, type PointsCsvOptions } from './csv';
+export { toPointsCSV, exportPointsCSV, fromPointsCSV, guessPointsCSV, type PointsCsvGuess, type PointsCsvOptions } from './csv';

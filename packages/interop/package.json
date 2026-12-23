@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./formats": "./src/format-list.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

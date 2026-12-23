@@ -2,7 +2,7 @@ import type { fieldwork as en } from '../en/fieldwork';
 import type { Translation } from '../../types';
 
 export const fieldwork: Translation<typeof en> = {
-  tabs: { measure: 'Замеры', plan: 'План перемещений' },
+  tabs: { measure: 'Замеры', plan: 'План' },
   pair: { along: 'вдоль ряда', across: 'поперёк', diagonal: 'диагональ' },
   designApprox: 'по проекту ≈ {{value}} мм',
   setTag: 'разбить',
@@ -59,6 +59,10 @@ export const fieldwork: Translation<typeof en> = {
     readingLabel: 'Показание рулетки, мм',
     delete: 'Удалить замер',
     remeasure: 'перемерить',
+    farOff: 'Далеко от проектного ({{value}} мм) — проверьте число.',
+    tryOut: 'Просто пробуете приложение?',
+    fillDesign: 'Проектные значения',
+    demoErrors: 'Демо-ошибки',
     corrections: 'Поправки',
     correction: {
       at: '− у',
@@ -77,9 +81,6 @@ export const fieldwork: Translation<typeof en> = {
     derivedHint:
       'Замеряются и сдвигаются только остальные сваи — {{measured}} шт. (минимум замеров: {{min}}); эти разбиваются потом от свай, уже стоящих на месте.',
     measuredHint: 'Каждая свая замеряется и сдвигается сама по себе (минимум замеров: {{min}}) — так ловится и неверно вынесенный колышек.',
-    fillDesign: 'Проектные значения',
-    demoErrors: 'Демо-ошибки',
-    forTrying: 'чтобы опробовать приложение (замеряемых свай: {{n}})',
   },
   residuals: {
     title: 'Проект и замер ({{n}})',
@@ -137,7 +138,15 @@ export const fieldwork: Translation<typeof en> = {
       pinTitle: 'Закреплённые сваи считаются точными опорами',
       pinned: 'закреплена',
       pin: 'закрепить',
-      movedIt: 'Сдвинуто',
+      movedIt: 'Готово, сдвинута',
+      moved: 'Сдвинута',
+    },
+    moved: {
+      count_one: 'Сдвинута {{count}} свая.',
+      count_few: 'Сдвинуто {{count}} сваи.',
+      count_many: 'Сдвинуто {{count}} свай.',
+      count_other: 'Сдвинуто {{count}} сваи.',
+      hint: 'Можно сдвинуть и остальные, а затем проверить все рулеткой.',
       remeasure_one: 'Перемерить {{count}} показание',
       remeasure_few: 'Перемерить {{count}} показания',
       remeasure_many: 'Перемерить {{count}} показаний',
@@ -159,7 +168,7 @@ export const fieldwork: Translation<typeof en> = {
       after: 'после перемещений, от свай, уже стоящих на месте',
     },
     notes: {
-      afterMoving: '<b>После перемещения {{pile}}</b> перемерьте <mono>{{pairs}}</mono> и обновите показания — план пересчитается.',
+      afterMoving: 'Отмечайте сваи по мере перемещения. План не изменится, пока вы не перемерите сдвинутые сваи.',
       lowerBound_one: 'Минимальность доказана: конфликтующим парам нужно не меньше {{count}} перемещения — более короткого плана нет.',
       lowerBound_few: 'Минимальность доказана: конфликтующим парам нужно не меньше {{count}} перемещений — более короткого плана нет.',
       lowerBound_many: 'Минимальность доказана: конфликтующим парам нужно не меньше {{count}} перемещений — более короткого плана нет.',

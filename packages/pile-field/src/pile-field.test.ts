@@ -6,12 +6,14 @@ import {
   correctedLength,
   generateDesign,
   knownCorrection,
+  moveLowerBound,
   readings,
   recommendedPairs,
   rng,
   scatter,
   pilesOf,
   setoutPlan,
+  simpleFraction,
   suggestNext,
   type ContainerType,
   type Measurement,
@@ -261,5 +263,67 @@ describe('advisor + plan', () => {
       parametric: 'derived',
     });
     expect(plan.status).toBe('under');
+  });
+});
+
+describe('regressions', () => {
+  const pile = (id: string, x: number, y: number, setout: Pile['setout'] = 'measure'): Pile => ({
+    id,
+    type: 'pile',
+    point: `pt-${id}`, // user-drawn piles never share their point's id
+    label: id,
+    head: 200,
+    setout,
+    x,
+    y,
+  });
+
+  it('swings tapes to a pile whose id differs from its point’s', () => {
+    const steps = setoutPlan([pile('d', 1000, 1000, 'derive')], [pile('a', 0, 0), pile('b', 3000, 0)], []);
+    expect(steps[0]!.instruction).toMatchObject({ kind: 'swing', a: { id: 'a' }, b: { id: 'b' }, side: 'left' });
+  });
+
+  it('keeps a row together when its piles are not at exactly the same Y', () => {
+    const wobbly = [
+      pile('1', 0, 0),
+      pile('2', 3000, 4),
+      pile('3', 6000, -3),
+      pile('4', 0, 2400),
+      pile('5', 3000, 2405),
+      pile('6', 6000, 2398),
+    ];
+    const exact = wobbly.map((p) => ({ ...p, y: Math.round(p.y / 100) * 100 }));
+    expect(recommendedPairs(wobbly)).toEqual(recommendedPairs(exact));
+    expect(recommendedPairs(exact)).toHaveLength(15);
+  });
+
+  it('ties every row to the next one in a field of several rows, also of different lengths', () => {
+    const grid = [0, 1, 2].flatMap((r) => (r === 1 ? [0, 1, 2, 3] : [0, 3]).map((c) => pile(`${r}${c}`, c * 2000, r * 2000)));
+    const pairs = recommendedPairs(grid);
+    expect(new Set(pairs.map((p) => [p.a, p.b].sort().join())).size).toBe(pairs.length);
+    const far = pairs.filter((p) => Math.abs(Number(p.a[0]) - Number(p.b[0])) > 1);
+    expect(far).toEqual([]); // no tapes across a row in between
+    const { kinds } = followAdvisor(grid, 'measured');
+    expect(kinds.at(-1)).toBe('done');
+  });
+
+  it('proves the minimum number of moves for large fields quickly', () => {
+    const ids = Array.from({ length: 60 }, (_, i) => `n${i}`);
+    const bad = (a: string, b: string) => ({ a, b, actual: 1000, design: 900 });
+    // 30 separate conflicting pairs, and a star that needs only its centre
+    const pairs = ids.filter((_, i) => i % 2 === 0).map((id, i) => bad(id, ids[2 * i + 1]!));
+    expect(moveLowerBound(ids, pairs, 3)).toBe(30);
+    expect(
+      moveLowerBound(
+        ids,
+        ids.slice(1).map((id) => bad(ids[0]!, id)),
+        3,
+      ),
+    ).toBe(1);
+    expect(moveLowerBound(ids, [], 3)).toBe(0);
+  });
+
+  it('names simple fractions', () => {
+    expect([0.5, 0.2501, 1 / 3, 0.4].map(simpleFraction)).toEqual(['half', 'quarter', 'third', null]);
   });
 });

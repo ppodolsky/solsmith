@@ -11,12 +11,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { fmt } from '@/lib/format';
+import { useCoarsePointer } from '@/lib/pointer';
 import { useDesign } from '../model/derived';
 import { useProject } from '../model/store';
 
 /** Properties of the selection — pile, point or line, and their constraints — or of a constraint. */
 export function Inspector({ ops }: { ops: CadOps }) {
   const { t } = useTranslation(['design', 'common']);
+  const touch = useCoarsePointer();
   const { doc, piles, status, labelOf } = useDesign();
   const { selection, constraint, select } = useCadEditor();
   const { updatePile, addPileOn } = useProject.getState();
@@ -53,7 +55,7 @@ export function Inspector({ ops }: { ops: CadOps }) {
               </Badge>
             )}
           </CardTitle>
-          <CardDescription>{t('inspector.planHelp')}</CardDescription>
+          <CardDescription>{t(touch ? 'inspector.planHelpTouch' : 'inspector.planHelp')}</CardDescription>
         </CardHeader>
       </Card>
     );

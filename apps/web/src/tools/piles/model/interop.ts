@@ -1,17 +1,19 @@
 import {
   exportWarnings,
-  formatOf,
   fromDXF,
   fromPointsCSV,
+  guessPointsCSV,
   fromSLVS,
   toDXF,
   toFCStd,
   toPointsCSV,
   toSLVSBytes,
   toSVG,
-  type FormatId,
   type InteropDocument,
+  type PointsCsvGuess,
 } from '@buildkit/interop';
+import { formatOf, type FormatId } from '@buildkit/interop/formats';
+import { fileBase } from '@/lib/file';
 import { uid } from '@/lib/id';
 import { pilesOf, type PileDesign, type PileElement } from './deps';
 
@@ -80,7 +82,7 @@ export interface ExportFile {
 /** Exports the plan to a CAD / exchange format. */
 export function exportDesign(doc: PileDesign, name: string, format: FormatId): ExportFile {
   const d = toInterop(doc, name);
-  const base = (name || 'pile-field').replace(/[^\w.-]+/g, '-');
+  const base = fileBase(name, 'pile-field');
   const file = (data: BlobPart, ext: string, type: string): ExportFile => ({
     blob: new Blob([data], { type }),
     filename: `${base}.${ext}`,
@@ -100,8 +102,16 @@ export function exportDesign(doc: PileDesign, name: string, format: FormatId): E
   }
 }
 
+export type ImportedDesign = { readonly doc: PileDesign; readonly warnings: string[] };
+
+/** A point list whose unit and column order the user has to confirm. */
+export interface PointList {
+  readonly guess: PointsCsvGuess;
+  read(as: PointsCsvGuess): ImportedDesign;
+}
+
 /** Reads a CAD / exchange file into a pile plan; null if the format can't be imported. */
-export async function importDesign(f: File, defaults: { head: number }): Promise<{ doc: PileDesign; warnings: string[] } | null> {
+export async function importDesign(f: File, defaults: { head: number }): Promise<ImportedDesign | PointList | null> {
   const fmt = formatOf(f.name);
   if (!fmt?.canImport) return null;
   if (fmt.id === 'slvs') {
@@ -113,9 +123,13 @@ export async function importDesign(f: File, defaults: { head: number }): Promise
     const r = fromDXF(text);
     return { doc: fromInterop(r.document, defaults), warnings: r.warnings };
   }
-  if (fmt.id === 'csv') {
-    const r = fromPointsCSV(text);
-    return { doc: fromInterop(r.document, defaults, true), warnings: r.warnings };
-  }
+  if (fmt.id === 'csv')
+    return {
+      guess: guessPointsCSV(text),
+      read: (as) => {
+        const r = fromPointsCSV(text, as);
+        return { doc: fromInterop(r.document, defaults, true), warnings: r.warnings };
+      },
+    };
   return null;
 }

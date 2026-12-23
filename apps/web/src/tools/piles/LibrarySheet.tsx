@@ -1,8 +1,8 @@
 import { Copy, FilePlus2, FolderOpen, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SketchMeta } from '@/app/library';
-import { useCadEditor } from '@/cad';
+import { library, useLibrary } from '@/app/sketches';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -10,24 +10,31 @@ import { currentLocale } from '@/i18n';
 import { uid } from '@/lib/id';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/app/backend/auth';
-import { duplicateSketch, openSketch, saveCurrent, sketchStore, summaryCounts, TOOL_ID } from './model/library';
+import { duplicateSketch, openSketch, startNew, summaryCounts, TOOL_ID } from './model/library';
 import { useProject } from './model/store';
 
 const when = (t: number) => new Date(t).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The sketch library: rename the current sketch, open / duplicate / delete others, start a new one. */
-export function LibrarySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function LibrarySheet({
+  open,
+  onOpenChange,
+  onUnreadable,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onUnreadable: (name: string) => void;
+}) {
   const { t } = useTranslation('project');
   const current = useProject((s) => s.sketch);
   const account = useAuth((s) => s.account);
-  const [items, setItems] = useState<SketchMeta[]>([]);
-  const refresh = async () => {
-    await saveCurrent();
-    setItems(await sketchStore().list(TOOL_ID));
+  const revision = useLibrary((s) => s.revision);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-read when the library or the account changes
+  const items = useMemo(() => (open ? library.list(TOOL_ID) : []), [open, revision, account]);
+  const show = (m: SketchMeta) => {
+    onOpenChange(false);
+    if (m.id !== current.id && !openSketch(m.id)) onUnreadable(m.name);
   };
-  useEffect(() => {
-    if (open) void refresh();
-  }, [open, current, account]);
   /** The stored summary, translated when it is in the known form. */
   const summaryText = (m: SketchMeta) => {
     const c = summaryCounts(m.summary);
@@ -48,31 +55,13 @@ export function LibrarySheet({ open, onOpenChange }: { open: boolean; onOpenChan
             </label>
             <Input id="sketch-name" value={current.name} onChange={(e) => useProject.getState().rename(e.target.value)} />
           </div>
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={async () => {
-              await saveCurrent();
-              useProject.getState().reset();
-              useCadEditor.getState().select([]);
-              await refresh();
-            }}
-          >
+          <Button variant="outline" className="w-full" onClick={startNew}>
             <FilePlus2 /> {t('sketch.newSketch')}
           </Button>
-          <ul className="divide-y rounded-lg border">
+          <ul className={cn('divide-y rounded-lg border', !items.length && 'hidden')}>
             {items.map((m) => (
               <li key={m.id} className={cn('flex items-center gap-2 p-2.5', m.id === current.id && 'bg-accent/60')}>
-                <button
-                  className="min-w-0 flex-1 text-left"
-                  onClick={async () => {
-                    if (m.id !== current.id) {
-                      await openSketch(m.id);
-                      useCadEditor.getState().select([]);
-                    }
-                    onOpenChange(false);
-                  }}
-                >
+                <button className="min-w-0 flex-1 text-left" onClick={() => show(m)}>
                   <div className="truncate text-sm font-medium">
                     {m.name || t('sketch.untitledShort')}{' '}
                     {m.id === current.id && <span className="text-xs font-normal text-muted-foreground">{t('library.current')}</span>}
@@ -85,11 +74,7 @@ export function LibrarySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                   size="icon"
                   variant="ghost"
                   aria-label={t('library.open', { name: m.name })}
-                  onClick={async () => {
-                    await openSketch(m.id);
-                    useCadEditor.getState().select([]);
-                    onOpenChange(false);
-                  }}
+                  onClick={() => show(m)}
                   disabled={m.id === current.id}
                 >
                   <FolderOpen />
@@ -98,10 +83,7 @@ export function LibrarySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                   size="icon"
                   variant="ghost"
                   aria-label={t('library.duplicate', { name: m.name })}
-                  onClick={async () => {
-                    await duplicateSketch(m.id, uid('s'));
-                    await refresh();
-                  }}
+                  onClick={() => duplicateSketch(m.id, uid('s'))}
                 >
                   <Copy />
                 </Button>
@@ -111,11 +93,7 @@ export function LibrarySheet({ open, onOpenChange }: { open: boolean; onOpenChan
                   aria-label={t('library.delete', { name: m.name })}
                   className="text-muted-foreground hover:text-destructive"
                   disabled={m.id === current.id}
-                  onClick={async () => {
-                    if (!confirm(t('library.confirmDelete', { name: m.name }))) return;
-                    await sketchStore().remove(m.id);
-                    await refresh();
-                  }}
+                  onClick={() => confirm(t('library.confirmDelete', { name: m.name })) && library.remove(m.id)}
                 >
                   <Trash2 />
                 </Button>

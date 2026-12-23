@@ -30,7 +30,8 @@ import {
   type BackgroundDrawing,
   type Vec2,
 } from './deps';
-import { migrateV1, migrateV2, migrateV3, migrateV4, V1_KEY } from './migrate';
+import { migrateV1, V1_KEY } from './migrate';
+import { parseProject } from './parse';
 import { newProject, type DesignState, type ProjectData } from './project';
 import type { TemplateContent } from './templates';
 
@@ -59,8 +60,10 @@ export interface ProjectActions {
   updateMeasurement(id: string, patch: Partial<Omit<Measurement, 'id'>>): void;
   deleteMeasurement(id: string): void;
   togglePin(id: string): void;
-  /** The pile was moved on site: its readings become "to re-measure" (old values kept for reference). */
-  markMoved(pileId: string): void;
+  /** Ticks a pile as moved on site (or not). The plan stays, so the others can be moved by it too. */
+  toggleMoved(pileId: string): void;
+  /** All ticked piles are in place: their readings become "to re-measure" (old values kept for reference). */
+  startRemeasuring(): void;
   setTolerance(mm: number): void;
   setParametric(mode: ParametricMode): void;
   /** Test helpers: readings equal to the design, or to a randomly mis-set field. */
@@ -68,8 +71,6 @@ export interface ProjectActions {
   fillDemoReadings(): void;
   // ---- view / project ----
   setView(patch: Partial<ProjectData['view']>): void;
-  /** Replaces the whole project (open a saved sketch / a file). */
-  load(data: ProjectData): void;
   reset(): void;
 }
 
@@ -86,6 +87,17 @@ export type ProjectStore = ProjectData &
 
 export const PROJECT_KEY = 'buildkit/pile-field/v2';
 
+/** Where a saved session goes that this version can't read, instead of being overwritten. */
+export const UNREADABLE_KEY = `${PROJECT_KEY}/unreadable`;
+
+function keepUnreadable(session: unknown): void {
+  try {
+    localStorage.setItem(UNREADABLE_KEY, JSON.stringify(session));
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
 /**
  * First run of this version: start from a session saved by the single-file app, if any.
  * Read before the store exists — persist writes its own key while hydrating.
@@ -99,10 +111,20 @@ function initialProject(): ProjectData {
   return newProject();
 }
 
-const nextLabel = (doc: PileDesign): string => {
-  const used = new Set(doc.elements.map((e) => e.label));
-  for (let n = doc.elements.length + 1; ; n++) if (!used.has(`C${n}`)) return `C${n}`;
+const nextLabel = (elements: readonly { label: string }[]): string => {
+  const used = new Set(elements.map((e) => e.label));
+  for (let n = elements.length + 1; ; n++) if (!used.has(`C${n}`)) return `C${n}`;
 };
+
+/** Labels for the elements from index `start` on: numbers continue (C7, C8 …), names the user gave stay if free. */
+export function continueLabels<E extends { label: string }>(elements: readonly E[], start: number): E[] {
+  const out = elements.slice(0, start);
+  for (const e of elements.slice(start)) {
+    const keep = !/^C\d+$/.test(e.label) && !out.some((o) => o.label === e.label);
+    out.push(keep ? e : { ...e, label: nextLabel(out) });
+  }
+  return out;
+}
 
 /** Drops measurements and pins of piles that no longer exist. */
 function prune(fw: ProjectData['fieldwork'], doc: PileDesign): ProjectData['fieldwork'] {
@@ -111,6 +133,7 @@ function prune(fw: ProjectData['fieldwork'], doc: PileDesign): ProjectData['fiel
     ...fw,
     measurements: fw.measurements.filter((m) => ids.has(m.a) && ids.has(m.b)),
     pinned: fw.pinned.filter((id) => ids.has(id)),
+    ...(fw.moved ? { moved: fw.moved.filter((id) => ids.has(id)) } : {}),
   };
 }
 
@@ -129,6 +152,18 @@ function ensureRows(s: ProjectStore): Measurement[] {
   return [...s.fieldwork.measurements, ...missing.map((p) => emptyMeasurement(uid('m'), p.a, p.b))];
 }
 
+/** Readings of the piles ticked as moved are from before the move: they wait to be taken again. */
+function remeasuring(fw: ProjectData['fieldwork']): ProjectData['fieldwork'] {
+  const moved = new Set(fw.moved);
+  return {
+    ...fw,
+    moved: [],
+    measurements: fw.measurements.map((m) =>
+      (moved.has(m.a) || moved.has(m.b)) && m.reading != null ? { ...m, previous: m.reading, reading: null } : m,
+    ),
+  };
+}
+
 /** Updates the pile field. */
 const edit = (s: ProjectStore, doc: PileDesign): Pick<ProjectData, 'design' | 'fieldwork'> => ({
   design: { ...s.design, doc },
@@ -145,7 +180,7 @@ export const useProject = create<ProjectStore>()(
         rename: (name) => set((s) => ({ sketch: { ...s.sketch, name } })),
 
         open: (sketch, data) => {
-          set({ sketch, design: data.design, fieldwork: data.fieldwork, view: { ...newProject().view, ...data.view } });
+          set({ sketch, design: data.design, fieldwork: data.fieldwork, view: data.view });
           useProject.temporal.getState().clear();
         },
 
@@ -163,11 +198,8 @@ export const useProject = create<ProjectStore>()(
             // to the right of everything drawn so far, with a 2 m gap
             const xs = [...s.design.doc.points.map((p) => p.x), ...drawingExtent(s.design.backgrounds).map((p) => p.x)];
             const offset = { x: xs.length ? Math.max(...xs) + 2000 : 0, y: 0 };
-            const before = new Set(s.design.doc.elements.map((e) => e.id));
-            let doc = mergeDocuments(s.design.doc, content.doc, offset, (p) => uid(p));
-            // continue the pile numbering (C7, C8 …) instead of repeating C1 …
-            let next = s.design.doc.elements.length;
-            doc = { ...doc, elements: doc.elements.map((e) => (before.has(e.id) ? e : { ...e, label: `C${++next}` })) };
+            const merged = mergeDocuments(s.design.doc, content.doc, offset, (p) => uid(p));
+            const doc = { ...merged, elements: continueLabels(merged.elements, s.design.doc.elements.length) };
             const backgrounds = content.backgrounds.map((b) => ({ ...b, offset: { x: b.offset.x + offset.x, y: b.offset.y + offset.y } }));
             return { design: { ...s.design, backgrounds: [...s.design.backgrounds, ...backgrounds], doc: solveDocument(doc).doc } };
           }),
@@ -189,7 +221,7 @@ export const useProject = create<ProjectStore>()(
                 ...doc,
                 elements: [
                   ...doc.elements,
-                  { id: uid('p'), type: 'pile', point, label: nextLabel(d), head: s.design.defaults.head, setout },
+                  { id: uid('p'), type: 'pile', point, label: nextLabel(d.elements), head: s.design.defaults.head, setout },
                 ],
               };
             if (infer) doc = addDocConstraints(doc, infer(point), () => uid('k')).doc;
@@ -211,7 +243,10 @@ export const useProject = create<ProjectStore>()(
             if (d.elements.some((e) => e.point === point)) return {};
             return edit(s, {
               ...d,
-              elements: [...d.elements, { id, type: 'pile', point, label: nextLabel(d), head: s.design.defaults.head, setout: 'measure' }],
+              elements: [
+                ...d.elements,
+                { id, type: 'pile', point, label: nextLabel(d.elements), head: s.design.defaults.head, setout: 'measure' },
+              ],
             });
           });
           return id;
@@ -250,15 +285,15 @@ export const useProject = create<ProjectStore>()(
 
         updateMeasurement: (id, patch) =>
           set((s) => {
-            // a fresh reading replaces the one taken before the pile moved
-            const measurements = s.fieldwork.measurements.map((m) =>
-              m.id !== id ? m : patch.reading != null ? { ...m, ...patch, previous: null } : { ...m, ...patch },
+            const m = s.fieldwork.measurements.find((x) => x.id === id);
+            if (!m) return {};
+            // a new reading at a pile that was moved: the other readings from before the move are stale too
+            const retaken = patch.reading != null && patch.reading !== m.reading && [m.a, m.b].some((p) => s.fieldwork.moved?.includes(p));
+            const fw = retaken ? remeasuring(s.fieldwork) : s.fieldwork;
+            const measurements = fw.measurements.map((x) =>
+              x.id !== id ? x : patch.reading != null ? { ...x, ...patch, previous: null } : { ...x, ...patch },
             );
-            // a pile stops being "moved" once none of its readings wait to be re-measured
-            const moved = (s.fieldwork.moved ?? []).filter((p) =>
-              measurements.some((m) => (m.a === p || m.b === p) && m.reading == null && m.previous != null),
-            );
-            return { fieldwork: { ...s.fieldwork, measurements, moved } };
+            return { fieldwork: { ...fw, measurements } };
           }),
 
         deleteMeasurement: (id) =>
@@ -272,16 +307,15 @@ export const useProject = create<ProjectStore>()(
             },
           })),
 
-        markMoved: (pileId) =>
-          set((s) => ({
-            fieldwork: {
-              ...s.fieldwork,
-              moved: [...new Set([...(s.fieldwork.moved ?? []), pileId])],
-              measurements: s.fieldwork.measurements.map((m) =>
-                (m.a === pileId || m.b === pileId) && m.reading != null ? { ...m, previous: m.reading, reading: null } : m,
-              ),
-            },
-          })),
+        toggleMoved: (pileId) =>
+          set((s) => {
+            const moved = s.fieldwork.moved ?? [];
+            return {
+              fieldwork: { ...s.fieldwork, moved: moved.includes(pileId) ? moved.filter((p) => p !== pileId) : [...moved, pileId] },
+            };
+          }),
+
+        startRemeasuring: () => set((s) => ({ fieldwork: remeasuring(s.fieldwork) })),
 
         setTolerance: (tolerance) => set((s) => ({ fieldwork: { ...s.fieldwork, tolerance } })),
         setParametric: (parametric) => set((s) => ({ fieldwork: { ...s.fieldwork, parametric } })),
@@ -307,11 +341,6 @@ export const useProject = create<ProjectStore>()(
 
         setView: (patch) => set((s) => ({ view: { ...s.view, ...patch } })),
 
-        load: (data) => {
-          set({ design: data.design, fieldwork: data.fieldwork, view: { ...newProject().view, ...data.view } });
-          useProject.temporal.getState().clear();
-        },
-
         reset: () => {
           set({ ...newProject(), sketch: newIdentity() });
           useProject.temporal.getState().clear();
@@ -330,12 +359,19 @@ export const useProject = create<ProjectStore>()(
       version: 5,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ design: s.design, fieldwork: s.fieldwork, view: s.view, sketch: s.sketch }),
-      migrate: (persisted, version) => {
-        const raw = persisted as Record<string, unknown>;
-        if (version < 3) return migrateV2(raw);
-        if (version < 4) return migrateV3(raw);
-        if (version < 5) return migrateV4(raw);
-        return raw as unknown as ProjectData;
+      // versions are told apart (and checked) by parseProject, in `merge`
+      migrate: (persisted) => persisted as ProjectStore,
+      merge: (persisted, current) => {
+        if (!persisted) return current;
+        const data = parseProject(persisted);
+        if (!data) {
+          keepUnreadable(persisted);
+          return current;
+        }
+        const saved = (persisted as Partial<ProjectStore>).sketch;
+        const sketch =
+          typeof saved?.id === 'string' && typeof saved.name === 'string' ? { id: saved.id, name: saved.name } : current.sketch;
+        return { ...current, ...data, sketch };
       },
     },
   ),

@@ -8,8 +8,20 @@ const fresh = async (page: Page, route: string) => {
   await page.reload();
 };
 
+// phones widen the layout viewport to fit what sticks out, so compare with the screen, not innerWidth
 const noHorizontalOverflow = async (page: Page) =>
-  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+/** Goes to another section: a link in the bar, or in the logo's menu on phones. */
+const section = async (page: Page, name: string) => {
+  if (page.viewportSize()!.width >= 640) return page.getByRole('link', { name }).click();
+  await page.getByRole('button', { name: 'Sections' }).click();
+  await page.getByRole('menuitem', { name }).click();
+};
+
+const PROJECT_KEY = 'buildkit/pile-field/v2';
+/** The project as saved in this browser right now. */
+const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, PROJECT_KEY);
 
 test.describe('field work', () => {
   test('suggests measurements, builds a move plan and keeps it after reload', async ({ page, isMobile }) => {
@@ -34,11 +46,12 @@ test.describe('field work', () => {
     await fresh(page, '/piles/fieldwork');
     await page.getByRole('button', { name: 'Demo errors' }).click();
     if (isMobile) await page.getByRole('button', { name: 'Move plan' }).click();
+    // ticking piles leaves the plan as it is, so all of them can be moved before measuring again
+    const cards = await page.getByRole('button', { name: 'I moved it' }).count();
     await page.getByRole('button', { name: 'I moved it' }).first().click();
-    await page
-      .getByRole('button', { name: /Re-measure \d+ readings?/ })
-      .first()
-      .click();
+    if (cards > 1) await page.getByRole('button', { name: 'I moved it' }).first().click();
+    await expect(page.getByText(/out of 4 measured piles/)).toBeVisible();
+    await page.getByRole('button', { name: /Re-measure \d+ readings?/ }).click();
     // jumps to the Measure panel (phones) with the first reading to redo focused
     const focused = page.locator('[data-reading]:focus');
     await expect(focused).toBeVisible();
@@ -66,6 +79,32 @@ test.describe('field work', () => {
     await expect(page.getByLabel('Correction at C1, mm').nth(1)).toHaveValue('');
     await page.getByRole('button', { name: 'use 100' }).click();
     await expect(page.getByLabel('Correction at C1, mm').nth(1)).toHaveValue('100');
+  });
+
+  test('reads numbers as they are written, and questions unlikely ones', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await page.getByRole('button', { name: 'Add', exact: true }).click(); // C1 ↔ C3
+    const reading = page.locator('[data-reading]').first();
+    await reading.fill('5,858');
+    await reading.blur();
+    await expect(reading).toHaveValue('5858');
+    await expect(page.getByText(/Far from the design/)).toHaveCount(0);
+    await reading.fill('585');
+    await expect(page.getByText(/Far from the design/)).toHaveCount(0); // not while typing
+    await reading.blur();
+    await expect(page.getByText(/Far from the design \(5,858 mm\)/)).toBeVisible();
+  });
+
+  test('the demo is offered only before real readings, and undo works here too', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await page.getByRole('button', { name: 'Fill design values' }).click();
+    await expect(page.getByRole('button', { name: 'Demo errors' })).toHaveCount(0);
+    // the whole number is readable, on phones too
+    const cut = await page.locator('[data-reading]').evaluateAll((e) => e.filter((i) => i.scrollWidth > i.clientWidth).length);
+    expect(cut).toBe(0);
+    await page.getByRole('button', { name: 'Undo' }).filter({ visible: true }).click();
+    await expect(page.locator('[data-reading]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Demo errors' })).toBeVisible();
   });
 
   test('flags a misread tape', async ({ page }) => {
@@ -108,7 +147,7 @@ test.describe('design (constraint sketch)', () => {
   test('a new pile constrained to another by distance + angle', async ({ page, isMobile }) => {
     test.skip(isMobile, 'pointer placement is covered on desktop');
     await fresh(page, '/piles/design');
-    const canvas = page.getByRole('img', { name: 'Pile design' });
+    const canvas = page.getByRole('group', { name: 'Pile design' });
     await expect(canvas.getByText('C1', { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: 'New pile' }).click();
     const box = (await canvas.boundingBox())!;
@@ -179,8 +218,8 @@ test.describe('design (constraint sketch)', () => {
 
   test('a midpoint pile is set out on the string in field work', async ({ page }) => {
     await fresh(page, '/piles/design');
-    await page.getByRole('button', { name: /^C1\b/ }).click();
-    await page.getByRole('button', { name: /^C4\b/ }).click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: /^C1 \S/ }).click();
+    await page.getByRole('button', { name: /^C4 \S/ }).click({ modifiers: ['Shift'] });
     await page.getByRole('button', { name: 'New in the middle' }).click();
     await expect(page.getByText('Piles (7)')).toBeVisible();
     await page.getByRole('link', { name: 'Field work' }).click();
@@ -235,7 +274,12 @@ test('speaks Russian: menus, plurals and numbers', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await page.getByRole('button', { name: 'Демо-ошибки' }).click();
   // Russian number format: space grouping, decimal comma
-  await expect(page.getByText(/^[+−]\d+,\d$/).first()).toBeVisible(); // Δ with a decimal comma
+  await expect(
+    page
+      .getByText(/^[+−]\d+,\d$/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible(); // Δ with a decimal comma
   // remembered on this device
   await page.reload();
   await expect(page.getByRole('link', { name: 'Проект' })).toBeVisible();
@@ -318,7 +362,7 @@ test.describe('shop', () => {
     await fresh(page, '/piles/fieldwork');
     await expect(page.getByText('Next to measure')).toBeVisible();
     await noHorizontalOverflow(page);
-    await page.getByRole('link', { name: 'Shop' }).click();
+    await section(page, 'Shop');
     await expect(page.getByRole('heading', { name: 'Shop', level: 1 })).toBeVisible();
     await page.getByRole('link', { name: /No-weld mount/ }).click();
     await expect(page).toHaveURL(/#\/shop\/catalog\/dc20$/);
@@ -348,3 +392,127 @@ test.describe('shop', () => {
     await expect(page.getByRole('button', { name: 'Telegram' })).toBeDisabled();
   });
 });
+
+test.describe('nothing gets lost', () => {
+  const template = { containers: ['20'], head: 200, inset: 0 };
+  const oldItem = {
+    design: { template, edited: false },
+    fieldwork: {
+      measurements: [{ id: 'm1', a: 'p1', b: 'p3', reading: 5858, correctionA: null, correctionB: null }],
+      tolerance: 3,
+      pinned: [],
+      parametric: 'derived',
+    },
+    view: { exaggeration: 10, showLines: true, showConstraints: true },
+  };
+
+  test('opens a library sketch saved by the previous version', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await page.evaluate((data) => {
+      const meta = { id: 'old', tool: 'piles', name: 'Old house', updatedAt: 1700000000000, summary: '6 piles · 1 readings' };
+      localStorage.setItem('buildkit/library/v1', JSON.stringify([meta]));
+      localStorage.setItem('buildkit/library/v1/old', JSON.stringify({ ...meta, data }));
+    }, oldItem);
+    await page.reload();
+    await page.getByRole('button', { name: 'Project menu' }).click();
+    await page.getByRole('menuitem', { name: 'Sketches…' }).click();
+    await page.getByRole('button', { name: 'Open Old house' }).click();
+    await expect(page.locator('[data-reading]').first()).toHaveValue('5858');
+    // opening isn't editing: its date stays
+    await page.waitForTimeout(700);
+    const index = await page.evaluate(() => JSON.parse(localStorage.getItem('buildkit/library/v1')!));
+    expect(index.find((m: { id: string }) => m.id === 'old').updatedAt).toBe(1700000000000);
+  });
+
+  test('opens a file of the previous version, and says so when a file is damaged', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    const open = (name: string, content: unknown) =>
+      page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });
+    await open('v4.json', { kind: 'buildkit.pile-field', version: 4, name: 'From a file', ...oldItem });
+    await expect(page.locator('[data-reading]').first()).toHaveValue('5858');
+    await open('bad.json', { kind: 'buildkit.pile-field', version: 9, design: { something: 'else' } });
+    await expect(page.getByText('Could not open bad.json')).toBeVisible();
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.locator('[data-reading]').first()).toHaveValue('5858'); // still the sketch from before
+  });
+
+  test('recovers a session with broken content instead of a blank page', async ({ page }) => {
+    await fresh(page, '/piles/design');
+    await page.evaluate(([key, item]) => localStorage.setItem(key as string, JSON.stringify({ version: 5, state: item })), [
+      PROJECT_KEY,
+      { ...oldItem, sketch: { id: 's1', name: 'Broken' } },
+    ] as const);
+    await page.reload();
+    await expect(page.getByText('Piles (6)')).toBeVisible();
+    await page.evaluate(([key]) => localStorage.setItem(key!, JSON.stringify({ version: 5, state: { design: 5 } })), [PROJECT_KEY]);
+    await page.reload();
+    await expect(page.getByText('Piles (6)')).toBeVisible(); // a new sketch …
+    expect(await page.evaluate(([key]) => localStorage.getItem(`${key}/unreadable`), [PROJECT_KEY])).toContain('"design":5'); // … and the old bytes kept
+  });
+
+  test('starting from a template removes readings of the piles it replaces; undo restores them', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await page.getByRole('button', { name: 'Fill design values' }).click();
+    await page.getByRole('link', { name: 'Design' }).click();
+    await page.getByRole('button', { name: "Use 40'", exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
+    await expect(page.getByText('Piles (8)')).toBeVisible();
+    expect((await saved(page)).fieldwork.measurements).toEqual([]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Piles (6)')).toBeVisible();
+    expect((await saved(page)).fieldwork.measurements.length).toBeGreaterThan(0);
+  });
+
+  test('sets out drawn piles that hang on no constraint', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'pointer placement is covered on desktop');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await fresh(page, '/piles/design');
+    await page.getByRole('radio', { name: 'New pile' }).click();
+    const box = (await page.getByRole('group', { name: 'Pile design' }).boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.37, box.y + box.height * 0.12);
+    await expect(page.getByText('Pile C7')).toBeVisible();
+    await page.getByRole('radio', { name: 'Set out from neighbours' }).click();
+    await page.getByRole('link', { name: 'Field work' }).click();
+    await expect(page.getByText(/Swing two tapes|On the string/).last()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('asks what the numbers of a point list mean', async ({ page }) => {
+    await fresh(page, '/piles/design');
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('A;100,5;100\nB;5958;100\nC;100;2338\n') });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('radio', { name: 'millimetres' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByText('3 points, 5.86 × 2.24 m')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Open' }).click();
+    await expect(page.getByText('Piles (3)')).toBeVisible();
+  });
+});
+
+test('piles on the drawing can be picked with the keyboard', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keyboards belong to desktops');
+  await fresh(page, '/piles/design');
+  await page.locator('[data-point="C1"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Pile C1')).toBeVisible();
+});
+
+for (const lang of ['en', 'ru'])
+  test(`fits a small phone (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    for (const route of ['/piles/design', '/piles/fieldwork', '/shop/catalog']) {
+      await fresh(page, route);
+      await page.evaluate((l) => localStorage.setItem('buildkit/language', l), lang);
+      await page.reload();
+      await expect(page.locator('header')).toBeVisible();
+      await noHorizontalOverflow(page);
+      const right = await page
+        .locator('header')
+        .evaluate((h) => Math.max(...[...h.querySelectorAll('button, a')].map((e) => e.getBoundingClientRect().right)));
+      expect(right).toBeLessThanOrEqual(360);
+      const logo = await page.locator('header button').first().boundingBox();
+      expect(logo!.width).toBeGreaterThan(30);
+    }
+  });

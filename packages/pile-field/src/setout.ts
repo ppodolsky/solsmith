@@ -77,7 +77,7 @@ function instruction(p: Pile, placed: ReadonlyMap<string, Pile>, constraints: re
   const candidates = [
     ...new Set([
       ...partners.filter((id) => placed.has(id)),
-      ...[...placed.values()].sort((x, y) => distance(x, p) - distance(y, p)).map((q) => q.id),
+      ...[...placed.values()].sort((x, y) => distance(x, p) - distance(y, p)).map((q) => q.point),
     ]),
   ].map((id) => placed.get(id)!);
   for (let i = 0; i < candidates.length; i++)
@@ -106,13 +106,16 @@ function side(a: Vec2, b: Vec2, p: Vec2): 'left' | 'right' | 'on' {
   return Math.abs(c) < 1e-6 * distance(a, b) ? 'on' : c > 0 ? 'left' : 'right';
 }
 
-export function fractionWords(t: number): string | null {
-  const known: [number, string][] = [
-    [0.5, 'half'],
-    [0.25, 'a quarter'],
-    [0.75, 'three quarters'],
-    [1 / 3, 'a third'],
-    [2 / 3, 'two thirds'],
-  ];
-  return known.find(([v]) => Math.abs(v - t) < 0.002)?.[1] ?? null;
-}
+/** The simple fractions people measure by; the app has the words for them. */
+export type SimpleFraction = 'half' | 'quarter' | 'threeQuarters' | 'third' | 'twoThirds';
+
+const FRACTIONS: readonly (readonly [number, SimpleFraction])[] = [
+  [1 / 2, 'half'],
+  [1 / 4, 'quarter'],
+  [3 / 4, 'threeQuarters'],
+  [1 / 3, 'third'],
+  [2 / 3, 'twoThirds'],
+];
+
+/** Which simple fraction `t` is, if any. */
+export const simpleFraction = (t: number): SimpleFraction | null => FRACTIONS.find(([v]) => Math.abs(v - t) < 0.002)?.[1] ?? null;

@@ -15,5 +15,14 @@ export const common = {
     shop: { name: 'Shop', description: 'Parts for container sites.' },
   },
   modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog' },
+  error: {
+    title: 'This screen ran into a problem',
+    description:
+      'Your work is still saved on this device. Try again, or open another sketch from the top bar. The backup file has everything saved here.',
+    retry: 'Try again',
+    backup: 'Download a backup',
+  },
+  undo: 'Undo',
+  redo: 'Redo',
   fitDrawing: 'Fit drawing',
 } as const;

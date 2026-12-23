@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { appUrl, supabase } from './supabase';
+import { appUrl, hasBackend, supabase } from './supabase';
 
 export type OAuthProvider = 'google' | 'github';
 
@@ -20,40 +20,47 @@ interface AuthState {
   signOut(): Promise<void>;
 }
 
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Runs a backend call and returns its error message, network failures included. */
+async function errorOf(call: () => Promise<{ error: { message: string } | null }>): Promise<string | null> {
+  try {
+    return (await call()).error?.message ?? null;
+  } catch (e) {
+    return messageOf(e);
+  }
+}
+
 /** The signed-in account (null when signed out or when there is no backend). */
 export const useAuth = create<AuthState>()((set) => ({
-  ready: !supabase,
+  ready: !hasBackend,
   account: null,
-  async signIn(email, password) {
-    if (!supabase) return 'No backend configured';
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error?.message ?? null;
-  },
+  signIn: (email, password) => errorOf(async () => (await supabase()).auth.signInWithPassword({ email, password })),
   async signUp(email, password) {
-    if (!supabase) return { error: 'No backend configured', confirm: false };
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
-    return { error: error?.message ?? null, confirm: !error && !data.session };
+    try {
+      const { data, error } = await (await supabase()).auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
+      return { error: error?.message ?? null, confirm: !error && !data.session };
+    } catch (e) {
+      return { error: messageOf(e), confirm: false };
+    }
   },
-  async sendMagicLink(email) {
-    if (!supabase) return 'No backend configured';
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: appUrl() } });
-    return error?.message ?? null;
-  },
-  async signInWith(provider) {
-    if (!supabase) return 'No backend configured';
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: appUrl() } });
-    return error?.message ?? null;
-  },
+  sendMagicLink: (email) => errorOf(async () => (await supabase()).auth.signInWithOtp({ email, options: { emailRedirectTo: appUrl() } })),
+  signInWith: (provider) => errorOf(async () => (await supabase()).auth.signInWithOAuth({ provider, options: { redirectTo: appUrl() } })),
   async signOut() {
-    await supabase?.auth.signOut();
+    await errorOf(async () => (await supabase()).auth.signOut());
     set({ account: null });
   },
 }));
 
 // keep the store in step with the backend session (initial load, sign-in, sign-out, token refresh)
-if (supabase) {
-  supabase.auth.onAuthStateChange((_event, session) => {
-    const u = session?.user;
-    useAuth.setState({ ready: true, account: u ? { id: u.id, email: u.email ?? '' } : null });
-  });
-}
+if (hasBackend)
+  supabase().then(
+    (db) =>
+      db.auth.onAuthStateChange((_event, session) => {
+        const u = session?.user;
+        const account = u ? { id: u.id, email: u.email ?? '' } : null;
+        const prev = useAuth.getState().account;
+        useAuth.setState({ ready: true, account: account && prev?.id === account.id && prev.email === account.email ? prev : account });
+      }),
+    () => useAuth.setState({ ready: true }),
+  );

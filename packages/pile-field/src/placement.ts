@@ -181,7 +181,7 @@ const defaultBudget = (n: number): number => Math.round(Math.min(5000, Math.max(
 /**
  * Lower bound on the number of moves: a pair whose actual distance differs from the design by
  * more than 2r forces at least one of its piles to move, so moves ≥ minimum vertex cover of the
- * conflict graph. Returns null for fields too large to enumerate.
+ * conflict graph. Returns null when the graph is too tangled to settle quickly.
  */
 export function moveLowerBound(
   ids: readonly string[],
@@ -189,25 +189,47 @@ export function moveLowerBound(
   tolerance: number,
 ): number | null {
   const r = tolerance + SLACK;
-  const idx = new Map(ids.map((id, i) => [id, i]));
-  const edges = pairs.filter((p) => Math.abs(p.actual - p.design) > 2 * r).map((p) => [idx.get(p.a)!, idx.get(p.b)!] as const);
-  const n = ids.length;
-  if (!edges.length) return 0;
-  if (n > 20) return null;
-  for (let k = 1; k < n; k++) {
-    const cover = (start: number, chosen: number[]): boolean => {
-      if (chosen.length === k) {
-        const s = new Set(chosen);
-        return edges.every(([a, b]) => s.has(a) || s.has(b));
+  const known = new Set(ids);
+  const edges = pairs
+    .filter((p) => p.a !== p.b && known.has(p.a) && known.has(p.b) && Math.abs(p.actual - p.design) > 2 * r)
+    .map((p) => [p.a, p.b] as const);
+  return minVertexCover(edges, 20_000);
+}
+
+type Edge = readonly [string, string];
+
+/** Size of the smallest set of nodes touching every edge (branch and bound), or null out of budget. */
+function minVertexCover(all: readonly Edge[], budget: number): number | null {
+  let best = Infinity;
+  let steps = 0;
+  const visit = (edges: readonly Edge[], chosen: number): void => {
+    if (!edges.length) return void (best = Math.min(best, chosen));
+    if (++steps > budget) return;
+    // edges without a common node each need a node of their own
+    const used = new Set<string>();
+    let apart = 0;
+    for (const [a, b] of edges)
+      if (!used.has(a) && !used.has(b)) {
+        used.add(a).add(b);
+        apart++;
       }
-      for (let v = start; v < n; v++) {
-        chosen.push(v);
-        if (cover(v + 1, chosen)) return true;
-        chosen.pop();
-      }
-      return false;
-    };
-    if (cover(0, [])) return k;
-  }
-  return n;
+    if (chosen + apart >= best) return;
+    const near = new Map<string, Set<string>>();
+    for (const [a, b] of edges) {
+      near.set(a, (near.get(a) ?? new Set()).add(b));
+      near.set(b, (near.get(b) ?? new Set()).add(a));
+    }
+    const [node, others] = [...near].reduce((x, y) => (y[1].size > x[1].size ? y : x));
+    // either the busiest node is in the cover, or all its neighbours are
+    visit(
+      edges.filter((e) => !e.includes(node)),
+      chosen + 1,
+    );
+    visit(
+      edges.filter(([a, b]) => !others.has(a) && !others.has(b)),
+      chosen + others.size,
+    );
+  };
+  visit(all, 0);
+  return steps > budget ? null : best;
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { createHashRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppShell } from './AppShell';
+import { ErrorScreen } from './ErrorScreen';
 import { TOOLS } from './tools';
 
 const LAST_ROUTE = 'buildkit/last-route';
@@ -47,11 +48,15 @@ const router = createHashRouter([
   {
     path: '/',
     element: <AppShell />,
+    errorElement: <ErrorScreen />,
     children: [
       { index: true, element: <StartRedirect /> },
-      { path: ':toolId', element: <ModeRoute /> },
-      { path: ':toolId/:modeId', element: <ModeRoute /> },
-      { path: ':toolId/:modeId/:itemId', element: <ModeRoute /> },
+      // a screen that crashes leaves the top bar (and with it the other sketches) usable
+      ...[':toolId', ':toolId/:modeId', ':toolId/:modeId/:itemId'].map((path) => ({
+        path,
+        element: <ModeRoute />,
+        errorElement: <ErrorScreen />,
+      })),
     ],
   },
 ]);

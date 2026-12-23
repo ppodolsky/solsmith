@@ -46,6 +46,10 @@ export const fieldwork = {
     readingLabel: 'Tape reading, mm',
     delete: 'Delete measurement',
     remeasure: 're-measure',
+    farOff: 'Far from the design ({{value}} mm) — check the number.',
+    tryOut: 'Just trying the app?',
+    fillDesign: 'Fill design values',
+    demoErrors: 'Demo errors',
     corrections: 'Corrections',
     correction: {
       at: '− at',
@@ -64,9 +68,6 @@ export const fieldwork = {
     derivedHint:
       'Only the other {{measured}} piles are measured and corrected ({{min}} measurements minimum); these are set out afterwards from piles already in place.',
     measuredHint: 'Every pile is measured and corrected on its own ({{min}} minimum) — also catches a set-out stake that is off.',
-    fillDesign: 'Fill design values',
-    demoErrors: 'Demo errors',
-    forTrying: 'for trying the app ({{n}} measured piles)',
   },
   residuals: {
     title: 'Design vs measured ({{n}})',
@@ -117,6 +118,12 @@ export const fieldwork = {
       pinned: 'pinned',
       pin: 'pin',
       movedIt: 'I moved it',
+      moved: 'Moved',
+    },
+    moved: {
+      count_one: '{{count}} pile moved.',
+      count_other: '{{count}} piles moved.',
+      hint: 'Move the others too if you like, then check them all with the tape.',
       remeasure_one: 'Re-measure {{count}} reading',
       remeasure_other: 'Re-measure {{count}} readings',
     },
@@ -136,7 +143,7 @@ export const fieldwork = {
       after: 'after the moves, from piles already in place',
     },
     notes: {
-      afterMoving: '<b>After moving {{pile}}</b>, re-measure <mono>{{pairs}}</mono> and update the readings — the plan recalculates.',
+      afterMoving: 'Tick each pile as you move it. The plan stays as it is until you re-measure the moved piles.',
       lowerBound_one: 'Minimality proven: the conflicting pairs need at least {{count}} move — no shorter plan exists.',
       lowerBound_other: 'Minimality proven: the conflicting pairs need at least {{count}} moves — no shorter plan exists.',
       proven: 'Minimality proven by an exhaustive search over the field’s rotation.',

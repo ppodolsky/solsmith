@@ -25,6 +25,8 @@ export interface ViewportProps {
   /** Extra controls shown in the top-right corner next to "Fit". */
   readonly controls?: ReactNode;
   readonly label: string;
+  /** The drawing has controls of its own (then it isn't announced as a mere image). */
+  readonly interactive?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export function Viewport({
   padding = 40,
   className,
   children,
+  interactive,
   onBackgroundClick,
   onPointerWorld,
   onBox,
@@ -175,7 +178,7 @@ export function Viewport({
         <svg
           width={size.w}
           height={size.h}
-          role="img"
+          role={interactive ? 'group' : 'img'}
           aria-label={label}
           className="block"
           style={{ cursor: cursor ?? 'grab' }}

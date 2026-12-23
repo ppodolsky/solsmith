@@ -1,4 +1,4 @@
-import type { Pair } from '@buildkit/survey';
+import { pairKey, type Pair } from '@buildkit/survey';
 import type { Pile } from './design';
 
 /**
@@ -38,28 +38,51 @@ export const emptyMeasurement = (id: string, a: string, b: string): Measurement 
   correctionB: null,
 });
 
+/** Piles whose Y differs by no more than this belong to one row, mm. */
+const ROW_TOLERANCE = 200;
+
+/** The field's rows (along X), bottom first, each from left to right. */
+export function rowsOf(piles: readonly Pile[]): Pile[][] {
+  const rows: { y: number; piles: Pile[] }[] = [];
+  for (const p of [...piles].sort((a, b) => a.y - b.y)) {
+    const row = rows.at(-1);
+    if (row && p.y - row.y <= ROW_TOLERANCE) row.piles.push(p);
+    else rows.push({ y: p.y, piles: [p] });
+  }
+  return rows.map((r) => r.piles.sort((a, b) => a.x - b.x));
+}
+
 /**
- * Recommended measuring order for a two-row field: chains along the rows, full row lengths and
- * long diagonals (checks), cross ties, then both diagonals of every bay.
+ * Recommended measuring order for a field of rows: chains along the rows, full row lengths, then
+ * between neighbouring rows the long diagonals (checks), cross ties and both diagonals of every bay.
  */
 export function recommendedPairs(piles: readonly Pile[]): Pair[] {
-  const ys = [...new Set(piles.map((p) => p.y))].sort((a, b) => a - b);
-  if (!ys.length) return [];
-  const row = (y: number) => piles.filter((p) => p.y === y).sort((a, b) => a.x - b.x);
-  const bot = row(ys[0]!);
-  const top = ys.length > 1 ? piles.filter((p) => p.y !== ys[0]).sort((a, b) => a.x - b.x) : [];
+  const rows = rowsOf(piles);
   const pairs: Pair[] = [];
-  const add = (p?: Pile, q?: Pile) => p && q && pairs.push({ a: p.id, b: q.id });
-  for (const r of [bot, top]) for (let i = 0; i + 1 < r.length; i++) add(r[i], r[i + 1]);
-  for (const r of [bot, top]) if (r.length > 2) add(r[0], r[r.length - 1]);
-  if (bot.length > 2) {
-    add(bot[0], top[top.length - 1]);
-    add(bot[bot.length - 1], top[0]);
-  }
-  for (let i = 0; i < bot.length; i++) add(bot[i], top[i]);
-  for (let i = 0; i + 1 < bot.length; i++) {
-    add(bot[i], top[i + 1]);
-    add(bot[i + 1], top[i]);
+  const seen = new Set<string>();
+  const add = (p?: Pile, q?: Pile) => {
+    if (!p || !q || p === q || seen.has(pairKey(p.id, q.id))) return;
+    seen.add(pairKey(p.id, q.id));
+    pairs.push({ a: p.id, b: q.id });
+  };
+  const neighbours = rows.slice(1).map((top, i) => [rows[i]!, top] as const);
+  for (const r of rows) for (let i = 0; i + 1 < r.length; i++) add(r[i], r[i + 1]);
+  for (const r of rows) add(r[0], r.at(-1));
+  for (const [bot, top] of neighbours)
+    if (Math.max(bot.length, top.length) > 2) {
+      add(bot[0], top.at(-1));
+      add(bot.at(-1), top[0]);
+    }
+  // rows of different lengths are tied by position, not by count
+  const across = (p: Pile, i: number, bot: readonly Pile[], top: readonly Pile[]): number =>
+    bot.length === top.length ? i : top.reduce((best, q, j) => (Math.abs(q.x - p.x) < Math.abs(top[best]!.x - p.x) ? j : best), 0);
+  for (const [bot, top] of neighbours) {
+    bot.forEach((p, i) => add(p, top[across(p, i, bot, top)]));
+    if (bot.length !== top.length) top.forEach((q, j) => add(bot[across(q, j, top, bot)], q));
+    for (let i = 0; i + 1 < bot.length; i++) {
+      add(bot[i], top[across(bot[i + 1]!, i + 1, bot, top)]);
+      add(bot[i + 1], top[across(bot[i]!, i, bot, top)]);
+    }
   }
   return pairs;
 }

@@ -72,7 +72,18 @@ export function Label({
   const v = useView();
   const p = toScreen(v, at);
   return (
-    <text x={p.x + dx} y={p.y + dy} fontSize={size} className="font-mono" {...rest}>
+    // the halo keeps text readable where lines run behind it
+    <text
+      x={p.x + dx}
+      y={p.y + dy}
+      fontSize={size}
+      className="font-mono"
+      stroke="var(--draw-bg)"
+      strokeWidth={3}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+      {...rest}
+    >
       {children}
     </text>
   );

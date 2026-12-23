@@ -7,6 +7,7 @@
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@fontsource/ibm-plex-mono/latin-600.css';
+@import './cyrillic.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -35,8 +36,8 @@
   --input: oklch(0.86 0.006 85);
   --ring: oklch(0.51 0.09 186);
 
-  --ok: oklch(0.52 0.13 150);
-  --warn: oklch(0.6 0.13 75);
+  --ok: oklch(0.47 0.12 150);
+  --warn: oklch(0.5 0.11 70);
   --err: oklch(0.55 0.2 27);
   --move: oklch(0.62 0.18 45);
 
@@ -133,11 +134,23 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: 'tnum';
   }
+  @media (pointer: coarse) {
+    /* fingers and gloves: large enough to hit, and 16 px so iOS doesn't zoom into the field */
+    .touch-targets :is(button, select, [data-slot='input']) {
+      min-height: 2.75rem;
+    }
+  }
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;
   }
   input[type='number'] {
     -moz-appearance: textfield;
+  }
+}
+
+@media (pointer: coarse) {
+  :is(input, select, textarea) {
+    font-size: 1rem !important;
   }
 }

@@ -1,9 +1,10 @@
 import { BookmarkPlus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { containerShapes, HEAD_RANGE, INSET_RANGE } from '@buildkit/pile-field';
 import { bounds } from '@buildkit/geometry';
 import { useAuth } from '@/app/backend/auth';
+import { useLibrary } from '@/app/sketches';
 import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -55,18 +56,16 @@ export function TemplatesCard() {
   const { t } = useTranslation(['design', 'common']);
   const defaults = useProject((s) => s.design.defaults);
   const account = useAuth((s) => s.account);
-  const [mine, setMine] = useState<TemplateEntry[]>([]);
+  const revision = useLibrary((s) => s.revision);
+
+  const mine = useMemo(userTemplates, [revision, account]);
   const [pending, setPending] = useState<{ entry: TemplateEntry; mode: 'use' | 'add' } | null>(null);
   const [piles, setPiles] = useState(defaults);
   const [saveName, setSaveName] = useState('');
   const [note, setNote] = useState<string | null>(null);
-  const refresh = async () => setMine(await userTemplates());
-  useEffect(() => {
-    void refresh();
-  }, [account]);
 
-  const run = async (entry: TemplateEntry, mode: 'use' | 'add', params = piles) => {
-    const content = await instantiate(entry, params);
+  const run = (entry: TemplateEntry, mode: 'use' | 'add', params = piles) => {
+    const content = instantiate(entry, params);
     if (!content) return;
     const store = useProject.getState();
     if (mode === 'use') store.useTemplate(content, entry.kind === 'builtin' ? params : defaults);
@@ -93,7 +92,7 @@ export function TemplatesCard() {
         variant="ghost"
         className="h-7 px-2 text-xs"
         aria-label={t('templates.addName', { name: entry.name })}
-        onClick={() => (entry.kind === 'builtin' ? (setPiles(defaults), setPending({ entry, mode: 'add' })) : void run(entry, 'add'))}
+        onClick={() => (entry.kind === 'builtin' ? (setPiles(defaults), setPending({ entry, mode: 'add' })) : run(entry, 'add'))}
       >
         <Plus className="size-3.5" /> {t('templates.add')}
       </Button>
@@ -103,11 +102,7 @@ export function TemplatesCard() {
           variant="ghost"
           className="size-7 text-muted-foreground hover:text-destructive"
           aria-label={t('templates.delete', { name: entry.name })}
-          onClick={async () => {
-            if (!confirm(t('templates.deleteConfirm', { name: entry.name }))) return;
-            await deleteTemplate(entry.id);
-            await refresh();
-          }}
+          onClick={() => confirm(t('templates.deleteConfirm', { name: entry.name })) && deleteTemplate(entry.id)}
         >
           <Trash2 />
         </Button>
@@ -136,13 +131,12 @@ export function TemplatesCard() {
         </div>
         <form
           className="flex gap-2 border-t pt-3"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             if (!saveName.trim()) return;
-            await saveAsTemplate(saveName.trim());
+            saveAsTemplate(saveName.trim());
             setNote(t('templates.saved', { name: saveName.trim() }));
             setSaveName('');
-            await refresh();
           }}
         >
           <Input
@@ -198,7 +192,7 @@ export function TemplatesCard() {
                 <Button variant="outline" onClick={() => setPending(null)}>
                   {t('common:cancel')}
                 </Button>
-                <Button onClick={() => void run(pending.entry, pending.mode)}>
+                <Button onClick={() => run(pending.entry, pending.mode)}>
                   {pending.mode === 'use' ? t('templates.use') : t('templates.add')}
                 </Button>
               </DialogFooter>

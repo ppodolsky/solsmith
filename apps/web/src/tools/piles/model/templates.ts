@@ -1,14 +1,15 @@
-import type { SketchMeta } from '@/app/library';
+import { library } from '@/app/sketches';
 import { uid } from '@/lib/id';
 import {
   CONTAINER_TEMPLATES,
   containerTemplateName,
   instantiateContainers,
+  mergeDocuments,
   type BackgroundDrawing,
   type ContainerType,
   type PileDesign,
 } from './deps';
-import { sketchStore } from './library';
+import { parseTemplate } from './parse';
 import { useProject } from './store';
 
 /** Library tool id for design templates (kept apart from sketches). */
@@ -28,27 +29,30 @@ export type TemplateEntry =
 export const builtInTemplates = (): TemplateEntry[] =>
   CONTAINER_TEMPLATES.map((t) => ({ kind: 'builtin', id: t.id, name: containerTemplateName(t.containers), containers: t.containers }));
 
-export async function userTemplates(): Promise<TemplateEntry[]> {
-  const list: SketchMeta[] = await sketchStore().list(TEMPLATE_TOOL);
-  return list.map((m) => ({ kind: 'user', id: m.id, name: m.name, updatedAt: m.updatedAt }));
-}
+export const userTemplates = (): TemplateEntry[] =>
+  library.list(TEMPLATE_TOOL).map((m) => ({ kind: 'user', id: m.id, name: m.name, updatedAt: m.updatedAt }));
 
-/** The content of a template, ready to insert (fresh background ids). */
-export async function instantiate(entry: TemplateEntry, piles: { head: number; inset: number }): Promise<TemplateContent | null> {
+/**
+ * The content of a template, ready to insert. Every id is fresh: field work is tied to piles by id,
+ * and a template's C1 is not the C1 whose readings were taken.
+ */
+export function instantiate(entry: TemplateEntry, piles: { head: number; inset: number }): TemplateContent | null {
   if (entry.kind === 'builtin') {
     const { background, design } = instantiateContainers(entry.containers, piles, uid('bg'));
-    return { backgrounds: [background], doc: design };
+    return { backgrounds: [background], doc: withFreshIds(design) };
   }
-  const stored = await sketchStore().load<TemplateContent>(entry.id);
-  if (!stored) return null;
-  return { backgrounds: stored.data.backgrounds.map((b) => ({ ...b, id: uid('bg') })), doc: stored.data.doc };
+  const content = parseTemplate(library.load(entry.id)?.data);
+  return content && { backgrounds: content.backgrounds.map((b) => ({ ...b, id: uid('bg') })), doc: withFreshIds(content.doc) };
 }
+
+const withFreshIds = (doc: PileDesign): PileDesign =>
+  mergeDocuments({ points: [], lines: [], constraints: [], elements: [] }, doc, { x: 0, y: 0 }, (prefix) => uid(prefix));
 
 /** Saves the current design (drawings + pile field, no field work) as a template. */
-export async function saveAsTemplate(name: string): Promise<void> {
+export function saveAsTemplate(name: string): void {
   const { backgrounds, doc } = useProject.getState().design;
   const data: TemplateContent = { backgrounds, doc };
-  await sketchStore().save({ id: uid('t'), tool: TEMPLATE_TOOL, name, updatedAt: Date.now(), data });
+  library.save({ id: uid('t'), tool: TEMPLATE_TOOL, name, data });
 }
 
-export const deleteTemplate = (id: string): Promise<void> => sketchStore().remove(id);
+export const deleteTemplate = (id: string): void => library.remove(id);

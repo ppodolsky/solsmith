@@ -19,8 +19,18 @@ export function sfmt(v: number, digits = 1): string {
   return (v >= 0 ? '+' : '−') + fmt(Math.abs(v), digits);
 }
 
-/** Parses user input; accepts a decimal comma. */
-export function parseNum(s: string): number | null {
-  const v = Number.parseFloat(s.replace(',', '.'));
-  return Number.isFinite(v) ? v : null;
+/**
+ * Parses a typed number, written the way the app shows it: grouping spaces ("5 858"), the language's
+ * grouping and decimal marks ("5,858" is five thousand in English, "5,858" is 5.858 in Russian), a
+ * decimal point or comma otherwise, and an optional "mm" / "мм". Anything else is null, never a guess.
+ */
+export function parseNum(text: string, decimal: string = decimalSeparator()): number | null {
+  let s = text
+    .replace(/[\s\u00a0\u202f'’]/g, '')
+    .replace(/[−–]/g, '-')
+    .replace(/(mm|мм)$/i, '');
+  const groups = decimal === '.' ? /^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/ : /^[+-]?\d{1,3}(\.\d{3}){2,}(,\d*)?$/;
+  if (groups.test(s)) s = s.replaceAll(decimal === '.' ? ',' : '.', '');
+  s = s.replace(',', '.');
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
 }

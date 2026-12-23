@@ -1,4 +1,4 @@
-import { CloudCheck, LogIn, LogOut, Mail } from 'lucide-react';
+import { CloudCheck, CloudOff, LogIn, LogOut, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, type OAuthProvider } from './backend/auth';
 import { useProviders } from './backend/providers';
-import { supabase } from './backend/supabase';
+import { hasBackend } from './backend/supabase';
+import { useLibrary } from './sketches';
 
 const PROVIDER_NAME: Record<OAuthProvider, string> = { google: 'Google', github: 'GitHub' };
 
@@ -153,12 +154,13 @@ function SignInDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
 export function AccountMenu() {
   const { t } = useTranslation('project');
   const { ready, account, signOut } = useAuth();
+  const offline = useLibrary((s) => s.offline);
   const [open, setOpen] = useState(false);
-  if (!supabase || !ready) return null;
+  if (!hasBackend || !ready) return null;
   if (!account)
     return (
       <>
-        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={t('account.signIn')}>
           <LogIn /> <span className="hidden sm:inline">{t('account.signIn')}</span>
         </Button>
         <SignInDialog open={open} onOpenChange={setOpen} />
@@ -176,7 +178,8 @@ export function AccountMenu() {
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="truncate font-normal">{account.email}</DropdownMenuLabel>
         <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
-          <CloudCheck className="size-3.5" /> {t('account.syncing')}
+          {offline ? <CloudOff className="size-3.5" /> : <CloudCheck className="size-3.5" />}{' '}
+          {offline ? t('account.offline') : t('account.syncing')}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void signOut()}>

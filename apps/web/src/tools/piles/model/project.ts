@@ -26,7 +26,7 @@ export interface FieldworkState {
   readonly pinned: readonly string[];
   /** Piles marked "set out from neighbours": set out after the others, or measured too. */
   readonly parametric: ParametricMode;
-  /** Piles reported as moved on site since their readings were taken. */
+  /** Piles ticked as moved on site; their readings are from before the move until they are re-measured. */
   readonly moved?: readonly string[];
 }
 
@@ -47,21 +47,25 @@ export interface ProjectData {
 export const DEFAULT_TEMPLATE: TemplateSpec = { containers: ['20'], head: 200, inset: 0 };
 
 /** A design made from a container combination: its outline drawing plus its pile field. */
-export function designFromContainers(containers: readonly ContainerType[], piles: { head: number; inset: number }): DesignState {
-  const { background, design } = instantiateContainers(containers, piles, uid('bg'));
+export function designFromContainers(
+  containers: readonly ContainerType[],
+  piles: { head: number; inset: number },
+  backgroundId = uid('bg'),
+): DesignState {
+  const { background, design } = instantiateContainers(containers, piles, backgroundId);
   return { backgrounds: [background], doc: solveDocument(design).doc, defaults: piles };
 }
 
 /** Version-4 design (one container template + the pile plan) → background drawing + pile field. */
 export function designFromV4(d: { template: TemplateSpec; doc?: PileDesign; edited: boolean }): DesignState {
-  const generated = designFromContainers(d.template.containers, { head: d.template.head, inset: d.template.inset });
+  const generated = designFromContainers(d.template.containers, { head: d.template.head, inset: d.template.inset }, 'bg-v4');
   return d.edited && d.doc ? { ...generated, doc: d.doc } : generated;
 }
 
 export function newProject(): ProjectData {
   return {
     design: designFromContainers(DEFAULT_TEMPLATE.containers, { head: DEFAULT_TEMPLATE.head, inset: DEFAULT_TEMPLATE.inset }),
-    fieldwork: { measurements: [], tolerance: 3, pinned: [], parametric: 'derived' },
+    fieldwork: { measurements: [], tolerance: 3, pinned: [], parametric: 'derived', moved: [] },
     view: { exaggeration: 10, showLines: true, showConstraints: true },
   };
 }

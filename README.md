@@ -28,18 +28,22 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
                               horizontal/vertical, angle, ratio, on-line; DOF + conflicts
   survey/                     distance networks: least-squares adjustment, rigidity,
                               blunder detection (data snooping), next-measurement advisor
+  cad/                        generic 2D CAD document: points, lines, constraints, elements on points;
+                              snapping, dragging through the solver, selection actions, drawings
+  interop/                    CAD import / export: DXF, SolveSpace, FreeCAD, SVG, survey point CSV
   pile-field/                 the pile-field domain: container catalog (ISO 668), pile sketches and
                               the template generator, measurements, minimal-moves placement
                               search, plan pipeline, ordered set-out instructions
 apps/web/                     the React app
-  src/app/                    shell, routing, theme, tool registry
+  src/app/                    shell, routing, theme, tool registry, sketch library, accounts (backend/)
+  src/cad/                    the CAD editor (canvas, glyphs, constraint rows) any tool can use
   src/components/ui/          shadcn/ui components (Radix + Tailwind) — generated, keep as is
   src/components/             app-level form helpers (NumberInput, NativeSelect)
   src/drawing/                drawing kit: world-mm viewport (pan/zoom/pinch/fit), primitives
   src/tools/<tool>/           one folder per tool (feature): model, drawing, modes
-    piles/model/              project types, store (persist + undo), derived hooks, editor state
-    piles/drawing/            pile layers (containers, heads, dependencies) and card diagrams
-    piles/design/             Design mode — CAD editor (canvas, toolbar, inspector, lists)
+    piles/model/              project types, parsing of saved data, store (persist + undo), derived hooks
+    piles/drawing/            pile layers (heads, marks, set-out lines) and card diagrams
+    piles/design/             Design mode — toolbar, inspector, layers, templates, pile list
     piles/fieldwork/          Field work mode — measurements, advisor, plan, move cards
   e2e/                        Playwright tests (desktop + phone)
 ```
@@ -49,7 +53,7 @@ apps/web/                     the React app
 - `packages/*` never import React, Zustand or app code (enforced by ESLint). Everything that
   computes is a pure function over plain data — easy to test, and ready to move into a Web Worker
   if it ever gets heavy.
-- `geometry` ← `sketch`, `survey` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
+- `geometry` ← `sketch`, `survey` ← `cad`, `interop` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
   and `survey` and add their own domain package.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
@@ -83,10 +87,26 @@ apps/web/                     the React app
 
 `tools/piles/model/store.ts` is one Zustand store with two slices — `design` and `fieldwork` —
 plus view settings. It is saved to `localStorage` (versioned; sessions from the first single-file
-version are migrated) and has undo/redo (zundo; typing is grouped into one step). Derived data
-(`useResolved`, `useFieldwork`) is memoised from the slices. UI-only state (selection, current
-tool) lives in `model/editor.ts` and is neither saved nor undoable. Projects can be exported to /
+version are migrated by `parseProject()`, the one way saved data of any version gets in: it is checked
+there, and what can't be read is kept under a separate key instead of being overwritten) and has undo/redo (zundo; typing is grouped into one step). Derived data
+(`useDesign`, `useFieldwork`) is memoised from the slices. UI-only state (selection, current
+tool) lives in `src/cad/editor.ts` and is neither saved nor undoable. Projects can be exported to /
 opened from a JSON file.
+
+## Sketch library and accounts
+
+Every sketch is saved by name on the device (`app/library.ts`, `LocalLibrary`): instant and offline.
+Accounts are optional: with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set at build time people
+can sign in, and `syncedLibrary()` keeps the device and their rows of the `sketches` table
+(`supabase/migrations`, protected by row-level security) in step in the background:
+
+- `updatedAt` changes only when the content does, never because a sketch was opened;
+- a write names the version it replaces (`update … where updated_at = …`), so a device that was away
+  can't overwrite newer work; if both sides changed, both versions are kept;
+- a deleted sketch leaves a marker (`summary = '#deleted'`), so other devices don't bring it back;
+- sketches of another account on the same device are hidden and never uploaded.
+
+A tool saves with `library.save()` and joins the sync with `registerSync()` (`app/sketches.ts`).
 
 ## Languages
 
@@ -96,7 +116,8 @@ build, and a unit test checks keys, plural forms (Russian: one / few / many / ot
 `{{placeholders}}`. The language comes from the user's choice (globe menu, saved per device), else
 the browser. Numbers and dates follow it (`fmt()` → `5 858,5` in Russian; inputs accept a comma).
 Components use `useTranslation('<namespace>')`; framework-free packages stay English and the app
-translates their output by id (selection actions, constraint kinds, snap labels).
+translates their output by id (selection actions, constraint kinds, snap labels); import / export
+messages are translated in `i18n/interop.ts`, where a test finds any that lacks a translation.
 
 To add a language: add it to `LANGUAGES` in `i18n/index.ts`, copy `locales/en` to `locales/<code>`
 as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
@@ -119,8 +140,8 @@ message that the visitor sends from their own Telegram or mail, so the site stor
 ## Adding things
 
 - **A new constraint type:** add it to `packages/sketch/src/constraints.ts` (residuals + points), a
-  glyph in `tools/piles/drawing/constraints.tsx`, metadata in `design/meta.ts`, and a selection
-  action in `model/actions.ts` if it is created from a selection.
+  glyph in `apps/web/src/cad/glyphs.tsx`, metadata in `src/cad/meta.ts`, and a selection
+  action in `packages/cad/src/actions.ts` if it is created from a selection.
 - **A new mode for the pile tool:** add a component under `tools/piles/<mode>/` and an entry in
   `tools/piles/index.ts` → it gets a route (`#/piles/<mode>`) and a tab in the top bar.
 - **A new tool:** create `tools/<tool>/index.ts` exporting a `ToolDescriptor` (modes are lazily

@@ -1,19 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { fmt } from '@/lib/format';
 import { NumberInput } from '@/components/number-input';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFieldwork } from '../model/derived';
 import { useProject } from '../model/store';
 
-/** Tolerance, how set-out piles are handled, and test helpers. */
+/** Tolerance and how set-out piles are handled. */
 export function SettingsCard() {
   const { t } = useTranslation('fieldwork');
   const fw = useProject((s) => s.fieldwork);
-  const { plan, piles } = useFieldwork();
-  const { setTolerance, setParametric, fillDesignReadings, fillDemoReadings } = useProject.getState();
+  const { piles } = useFieldwork();
+  const { setTolerance, setParametric } = useProject.getState();
   const params = piles.filter((p) => p.setout === 'derive').length;
   const measuredCount = piles.length - params;
   return (
@@ -50,15 +49,6 @@ export function SettingsCard() {
             </p>
           </div>
         )}
-        <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Button size="sm" variant="ghost" onClick={fillDesignReadings}>
-            {t('settings.fillDesign')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={fillDemoReadings}>
-            {t('settings.demoErrors')}
-          </Button>
-          <span className="self-center text-xs text-muted-foreground">{t('settings.forTrying', { n: fmt(plan.measured.length, 0) })}</span>
-        </div>
       </CardContent>
     </Card>
   );

@@ -1,20 +1,21 @@
-import { CircleDot, LandPlot, MousePointer2, PenLine, Redo2, SquareDashedMousePointer, Undo2 } from 'lucide-react';
+import { CircleDot, LandPlot, MousePointer2, PenLine, SquareDashedMousePointer } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useStore } from 'zustand';
 import { BackgroundLayer, CadCanvas, SelectionToolbar, useCadEditor, type CadTool } from '@/cad';
-import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useCoarsePointer } from '@/lib/pointer';
 import { useBackgroundGeometry, useBackgrounds, useDesign } from '../model/derived';
+import { isTyping, useHistoryKeys } from '../model/history';
 import { usePileOps } from '../model/ops';
 import { useProject } from '../model/store';
+import { HistoryButtons } from '../ui/HistoryButtons';
 import { Inspector } from './Inspector';
 import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
-import { SketchesCard } from './SketchesCard';
+import { LayersCard } from './LayersCard';
 import { TemplatesCard } from './TemplatesCard';
 
 /** Drawing tools; the name is `mode.tools.<id>` in the `design` namespace. */
@@ -26,10 +27,10 @@ const TOOLS = [
 ] as const satisfies readonly { id: CadTool; icon: typeof LandPlot; key: string }[];
 
 /** Key of the hint under the toolbar for the current tool and selection size. */
-function hint(tool: CadTool, n: number) {
-  if (tool === 'pile' || tool === 'point') return 'mode.hint.place' as const;
-  if (tool === 'line') return 'mode.hint.line' as const;
-  if (n === 0) return 'mode.hint.select' as const;
+function hint(tool: CadTool, n: number, touch: boolean) {
+  if (tool === 'pile' || tool === 'point') return touch ? ('mode.hint.placeTouch' as const) : ('mode.hint.place' as const);
+  if (tool === 'line') return touch ? ('mode.hint.lineTouch' as const) : ('mode.hint.line' as const);
+  if (n === 0) return touch ? ('mode.hint.selectTouch' as const) : ('mode.hint.select' as const);
   return 'mode.hint.constrain' as const;
 }
 
@@ -43,22 +44,14 @@ export default function DesignMode() {
   const head = useProject((s) => s.design.defaults.head);
   const showConstraints = useProject((s) => s.view.showConstraints);
   const { tool, setTool, selection, select, constraint, selectConstraint, message, multi, setMulti, setLineStart } = useCadEditor();
-  const { undo, redo, pastStates, futureStates } = useStore(useProject.temporal);
+  const touch = useCoarsePointer();
+  useHistoryKeys();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing =
-        e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
       const mod = e.metaKey || e.ctrlKey;
-      if (typing) return;
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        redo();
-      } else if (mod && e.key.toLowerCase() === 'a') {
+      if (isTyping(e)) return;
+      if (mod && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         select(model.doc.points.map((p) => ({ kind: 'point' as const, id: p.id })));
       } else if (mod) return;
@@ -88,10 +81,10 @@ export default function DesignMode() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, tool, setTool, select, selection, constraint, selectConstraint, setLineStart, ops, model.doc]);
+  }, [tool, setTool, select, selection, constraint, selectConstraint, setLineStart, ops, model.doc]);
 
   return (
-    <div className="mx-auto grid h-full max-w-[1600px] gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="mx-auto grid h-full max-w-[1600px] grid-cols-1 gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <section className="flex min-h-[64vh] flex-col gap-2 lg:min-h-0">
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
@@ -122,21 +115,14 @@ export default function DesignMode() {
             </TooltipTrigger>
             <TooltipContent>{t('mode.multiSelectHint')}</TooltipContent>
           </Tooltip>
-          <div className="flex">
-            <Button variant="ghost" size="icon" onClick={() => undo()} disabled={!pastStates.length} aria-label={t('mode.undo')}>
-              <Undo2 />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => redo()} disabled={!futureStates.length} aria-label={t('mode.redo')}>
-              <Redo2 />
-            </Button>
-          </div>
+          <HistoryButtons className="flex" />
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <Switch checked={showConstraints} onCheckedChange={(v) => useProject.getState().setView({ showConstraints: v })} />{' '}
             {t('mode.showConstraints')}
           </label>
           <SelectionToolbar model={model} ops={ops} />
         </div>
-        <p className="text-xs text-muted-foreground">{message ?? t(hint(tool, selection.length))}</p>
+        <p className="text-xs text-muted-foreground">{message ?? t(hint(tool, selection.length, touch))}</p>
         <div className="min-h-0 flex-1 rounded-xl border bg-card p-1 shadow-sm">
           <CadCanvas
             label={t('mode.canvas')}
@@ -153,7 +139,7 @@ export default function DesignMode() {
       </section>
       <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
         <Inspector ops={ops} />
-        <SketchesCard />
+        <LayersCard />
         <TemplatesCard />
         <PileList />
       </aside>

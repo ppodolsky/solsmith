@@ -1,4 +1,5 @@
 import { Plus, X } from 'lucide-react';
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { distance } from '@buildkit/geometry';
 import { awaitsRemeasure, correctedLength, knownCorrection, type Measurement, type Pile } from '@buildkit/pile-field';
@@ -11,8 +12,12 @@ import { cn } from '@/lib/utils';
 import { useFieldwork } from '../model/derived';
 import { useProject } from '../model/store';
 import { MiniMap } from '../drawing/cards';
+import { HistoryButtons } from '../ui/HistoryButtons';
 import { focusReading } from './helpers';
 import { useFieldworkUi } from './ui';
+
+/** So far from the design that it is more likely a typo than a badly placed stake. */
+const looksMistyped = (delta: number, design: number) => Math.abs(delta) > Math.max(300, 0.1 * design);
 
 function deltaClass(d: number, tol: number) {
   return Math.abs(d) <= tol ? 'text-ok' : Math.abs(d) <= 3 * tol ? 'text-warn' : 'text-err';
@@ -41,7 +46,7 @@ function CorrectionField({ m, end, pile }: { m: Measurement; end: 'A' | 'B'; pil
       />
       {suggestion != null && (
         <button
-          className="rounded border border-dashed px-1.5 py-0.5 font-mono hover:border-primary hover:text-primary"
+          className="rounded border border-dashed px-1.5 py-0.5 font-mono hover:border-primary hover:text-primary pointer-coarse:px-3"
           onClick={() => set(suggestion)}
           title={t('measurements.correction.sameAs', { pile: pile?.label ?? '?' })}
         >
@@ -59,13 +64,17 @@ function Row({ m, piles, unused, tol }: { m: Measurement; piles: readonly Pile[]
   const b = piles.find((p) => p.id === m.b);
   const len = correctedLength(m);
   const delta = a && b && len != null ? len - distance(a, b) : null;
+  const deltaTone = delta != null && deltaClass(delta, tol);
+  const deltaText = delta != null ? sfmt(delta) : '';
   const options = piles.map((p) => (
     <option key={p.id} value={p.id}>
       {p.label}
     </option>
   ));
   const stale = awaitsRemeasure(m);
+  const [typing, setTyping] = useState(false);
   const setFocused = useFieldworkUi((s) => s.setFocused);
+  const far = delta != null && !typing && looksMistyped(delta, distance(a!, b!));
   return (
     <li
       className={cn(
@@ -75,7 +84,7 @@ function Row({ m, piles, unused, tol }: { m: Measurement; piles: readonly Pile[]
       )}
       title={unused ? t('measurements.unused') : undefined}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)_3.2rem_1.5rem] items-center gap-1.5">
+      <div className="grid grid-cols-[4.25rem_4.25rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)_3.2rem_1.75rem]">
         <NativeSelect value={m.a} onChange={(e) => updateMeasurement(m.id, { a: e.target.value })} aria-label={t('measurements.firstPile')}>
           {options}
         </NativeSelect>
@@ -96,22 +105,33 @@ function Row({ m, piles, unused, tol }: { m: Measurement; piles: readonly Pile[]
             stale ? t('measurements.wasPlaceholder', { value: String(Math.round(m.previous!)) }) : t('measurements.readingPlaceholder')
           }
           aria-label={t('measurements.readingLabel')}
-          onFocus={() => setFocused(m.id)}
+          onFocus={() => {
+            setFocused(m.id);
+            setTyping(true);
+          }}
+          onBlur={() => setTyping(false)}
           onValue={(reading) => updateMeasurement(m.id, { reading })}
         />
-        <span className={cn('text-right font-mono text-xs', delta != null && deltaClass(delta, tol))}>
-          {delta != null ? sfmt(delta) : ''}
-        </span>
+        <span className={cn('text-right font-mono text-xs max-sm:hidden', deltaTone)}>{deltaText}</span>
         <button
-          className="justify-self-center text-muted-foreground hover:text-destructive"
+          className="grid w-full place-items-center text-muted-foreground hover:text-destructive"
           aria-label={t('measurements.delete')}
           onClick={() => deleteMeasurement(m.id)}
         >
           <X className="size-4" />
         </button>
       </div>
+      {far && (
+        <p role="alert" className="mt-1.5 text-xs font-medium text-err">
+          {t('measurements.farOff', { value: fmt(distance(a!, b!), 0) })}
+        </p>
+      )}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <MiniMap piles={piles} highlight={[m.a, m.b]} line={[m.a, m.b]} width={52} className="shrink-0" />
+        <div className="shrink-0">
+          <MiniMap piles={piles} highlight={[m.a, m.b]} line={[m.a, m.b]} width={52} />
+          {/* phones: the reading needs the width of the first line */}
+          <div className={cn('text-center font-mono sm:hidden', deltaTone)}>{deltaText}</div>
+        </div>
         {stale && <span className="font-semibold text-warn">{t('measurements.remeasure')}</span>}
         <span className="hidden sm:inline">{t('measurements.corrections')}</span>
         <CorrectionField m={m} end="A" pile={a} />
@@ -128,6 +148,9 @@ export function MeasurementsCard() {
   const { piles, plan, next } = useFieldwork();
   const measurements = useProject((s) => s.fieldwork.measurements);
   const tol = useProject((s) => s.fieldwork.tolerance);
+  const { fillDesignReadings, fillDemoReadings } = useProject.getState();
+  // the demo must never overwrite real readings
+  const untouched = piles.length > 1 && measurements.every((m) => m.reading == null && m.previous == null);
   const derived = new Set(plan.derived.map((p) => p.id));
   const add = () => {
     const pair =
@@ -139,7 +162,10 @@ export function MeasurementsCard() {
   return (
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
-        <CardTitle>{t('measurements.title')}</CardTitle>
+        <CardTitle className="flex items-center justify-between">
+          {t('measurements.title')}
+          <HistoryButtons className="-my-2 flex max-lg:hidden" />
+        </CardTitle>
         <CardDescription>{t('measurements.description')}</CardDescription>
       </CardHeader>
       <CardContent className="px-4">
@@ -155,6 +181,17 @@ export function MeasurementsCard() {
         <Button variant="outline" className="mt-3 w-full border-dashed" onClick={add} disabled={piles.length < 2}>
           <Plus /> {t('measurements.add')}
         </Button>
+        {untouched && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+            <span className="text-xs text-muted-foreground">{t('measurements.tryOut')}</span>
+            <Button size="sm" variant="ghost" onClick={fillDesignReadings}>
+              {t('measurements.fillDesign')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={fillDemoReadings}>
+              {t('measurements.demoErrors')}
+            </Button>
+          </div>
+        )}
         <p className="mt-3 text-xs text-muted-foreground">
           <Trans t={t} i18nKey="measurements.help" components={{ b: <b className="font-medium text-foreground" /> }} />
         </p>

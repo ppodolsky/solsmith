@@ -11,16 +11,18 @@ export const design = {
     drawingTool: 'Drawing tool',
     multiSelect: 'Multi-select',
     multiSelectHint: 'Multi-select: taps add or remove (same as Shift-click)',
-    undo: 'Undo',
-    redo: 'Redo',
     showConstraints: 'constraints',
     canvas: 'Pile design',
     hint: {
       place:
         'Click to place. It snaps to points, midpoints, other piles’ axes, round angles from the selected pile (90° is stickiest) and round distances — and keeps those relations as constraints.',
+      placeTouch:
+        'Tap to place. It snaps to points, midpoints, other piles’ axes and round distances, and keeps those relations as constraints.',
       line: 'Click points (or empty space) one after another to draw a line; Esc to finish.',
+      lineTouch: 'Tap points (or empty space) one after another to draw a line; choose Select to finish.',
       select:
         'Click to select; Shift-click / box / multi-select for more. Drag to move — dimensions follow. Pan: right-drag, Space+drag or touch; zoom: wheel or pinch.',
+      selectTouch: 'Tap to select; turn on multi-select for more. Drag a pile to move it. One finger moves the view, two zoom.',
       constrain: 'Constrain the selection with the buttons above (in pick order), or drag to move.',
     },
   },
@@ -35,6 +37,8 @@ export const design = {
     free_other: '{{count}} free',
     planHelp:
       'Click a pile, point or line to select it — Shift-click or drag a box for more, then constrain from the toolbar. Drag to move: dimensions follow. Click a value on the drawing to edit it. Blue = can still move; black = fully constrained.',
+    planHelpTouch:
+      'Tap a pile, point or line to select it; turn on multi-select for more, then constrain from the toolbar. Drag to move: dimensions follow. Tap a value on the drawing to edit it. Blue = can still move; black = fully constrained.',
     pile: 'Pile {{label}}',
     point: 'Point',
     line: 'Line',
@@ -71,9 +75,9 @@ export const design = {
     derive: 'set out from neighbours',
     measure: 'measured',
   },
-  /** TemplateCard: the container template that generates the design. */
-  sketches: {
-    title: 'Sketches',
+  /** LayersCard: the pile field and the background drawings. */
+  layers: {
+    title: 'Layers',
     description:
       'The design is a pile field plus background drawings — reference geometry such as container outlines: shown and snapped to, never set out.',
     pileField: 'Pile field',
@@ -103,7 +107,8 @@ export const design = {
     addName: 'Add {{name}}',
     useTitle: 'Start from {{name}}?',
     addTitle: 'Add {{name}}',
-    useWarning: 'Replaces the current drawings and piles. Measurements of piles that no longer exist are removed.',
+    useWarning:
+      'Replaces the current drawings and piles. Measurements belong to the piles they were taken between, so they are removed too. Undo brings everything back.',
     addHint: 'Placed to the right of the design; pile numbers continue.',
     head: 'Pile head (square), mm',
     inset: 'Inset, mm',
