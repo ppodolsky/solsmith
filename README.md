@@ -93,6 +93,7 @@ apps/web/                     the React app
 
 ## Conventions
 
+- **Interface:** simple and intuitive, the answer first, little text; the rules are in [CLAUDE.md](CLAUDE.md).
 - **Units:** millimetres; angles in degrees, counter-clockwise positive.
 - **Coordinates:** X along the containers, Y across, **Y up** (CAD convention). Drawings map world
   → screen in `drawing/view.ts`; shapes are drawn in screen space so lines stay crisp and text
