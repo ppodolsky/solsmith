@@ -35,7 +35,7 @@ export function fromDXF(text: string, opts: DxfImportOptions = {}): ImportResult
   return { document: build(shapes, opts), warnings };
 }
 
-interface Pair {
+export interface Pair {
   code: number;
   value: string;
 }
@@ -69,6 +69,22 @@ const UNITS: Record<number, [string, number]> = {
   14: ['decimetres', 100],
 };
 
+/** Every entity of a drawing, for readers of other things than sketches. */
+export const dxfEntities = (text: string): EntityRecord[] => entityRecords(tokenize(text));
+export const dxfVariable = (text: string, name: string): string | undefined => {
+  const i = text.indexOf(name);
+  return i < 0
+    ? undefined
+    : text
+        .slice(i, i + 200)
+        .split(/\r?\n/)[2]
+        ?.trim();
+};
+/** mm in a drawing unit by the code of `$INSUNITS`. */
+export const DXF_UNITS: Readonly<Record<number, number | undefined>> = Object.fromEntries(
+  Object.entries(UNITS).map(([code, [, mm]]) => [code, mm]),
+);
+
 function unitScale(insunits: string | undefined, warnings: string[]): number {
   const code = insunits == null ? 0 : Number(insunits);
   if (!code) return 1;
@@ -81,7 +97,7 @@ function unitScale(insunits: string | undefined, warnings: string[]): number {
   return unit[1];
 }
 
-interface EntityRecord {
+export interface EntityRecord {
   type: string;
   pairs: Pair[];
   /** VERTEX records of a POLYLINE. */
@@ -124,7 +140,7 @@ function entityRecords(pairs: readonly Pair[]): EntityRecord[] {
   return out;
 }
 
-const num = (r: EntityRecord, code: number, dflt = 0): number => {
+export const num = (r: EntityRecord, code: number, dflt = 0): number => {
   const v = r.pairs.find((p) => p.code === code)?.value;
   const n = v == null ? NaN : Number.parseFloat(v);
   return Number.isFinite(n) ? n : dflt;
@@ -145,6 +161,7 @@ function collectShapes(records: readonly EntityRecord[], k: number, warnings: st
   const s: Shapes = { points: [], segments: [], circles: [], polylines: [], texts: [] };
   const dropped = new Map<string, number>();
   let bulges = 0;
+  let damaged = 0;
   for (const r of records) {
     const layer = str(r, 8)?.trim() ?? '0';
     // OCS entities drawn with extrusion (0, 0, −1) are mirrored in X (arbitrary axis algorithm)
@@ -164,7 +181,8 @@ function collectShapes(records: readonly EntityRecord[], k: number, warnings: st
         const xs = r.pairs.filter((p) => p.code === 10).map((p) => Number.parseFloat(p.value) * k * fx);
         const ys = r.pairs.filter((p) => p.code === 20).map((p) => Number.parseFloat(p.value) * k);
         bulges += r.pairs.filter((p) => p.code === 42 && Number.parseFloat(p.value) !== 0).length;
-        const verts = xs.map((x, i) => ({ x, y: ys[i] ?? 0 }));
+        const verts = xs.map((x, i) => ({ x, y: ys[i] ?? NaN })).filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y));
+        damaged += xs.length - verts.length;
         s.polylines.push({ verts, closed: (num(r, 70) & 1) === 1, layer, thickness: num(r, 39) * k });
         break;
       }
@@ -208,6 +226,7 @@ function collectShapes(records: readonly EntityRecord[], k: number, warnings: st
     }
   }
   if (bulges) warnings.push(`${bulges} polyline arc segment(s) (bulge) read as straight lines`);
+  if (damaged) warnings.push(`${damaged} damaged polyline point(s) skipped`);
   for (const [type, n] of dropped) {
     warnings.push(
       `${n} ${type} entit${n === 1 ? 'y' : 'ies'} not supported — dropped${type === 'INSERT' ? ' (blocks are not expanded)' : ''}`,

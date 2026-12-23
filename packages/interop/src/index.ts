@@ -16,7 +16,15 @@ export { InteropError, checkDocument } from './doc';
 export { FORMATS, formatOf, type FormatId, type FormatInfo } from './format-list';
 export { exportWarnings } from './formats';
 export { toDXF, exportDXF, DXF_LAYERS, type DxfOptions } from './dxf-write';
-export { fromDXF, type DxfImportOptions } from './dxf-read';
+export {
+  fromDXF,
+  DXF_UNITS,
+  dxfEntities,
+  dxfVariable,
+  num as dxfNumber,
+  type DxfImportOptions,
+  type EntityRecord as DxfEntity,
+} from './dxf-read';
 export { toSLVS, toSLVSBytes, exportSLVS, HELPER_STYLE_NAME } from './slvs-write';
 export { fromSLVS } from './slvs-read';
 export { slvsBytes, slvsText } from './slvs-format';

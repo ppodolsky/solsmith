@@ -98,7 +98,11 @@ export function guessPointsCSV(text: string): PointsCsvGuess {
   // projected grids: northings have seven digits, eastings six
   const grid = rows.length > 0 && rows.every(([a, b]) => Math.abs(a) >= 1e6 && Math.abs(b) < 1e6 && Math.abs(b) >= 1e5);
   const order = north >= 0 && east >= 0 ? (north < east ? 'PNEZD' : 'PENZD') : grid ? 'PNEZD' : 'PENZD';
-  const spread = (i: 0 | 1) => Math.max(...rows.map((r) => r[i])) - Math.min(...rows.map((r) => r[i]));
+  const spread = (i: 0 | 1) => {
+    // not Math.max(...): a scan has more rows than a call takes arguments
+    const [low, high] = rows.reduce(([a, b], r) => [Math.min(a, r[i]), Math.max(b, r[i])], [Infinity, -Infinity]);
+    return high - low;
+  };
   const said = /[([, ]\s*(mm|мм|m|м)\s*[)\]]?$/.exec(head[Math.max(1, east)] ?? '')?.[1];
   const unit = said ? (/^(mm|мм)$/.test(said) ? 'mm' : 'm') : rows.length && Math.max(spread(0), spread(1)) >= 1000 ? 'mm' : 'm';
   return { order, unit };

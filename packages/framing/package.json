@@ -12,6 +12,7 @@
   "dependencies": {
     "@buildkit/norms": "workspace:*",
     "@buildkit/pile-field": "workspace:*",
+    "@buildkit/terrain": "workspace:*",
     "earcut": "^3.3.0"
   }
 }

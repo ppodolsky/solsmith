@@ -1,0 +1,21 @@
+{
+  "name": "@buildkit/terrain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./read": "./src/read/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@buildkit/interop": "workspace:*",
+    "@buildkit/mesh": "workspace:*",
+    "delaunator": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/delaunator": "^5.1.0"
+  }
+}
