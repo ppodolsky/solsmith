@@ -32,7 +32,7 @@ const FASTENER = {
   bolt: 'Bolt with washers and nut',
   strap: 'Steel strap',
   roofScrews: 'Roofing screws',
-  sheetScrews: 'Screws for sheets',
+  sheetScrews: 'Nails or screws for sheets',
   staples: 'Staples',
 };
 /** Judges the roofs first when snow and wind are known: joints have to hold what that finds. */

@@ -2,16 +2,16 @@ import type { Judged } from '../strength';
 import type { FramingModel } from '../model';
 import type { Material } from '../materials';
 import { fixed, type Fastener, type Fixed, type Fixing, type JointForces } from './fixing';
-import { JOINT_KINDS, jointsOf, type JointKind } from './touch';
+import { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';
 import { gradeOf, type CodeId } from '@buildkit/norms';
 import { usualCode } from '../presets';
 
 /** How the sticks of a model are fastened to each other: found from where they touch, by the tables of the code and the forces. */
 export { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';
 export {
-  BOLT, fastenerSize, FIXERS, NAILS_SOLD, SCREW_SIZES, SCREWS_SOLD, WAYS,
+  BOLT, fastenerSize, FIXERS, isSold, isToed, NAILS_SOLD, SCREW_SIZES, SCREWS_SOLD, WAYS,
   type Fastener, type Fixed, type Fixer, type Fixing, type JointForces, type JointSpec, type JointSpecs, type JointState } from './fixing'; // prettier-ignore
-export { bestEye, drawing, isToed, placement, placementSolid, type JointDrawing, type Placed, type Placement } from './place';
+export { bestEye, drawing, placement, placementSolid, type JointDrawing, type Placed, type Placement } from './place';
 
 const PULLS: Readonly<Record<string, readonly JointKind[]>> = {
   screws: ['rafter'],
@@ -28,7 +28,7 @@ export function forcesOf(judged: readonly Judged[]): JointForces {
       PULLS[n.kind]?.forEach((k) => more(k, n.up));
       if (n.kind === 'ties') more('tie', n.down);
     });
-    v?.asks.forEach((a) => a.kind === 'pile' && more('pile', a.up));
+    if (v?.pileUp) more('pile', v.pileUp);
   }
   return out;
 }
@@ -40,7 +40,15 @@ export function fixedJoints(
   on: { readonly code: CodeId; readonly grade: string },
   forces: JointForces = {},
 ): Fixed[] {
-  return jointsOf(model, find).flatMap((j) => fixed(j, model.joints ?? {}, forces, { ...on, find }) ?? []);
+  const joints = jointsOf(model, find);
+  // what every batten pulls with adds up on the counter-batten under them
+  const crossings = new Map<string, number>();
+  for (const { kind, second } of joints) if (kind === 'batten' && second) crossings.set(second.id, (crossings.get(second.id) ?? 0) + 1);
+  const forceOn = ({ kind, first }: Joint): number | null => {
+    const force = forces[kind];
+    return force === undefined ? null : kind === 'counter' ? force * Math.max(1, crossings.get(first.id) ?? 0) : force;
+  };
+  return joints.flatMap((j) => fixed(j, model.joints ?? {}, forceOn(j), { ...on, find }) ?? []);
 }
 
 /** The joints of a project under the code of its site, or that of its sizes until it has one. */

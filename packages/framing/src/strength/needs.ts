@@ -1,5 +1,6 @@
 import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type CodeId, type Entry, type KnownSoil } from '@buildkit/norms';
 import type { Box, FramingModel } from '../model';
+import type { Vec3 } from '../vec3';
 import { UNEVEN, WALL_WEIGHT } from './assumed';
 import { most, worstOf, type Check, type Force, type Need, type PartVerdict } from './types';
 
@@ -12,6 +13,8 @@ export interface Loads {
   /** The worst rafter on its beam, and the worst beam on its post; null when there are none. */
   readonly rafter: Force | null;
   readonly beam: Force | null;
+  /** Wood between the straps of a beam and its post, mm. */
+  readonly strapped: number;
   readonly tie: { readonly force: number; readonly thinner: number; readonly thicker: number } | null;
   /** On one batten where it crosses a rafter; null without battens. */
   readonly batten: number | null;
@@ -38,6 +41,10 @@ interface On {
   readonly margin: number;
 }
 
+/** Whether something is at the sides of a box, seen from above. */
+const isAt = (p: Vec3, { origin: o, size: s }: Box): boolean =>
+  p.x > o.x - BESIDE && p.x < o.x + s.x + BESIDE && p.y > o.y - BESIDE && p.y < o.y + s.y + BESIDE;
+const BESIDE = 100; // mm
 const roundUp = (mm: number, step = 50) => Math.ceil(mm / step - 1e-6) * step;
 const pieces = (force: number, each: number, least: number) => Math.max(least, Math.ceil(force / each - 1e-9));
 
@@ -47,11 +54,15 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
   const bolt = (a: number, b: number) => boltPasses(a, b).value;
   const needs: Need[] = [];
   if (l.rafter) needs.push({ kind: 'screws', ...l.rafter, pieces: pieces(l.rafter.up, screwHolds(code, grade, SCREWS.frame).value, 2) });
-  if (l.beam && l.beam.up > 0) needs.push({ kind: 'straps', ...l.beam, pieces: pieces(l.beam.up, 2 * bolt(100, 100), 1) });
+  if (l.beam && l.beam.up > 0) needs.push({ kind: 'straps', ...l.beam, pieces: pieces(l.beam.up, 2 * bolt(l.strapped, l.strapped), 1) });
   if (l.tie) needs.push({ kind: 'ties', down: l.tie.force, up: 0, pieces: pieces(l.tie.force, bolt(l.tie.thinner, l.tie.thicker), 2) });
   if (l.batten !== null) needs.push({ kind: 'battens', down: 0, up: l.batten, pieces: pieces(l.batten, screwHolds(code, grade, SCREWS.batten).value, 1) }); // prettier-ignore
   if (l.boxes.length) {
-    const clamps = model.items.filter((i) => i.kind === 'part' && i.part === 'corner-clamp').length;
+    // those in the lower corners hold something else
+    const clamps = model.items.filter(
+      (i) =>
+        i.kind === 'part' && i.part === 'corner-clamp' && l.boxes.some(({ box: b }) => i.at.z > b.origin.z + b.size.z / 2 && isAt(i.at, b)),
+    ).length;
     const up = l.boxes.reduce((s, b) => s + b.up, 0);
     if (clamps) needs.push({ kind: 'clamps', down: (l.sideways / clamps) * UNEVEN, up: (up / clamps) * UNEVEN, pieces: clamps });
     else needs.push({ kind: 'anchor', down: l.sideways, up });

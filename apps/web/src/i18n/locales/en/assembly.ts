@@ -15,6 +15,7 @@ export const assembly = {
     setout: 'Set out',
     piles: 'Piles',
     box: 'Container',
+    base: 'Beams under the floor',
     floor: 'Floor',
     walls: 'Walls',
     mounts: 'Clamps and brackets',
@@ -50,6 +51,11 @@ export const assembly = {
       place: 'Stand it on firm supports under its four corners.',
       level: 'Check that it is level both ways and the doors open freely.',
     },
+    base: {
+      lay: 'Lay the beams level on the piles or posts, with their bow up.',
+      splice: 'Join them end to end only over a pile or a post.',
+      check: 'Check that they are level both ways before the floor goes on.',
+    },
     floor: {
       joists: 'Lay the joists every {{spacing}}, with their bow up.',
       sheets: 'Nail the sheets every {{edges}} at the edges and every {{middle}} between.',
@@ -81,7 +87,7 @@ export const assembly = {
       ends: 'Set the two end pairs, stretch a string between them, then the rest every {{spacing}}.',
       square: 'Slope {{pitch}}°. Measure each slope across: up to {{slack}} apart is fine.',
     },
-    insulation: { fit: 'Fit it tight between the rafters, without gaps and without squeezing it.' },
+    insulation: { fit: 'Fit it tight between the studs or rafters, without gaps and without squeezing it.' },
     membrane: {
       roll: 'Start at the eaves and roll it out level, with a sag of about {{sag}} between rafters.',
       lap: 'Each strip covers the one below by {{lap}}.',
@@ -154,7 +160,8 @@ export const assembly = {
       weak: 'Too weak: takes {{holds}}, needs {{force}}.',
       uncounted:
         'The joint is pulled apart with {{force}}, and codes do not count on this fastener against that. Take bolts, screws straight through the side, or a steel bracket.',
-      usual: 'As houses are usually built; nothing pulls here that is checked.',
+      short: 'Too short: it does not reach far enough through.',
+      usual: 'As houses are usually built; its strength is not checked here.',
     },
   },
 } as const;

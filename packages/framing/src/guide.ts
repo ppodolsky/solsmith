@@ -18,6 +18,7 @@ export const STEP_KINDS = [
   'setout',
   'piles',
   'box',
+  'base',
   'floor',
   'walls',
   'mounts',
@@ -128,6 +129,28 @@ function sorter(model: Pick<FramingModel, 'items'>, find: Find): (i: Item) => St
   };
 }
 
+/** Beams and posts that a floor or walls stand on: they come first. */
+function beneath(items: readonly Item[], stepOf: (i: Item) => StepKind, find: Find): Set<string> {
+  const bounds = (i: Item) => boundsOf([...itemPoints(i, find)]);
+  const [house, frame] = [
+    items.filter((i) => ['floor', 'walls'].includes(stepOf(i))),
+    items.filter((i) => ['posts', 'beams'].includes(stepOf(i))),
+  ];
+  const [box, ...boxes] = house.flatMap((i) => bounds(i) ?? []);
+  if (!box) return new Set();
+  const all = boxes.reduce((p, q) => ({ min: { ...p.min, z: Math.min(p.min.z, q.min.z) }, max: p.max }), box);
+  return new Set(frame.flatMap((i) => ((bounds(i)?.max.z ?? Infinity) <= all.min.z + ON ? [i.id] : [])));
+}
+const ON = 20; // mm that sticks may cut into each other
+
+/** Roof sheets go under the membrane when they lie right on the rafters, and on the battens otherwise. */
+function sheetsFirst(steps: ReadonlyMap<StepKind, readonly Item[]>): boolean {
+  const lowest = (kind: StepKind) =>
+    Math.min(...(steps.get(kind) ?? []).flatMap((i) => (i.kind === 'panel' ? [...itemPoints(i, () => undefined)].map((p) => p.z) : [])));
+  return lowest('sheathing') < lowest('membrane');
+}
+const SHEETS_FIRST = STEP_KINDS.filter((k) => k !== 'sheathing').flatMap((k): StepKind[] => (k === 'membrane' ? ['sheathing', k] : [k]));
+
 /** The steps of building a model; none for an empty one. */
 export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[]): Step[] {
   const stepOf = sorter(model, find);
@@ -138,14 +161,16 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
       return kind === 'beam' && upper?.role === 'post' ? [upper.id] : [];
     }),
   );
+  const under = beneath(model.items, stepOf, find);
   const byStep = new Map<StepKind, Item[]>();
   const place = new Map<string, StepKind>();
   for (const i of model.items) {
-    const kind = raised.has(i.id) ? 'beams' : stepOf(i);
+    const kind = under.has(i.id) ? 'base' : raised.has(i.id) ? 'beams' : stepOf(i);
     byStep.set(kind, [...(byStep.get(kind) ?? []), i]);
     place.set(i.id, kind);
   }
-  const order = (kind: StepKind) => STEP_KINDS.indexOf(kind);
+  const kinds = sheetsFirst(byStep) ? SHEETS_FIRST : STEP_KINDS;
+  const order = (kind: StepKind) => kinds.indexOf(kind);
   const jointsOf = new Map<StepKind, Fixed[]>();
   for (const f of joints) {
     const [a, b] = [f.joint.first, f.joint.second].map((m) => (m ? place.get(m.id)! : 'level')) as [StepKind, StepKind];
@@ -191,10 +216,11 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           refs: [{ doc: 'dca6', clause: 'F 8A, F 10' }],
         };
       }
+      case 'base':
       case 'beams':
         return { facts: spliced(sticks), refs: [{ doc: 'dca6', clause: 'F 4, F 8A' }] };
       case 'rafters': {
-        const pitch = role('rafter').map((m) => (Math.asin(Math.abs(unit(sub(m.end, m.start))!.z)) * 180) / Math.PI);
+        const pitch = role('rafter').map((m) => (Math.asin(Math.abs(unit(sub(m.end, m.start))?.z ?? 0)) * 180) / Math.PI);
         return {
           facts: {
             ...spacingFact(role('rafter')),
@@ -231,7 +257,7 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
       refs: [{ doc: 'ibc2024', clause: BANK.clause }],
     });
   if (stands.length > 2) before.push({ ...EMPTY, kind: 'setout', facts: { count: stands.length, ...diagonal(stands.map((s) => s.at)) } });
-  const steps = STEP_KINDS.flatMap((kind): Step[] => {
+  const steps = kinds.flatMap((kind): Step[] => {
     const items = byStep.get(kind);
     if (!items) return [];
     return [{ kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
@@ -301,7 +327,13 @@ function diagonal(at: readonly { readonly x: number; readonly y: number }[]): Fa
   const [x, y] = [side('x'), side('y')];
   return x > 100 && y > 100 ? { diagonal: Math.round(Math.hypot(x, y)) } : {};
 }
-const diagonalFact = (items: readonly Item[], find: Find): Facts => diagonal(items.flatMap((i) => [...itemPoints(i, find)]));
+/** The same of a house; of several only when they are alike. */
+function diagonalFact(items: readonly Item[], find: Find): Facts {
+  const houses = new Map<string | undefined, Item[]>();
+  for (const i of items) houses.set(i.group, [...(houses.get(i.group) ?? []), i]);
+  const [first, ...more] = [...houses.values()].map((h) => diagonal(h.flatMap((i) => [...itemPoints(i, find)])));
+  return first && more.every((d) => d.diagonal === first.diagonal) ? first : {};
+}
 
 /** How many sticks go on in a line where another one ends; nothing when there are none. */
 function spliced(sticks: readonly Member[]): Facts {

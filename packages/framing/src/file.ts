@@ -17,7 +17,7 @@ import {
 } from './model';
 import { PART_IDS, turnBy } from './parts';
 import type { PlanBox, PlanLink, PlanPile } from './plan';
-import { JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from './joints';
+import { isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from './joints';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
 import { LENGTH_UNITS } from './units';
 import { vec, type Vec3 } from './vec3';
@@ -113,7 +113,8 @@ export function readJoints(v: unknown): JointSpecs {
         ...(o.count === undefined ? {} : { count: whole(o.count, 1, 40) }),
         ...(o.every === undefined ? {} : { every: size(o.every) >= 20 ? size(o.every) : fail() }),
       };
-      return [kind, spec];
+      const by = spec.by ? [spec.by] : ways;
+      return by.some((w) => isSold(w, spec)) ? [kind, spec] : fail();
     }),
   );
 }

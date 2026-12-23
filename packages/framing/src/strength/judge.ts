@@ -165,11 +165,21 @@ class Structure {
     return all.length ? { down: Math.max(...all.map((f) => f.down)), up: Math.max(...all.map((f) => f.up)) } : null;
   }
 
+  /** The least wood a strap has between it and the other one where a beam is on a post, mm. */
+  private strapped(): number {
+    const wide = this.flows[0].meetings.flatMap((j) => {
+      if (j.kind !== 'beam' || j.on !== 'post') return [];
+      const [beam, post] = [this.member(j.upper), this.member(j.lower)];
+      return beam && post ? [Math.min(beam.mat.width, post.mat.width, post.mat.height)] : [];
+    });
+    return wide.length ? Math.min(...wide) : 100;
+  }
+
   verdict(): Verdict {
     const { site, model, find, margin, flows, sideways, roofs, catalogue } = this;
     const [pressing, lifting] = flows;
     if (roofs.every(({ r }) => !r.bearers.length))
-      return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], needs: [], asks: [], wants: [] };
+      return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], needs: [], asks: [], pileUp: null, wants: [] };
     const doubts = new Map<Doubt, Set<string>>();
     const doubt = (code: Doubt, id = '') => doubts.set(code, (doubts.get(code) ?? new Set()).add(id));
     pressing.doubts.forEach((d) => doubt(d.code, d.id));
@@ -229,6 +239,7 @@ class Structure {
       {
         rafter: this.joint('rafter'),
         beam: this.joint('beam'),
+        strapped: this.strapped(),
         tie: strongest.length ? most(strongest, (t) => t.force) : null,
         batten: battenStep && spacing && edge ? (edge * battenStep * spacing) / 1e6 : null,
         sheet: { down: Math.max(...designs('down')), up: edge, step: known ? battenStep : null },
@@ -265,6 +276,7 @@ class Structure {
       doubts: [...doubts].map(([c, ids]) => ({ code: c, ids: [...ids].filter(Boolean) })),
       needs,
       asks,
+      pileUp: piles.length ? Math.max(...piles.map((p) => p.up)) : null,
       wants,
     };
   }

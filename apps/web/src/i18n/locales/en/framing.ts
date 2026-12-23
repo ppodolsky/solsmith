@@ -487,7 +487,7 @@ export const framing = {
   },
   fastener: {
     roofScrews: 'Roofing screws',
-    sheetScrews: 'Sheet screws',
+    sheetScrews: 'Nails or screws for sheets',
     screw: 'Wood screw',
     nail: 'Nail',
     bolt: 'Through bolt with nut and washers',

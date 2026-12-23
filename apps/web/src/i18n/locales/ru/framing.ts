@@ -510,7 +510,7 @@ export const framing: Translation<typeof en> = {
   },
   fastener: {
     roofScrews: 'Саморезы кровельные',
-    sheetScrews: 'Саморезы для листов',
+    sheetScrews: 'Гвозди или саморезы для листов',
     screw: 'Саморез по дереву',
     nail: 'Гвоздь',
     bolt: 'Болт насквозь с гайкой и шайбами',

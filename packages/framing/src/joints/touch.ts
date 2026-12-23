@@ -1,7 +1,7 @@
 import { memberFrame, memberLength } from '../geometry';
 import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials';
 import type { FramingModel, Member, Role } from '../model';
-import { add, dot, scale, sub, type Vec3 } from '../vec3';
+import { add, cross, dot, scale, sub, unit, type Vec3 } from '../vec3';
 
 /**
  * Where sticks meet, by what they do there. `first` is what the fastener goes through, `second`
@@ -41,6 +41,8 @@ export interface Joint {
   /** Along the joint, and how long it is, mm; 0 where they cross. */
   readonly along: Vec3;
   readonly run: number;
+  /** What lies between them, mm: a sheet under counter-battens. */
+  readonly gap: number;
   /** Fastened through its side, slanted, because `first` is too thick to go through. */
   readonly slanted: boolean;
 }
@@ -73,14 +75,27 @@ export const thickness = (b: Block, n: Vec3): number => 2 * [1, 2].reduce((s, i)
 const TOUCH = 5; // mm between two sticks that still touch: a membrane, a rounding
 const SHARED = 8; // mm that their sides have to share, so that corners do not count
 
-/** The way from one block to the other when they touch or cut into each other; null when they do not. */
-export function touching(a: Block, b: Block): Vec3 | null {
+interface Touch {
+  readonly n: Vec3;
+  readonly gap: number;
+}
+/**
+ * The way from one block to the other when they touch or cut into each other, `between` them being
+ * no more than so many mm; null when they do not. `resting`: one of them lies on the other, so that
+ * where it lies over the end of a beam the way is still down, though out at the side is shorter.
+ */
+export function touching(a: Block, b: Block, between = TOUCH, resting = false): Touch | null {
   const d = sub(b.mid, a.mid);
-  const gaps = [...a.axes, ...b.axes].map((n) => ({ n, gap: Math.abs(dot(d, n)) - reach(a, n) - reach(b, n) }));
-  const near = gaps.reduce((p, q) => (q.gap > p.gap + 1e-6 ? q : p));
-  if (near.gap > TOUCH) return null;
+  const gapOf = (n: Vec3): Touch => ({ n, gap: Math.abs(dot(d, n)) - reach(a, n) - reach(b, n) });
+  const gaps = [...a.axes, ...b.axes].map(gapOf);
+  let near = gaps.reduce((p, q) => (q.gap > p.gap + 1e-6 ? q : p));
+  if (resting && Math.abs(near.n.z) < 0.5)
+    near = gaps.find(({ n, gap }) => Math.abs(n.z) > 0.5 && -gap < 0.5 * Math.min(thickness(a, n), thickness(b, n))) ?? near;
+  if (near.gap > between) return null;
   if (gaps.some(({ n, gap }) => Math.abs(dot(n, near.n)) < 0.9 && gap > -SHARED)) return null;
-  return scale(near.n, dot(d, near.n) < 0 ? -1 : 1);
+  // sticks askew can pass each other with their edges only
+  const isApart = a.axes.some((p) => b.axes.some((q) => gapOf(unit(cross(p, q)) ?? near.n).gap > between));
+  return isApart ? null : { n: scale(near.n, dot(d, near.n) < 0 ? -1 : 1), gap: Math.max(0, near.gap) };
 }
 
 const clamp = (v: number, by: number) => Math.min(by, Math.max(-by, v));
@@ -125,16 +140,27 @@ const RULES: readonly Rule[] = [
   [['plate'], ['plate'], 'plates'],
   [['joist'], ['joist'], 'rim'],
   [['joist'], BEAMS, 'joist'],
+  [['batten'], BEAMS, 'batten'],
   [['stick'], [...BEAMS, 'post', 'stick', 'rafter', 'joist'], 'other'],
   [['beam'], BEAMS, 'other'],
+  [['rafter'], ['rafter'], 'other'],
+  [['joist'], ['rafter'], 'other'],
+  [['rafter', 'joist'], ['post', 'stud'], 'other'],
+  [['post'], ['joist'], 'other'],
+  [['stud'], BEAMS, 'other'],
 ];
 const THICK = 60; // mm: a plate that a nail still goes through
 const STRAPPED = 90; // mm: a beam as high as that has room for bolts
+const SCREWED = 120; // mm: thicker sticks are not screwed right through
+const RESTING: readonly Role[] = ['rafter', 'joist'];
+const BATTENS: readonly Role[] = ['batten', 'counterBatten'];
 
 /** What two sticks make where they touch; null when nobody fastens them to each other. */
-function jointOf(a: Block, b: Block): Joint | null {
-  const n = touching(a, b);
-  if (!n) return null;
+function jointOf(a: Block, b: Block, sheet: number): Joint | null {
+  const has = (roles: readonly Role[]) => roles.includes(a.m.role) || roles.includes(b.m.role);
+  const touch = touching(a, b, TOUCH + (has(BATTENS) && has(['rafter']) ? sheet : 0), has(RESTING));
+  if (!touch) return null;
+  const { n } = touch;
   const parallel = Math.abs(dot(a.axes[0], b.axes[0])) > 0.99;
   // pieces of one line end to end: both are fastened to what is under the joint; a post is, to its pile
   if (parallel && a.m.role !== 'pile' && b.m.role !== 'pile' && Math.abs(dot(n, a.axes[0])) > 0.9) return null;
@@ -170,10 +196,15 @@ function jointOf(a: Block, b: Block): Joint | null {
     } else if (kind === 'rafter' || kind === 'joist') slanted = isLevel;
     else if (kind === 'other' && isLevel && Math.abs(first.axes[0].z) > 0.9 && second.m.role !== 'stick') kind = 'cleat';
     else if (kind === 'other')
-      slanted = Math.abs(dot(first.axes[0], dir)) > 0.9; // nobody drives a screw along the whole of a stick
+      // nobody drives a screw along the whole of a stick
+      slanted = Math.abs(dot(first.axes[0], dir)) > 0.7 || thickness(first, dir) > SCREWED;
     else if (kind === 'plates' && isLevel)
       return null; // at a corner of walls the plates above lap over it
-    else if (kind === 'beam') {
+    else if (kind === 'beam' && isLevel) {
+      // at the side of a post, not on it
+      kind = 'other';
+      slanted = thickness(first, dir) > SCREWED;
+    } else if (kind === 'beam') {
       const lying = Math.abs(first.axes[0].z) < 0.5 ? first : second;
       // no room for bolts in a plate that lies flat: the post is fastened to it through its sides
       if (thickness(lying, dir) < STRAPPED) {
@@ -193,6 +224,7 @@ function jointOf(a: Block, b: Block): Joint | null {
       dir,
       along,
       run: isEndOn || !parallel ? 0 : run,
+      gap: touch.gap,
       slanted,
     };
   }
@@ -201,17 +233,25 @@ function jointOf(a: Block, b: Block): Joint | null {
 
 /** Every place of a model where sticks are fastened to each other. */
 export function jointsOf(model: Pick<FramingModel, 'items'>, find: Find): Joint[] {
+  // roof sheets lie under battens, which are screwed through them
+  const sheet = Math.max(
+    0,
+    ...model.items.map((i) => {
+      const mat = i.kind === 'panel' && i.role === 'sheathing' ? find(i.material) : undefined;
+      return mat?.kind === 'sheet' ? mat.thickness : 0;
+    }),
+  );
   const blocks = model.items
     .flatMap((i) => {
       const mat = i.kind === 'member' ? find(i.material) : undefined;
       return i.kind === 'member' && mat?.kind === 'stick' && memberLength(i) > 1 ? [blockOf(i, mat)] : [];
     })
-    .map((b) => ({ b, from: b.mid.x - reach(b, X) - TOUCH, to: b.mid.x + reach(b, X) + TOUCH }))
+    .map((b) => ({ b, from: b.mid.x - reach(b, X) - TOUCH - sheet, to: b.mid.x + reach(b, X) + TOUCH + sheet }))
     .sort((p, q) => p.from - q.from);
   const found: Joint[] = [];
   blocks.forEach(({ b, to }, i) => {
     for (let k = i + 1; k < blocks.length && blocks[k]!.from <= to; k++) {
-      const joint = jointOf(b, blocks[k]!.b);
+      const joint = jointOf(b, blocks[k]!.b, sheet);
       if (joint) found.push(joint);
     }
   });
@@ -237,6 +277,7 @@ function solesOf(blocks: readonly Block[], joints: readonly Joint[]): Joint[] {
       dir: DOWN,
       along: b.axes[0],
       run: 2 * b.half[0],
+      gap: 0,
       slanted: false,
     }));
 }

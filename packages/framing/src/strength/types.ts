@@ -13,6 +13,8 @@ export interface Verdict {
   readonly doubts: readonly { readonly code: Doubt; readonly ids: readonly string[] }[];
   readonly needs: readonly Need[];
   readonly asks: readonly Ask[];
+  /** What lifts the worst pile off its post, kN; null without piles. */
+  readonly pileUp: number | null;
   /** What the site has to tell before the rest can be checked. */
   readonly wants: readonly ('soil' | 'frost')[];
 }

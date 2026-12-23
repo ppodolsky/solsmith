@@ -35,7 +35,8 @@ export function JointRows({ fixed, open, onOpen }: { fixed: readonly Fixed[]; op
         const key = rowKey(r);
         const isOpen = open === key;
         const [one] = r.joints;
-        const Bad = one!.state === 'weak' ? CircleX : one!.state === 'uncounted' ? CircleHelp : null;
+        const isBad = one!.state === 'weak' || one!.state === 'short';
+        const Bad = isBad ? CircleX : one!.state === 'uncounted' ? CircleHelp : null;
         return (
           <li key={key}>
             <button
@@ -50,7 +51,7 @@ export function JointRows({ fixed, open, onOpen }: { fixed: readonly Fixed[]; op
                   {words(r.fixing)} · {t('joints.places', { count: r.joints.length })}
                 </span>
               </span>
-              {Bad && <Bad className={cn('size-4 shrink-0', one!.state === 'weak' ? 'text-err' : 'text-warn')} />}
+              {Bad && <Bad className={cn('size-4 shrink-0', isBad ? 'text-err' : 'text-warn')} />}
               <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
             </button>
             {isOpen && <Editor row={r} />}
@@ -177,6 +178,6 @@ function State({ fixed: { state, force, holds } }: { fixed: Fixed }) {
   const { force: kN } = useLoadUnits();
   const isJudged = useJudged().some((j) => j.v?.state === 'go' || j.v?.state === 'no');
   if (state === 'usual' && !isJudged) return null; // the link to snow and wind stands below
-  const colour = { holds: 'text-ok', weak: 'text-err', uncounted: 'text-warn', usual: 'text-muted-foreground' }[state];
+  const colour = { holds: 'text-ok', weak: 'text-err', short: 'text-err', uncounted: 'text-warn', usual: 'text-muted-foreground' }[state];
   return <p className={cn('text-sm', colour)}>{t(`joints.state.${state}`, { force: kN(force ?? 0), holds: kN(holds ?? 0) })}</p>;
 }

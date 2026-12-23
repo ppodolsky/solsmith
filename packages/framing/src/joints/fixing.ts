@@ -3,7 +3,7 @@ import type { Material } from '../materials';
 import type { Member } from '../model';
 import { feetInches, type LengthUnits } from '../units';
 import { dot, sub, unit } from '../vec3';
-import { blockOf, thickness, type Joint, type JointKind } from './touch';
+import { blockOf, reach, thickness, type Block, type Joint, type JointKind } from './touch';
 
 /** `straps`: two steel plates at the sides of a post and its beam, with bolts through both. */
 export const FIXERS = ['screws', 'nails', 'bolts', 'straps'] as const;
@@ -34,10 +34,10 @@ export type JointSpecs = Readonly<Partial<Record<JointKind, JointSpec>>>;
 export type JointForces = Readonly<Partial<Record<JointKind, number>>>;
 
 /**
- * `holds`: takes the force. `weak`: does not. `uncounted`: there is a force, and codes do not let
- * these fasteners be counted on against it. `usual`: nothing to compare with, it is as houses are built.
+ * `holds`: takes the force. `weak`: does not. `short`: the fastener does not reach through. `uncounted`:
+ * there is a force, and codes do not let these fasteners be counted on against it. `usual`: no force is known.
  */
-export type JointState = 'holds' | 'weak' | 'uncounted' | 'usual';
+export type JointState = 'holds' | 'weak' | 'short' | 'uncounted' | 'usual';
 
 export interface Fixed {
   readonly joint: Joint;
@@ -62,9 +62,13 @@ export const SCREWS_SOLD: Readonly<Record<number, { readonly head: number; reado
 export const SCREW_SIZES = Object.keys(SCREWS_SOLD).map(Number);
 /** Of straight nails, Ø by length, mm. */
 export const NAILS_SOLD: readonly (readonly [length: number, d: number])[] = [[50, 2.5], [60, 2.5], [70, 3], [80, 3], [90, 3.5], [100, 4], [120, 4], [150, 5], [200, 6]]; // prettier-ignore
+const THICKEST_NAIL = Math.max(...NAILS_SOLD.map(([, d]) => d));
 export const BOLT = 12;
 /** Steel of a strap, its width, and how far its bolts are from the end of the post: seven of their Ø. */
-export const STRAP = { thick: 4, width: 50, end: 84 } as const;
+export const STRAP = { thick: 4, width: 50, end: 84, rows: 3 } as const;
+/** Of a fastener from the sides of a stick, and of bolts from each other: four of their Ø. */
+export const EDGE = 25; // mm
+export const APART = 4 * BOLT;
 const PLATE = 8; // mm: the plate on the head of a pile
 const NUT = 20; // mm of a bolt past the wood: washers and the nut
 const MOST = 40;
@@ -80,6 +84,8 @@ const SCREWED: Partial<Record<JointKind, { d: number; deep: number; least: numbe
   beam: { d: 8, deep: 80, least: 4 },
 };
 const COUNTER_EVERY = 300; // mm: usual, in no code
+const CLOSEST = 50; // mm between screws of a row
+const roomIn = (s: Strapped | null) => (s ? s.columns * s.rows : 1);
 const NAILED: Partial<Record<JointKind, NailedPlace>> = {
   joist: 'joist', rim: 'rim', sole: 'sole', stud: 'stud', studs: 'studs', header: 'header', plates: 'plates', rafter: 'rafter', ridge: 'ridge' }; // prettier-ignore
 /** What a kind of joint may be made with, the usual first. */
@@ -93,7 +99,7 @@ export const WAYS: Readonly<Record<JointKind, readonly Fixer[]>> = {
   header: ['nails', 'screws'],
   plates: ['nails', 'screws'],
   cleat: ['bolts', 'screws'],
-  other: ['screws', 'nails'],
+  other: ['screws', 'bolts', 'nails'],
   beam: ['straps', 'screws'],
   rafter: ['screws', 'nails'],
   ridge: ['nails', 'screws'],
@@ -106,7 +112,7 @@ export const WAYS: Readonly<Record<JointKind, readonly Fixer[]>> = {
 
 type Find = (id: string) => Material | undefined;
 interface Sizes {
-  /** Of the first and the second stick along the fastener, mm. */
+  /** Of the first stick, with what lies between, and of the second along the fastener, mm. */
   readonly through: number;
   readonly into: number;
 }
@@ -124,8 +130,41 @@ export function sizesOf(j: Joint, find: Find): Sizes {
     const isEnd = Math.abs(b.axes[0].x * j.dir.x + b.axes[0].y * j.dir.y + b.axes[0].z * j.dir.z) > 0.9;
     return isEnd ? 2 * b.half[0] : thickness(b, j.dir);
   };
-  return { through: j.kind === 'pile' ? PLATE : along(j.first), into: along(j.second) };
+  return { through: j.kind === 'pile' ? PLATE : along(j.first) + j.gap, into: along(j.second) };
 }
+
+/** A beam and its post as the straps at their sides see them. */
+export interface Strapped {
+  readonly beam: Block;
+  readonly post: Block;
+  /** The thinner and the thicker of them between the straps, mm. */
+  readonly thin: number;
+  readonly thick: number;
+  /** Bolts that have room side by side, and above each other in the beam. */
+  readonly columns: number;
+  readonly rows: number;
+}
+export function strappedOf({ first, second }: Joint, find: Find): Strapped | null {
+  const [a, b] = [first, second].map((m) => {
+    const mat = m && find(m.material);
+    return m && mat?.kind === 'stick' ? blockOf(m, mat) : null;
+  });
+  if (!a || !b) return null;
+  const [beam, post] = Math.abs(a.axes[0].z) < 0.5 ? [a, b] : [b, a];
+  const [, up, side] = beam.axes;
+  const out = Math.abs(up.z) > Math.abs(side.z) ? side : up;
+  const sides = [thickness(beam, out), thickness(post, out)];
+  const room = (mm: number) => Math.max(1, Math.floor((mm - 2 * EDGE) / APART) + 1);
+  return {
+    beam,
+    post,
+    thin: Math.min(...sides),
+    thick: Math.max(...sides),
+    columns: room(2 * reach(post, beam.axes[0])),
+    rows: Math.min(STRAP.rows, room(2 * reach(beam, UP))),
+  };
+}
+const UP = { x: 0, y: 0, z: 1 };
 
 const sold = (d: number, least: number): number | undefined => SCREWS_SOLD[d]?.lengths.find((l) => l >= least - 0.5);
 const nailFor = (least: number) => NAILS_SOLD.find(([l]) => l >= least) ?? NAILS_SOLD.at(-1)!;
@@ -137,10 +176,10 @@ interface On {
 }
 
 /** What one fastener holds in this joint, kN; null when it cannot be counted on. */
-function holdsOne(j: Joint, { through, into }: Sizes, f: Fixing, { code, grade }: On): { value: number; ref: Ref } | null {
-  if (f.by === 'bolts') return j.kind === 'tie' || j.kind === 'cleat' ? boltPasses(through, into) : null;
+function holdsOne(j: Joint, { through, into }: Sizes, f: Fixing, { code, grade, find }: On): { value: number; ref: Ref } | null {
+  if (f.by === 'bolts') return j.kind === 'tie' || j.kind === 'cleat' || j.kind === 'other' ? boltPasses(through, into) : null;
   if (f.by === 'straps') {
-    const wood = Math.min(100, j.second ? through : 0);
+    const wood = strappedOf(j, find)?.thin ?? 0;
     const one = boltPasses(wood, wood);
     return { ...one, value: 2 * one.value };
   }
@@ -159,25 +198,47 @@ function usualWay(j: Joint, { through }: Sizes): Fixer {
 }
 const NAILED_THROUGH = 60; // mm
 
+/** Whether a size can be had for a way of fastening: a nail is no screw, and strength is known of M12 bolts only. */
+export function isSold(by: Fixer, { d, length }: Pick<JointSpec, 'd' | 'length'>): boolean {
+  if (by === 'bolts' || by === 'straps') return d === undefined || d === BOLT;
+  if (by === 'nails') return d === undefined || d <= THICKEST_NAIL;
+  const known = d === undefined ? SCREW_SIZES : SCREW_SIZES.filter((x) => x === d);
+  return known.some((x) => length === undefined || SCREWS_SOLD[x]!.lengths.includes(length));
+}
+/** What of the wishes for a kind of joint is about this one: a size alone is for those already made with such a fastener. */
+function wishes(spec: JointSpec, usual: Fixer): JointSpec {
+  const { d, length, ...rest } = spec;
+  if (spec.by || (d === undefined && length === undefined)) return spec;
+  const isNail = NAILS_SOLD.some(([l, x]) => (length === undefined || l === length) && (d === undefined || x === d));
+  return isSold(usual, spec) && (usual !== 'nails' || isNail) ? spec : rest;
+}
+
 /** How a joint is made when nobody says otherwise, or says it only in part. */
-function fixingOf(j: Joint, size: Sizes, spec: JointSpec, force: number, on: On): { fixing: Fixing; ref: Ref | null } {
-  const by = spec.by ?? usualWay(j, size);
+function fixingOf(j: Joint, size: Sizes, wish: JointSpec, force: number, on: On): { fixing: Fixing; ref: Ref | null } {
+  const by = wish.by ?? usualWay(j, size);
+  const spec = wishes(wish, by);
   const done = (f: Omit<Fixing, 'by' | 'count'>, least: number, ref: Ref | null) => {
     const { every: _, ...one }: Partial<Fixing> = { by, ...f, ...spec };
     const every = j.run > 0 ? (spec.every ?? f.every) : undefined;
     const fixing = { ...one, count: 1, ...(every ? { every } : {}) } as Fixing;
     const each = holdsOne(j, size, fixing, on);
-    const enough = every
-      ? Math.floor(j.run / every) + 1
-      : Math.max(least, each && each.value > 0 ? Math.ceil(force / each.value - 1e-9) : 0);
-    return { fixing: { ...fixing, count: every ? Math.max(2, enough) : (spec.count ?? Math.min(MOST, enough)) }, ref };
+    const needed = each && each.value > 0 ? Math.ceil(force / each.value - 1e-9) : 0;
+    if (every) {
+      const inRow = (step: number) => Math.max(2, Math.floor(j.run / step) + 1);
+      // closer than usual where the wind asks for more of them
+      const closer = Math.max(CLOSEST, Math.floor(j.run / Math.max(1, needed - 1) / 10) * 10);
+      const step = spec.every || inRow(every) >= needed ? every : Math.min(every, closer);
+      return { fixing: { ...fixing, every: step, count: inRow(step) }, ref };
+    }
+    const room = by === 'straps' ? roomIn(strappedOf(j, on.find)) : MOST;
+    return { fixing: { ...fixing, count: Math.min(room, spec.count ?? Math.max(least, needed)) }, ref };
   };
   if (by === 'bolts') {
     const plates = size.through + size.into + NUT;
     return done({ d: BOLT, length: Math.ceil(plates / 10) * 10 }, 2, null);
   }
   if (by === 'straps') {
-    const length = Math.ceil((size.through + 2 * STRAP.thick + NUT) / 10) * 10;
+    const length = Math.ceil(((strappedOf(j, on.find)?.thick ?? 0) + 2 * STRAP.thick + NUT) / 10) * 10;
     return done({ d: BOLT, length }, DCA6.beamToPost.value.count, { doc: 'dca6', clause: DCA6.beamToPost.clause });
   }
   const place = NAILED[j.kind];
@@ -209,15 +270,22 @@ function boardWidth(j: Joint, find: Find): number {
 }
 
 /** One joint with what fastens it, and whether that is enough. */
-export function fixed(j: Joint, specs: JointSpecs, forces: JointForces, on: On): Fixed | null {
+export function fixed(j: Joint, specs: JointSpecs, force: number | null, on: On): Fixed | null {
   if (j.kind === 'steel') return null;
   const size = sizesOf(j, on.find);
   const spec = specs[j.kind] ?? {};
-  const force = forces[j.kind] ?? null;
   const made = fixingOf(j, size, spec, force ?? 0, on);
   const each = holdsOne(j, size, made.fixing, on);
   const holds = each && each.value * made.fixing.count;
-  const state = force === null || force <= 0 ? 'usual' : holds === null ? 'uncounted' : holds >= force * 0.999 ? 'holds' : 'weak';
+  const state = isShort(j, size, made.fixing, on.find)
+    ? 'short'
+    : force === null || force <= 0
+      ? 'usual'
+      : holds === null
+        ? 'uncounted'
+        : holds >= force * 0.999
+          ? 'holds'
+          : 'weak';
   return {
     joint: j,
     fixing: made.fixing,
@@ -228,3 +296,16 @@ export function fixed(j: Joint, specs: JointSpecs, forces: JointForces, on: On):
     own: Object.keys(spec).length > 0,
   };
 }
+
+/** Whether a fastener ends before it holds: bolts have to come out at the back, the rest to go four of their Ø into the second stick. */
+function isShort(j: Joint, { through, into }: Sizes, f: Fixing, find: Find): boolean {
+  if (f.by === 'straps') return f.length < (strappedOf(j, find)?.thick ?? 0) + 2 * STRAP.thick;
+  if (f.by === 'bolts') return f.length < through + into;
+  return !isToed({ joint: j, fixing: f }) && f.length < through + 4 * f.d;
+}
+/** Whether a joint is fastened at a slant, through the sides of its first stick. */
+export const isToed = ({ joint: j, fixing: f }: Pick<Fixed, 'joint' | 'fixing'>): boolean =>
+  j.kind !== 'pile' &&
+  f.by !== 'bolts' &&
+  f.by !== 'straps' &&
+  (j.slanted || (f.by === 'nails' && (j.kind === 'rafter' || j.kind === 'joist')));

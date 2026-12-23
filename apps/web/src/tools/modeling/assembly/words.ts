@@ -13,6 +13,7 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   walls: { base: [], frame: ['spacing'], raise: [], square: ['diagonal'], sheets: ['edges', 'middle'] },
   mounts: { place: [], level: [] },
   posts: { plumb: [], tops: [], brace: ['braceOver'], ends: [] },
+  base: { lay: [], splice: ['spliced'], check: [] },
   beams: { lay: [], splice: ['spliced'], check: [] },
   rafters: { pattern: [], ends: ['spacing'], square: ['pitch', 'slack'] },
   insulation: { fit: [] },

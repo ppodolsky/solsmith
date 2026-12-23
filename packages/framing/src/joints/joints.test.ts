@@ -95,7 +95,7 @@ describe('what fastens them', () => {
     };
     expect(with_('joint("rafter", { count: 1 })').joints[0]).toMatchObject({ state: 'weak', own: true });
     // too short to reach the beam through a rafter 200 high
-    expect(with_('joint("rafter", { length: 200, count: 9 })').joints[0]).toMatchObject({ state: 'weak', holds: 0 });
+    expect(with_('joint("rafter", { length: 200, count: 9 })').joints[0]).toMatchObject({ state: 'short', holds: 0 });
     // codes give slanted nails nothing against lifting
     expect(with_('joint("rafter", { by: "nails" })').joints[0]).toMatchObject({ state: 'uncounted', holds: null });
     expect(with_('joint("rafter", { count: 1 }); joint("rafter", null)').joints[0]).toMatchObject({ state: 'holds', own: false });
