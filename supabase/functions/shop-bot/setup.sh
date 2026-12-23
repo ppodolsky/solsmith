@@ -6,7 +6,7 @@ set -euo pipefail
 ref="${1:?usage: ./setup.sh <supabase-project-ref>}"
 [[ "$ref" =~ ^[a-z0-9]{20}$ ]] || { echo "That does not look like a Supabase project ref." >&2; exit 1; }
 owner="${SHOP_BOT_OWNER:-pashapodolsky}"
-shop_url="${SHOP_BOT_SHOP_URL:-https://ppodolsky.github.io/pile-setout/#/shop/catalog}"
+shop_url="${SHOP_BOT_SHOP_URL:-https://ppodolsky.github.io/solsmith/#/shop/catalog}"
 cd "$(dirname "$0")/../../.."
 
 if [[ -z "${SHOP_BOT_TOKEN:-}" ]]; then

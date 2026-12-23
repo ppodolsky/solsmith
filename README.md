@@ -7,7 +7,7 @@ tape: what to measure next, which piles to move and where, minimal move plans, m
 **Frame & roof** models timber frames and roofs in 3D from the standard sizes of a country and turns them into
 volumes, a cutting plan and an order list; it also opens, edits and saves models for 3D printing.
 
-Live: https://ppodolsky.github.io/pile-setout/ · works offline once opened (installable PWA).
+Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
 
 > Formerly Buildkit. Saved data, project files and package names keep the old `buildkit` identifiers, so
 > existing sketches and files still open. Don't rename them. For the same reason sketches of the drawing
