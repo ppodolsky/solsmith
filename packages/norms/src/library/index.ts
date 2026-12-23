@@ -26,12 +26,19 @@ import { NDS2018 } from './nds2018';
 import { O86 } from './o86';
 import { S16 } from './s16';
 import { SDPWS } from './sdpws';
+import { SP15 } from './sp15';
 import { SP16 } from './sp16';
 import { SP20 } from './sp20';
 import { SP22 } from './sp22';
 import { SP24 } from './sp24';
 import { SP31 } from './sp31';
+import { SP516 } from './sp516';
 import { SP64 } from './sp64';
+import { SP71 } from './sp71';
+import { BFS, DIN1946, EN16798, EN17037, FI1009, FI1010, GEG, ISO13788, ISO6946, LBN002, RECUPERATOR, WT } from './warm/eu';
+import { STO012 } from './warm/frost';
+import { IECC, IRC_AIR, NBC936 } from './warm/na';
+import { GOST30494, SANPIN, SP50, SP55, SP60 } from './warm/ru';
 
 export type { Entry } from './entry';
 export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
@@ -64,18 +71,47 @@ export {
   O86,
   S16,
   SDPWS,
+  SP15,
   SP16,
   SP20,
   SP22,
   SP24,
   SP31,
+  SP516,
   SP64,
+  SP71,
+  BFS,
+  DIN1946,
+  EN16798,
+  EN17037,
+  FI1009,
+  FI1010,
+  GEG,
+  ISO13788,
+  ISO6946,
+  LBN002,
+  RECUPERATOR,
+  WT,
+  IECC,
+  IRC_AIR,
+  NBC936,
+  GOST30494,
+  SANPIN,
+  SP50,
+  SP55,
+  SP60,
+  STO012,
 };
+export { BTU } from './warm/na';
+export type { MostHeat } from './warm/eu';
 
 /** Every dictionary by its document. */
 export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Entry<unknown>>>>>> = {
   sp20: SP20,
   sp64: SP64,
+  sp15: SP15,
+  sp516: SP516,
+  sp71: SP71,
   sp22: SP22,
   sp24: SP24,
   sp16: SP16,
@@ -101,4 +137,25 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   irc: IRC,
   dca6: DCA6,
   metalTile: METAL_TILE,
+  sp50: SP50,
+  gost30494: GOST30494,
+  sp55: SP55,
+  sp60: SP60,
+  sanpin: SANPIN,
+  sto012: STO012,
+  iecc: IECC,
+  ircAir: IRC_AIR,
+  nbc936: NBC936,
+  geg: GEG,
+  fi1010: FI1010,
+  bfs: BFS,
+  wt: WT,
+  lbn002: LBN002,
+  en16798: EN16798,
+  din1946: DIN1946,
+  fi1009: FI1009,
+  en17037: EN17037,
+  iso6946: ISO6946,
+  iso13788: ISO13788,
+  recuperator: RECUPERATOR,
 };

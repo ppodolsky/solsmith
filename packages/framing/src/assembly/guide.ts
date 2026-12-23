@@ -1,40 +1,23 @@
-import { BANK, DCA6, METAL_TILE, sheetNails, type Ref } from '@buildkit/norms';
+import { BANK, DCA6, METAL_TILE, PRACTICE, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
-import { boundsOf, cutLength, isUpright, itemPoints, panelFrame } from '../model/geometry';
+import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
 import { usualCode } from '../materials/presets';
-import { isPileMaterial, type Material } from '../materials/materials';
-import type { FramingModel, Item, Member, Role } from '../model/model';
+import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
+import type { FramingModel, Item, Member, Panel, Role } from '../model/model';
 import type { Fixed } from '../joints';
 import { earthworkOf, standsOf } from '../model/stands';
 import { FASTENER_RATES } from '../order/takeoff';
+import { loopOf } from '../heat/report';
+import type { LoopSpec } from '../generate/loop';
+import { sorter, STEP_KINDS, type StepKind } from './steps';
+
+export { STEP_KINDS, type StepKind };
 
 /**
  * How to build a model, step by step, from the ground up: what goes in at each step, what it is
  * fastened with, and the sizes to keep. The order and the checks between the steps are those of the
  * guides in the library: DCA 6 for posts and beams, SP 31-105 for walls and roofs. The app words it.
  */
-export const STEP_KINDS = [
-  'level',
-  'setout',
-  'piles',
-  'box',
-  'base',
-  'floor',
-  'walls',
-  'mounts',
-  'posts',
-  'beams',
-  'rafters',
-  'insulation',
-  'membrane',
-  'counter',
-  'battens',
-  'sheathing',
-  'fascia',
-  'covering',
-  'other',
-] as const;
-export type StepKind = (typeof STEP_KINDS)[number];
 
 /** Pieces to have at hand, alike ones together; `length` in mm to cut to. */
 export interface StepPiece {
@@ -84,52 +67,26 @@ export interface Facts {
   readonly slack?: number;
   readonly sag?: number;
   readonly lap?: number;
+  /** Laps at the ends of rolls; layers something is rammed in; concrete round bars. */
+  readonly ends?: number;
+  readonly layer?: number;
+  readonly cover?: number;
+  /** How thick, and m in all. */
+  readonly thick?: number;
+  readonly metres?: number;
+  /** Of holes for pipes, from the ground, mm. */
+  readonly deep?: number;
+  /** Pipes of a heated floor are tried at so many bar for so many hours. */
+  readonly bar?: number;
+  readonly hours?: number;
+  /** Every which row of blocks gets bars; how far a lintel lies on the wall. */
+  readonly row?: number;
+  readonly bears?: number;
+  /** mm that a wall goes down as it dries. */
+  readonly settles?: number;
 }
 
 type Find = (id: string) => Material | undefined;
-const WALL: readonly Role[] = ['stud', 'header', 'sill'];
-
-/** Which step every item belongs to. */
-function sorter(model: Pick<FramingModel, 'items'>, find: Find): (i: Item) => StepKind {
-  const has = (role: Role) => new Set(model.items.flatMap((i) => (i.kind === 'member' && i.role === role ? [i.group] : [])));
-  const [studded, raftered] = [has('stud'), has('rafter')];
-  return (i) => {
-    if (i.kind === 'box') return 'box';
-    if (i.kind === 'part') return 'mounts';
-    if (i.kind === 'panel') {
-      const isRoof = raftered.has(i.group);
-      if (i.role === 'covering' || i.role === 'membrane') return i.role;
-      if (i.role === 'insulation') return 'insulation';
-      if (isRoof) return 'sheathing';
-      if (!studded.has(i.group)) return i.role === 'sheathing' ? 'sheathing' : 'other';
-      return Math.abs(panelFrame(i).side.z) > 0.5 ? 'floor' : 'walls';
-    }
-    if (isPileMaterial(find(i.material))) return 'piles';
-    if (WALL.includes(i.role) || (i.role === 'plate' && studded.has(i.group))) return 'walls';
-    switch (i.role) {
-      case 'joist':
-        return 'floor';
-      case 'post':
-        return 'posts';
-      case 'beam':
-      case 'plate':
-        return 'beams';
-      case 'rafter':
-      case 'ridge':
-      case 'tie':
-        return 'rafters';
-      case 'counterBatten':
-        return 'counter';
-      case 'batten':
-        return 'battens';
-      case 'fascia':
-        return 'fascia';
-      default:
-        // cleats and packing come with the clamps they are bolted to
-        return i.group && raftered.has(i.group) ? 'mounts' : 'other';
-    }
-  };
-}
 
 /** Beams and posts that a floor or walls stand on: they come first. */
 function beneath(items: readonly Item[], stepOf: (i: Item) => StepKind, find: Find): Set<string> {
@@ -182,10 +139,14 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
 
   const stands = standsOf(model, find);
   const code = model.site?.code ?? usualCode(model.preset);
+  const groundwork = PRACTICE.groundwork.value;
+  const { bar, hours } = groundwork;
   const facts = (kind: StepKind, items: readonly Item[]): { facts: Facts; refs: Ref[] } => {
     const sticks = items.filter((i): i is Member => i.kind === 'member');
     const role = (...roles: Role[]) => sticks.filter((m) => roles.includes(m.role));
     const top = () => Math.round(boundsOf(items.flatMap((i) => [...itemPoints(i, find)]))?.max.z ?? 0);
+    const panels = (r: Role) => items.filter((i): i is Panel => i.kind === 'panel' && i.role === r);
+    const thickOf = (p: Panel) => panelThickness(p, find(p.material) as Exclude<Material, StickMaterial>);
     const nails = sheetNails(code);
     const sheets = items.some((i) => i.kind === 'panel' && find(i.material)?.kind === 'sheet');
     const nailed = sheets ? { edges: nails.edges, middle: nails.middle, nail: nails.length } : {};
@@ -230,6 +191,43 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           },
           refs: [{ doc: 'metalTile', clause: METAL_TILE.diagonals.clause }],
         };
+      }
+      case 'loop': {
+        const { probes, deep } = holesOf(model);
+        const metres = Math.round(sticks.reduce((s, m) => s + memberLength(m), 0) / 1000);
+        return { facts: { ...(probes ? { count: probes, deep } : { ...spacingFact(role('pipe')), metres }), bar, hours }, refs: [] }; // prettier-ignore
+      }
+      case 'bed': {
+        const thick = Math.max(0, ...panels('cushion').map((p) => thickOf(p)));
+        return { facts: { ...(thick && { thick }), layer: groundwork.layer }, refs: [] };
+      }
+      case 'footing':
+        return { facts: { top: top(), cover: groundwork.cover, ...diagonalFact(items, find) }, refs: [] };
+      case 'stem':
+        return { facts: { top: top() }, refs: [] };
+      case 'boards':
+        return { facts: { lap: SP71.vapour.value.side }, refs: [] };
+      case 'slab':
+        return {
+          facts: { ...spacingFact(role('rebar')), cover: groundwork.cover, ...(role('pipe').length > 0 && { bar, hours }), top: Math.round(Math.max(...panels('slab').map((p) => p.points[0]!.z + thickOf(p)), 0)), ...diagonalFact(items, find) }, // prettier-ignore
+          refs: [],
+        };
+      case 'blocks':
+        return {
+          facts: { row: PRACTICE.blocks.value.bars, bears: PRACTICE.blocks.value.lintel, top: top(), ...diagonalFact(items, find) },
+          refs: [{ doc: 'sp15', clause: '9.7' }],
+        };
+      case 'timbers': {
+        const high = (top() - Math.min(...items.map((i) => boundsOf(itemPoints(i, find))!.min.z))) / 1000;
+        return { facts: { settles: Math.round((high * SP516.settles.value) / 10) * 10, ...diagonalFact(items, find) }, refs: [{ doc: 'sp516', clause: '5.2.5, 5.2.15, 5.3.1' }] }; // prettier-ignore
+      }
+      case 'ceiling':
+        return { facts: spacingFact(role('joist')), refs: [] };
+      case 'windows':
+        return { facts: { count: items.length }, refs: [] };
+      case 'vapour': {
+        const { side, end } = SP71.vapour.value;
+        return { facts: { lap: side, ends: end }, refs: [{ doc: 'sp71', clause: SP71.vapour.clause }] };
       }
       case 'mounts': {
         const brackets = items.filter((i) => i.kind === 'part' && i.part === 'rail-bracket').length;
@@ -347,4 +345,10 @@ function spliced(sticks: readonly Member[]): Facts {
     sticks.some((o) => o !== m && Math.hypot(o.start.x - m.end.x, o.start.y - m.end.y, o.start.z - m.end.z) < 5),
   ).length;
   return n ? { spliced: n } : {};
+}
+
+/** Holes for a heat pump, as they were asked for. */
+function holesOf(model: FramingModel): { probes: number; deep: number } {
+  const w = loopOf(model)?.made.with as LoopSpec | undefined;
+  return w?.kind === 'holes' ? { probes: w.holes, deep: w.deep } : { probes: 0, deep: 0 };
 }

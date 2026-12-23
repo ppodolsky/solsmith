@@ -41,6 +41,7 @@ export const common = {
     assembly: 'Assembly',
     order: 'Order',
     loads: 'Loads',
+    heat: 'Heat',
     print: '3D print',
   },
   error: {

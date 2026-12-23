@@ -1,20 +1,9 @@
-import { itemSolid, materialOf, substanceOf, type FramingModel, type Item } from '@buildkit/framing';
+import { itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
 import { contourInterval, landMesh, type Land } from '@buildkit/terrain';
 import type { Shape } from '@/stage/Stage';
+import { colourOf, COLOURS } from '../model/colours';
 import { layerOf, type Layer } from '../model/editor';
 import { findIn } from '@/project/store';
-
-const COLOURS: Readonly<Record<Layer, string>> = {
-  existing: '--mat-container',
-  frame: '--mat-wood',
-  fixings: '--mat-fixing',
-  piles: '--mat-steel',
-  battens: '--mat-batten',
-  roofing: '--mat-roof',
-  sheathing: '--mat-sheet',
-  insulation: '--mat-insulation',
-  land: '--mat-ground',
-};
 
 export const itemLayer = (i: Item): Layer => layerOf(i.kind === 'box' || i.kind === 'part' ? i.kind : i.role);
 
@@ -45,7 +34,6 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
     const id = materialOf(i);
     const made = id ? find(id) : undefined;
     if (id && !made) continue;
-    const substance = made && substanceOf(made);
     out.push({
       id: i.id,
       source: i,
@@ -53,10 +41,11 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
         const s = itemSolid(i, find);
         return { positions: s ? s.positions.flatMap((p) => [p.x, p.y, p.z]) : [], triangles: s?.triangles ?? [] };
       },
-      color: substance === 'steel' ? '--mat-steel' : substance === 'concrete' ? '--mat-concrete' : COLOURS[layer],
+      color: colourOf(layer, made),
       edges: true,
       selected: picked.has(i.id),
-      ...(layer === 'roofing' ? { opacity: 0.55 } : layer === 'insulation' ? { opacity: 0.6 } : {}),
+      isFar: i.kind === 'member' && i.role === 'probe',
+      ...(layer === 'roofing' ? { opacity: 0.55 } : layer === 'insulation' || layer === 'windows' ? { opacity: 0.6 } : {}),
     });
   }
   return out;

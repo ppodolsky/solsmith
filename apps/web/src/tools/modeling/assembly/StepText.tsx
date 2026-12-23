@@ -10,7 +10,9 @@ import { factWords, linesOf } from './words';
 
 /** What to do in a step, in the order of work. */
 export function StepLines({ step }: { step: Step }) {
-  const hasFloor = useProject((s) => s.model.items.some((i) => i.kind === 'member' && i.role === 'joist'));
+  const hasFloor = useProject((s) =>
+    s.model.items.some((i) => i.kind !== 'box' && i.kind !== 'part' && (i.role === 'slab' || i.role === 'joist')),
+  );
   const { t } = useTranslation('assembly');
   const words = factWords(step.facts, useUnits());
   return (

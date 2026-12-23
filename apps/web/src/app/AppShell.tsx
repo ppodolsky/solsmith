@@ -48,7 +48,7 @@ export function AppShell() {
   return (
     <div className="flex h-full flex-col">
       <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
-        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-1 px-2 sm:gap-3 sm:px-5">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-1 px-2 max-[429px]:gap-0 sm:gap-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5 max-sm:shrink-0">
             {/* phones: the sections open from the logo, so the bar has room */}
             <DropdownMenu>
@@ -90,9 +90,10 @@ export function AppShell() {
                   to={`/${tool.id}/${m.id}`}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
+                      'flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors',
+                      tool.modes.length > 6 ? 'sm:px-2.5 xl:px-3.5' : 'sm:px-3.5',
                       isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
-                      tool.modes.length > 5 && 'max-[389px]:px-1.5',
+                      tool.modes.length > 5 && 'max-[429px]:px-1.5',
                     )
                   }
                 >
@@ -104,7 +105,9 @@ export function AppShell() {
                         className={cn(
                           isActive
                             ? { 'max-[389px]:sr-only': tool.modes.length > 3, 'max-[519px]:sr-only': tool.modes.length > 5 }
-                            : 'max-lg:sr-only',
+                            : tool.modes.length > 6
+                              ? 'max-xl:sr-only'
+                              : 'max-lg:sr-only',
                         )}
                       >
                         {t(`modes.${m.id}` as 'modes.design', { defaultValue: m.name })}
@@ -116,7 +119,7 @@ export function AppShell() {
             </nav>
           )}
 
-          <div className={cn('flex items-center gap-1', tool.modes.length < 2 && 'ml-auto')}>
+          <div className={cn('flex items-center gap-1 max-[429px]:gap-0', tool.modes.length < 2 && 'ml-auto')}>
             <nav className="flex max-sm:hidden" aria-label={t('nav.sections')}>
               {TOOLS.filter((o) => o.id !== tool.id && o.id !== tool.twin).map((o) => (
                 <Button key={o.id} asChild variant="ghost" className="max-lg:size-9 max-lg:px-0">

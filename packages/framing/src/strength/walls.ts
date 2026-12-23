@@ -1,11 +1,12 @@
 import { SDPWS, windFactor, type CodeId } from '@buildkit/norms';
-import { axis, FT, LBF, locate, solveBeam, within, type Bar, type End } from '@buildkit/physics';
+import { axis, FT, LBF, locate, over, solveBeam, within, type Bar, type End } from '@buildkit/physics';
 import { isUpright, memberLength } from '../model/geometry';
 import type { FramingModel, Panel } from '../model/model';
 import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
 import { barsOf, sticksOf, type Find } from './bodies';
+import { dowelsOf, inside, solidPart, solidsOf, solidWall } from './solid';
 import type { Piece } from './sticks';
-import type { Check, Doubt } from './types';
+import type { Check, Doubt, Need, PartVerdict } from './types';
 
 type Part = Pick<FramingModel, 'items'>;
 
@@ -24,7 +25,7 @@ const inLine = (a: Bar, b: Bar) => Math.abs(a.dir.x * b.dir.x + a.dir.y * b.dir.
 
 /** Walls the roof lies on, by lines; `ends` under every load, in the same order. */
 export function wallLines(model: Part, find: Find, ends: readonly (readonly End[])[]): WallLine[] {
-  const bars = new Map(barsOf(model, find, (m) => m.role === 'plate').map((b) => [b.id, b]));
+  const bars = new Map([...barsOf(model, find, (m) => m.role === 'plate'), ...solidsOf(model, find).map((s) => s.bar)].map((b) => [b.id, b])); // prettier-ignore
   const lines: { plates: Bar[]; force: number[]; from: Set<string> }[] = [];
   ends[0]!.forEach((e, i) => {
     const bar = e.on === 'wall' ? bars.get(e.id) : undefined;
@@ -37,6 +38,9 @@ export function wallLines(model: Part, find: Find, ends: readonly (readonly End[
   });
   return lines.map((l) => ({ ...l, run: l.plates.reduce((s, p) => s + p.run, 0) }));
 }
+
+/** A wall of blocks or timbers, which needs no studs. */
+export const isSolid = (l: WallLine): boolean => l.plates[0]!.role === 'wall';
 
 /** Boards that hold studs and stiffen a wall: thick enough, upright, and not the roof's own. */
 function boards(model: Part, find: Find): Panel[] {
@@ -107,15 +111,6 @@ export function studs(
   return { sticks, doubts };
 }
 
-const inside = (u: number, z: number, ring: readonly (readonly [number, number])[]): boolean => {
-  let odd = false;
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]!;
-    if (a[1] > z !== b[1] > z && u < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) odd = !odd;
-  });
-  return odd;
-};
-
 /** m of a wall sheathed from bottom to top; narrow pieces count for less, and too narrow ones not at all. */
 function sheathedRun(wall: readonly Bar[], sheets: readonly Panel[], bottom: number): number {
   const [line] = wall;
@@ -142,6 +137,48 @@ function sheathedRun(wall: readonly Bar[], sheets: readonly Panel[], bottom: num
   }
   if (piece) close();
   return sum / 1000;
+}
+
+/** Part of a push square to walls that each of them takes: the strip nearest to it. `at` goes up. */
+function strips(at: readonly number[], first: number, last: number): readonly number[] {
+  const all = Math.max(1, last - first);
+  const edge = (i: number) => (i <= 0 ? first : i >= at.length ? last : (at[i - 1]! + at[i]!) / 2);
+  return at.map((_, i) => (edge(i + 1) - edge(i)) / all);
+}
+/** kN that go into the walls along one way: what the roof passes on, and half of what blows on the walls across it. */
+const pushOn = (sideways: number, wallWind: number, across: number, height: number) =>
+  sideways + (BOTH_WALLS * wallWind * across * (height / 2)) / 1e6;
+
+/** Solid walls under a roof, each with its load; those beside them only hold the wind. */
+export function solids(
+  model: Part,
+  find: Find,
+  lines: readonly WallLine[],
+  on: { readonly code: CodeId; readonly grade: string; readonly sideways: number; readonly wallWind: number; readonly margin: number },
+): { parts: PartVerdict[]; dowels: Need | null } {
+  const all = solidsOf(model, find);
+  const house = model.items.find((i) => i.id === lines[0]!.plates[0]!.id)?.group;
+  const top = Math.max(...lines.map((l) => over(l.plates[0]!, 0)));
+  const tops = all.filter(({ item, bar }) => item.group === house && Math.abs(over(bar, 0) - top) < 50).map((s) => s.bar);
+  const walls = tops.filter((b, i) => !tops.slice(0, i).some((o) => inLine(o, b))).map((b) => solidWall(all, b));
+  const each = (['x', 'y'] as const).flatMap((k) => {
+    const other = k === 'x' ? 'y' : 'x';
+    const along = walls.filter((w) => Math.abs(w.line.dir[k]) > 0.99).sort((a, b) => a.line.at[other] - b.line.at[other]);
+    if (!along.length) return [];
+    const at = along.map((w) => w.line.at[other]);
+    const [first, last] = [at[0]!, at.at(-1)!];
+    const height = top - Math.min(...along.map((w) => w.layers.at(-1)!.low));
+    const push = pushOn(on.sideways, on.wallWind, last - first, height);
+    const share = strips(at, first, last);
+    return along.map((w, i) => {
+      const line = lines.find((l) => inLine(l.plates[0]!, w.line));
+      const down = line ? Math.max(0, ...line.force) / 1000 : 0;
+      const sideways = push * share[i]!;
+      return { part: solidPart(w, find, { ...on, down, sideways }), dowels: dowelsOf(w, sideways) };
+    });
+  });
+  const closest = each.flatMap((e) => e.dowels ?? []).sort((a, b) => a.size! - b.size!)[0];
+  return { parts: each.map((e) => e.part), dowels: closest ? { kind: 'dowels', ...closest } : null };
 }
 
 /**
@@ -180,12 +217,10 @@ export function racking(
     const firm = along.filter((w) => w.run > 0);
     if (firm.length < 2) return null;
     const [first, last] = [along[0]!.at, along.at(-1)!.at];
-    const all = Math.max(1, last - first);
-    const pushed = sideways + (BOTH_WALLS * wallWind * all * ((top - bottom) / 2)) / 1e6;
+    const pushed = pushOn(sideways, wallWind, last - first, top - bottom);
+    const share = strips(firm.map((w) => w.at), first, last); // prettier-ignore
     firm.forEach((w, i) => {
-      const from = i ? (firm[i - 1]!.at + w.at) / 2 : first;
-      const to = i < firm.length - 1 ? (firm[i + 1]!.at + w.at) / 2 : last;
-      const value = (pushed * (to - from)) / all / w.run;
+      const value = (pushed * share[i]!) / w.run;
       checks.push({ kind: 'rack', use: value / holds, value, allowed: holds, how: `${force} × ${spruce} × ${by} lb/ft`, ref: { doc: 'sdpws', clause: SDPWS.sheathed.clause } }); // prettier-ignore
     });
   }

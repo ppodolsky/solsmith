@@ -88,6 +88,9 @@ export const NA_ROOFING: readonly Material[] = [
   },
   batt('na-batt-r19', 'R-19, 24" o.c.', 584, 159),
   batt('na-batt-r13', 'R-13, 16" o.c.', 381, 89),
+  batt('na-batt-r20', 'R-20, 16" o.c.', 381, 140),
+  // made denser for joists and rafters of 2x10
+  batt('na-batt-r30c', 'R-30C, 16" o.c.', 394, 210),
 ];
 
 function batt(id: string, name: string, w: number, t: number): Material {

@@ -1,53 +1,99 @@
-import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { act, difference, presetOf, roundFor, usualHouse, WALLS, type Group, type HouseChoice, type Opening } from '@buildkit/framing';
+import {
+  act,
+  difference,
+  footOf,
+  HOUSE_FEET,
+  layersFrom,
+  usualHouse,
+  WALL_KINDS,
+  warmed,
+  warmHouse,
+  type FramingModel,
+  type Group,
+  type HouseChoice,
+  type HouseFoot,
+  type HouseSpec,
+  type WallKind,
+} from '@buildkit/framing';
+import type { Command } from '@buildkit/script';
 import { Fold } from '@/components/fold';
-import { NativeSelect } from '@/components/native-select';
-import { Button } from '@/components/ui/button';
-import { uid } from '@/lib/id';
-import { LengthInput } from '../LengthInput';
-import { useUnits } from '../model/derived';
-import { useEditor } from '../model/editor';
+import { Switch } from '@/components/ui/switch';
 import { find, useProject } from '@/project/store';
+import { HeatLine } from '../heat/HeatLine';
+import { useEditor } from '../model/editor';
 import { useTrial } from './attempt';
-import { Choice, FormDialog, Len, Mat, Part } from './form';
+import { Choice, FormDialog, Len, Part } from './form';
+import { CeilingPart, FloorPart, LayersPart, UnitFields, WallsPart } from './HouseParts';
+import { Openings } from './Openings';
 
-let remembered: { preset: unknown; said: Partial<HouseChoice> } | null = null;
+/** A house as it is being chosen: `warm` has all of its layers, else it is a frame of studs. */
+interface Draft {
+  readonly warm: boolean;
+  readonly spec: HouseChoice;
+}
+const wallOf = (h: HouseChoice): WallKind => h.wall ?? 'frame';
+const isWarm = (h: HouseChoice): boolean => !!(h.ceiling || h.base || h.fit || h.outside?.length || h.inside?.length);
+
+/** A house nothing has been changed in yet. */
+const usual = (model: FramingModel, warm: boolean, wall: WallKind, foot: HouseFoot): HouseChoice =>
+  warm ? warmHouse(model, find, wall, foot) : usualHouse(model);
+/** Everything a frame of studs does not have. */
+const BARE: Partial<HouseChoice> = {
+  ...{ wall: 'frame', window: null, door: null, insulation: null, floorFill: null, base: null, ceiling: null, fit: false },
+  ...{ outside: [], inside: [], under: [], over: [] },
+};
+
+/** Its layers are for one place only. */
+let remembered: { preset: unknown; place: unknown; draft: Draft } | null = null;
+
+/** All a command has to say for a draft: a new house, or what is different in one that is there. */
+function commandFor(model: FramingModel, { warm, spec }: Draft, name: string, group: Group | undefined): Command {
+  const [wall, foot] = [wallOf(spec), footOf(spec)];
+  if (!group) return act('house', { name, ...(warm && { warm, wall, foot }), ...difference(usual(model, warm, wall, foot), spec) });
+  const old = group.made!.with as unknown as HouseSpec;
+  const isOther = wall !== wallOf(old) || foot !== footOf(old);
+  // the command puts in the layers of other walls by itself; the rest is said
+  const start = { ...old, ...(isOther && warm && layersFrom(model, old, wall, foot)) };
+  return act('remake', group.id, { ...(isOther && warm && { wall, foot }), ...difference(start, spec) });
+}
 
 /** A new house, or with `group` another one in place of one made here. */
 export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
   const tried = useTrial();
-  const u = useUnits();
   const model = useProject((s) => s.model);
   const { preset } = model;
-  const [spec, setSpec] = useState<HouseChoice>(
-    () =>
-      (group?.made?.with as HouseChoice | undefined) ?? { ...usualHouse(model), ...(remembered?.preset === preset ? remembered.said : {}) },
-  );
-  const set = (patch: Partial<HouseChoice>) => setSpec((s) => ({ ...s, ...patch }));
-  const setOpening = (id: string, patch: Partial<Opening>) =>
-    set({ openings: spec.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  const [{ warm, spec }, setDraft] = useState<Draft>(() => {
+    const old = group?.made?.with as HouseChoice | undefined;
+    if (old) return { warm: isWarm(old), spec: old };
+    return remembered?.preset === preset && remembered.place === model.site?.place
+      ? remembered.draft
+      : { warm: true, spec: warmHouse(model, find) };
+  });
+  const draft = { warm, spec };
+  const set = (patch: Partial<HouseChoice>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
+  const [wall, foot] = [wallOf(spec), footOf(spec)];
+  const rebuild = (nextWall: WallKind, nextFoot: HouseFoot) =>
+    set({ ...layersFrom(model, spec, nextWall, nextFoot), ...(spec.ceiling && { ceiling: spec.ceiling }) });
+  const setWarm = (next: boolean) =>
+    setDraft({ warm: next, spec: next ? { ...spec, ...warmed(model, spec as HouseSpec, 'frame', foot) } : { ...spec, ...BARE } });
+
   const n = model.groups.filter((g) => g.footprint).length + 1;
-  const said = difference(group ? group.made!.with : usualHouse(model), spec);
   const name = n > 1 ? `${t('house.name')} ${n}` : t('house.name');
-  const command = group ? act('remake', group.id, said) : act('house', { name, ...said });
-  const { made, error } = tried(command);
-  const none = t('none');
-  const named = (id: string | null) => (id ? u.name(find(id)!) : none);
-  const round = roundFor(presetOf(preset).units);
-  const newWindow = { offset: round(1000), width: round(1000), height: round(1200), sill: round(900) };
+  const command = commandFor(model, draft, name, group);
+  const { made, model: next, error } = tried(command);
 
   const create = () => {
     if (!made) return;
-    if (!group) remembered = { preset, said };
+    if (!group) remembered = { preset, place: model.site?.place, draft };
     useProject.getState().do([command]);
     useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();
   };
-
+  const parts = { spec, set };
   return (
     <FormDialog
       title={group ? group.name : t('house.title')}
@@ -62,140 +108,43 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
         <Len id="h-width" label={t('house.width')} value={spec.width} min={500} onValue={(width) => set({ width })} />
         <Len id="h-height" label={t('house.height')} value={spec.height} min={500} max={6000} onValue={(height) => set({ height })} />
       </Part>
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <Switch checked={warm} onCheckedChange={setWarm} /> {t('house.warm')}
+      </label>
+      {warm && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Choice
+              id="h-wall"
+              label={t('house.kindOf')}
+              value={wall}
+              onValue={(v) => rebuild(v, foot)}
+              options={WALL_KINDS.map((k) => ({ value: k, label: t(`house.kinds.${k}`) }))}
+            />
+            <Choice
+              id="h-foot"
+              label={t('house.foot')}
+              value={foot}
+              onValue={(v) => rebuild(wall, v)}
+              options={HOUSE_FEET.map((k) => ({ value: k, label: t(`house.feet.${k}`) }))}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={!!spec.fit} onCheckedChange={(fit) => set({ fit })} /> {t('house.fit')}
+          </label>
+          <HeatLine model={next} house={made?.id} />
+        </>
+      )}
       <div role="group" aria-label={t('house.part.openings')} className="border-t pt-2">
         <Fold title={t('house.part.openings')} note={String(spec.openings.length)}>
-          <p className="text-xs text-muted-foreground">{t('house.openingsHint')}</p>
-          {spec.openings.map((o, i) => (
-            <div
-              key={o.id}
-              className="grid grid-cols-2 gap-2 rounded-lg border p-2 sm:grid-cols-4"
-              role="group"
-              aria-label={`${t(`house.kind.${o.kind}`)} ${i + 1}`}
-            >
-              <NativeSelect
-                value={o.kind}
-                onChange={(e) => setOpening(o.id, { kind: e.target.value as Opening['kind'] })}
-                aria-label={t('house.opening.kind')}
-              >
-                <option value="door">{t('house.kind.door')}</option>
-                <option value="window">{t('house.kind.window')}</option>
-              </NativeSelect>
-              <NativeSelect
-                value={o.wall}
-                onChange={(e) => setOpening(o.id, { wall: e.target.value as Opening['wall'] })}
-                aria-label={t('house.opening.wall')}
-              >
-                {WALLS.map((w) => (
-                  <option key={w} value={w}>
-                    {t(`house.wall.${w}`)}
-                  </option>
-                ))}
-              </NativeSelect>
-              {(['offset', 'width', 'height', 'sill'] as const)
-                .filter((k) => k !== 'sill' || o.kind === 'window')
-                .map((k) => (
-                  <label key={k} className="space-y-1 text-xs text-muted-foreground">
-                    {t(`house.opening.${k}`)}
-                    <LengthInput
-                      className="text-foreground"
-                      value={o[k]}
-                      min={0}
-                      max={50_000}
-                      digits={1}
-                      onValue={(v) => v != null && setOpening(o.id, { [k]: v })}
-                    />
-                  </label>
-                ))}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="self-end justify-self-end text-destructive sm:col-start-4"
-                onClick={() => set({ openings: spec.openings.filter((x) => x.id !== o.id) })}
-                aria-label={t('house.opening.remove')}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => set({ openings: [...spec.openings, { id: uid('o'), wall: 'back', kind: 'window', ...newWindow }] })}
-          >
-            <Plus /> {t('house.opening.add')}
-          </Button>
+          {warm && <UnitFields {...parts} />}
+          <Openings openings={spec.openings} onValue={(openings) => set({ openings })} />
         </Fold>
       </div>
-      <Part title={t('house.part.walls')} note={named(spec.stud)}>
-        <Mat
-          id="h-stud"
-          label={t('house.stud')}
-          kinds={['stick']}
-          value={spec.stud}
-          onValue={(v) => v && set({ stud: v, ...(spec.plate === spec.stud ? { plate: v } : {}) })}
-        />
-        <Len
-          id="h-stud-step"
-          label={t('house.studSpacing')}
-          value={spec.studSpacing}
-          min={150}
-          max={1500}
-          onValue={(studSpacing) => set({ studSpacing })}
-        />
-        <Choice
-          id="h-plates"
-          label={t('house.topPlates')}
-          value={spec.topPlates === 2 ? '2' : '1'}
-          onValue={(v) => set({ topPlates: v === '2' ? 2 : 1 })}
-          options={[
-            { value: '1', label: t('house.plates.single') },
-            { value: '2', label: t('house.plates.double') },
-          ]}
-        />
-        <Mat id="h-plate" label={t('house.plate')} kinds={['stick']} value={spec.plate} onValue={(v) => v && set({ plate: v })} />
-        <Mat id="h-header" label={t('house.header')} kinds={['stick']} value={spec.header} onValue={(v) => v && set({ header: v })} />
-        <Mat
-          id="h-sheathing"
-          label={t('house.sheathing')}
-          kinds={['sheet']}
-          value={spec.sheathing}
-          none={none}
-          onValue={(sheathing) => set({ sheathing })}
-        />
-        <Mat
-          id="h-insulation"
-          label={t('house.insulation')}
-          kinds={['slab']}
-          value={spec.insulation}
-          none={none}
-          onValue={(insulation) => set({ insulation })}
-        />
-      </Part>
-      <Part title={t('house.part.floor')} note={named(spec.joist)}>
-        <Mat id="h-joist" label={t('house.joist')} kinds={['stick']} value={spec.joist} none={none} onValue={(joist) => set({ joist })} />
-        {spec.joist && (
-          <>
-            <Len
-              id="h-joist-step"
-              label={t('house.joistSpacing')}
-              value={spec.joistSpacing}
-              min={150}
-              max={1500}
-              onValue={(joistSpacing) => set({ joistSpacing })}
-            />
-            <Mat
-              id="h-subfloor"
-              label={t('house.subfloor')}
-              kinds={['sheet']}
-              value={spec.subfloor}
-              none={none}
-              onValue={(subfloor) => set({ subfloor })}
-            />
-          </>
-        )}
-      </Part>
+      <WallsPart {...parts} />
+      {warm && <LayersPart {...parts} />}
+      <FloorPart {...parts} isWarm={warm} />
+      {warm && <CeilingPart {...parts} usual={warmHouse(model, find).ceiling!} />}
     </FormDialog>
   );
 }

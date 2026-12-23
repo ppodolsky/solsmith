@@ -1,6 +1,7 @@
 import type { Material, StickMaterial } from '../materials';
 import { RU_PILES } from './piles';
 import { RU_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -104,6 +105,7 @@ export const ru: Preset = {
       id: 'ru-ply-18',
       kind: 'sheet',
       label: { en: 'Plywood', ru: 'Фанера ФСФ' },
+      stuff: 'plywood',
       length: 2440,
       width: 1220,
       thickness: 18,
@@ -137,7 +139,9 @@ export const ru: Preset = {
     wool(150),
     ...RU_STEEL,
     ...RU_PILES,
+    ...SHELL_MATERIALS.ru,
   ],
+  shell: SHELL_DEFAULTS.ru,
   defaults: {
     rafter: 'ru-50x200',
     beam: 'ru-150x150',

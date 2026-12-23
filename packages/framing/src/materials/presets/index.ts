@@ -9,6 +9,7 @@ import { uk } from './uk';
 import { us } from './us';
 
 export * from './types';
+export type { ShellDefaults } from './shell';
 
 export const PRESETS: Readonly<Record<BuiltInId, Preset>> = { ru, eu, ca, us, uk, au };
 
@@ -53,6 +54,7 @@ export function presetOf(p: BuiltInId | OwnPreset): Preset {
     name: { en: p.name, ru: p.name },
     materials: [...base.materials.filter((m) => !added.has(m.id) && (needed.has(m.id) || !p.hidden.includes(m.id))), ...p.added],
     defaults,
+    shell: base.shell,
     grade: p.grade == null ? base.grade : { en: p.grade, ru: p.grade },
     units: p.units,
     currency: p.currency,

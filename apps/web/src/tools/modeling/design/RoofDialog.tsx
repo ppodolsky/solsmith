@@ -10,6 +10,7 @@ import {
   roofOn,
   usualRoof,
   vec,
+  warmRoof,
   type Group,
   type RoofChoice,
   type RoofShape,
@@ -19,6 +20,8 @@ import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
+import { HeatLine } from '../heat/HeatLine';
+import { Coats } from './Coats';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 import { baseName } from './selection';
 
@@ -68,15 +71,20 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   const beside = mounted && spec.mountBy === 'posts';
   const { on: _, ...choice } = spec as Spec & { on?: string };
   const name = t('roof.name', { name: base.name });
+  // rooms can only go up to the roof of a house, and then there is no ceiling between them
+  const house = model.groups.find((g) => g.id === base.key && g.made?.by === 'house');
+  const isWarm = !!spec.inside?.length;
+  const opened = house && isWarm && house.made!.with.ceiling ? [act('remake', house.id, { ceiling: null })] : [];
+  const setWarm = (next: boolean) => set(next ? warmRoof(model) : { inside: [], insulation: usual.insulation });
   const command = group
     ? act('remake', group.id, difference(group.made!.with, choice))
     : act('roof', { on: base.key, name, ...difference(usual, choice), ...(old && !replace && { keep: true }) });
-  const { made, error } = isUnsaid ? { made: null, error: t('roof.sayBase') } : tried(command);
+  const { made, model: next, error } = isUnsaid ? { made: null, model: null, error: t('roof.sayBase') } : tried(...opened, command);
 
   const create = () => {
     if (!made) return;
     if (!group) remembered = { preset, said: difference(usual, choice) };
-    useProject.getState().do([command]);
+    useProject.getState().do([...opened, command]);
     useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();
@@ -149,6 +157,15 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           />
         )}
       </Part>
+      {house && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Switch checked={isWarm} onCheckedChange={setWarm} /> {t('roof.warm')}
+          </label>
+          {opened.length > 0 && <p className="text-xs text-muted-foreground">{t('roof.warmHint')}</p>}
+          {isWarm && <HeatLine model={next} house={house.id} />}
+        </div>
+      )}
       <Part title={t('roof.part.edges')} note={[spec.sides, right, spec.eaves].map((v) => u.len(v)).join(', ')}>
         <Len id="r-left" label={t('roof.left')} value={spec.sides} max={2000} onValue={(sides) => set({ sides, right })} />
         <Len id="r-right" label={t('roof.right')} value={right} max={2000} onValue={(v) => set({ right: v === spec.sides ? null : v })} />
@@ -315,6 +332,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           none={none}
           onValue={(insulation) => set({ insulation })}
         />
+        {isWarm && <Coats title={t('roof.inside')} coats={spec.inside!} onValue={(inside) => set({ inside })} />}
       </Part>
       {old && (
         <label className="flex items-center gap-2 text-sm">

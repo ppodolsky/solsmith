@@ -34,6 +34,8 @@ export interface Thing {
   /** A surface: its corners, anticlockwise seen from outside. */
   readonly points?: readonly At[];
   readonly holes?: readonly (readonly At[])[];
+  /** Of masonry and of what is poured. */
+  readonly thickness?: number;
   /** What a building code should take it for. */
   readonly countsAs?: Subject | 'none';
   readonly usedAs?: FloorUse;
@@ -69,6 +71,7 @@ export function thingOf(i: Item): Thing {
         material: i.material,
         points: i.points.map(at),
         ...(i.holes.length && { holes: i.holes.map((h) => h.map(at)) }),
+        ...(i.thickness && { thickness: tidy(i.thickness) }),
         ...(i.is && { countsAs: i.is }),
         ...(i.use && { usedAs: i.use }),
       };
@@ -106,6 +109,7 @@ export function rawItem(t: Raw): Raw {
       kind: 'panel',
       points: ring(t.points),
       holes: Array.isArray(t.holes) ? t.holes.map(ring) : [],
+      thickness: t.thickness,
       is: t.countsAs,
       use: t.usedAs,
     };
@@ -126,6 +130,8 @@ export interface World {
   /** Whose standard sizes it uses. */
   readonly sizes: FramingModel['preset'];
   readonly site?: LoadSite;
+  /** Who lives there, how it is aired and heated. */
+  readonly heat?: FramingModel['heat'];
   readonly land?: FramingModel['land'];
   readonly joints?: FramingModel['joints'];
   readonly things: readonly Thing[];
@@ -153,6 +159,7 @@ export function worldOf(name: string, m: FramingModel): World {
     name,
     sizes: m.preset,
     ...(m.site && { site: m.site }),
+    ...(m.heat && { heat: m.heat }),
     ...(m.land && { land: m.land }),
     ...(m.joints && { joints: m.joints }),
     things: m.items.map(thingOf),
@@ -176,6 +183,7 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
     customMaterials: raw.materials ?? [],
     settings: raw.settings ?? {},
     site: raw.site,
+    heat: raw.heat,
     land: raw.land,
     joints: raw.joints,
   });

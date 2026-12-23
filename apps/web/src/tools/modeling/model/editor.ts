@@ -5,7 +5,21 @@ import { useProject } from '@/project/store';
 export type FrameTool = 'select' | 'stick' | 'surface' | 'move' | 'copy';
 
 /** Parts of the drawing that can be hidden to see what is under them. */
-export const LAYERS = ['existing', 'frame', 'fixings', 'piles', 'battens', 'roofing', 'sheathing', 'insulation', 'land'] as const;
+export const LAYERS = [
+  'existing',
+  'frame',
+  'windows',
+  'finish',
+  'insulation',
+  'sheathing',
+  'battens',
+  'roofing',
+  'base',
+  'pipes',
+  'piles',
+  'fixings',
+  'land',
+] as const;
 export type Layer = (typeof LAYERS)[number];
 
 export function layerOf(role: Role | 'box' | 'part'): Layer {
@@ -24,7 +38,22 @@ export function layerOf(role: Role | 'box' | 'part'): Layer {
     case 'sheathing':
     case 'surface':
       return 'sheathing';
+    case 'window':
+    case 'door':
+      return 'windows';
+    case 'cladding':
+    case 'lining':
+    case 'furring':
+      return 'finish';
+    case 'slab':
+    case 'cushion':
+    case 'rebar':
+      return 'base';
+    case 'pipe':
+    case 'probe':
+      return 'pipes';
     case 'membrane':
+    case 'vapour':
     case 'insulation':
       return 'insulation';
     default:
@@ -36,7 +65,7 @@ export function layerOf(role: Role | 'box' | 'part'): Layer {
 export type StickAlign = 'bottom' | 'centre' | 'top';
 
 /** What the dialogs of the presets make. */
-export type Preset = 'container' | 'roof' | 'house' | 'piles';
+export type Preset = 'container' | 'roof' | 'house' | 'piles' | 'loop';
 
 interface EditorState {
   readonly tool: FrameTool;

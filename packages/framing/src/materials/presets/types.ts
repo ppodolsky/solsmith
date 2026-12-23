@@ -1,6 +1,7 @@
 import type { Localized, Material } from '../materials';
 import type { PriceUnit } from '../../model/model';
 import type { LengthUnits } from '../units';
+import type { ShellDefaults } from './shell';
 
 /** Presets that come with the app. */
 export const BUILT_IN = ['ru', 'eu', 'ca', 'us', 'uk', 'au'] as const;
@@ -39,6 +40,8 @@ export interface Preset {
   readonly name: Localized;
   readonly materials: readonly Material[];
   readonly defaults: PresetDefaults;
+  /** What the layers of a warm house begin with. */
+  readonly shell: ShellDefaults;
   /** Usual grade of structural timber, as written on an order. */
   readonly grade: Localized;
   readonly units: LengthUnits;

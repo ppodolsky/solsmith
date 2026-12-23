@@ -127,9 +127,10 @@ describe('built-in presets', () => {
     }
   });
 
-  it('share dressed lumber between the USA and Canada, not sheets, units or currency', () => {
+  it('share dressed lumber between the USA and Canada, not structural sheets, units or currency', () => {
     const { us, ca } = PRESETS;
-    const ids = (p: typeof us, kind: Material['kind']) => p.materials.filter((m) => m.kind === kind && isWood(m)).map((m) => m.id);
+    const ids = (p: typeof us, kind: Material['kind']) =>
+      p.materials.filter((m) => m.kind === kind && isWood(m) && !m.stuff).map((m) => m.id);
     expect(ids(ca, 'stick')).toEqual(ids(us, 'stick'));
     expect(ids(ca, 'sheet').filter((id) => ids(us, 'sheet').includes(id))).toEqual([]);
     expect([us.units, ca.units, us.currency, ca.currency]).toEqual(['ftin', 'mm', '$', 'C$']);

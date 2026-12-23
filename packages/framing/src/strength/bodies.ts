@@ -5,6 +5,7 @@ import { substanceOf, type Material, type StickMaterial } from '../materials/mat
 import type { FramingModel, Member, Role } from '../model/model';
 import { itemMass } from '../materials/weight';
 import { RAIL } from './assumed';
+import { solidsOf } from './solid';
 
 /** A model as bodies that press on each other, for `@buildkit/physics`. */
 export type Find = (id: string) => Material | undefined;
@@ -28,10 +29,12 @@ export interface Stick {
   readonly m: Member;
   readonly mat: StickMaterial;
 }
-/** Every stick of a known material that has a length. */
+/** Sticks that bear nothing of the building: what walls are lined on, and what lies in concrete and in the ground. */
+const IDLE: readonly Role[] = ['furring', 'course', 'rebar', 'pipe', 'probe'];
+/** Every stick of a known material that has a length and bears something. */
 export const sticksOf = (model: Part, find: Find): readonly Stick[] =>
   model.items.flatMap((m) => {
-    const mat = m.kind === 'member' && memberLength(m) >= 1 ? find(m.material) : undefined;
+    const mat = m.kind === 'member' && !IDLE.includes(m.role) && memberLength(m) >= 1 ? find(m.material) : undefined;
     return m.kind === 'member' && mat?.kind === 'stick' ? [{ m, mat }] : [];
   });
 
@@ -82,7 +85,7 @@ export const barsOf = (model: Part, find: Find, fits: (m: Member) => boolean): B
 export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find): Bodies {
   const sticks = sticksOf(model, find);
   return {
-    bars: sticks.filter((s) => !isUpright(s.m)).map(barOf),
+    bars: [...sticks.filter((s) => !isUpright(s.m)).map(barOf), ...solidsOf(model, find).map((s) => s.bar)],
     posts: sticks.filter(({ m }) => isUpright(m) && (m.role !== 'stick' || memberLength(m) >= LEAST_POST)).map((s) => postOf(s, find)),
     blocks: model.items.flatMap((i): Block[] => {
       if (i.kind !== 'box') return [];

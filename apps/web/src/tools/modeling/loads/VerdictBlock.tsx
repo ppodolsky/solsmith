@@ -140,7 +140,7 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
       <details className="group">
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 py-2 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
-            <span className="font-medium">{t(`verdict.part.${p.kind}`)}</span>{' '}
+            <span className="font-medium">{t(`verdict.part.${isSolid(p) ? 'solid' : p.kind}`)}</span>{' '}
             {!whole && <span className="text-muted-foreground">{name(p.material)}</span>}
           </span>
           <span className="h-1.5 overflow-hidden rounded-full bg-muted max-sm:order-last max-sm:w-full sm:w-2/5" aria-hidden>
@@ -275,3 +275,6 @@ function NeedLine({ n }: { n: Need }) {
     </li>
   );
 }
+
+/** Walls of blocks or timbers bear the roof themselves, not only the wind. */
+const isSolid = (p: PartVerdict): boolean => p.kind === 'wall' && p.checks.some((c) => c.kind === 'compression' || c.kind === 'crushing');

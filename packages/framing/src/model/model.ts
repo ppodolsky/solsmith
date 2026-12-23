@@ -30,6 +30,21 @@ export const ROLES = [
   'membrane',
   'insulation',
   'pile',
+  // what walls are built of, and what goes on them
+  'masonry',
+  'course',
+  'furring', // battens on walls and ceilings
+  'cladding',
+  'lining',
+  'vapour',
+  'window',
+  'door',
+  // in and under the ground
+  'slab',
+  'cushion',
+  'rebar',
+  'pipe',
+  'probe',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -62,6 +77,8 @@ export interface Panel extends ItemBase {
   readonly material: string;
   readonly points: readonly Vec3[];
   readonly holes: readonly (readonly Vec3[])[];
+  /** Of masonry and of what is poured, mm; everything else is as thick as it is sold. */
+  readonly thickness?: number;
   /** What building codes should take it for; worked out from its place when left out (see `regulated`). */
   readonly is?: Subject | 'none';
   /** What a floor is used for; a home when left out. */
@@ -114,7 +131,7 @@ export interface Group {
   /** What it was made of by the command of this name, to make it again with a difference. */
   readonly made?: Made;
 }
-export const MAKERS = ['roof', 'house', 'piles'] as const;
+export const MAKERS = ['roof', 'house', 'piles', 'loop'] as const;
 export interface Made {
   readonly by: (typeof MAKERS)[number];
   readonly with: Readonly<Record<string, unknown>>;
@@ -161,6 +178,43 @@ export interface LoadSite extends Site {
   readonly margin?: number;
 }
 
+/** How the air in a house is changed: by itself through ducts that rise, by fans, or by fans that give its heat back. */
+export const AIR_WAYS = ['natural', 'fans', 'recuperator'] as const;
+export type AirWay = (typeof AIR_WAYS)[number];
+
+/** What is said about the warmth of the houses of a project; the rest is worked out. */
+export interface HeatPlan {
+  /** °C of the rooms, and how damp they are, 0–1, when it is not as the code has it. */
+  readonly inside?: number;
+  readonly humidity?: number;
+  readonly people: number;
+  readonly bedrooms: number;
+  readonly baths: number;
+  readonly toilets: number;
+  readonly air: AirWay;
+  /** Share of its heat that a recuperator gives back, and whether it passes moisture on as well. */
+  readonly back: number;
+  readonly moist: boolean;
+  /** How often an hour the air changes at 50 Pa, when it is blown through the leaks to try them. */
+  readonly leak: number;
+  /** Where north is, ° clockwise from the far side of the drawing. */
+  readonly north: number;
+  /** °C of the heating water on the coldest day: about 35 for floors, 55 for radiators. */
+  readonly flow: number;
+}
+export const DEFAULT_HEAT: HeatPlan = {
+  people: 3,
+  bedrooms: 2,
+  baths: 1,
+  toilets: 1,
+  air: 'recuperator',
+  back: 0.8,
+  moist: false,
+  leak: 2,
+  north: 0,
+  flow: 35,
+};
+
 export interface FramingModel {
   /** Whose sizes and habits it uses. An own preset travels inside, so a file opens the same anywhere. */
   readonly preset: BuiltInId | OwnPreset;
@@ -170,6 +224,8 @@ export interface FramingModel {
   readonly settings: TakeoffSettings;
   /** Left out until the user has opened the loads. */
   readonly site?: LoadSite;
+  /** Left out until somebody has said something about warmth. */
+  readonly heat?: HeatPlan;
   /** The surveyed ground it stands on; level at 0 when left out. */
   readonly land?: Land;
   /** How sticks are fastened, where that is not as usual. */

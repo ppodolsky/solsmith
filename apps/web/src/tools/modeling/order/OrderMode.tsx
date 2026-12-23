@@ -44,13 +44,13 @@ export default function OrderMode() {
   const amount = (l: OrderLine) => {
     const parts = [
       l.mass ? u.mass(l.mass) : '',
-      l.volume ? u.volume(l.volume) : '',
+      l.volume && l.unit !== 'm3' ? u.volume(l.volume) : '',
       l.area ? u.area(l.area) : '',
       l.rough ? t('order.rough') : '',
     ];
     return parts.filter(Boolean).join(', ');
   };
-  const count = (l: OrderLine) => t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) });
+  const count = (l: OrderLine) => (l.unit === 'm3' ? u.bulk(l.count) : t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) }));
   const long = (l: OrderLine) => (l.length ? u.long(l.length) : '');
   const total = lines.reduce((s, l) => s + (l.total ?? 0), 0);
   const unpriced = lines.filter((l) => l.total == null).length;
@@ -97,7 +97,7 @@ export default function OrderMode() {
         t('order.col.per'),
         currency ? `${t('order.total')}, ${currency}` : t('order.total'),
       ],
-      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs') },
+      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs'), m3: t('unit.m3') },
       per: perUnit,
       decimal: decimalSeparator(),
       roughMark: t('order.rough'),

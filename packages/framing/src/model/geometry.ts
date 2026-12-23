@@ -2,7 +2,7 @@ import { outlineOf, sectionArea } from '@buildkit/physics';
 import { rect, type Flat } from '@buildkit/geometry';
 import { add, cross, dist, dot, RAD, rotateAbout, scale, sub, unit, vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 import { containerSolid } from '../materials/iso-container';
-import { type Material, type StickMaterial } from '../materials/materials';
+import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
 import type { Box, Item, Member, Panel } from './model';
 import { partSolid } from '../materials/parts';
 import { blade, merge, placed, prism, spike, type Solid } from './solid';
@@ -180,7 +180,7 @@ export function itemSolid(item: Item, find: (id: string) => Material | undefined
   const mat = find(item.material);
   if (!mat) return null;
   if (item.kind === 'member') return mat.kind === 'stick' ? memberSolid(item, mat) : null;
-  return mat.kind === 'stick' ? null : panelSolid(item, mat.thickness);
+  return mat.kind === 'stick' ? null : panelSolid(item, panelThickness(item, mat));
 }
 
 const boxSolid = ({ origin: o, size: s }: Box): Solid =>

@@ -1,6 +1,7 @@
 import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { AU_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -25,6 +26,7 @@ const ply = (t: number): Material => ({
   id: `au-ply-${t}`,
   kind: 'sheet',
   label: { en: 'Structural plywood', ru: 'Фанера конструкционная' },
+  stuff: 'plywood',
   length: 2400,
   width: 1200,
   thickness: t,
@@ -97,7 +99,9 @@ export const au: Preset = {
     batt(140, 580),
     ...AU_STEEL,
     ...ALL_PILES,
+    ...SHELL_MATERIALS.au,
   ],
+  shell: SHELL_DEFAULTS.au,
   defaults: {
     rafter: 'au-190x45',
     beam: 'au-240x45',

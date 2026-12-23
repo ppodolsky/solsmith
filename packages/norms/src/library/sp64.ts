@@ -25,4 +25,11 @@ export const SP64 = {
     ofThicker: 0.6,
     acrossGrain: 0.7,
   }),
+  dowel: entry('T 18', 'one oak dowel between two timbers, kN and cm: its bending, least of the two; crushing of the wood', {
+    bend: 0.55,
+    wood: 0.025,
+    most: 0.8,
+    crush: 0.3,
+    ofThicker: 0.6,
+  }),
 };

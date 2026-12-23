@@ -1,14 +1,15 @@
-import { ArrowDownToLine, Container, House, Triangle } from 'lucide-react';
+import { ArrowDownToLine, Container, Heater, House, Triangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
-import { baseAmong } from '@buildkit/framing';
+import { baseAmong, loopOf } from '@buildkit/framing';
 import { useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { Section } from '../ui';
 import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
+import { LoopDialog } from './LoopDialog';
 import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
 import { baseName } from './selection';
@@ -18,6 +19,7 @@ const PRESETS = [
   { id: 'house', icon: House },
   { id: 'container', icon: Container },
   { id: 'piles', icon: ArrowDownToLine },
+  { id: 'loop', icon: Heater },
 ] as const;
 
 /** Ready-made starts: a container to build on, a roof, a house frame, piles. A roof and piles go to the container or house that is selected. */
@@ -27,6 +29,8 @@ export function PresetsCard() {
   const model = useProject((s) => s.model);
   const u = useUnits();
   const base = baseAmong(model, selection);
+  // there is one for a project
+  const loop = loopOf(model);
   const close = () => patch({ making: null });
   return (
     <Section title={t('add.title')}>
@@ -54,6 +58,7 @@ export function PresetsCard() {
       {making === 'container' && <ContainerDialog onClose={close} />}
       {making === 'piles' && <PilesDialog onClose={close} />}
       {making === 'roof' && <RoofDialog onClose={close} />}
+      {making === 'loop' && <LoopDialog {...(loop && { group: loop })} onClose={close} />}
       {making === 'house' && <HouseDialog onClose={close} />}
     </Section>
   );

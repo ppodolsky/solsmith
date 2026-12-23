@@ -5,6 +5,7 @@
  * - `model` the document itself, its geometry, the ground under it, and the ways to change it
  * - `generate` roofs, houses, containers and piles, made of the same parts that are drawn by hand
  * - `strength` whether it stands: reads the model as bodies for `@buildkit/physics` and judges the forces by `@buildkit/norms`
+ * - `heat` whether it is warm and dry: layers, air, sun and the ground, by the same model
  * - `joints` and `assembly` what holds the parts together, and the order to put them up in
  * - `order` cutting plan and what to buy
  * - `script` the verbs that build, and `file` the model as a file and as text
@@ -33,7 +34,12 @@ export * from './generate/fixings';
 export * from './generate/piles';
 export * from './generate/roof';
 export * from './generate/start';
+export * from './generate/coats';
+export * from './generate/base';
 export * from './generate/walls';
+export * from './generate/loop';
+export * from './generate/pies';
+export * from './heat';
 export * from './strength/regulated';
 export * from './strength';
 export * from './joints';

@@ -130,6 +130,7 @@ function Place({ site }: { site: LoadSite }) {
       </option>
     ));
     const chosen = districts.find((d) => d.value === site[load])?.name ?? '';
+    const town = RU_TOWNS.find(([name, snow]) => name === site.place && snow === site.snow)?.[0];
     if (load === 'wind')
       return (
         <NativeSelect
@@ -146,11 +147,11 @@ function Place({ site }: { site: LoadSite }) {
       <NativeSelect
         id="l-snow"
         className="[&>select]:font-sans"
-        value={site.place ?? chosen}
+        value={town ?? chosen}
         onChange={(e) => {
           const town = RU_TOWNS.find(([name]) => name === e.target.value);
           const snow = town?.[1] ?? districts.find((d) => d.name === e.target.value)?.value ?? null;
-          set({ snow, place: town?.[0] });
+          set({ snow, ...(town && { place: town[0] }) });
         }}
       >
         <option value="">{t('site.choose')}</option>

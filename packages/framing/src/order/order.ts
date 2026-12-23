@@ -1,22 +1,36 @@
-import { boardFeet, isWood, massPerMetre, materialName, type Language, type MaterialKind } from '../materials/materials';
+import {
+  boardFeet,
+  densityOf,
+  isWood,
+  massPerMetre,
+  materialName,
+  type BlockMaterial,
+  type Language,
+  type MaterialKind,
+} from '../materials/materials';
 import type { Price, PriceUnit } from '../model/model';
 import { fastenerSize } from '../joints';
 import { partName, PARTS } from '../materials/parts';
 import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
-import type { LengthUnits } from '../materials/units';
+import { feetInches, type LengthUnits } from '../materials/units';
 
 const POUND = 0.45359237;
 
-export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs';
+export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3';
 
 /** `stick`: timber; `metal`: steel by length; `plate`: steel sheets; `part`: hardware. */
-export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'part' | 'fastener';
+export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'pipe' | 'mortar' | 'part' | 'fastener';
 
 /** How a kind of material can be priced, the usual way first. */
 export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
   stick: ['m3', 'm', 'pcs', 'bf', 'ft'],
   metal: ['m', 'kg', 't', 'pcs', 'ft', 'lb'],
   pile: ['pcs', 'm', 'ft'],
+  pipe: ['m', 'pcs', 'ft'],
+  block: ['pcs', 'm3'],
+  mortar: ['m3', 'kg', 't'],
+  bulk: ['m3', 't'],
+  unit: ['pcs', 'm2'],
   sheet: ['pcs', 'm2'],
   plate: ['kg', 't', 'pcs', 'm2', 'lb'],
   cover: ['m2', 'm', 'ft', 'pcs'],
@@ -62,7 +76,7 @@ export function orderLines(
   units: LengthUnits = 'mm',
 ): OrderLine[] {
   const lines: OrderLine[] = [];
-  const kind = ({ material: m }: StickTakeoff): OrderKind => (m.pile ? 'pile' : isWood(m) ? 'stick' : 'metal');
+  const kind = ({ material: m }: StickTakeoff): OrderKind => (m.pile ? 'pile' : isWood(m) ? 'stick' : m.coil ? 'pipe' : 'metal');
   for (const s of t.sticks)
     for (const b of s.buy)
       lines.push({
@@ -95,7 +109,23 @@ export function orderLines(
           unit: 'sheets',
           area: (l.length * m.coverWidth * l.count) / 1e6,
         });
-    else
+    else if (m.kind === 'unit')
+      for (const z of p.sizes ?? [])
+        lines.push({
+          id: `${m.id}@${z.width}x${z.height}`,
+          priceKey: m.id,
+          kind: m.kind,
+          name: `${name}, ${units === 'mm' ? `${z.width}×${z.height}` : `${feetInches(z.width)} × ${feetInches(z.height)}`}`,
+          count: z.count,
+          unit: 'pcs',
+          area: (z.width * z.height * z.count) / 1e6,
+        });
+    else if (m.kind === 'bulk' || m.kind === 'block') {
+      const volume = p.boughtVolume!;
+      const mass = volume * densityOf(m)!;
+      lines.push({ id: m.id, priceKey: m.id, kind: m.kind, name, count: p.pieces, unit: m.kind === 'bulk' ? 'm3' : 'pcs', volume, mass });
+      if (m.kind === 'block' && p.mortar) lines.push(mortarLine(m, p.mortar, lang));
+    } else
       lines.push({
         id: m.id,
         priceKey: m.id,
@@ -137,6 +167,15 @@ export function orderLines(
     return price ? { ...l, price, total: price.value * quantity(l, price.per) } : l;
   });
 }
+
+/** Thin joints are glued, thick ones laid in mortar. */
+function mortarLine(m: BlockMaterial, volume: number, lang: Language): OrderLine {
+  const isGlue = m.joint < 5;
+  const name = isGlue ? { en: 'Thin-joint glue for blocks', ru: 'Клей для блоков' } : { en: 'Masonry mortar', ru: 'Раствор кладочный' };
+  const id = isGlue ? 'glue' : 'mortar';
+  return { id: `${id}-${m.id}`, priceKey: `${id}-${m.id}`, kind: 'mortar', name: name[lang], count: Math.ceil(volume * 100) / 100, unit: 'm3', volume, mass: volume * (isGlue ? GLUE : MORTAR), rough: true }; // prettier-ignore
+}
+const [GLUE, MORTAR] = [1500, 1800]; // kg/m³
 
 const capName = (p: PartTakeoff, lang: Language) =>
   `${lang === 'ru' ? 'Оголовок сваи, пластина' : 'Pile cap plate'} ${Math.round(p.length!)}×${Math.round(p.length!)}`;
@@ -184,7 +223,7 @@ export function orderCsv(lines: readonly OrderLine[], o: CsvOptions): string {
   const rows = lines.map((l) => [
     l.rough ? `${l.name} (${o.roughMark})` : l.name,
     l.length != null && o.length ? o.length(l.length) : num(l.length, 0),
-    num(l.count, 0),
+    num(l.count, l.unit === 'm3' ? 2 : 0),
     o.units[l.unit],
     num(l.volume, 3),
     num(l.area, 2),

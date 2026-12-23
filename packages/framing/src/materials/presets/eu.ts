@@ -1,6 +1,7 @@
 import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { EU_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -122,11 +123,15 @@ export const eu: Preset = {
       basis: 'typical',
     },
     wool(100),
+    wool(145),
     wool(160),
     wool(200),
+    wool(220),
     ...EU_STEEL,
     ...ALL_PILES,
+    ...SHELL_MATERIALS.eu,
   ],
+  shell: SHELL_DEFAULTS.eu,
   defaults: {
     rafter: 'eu-kvh-60x200',
     beam: 'eu-kvh-120x200',

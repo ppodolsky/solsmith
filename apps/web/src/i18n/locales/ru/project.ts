@@ -73,6 +73,8 @@ export const project: Translation<typeof en> = {
       roof: 'Крыша',
       house: 'Дом',
       piles: 'Сваи',
+      loop: 'Трубы в грунте',
+      warmth: 'Тепло и воздух',
       remake: 'Собрано заново',
       move: 'Перемещено',
       copy: 'Скопировано',

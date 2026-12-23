@@ -73,6 +73,8 @@ export interface Units {
   long(mm: number): string;
   area(m2: number): string;
   volume(m3: number, digits?: number): string;
+  /** What is poured or loose, as it is ordered: m³, or cubic yards. */
+  bulk(m3: number): string;
   /** Kilograms, or pounds. */
   mass(kg: number): string;
   name(m: Material): string;
@@ -89,12 +91,17 @@ export function useUnits(override?: LengthUnits): Units {
     m3: t('unit.m3'),
     ft2: t('unit.ft2'),
     ft3: t('unit.ft3'),
+    yd3: t('unit.yd3'),
     kg: t('unit.kg'),
     lb: t('unit.lb'),
   });
 }
 
-function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2' | 'm3' | 'ft2' | 'ft3' | 'kg' | 'lb', string>): Units {
+function unitsFor(
+  units: LengthUnits,
+  lang: Language,
+  w: Record<'mm' | 'm' | 'm2' | 'm3' | 'ft2' | 'ft3' | 'yd3' | 'kg' | 'lb', string>,
+): Units {
   const name = (m: Material) => materialName(m, lang, units);
   if (units === 'ftin')
     return {
@@ -104,6 +111,7 @@ function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2
       long: feetInches,
       area: (v) => `${fmt(v / FT2, 0)} ${w.ft2}`,
       volume: (v) => `${fmt(v / FT3, 1)} ${w.ft3}`,
+      bulk: (v) => `${fmt(v / FT3 / 27, 1)} ${w.yd3}`,
       mass: (v) => `${fmt(v / 0.45359237, 0)} ${w.lb}`,
       name,
     };
@@ -114,6 +122,7 @@ function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2
     long: (v) => `${fmt(v / 1000, 3)} ${w.m}`,
     area: (v) => `${fmt(v, 2)} ${w.m2}`,
     volume: (v, digits = 3) => `${fmt(v, digits)} ${w.m3}`,
+    bulk: (v) => `${fmt(v, v < 1 ? 2 : 1)} ${w.m3}`,
     mass: (v) => `${fmt(v, v < 10 ? 1 : 0)} ${w.kg}`,
     name,
   };

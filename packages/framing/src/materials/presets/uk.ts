@@ -1,6 +1,7 @@
 import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { UK_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -90,9 +91,13 @@ export const uk: Preset = {
     },
     wool(100),
     wool(140),
+    wool(150),
+    wool(200),
     ...UK_STEEL,
     ...ALL_PILES,
+    ...SHELL_MATERIALS.uk,
   ],
+  shell: SHELL_DEFAULTS.uk,
   defaults: {
     rafter: 'uk-47x150',
     beam: 'uk-47x225',

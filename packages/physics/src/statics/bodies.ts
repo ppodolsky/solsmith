@@ -9,9 +9,9 @@ import type { Substance } from '../matter';
 /**
  * Of a stick that is not upright. `bearer`: others may lie on it. `batten`: brings the load of a
  * surface to what is under it. `plate`: on studs it is the top of a wall. `ridge`: bears only when
- * something holds it. `other`: nothing rests on it.
+ * something holds it. `wall`: the top of a wall of blocks or timbers. `other`: nothing rests on it.
  */
-export type BarRole = 'bearer' | 'batten' | 'plate' | 'ridge' | 'other';
+export type BarRole = 'bearer' | 'batten' | 'plate' | 'ridge' | 'wall' | 'other';
 export type PostRole = 'post' | 'stud' | 'pile';
 
 interface Stick {

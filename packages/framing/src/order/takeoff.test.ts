@@ -87,7 +87,7 @@ describe('order', () => {
     const lines = orderLines(t, 'en', words).map((l, i) => (i ? l : { ...l, name: '=HYPERLINK("x")' }));
     const csv = orderCsv(lines, {
       headers: ['Name', 'mm', 'n', 'unit', 'm3', 'm2', 'price', 'per', 'total'],
-      units: { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs' },
+      units: { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs', m3: 'm³' },
       per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft', kg: 'kg', t: 't', lb: 'lb' },
       decimal: ',',
       roughMark: 'rough',

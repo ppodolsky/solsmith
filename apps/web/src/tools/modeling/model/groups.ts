@@ -1,7 +1,7 @@
 import { isPileMaterial, isWood, type Material } from '@buildkit/framing';
 
 /** Headings materials are listed under. */
-const GROUPS = ['stick', 'metal', 'pile', 'sheet', 'plate', 'cover', 'roll', 'slab'] as const;
+const GROUPS = ['stick', 'metal', 'pile', 'sheet', 'plate', 'cover', 'roll', 'slab', 'block', 'bulk', 'unit'] as const;
 export type MaterialGroup = (typeof GROUPS)[number];
 
 export const groupOf = (m: Material): MaterialGroup => {

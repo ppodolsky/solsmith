@@ -109,4 +109,16 @@ export function boltPasses(thinner: number, thicker: number): Allowed {
   };
 }
 
+/** Ø of the oak dowels that hold timbers of a wall on each other, mm. */
+export const DOWEL = 25;
+/** kN that one of them holds against timbers `thick` mm wide sliding along the wall: SP 516, Д.6, counts nothing else. */
+export function dowelHolds(thick: number): Allowed {
+  const t = SP64.dowel.value;
+  const m = SP64.lasting.value.snow;
+  const [d, c] = [DOWEL / 10, thick / 10];
+  const bend = Math.min(t.bend * d ** 2 + t.wood * (t.ofThicker * c) ** 2, t.most * d ** 2);
+  const least = Math.min(bend, t.crush * c * d);
+  return { value: m * least, how: `${m} × ${n(least)}`, ref: { doc: 'sp516', clause: 'Д.6' } };
+}
+
 export * from './schedule';

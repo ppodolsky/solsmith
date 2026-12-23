@@ -61,7 +61,8 @@ export class Contacts {
     const n = Math.max(1, Math.ceil((b.run - 2 * free) / 400));
     const spots = Array.from({ length: n + 1 }, (_, i) => free + ((b.run - 2 * free) * i) / n);
     const place = (t: number) => ({ x: b.at.x + b.dir.x * t, y: b.at.y + b.dir.y * t });
-    const along = this.bars.filter((o) => o !== b && isAlong(o, b));
+    // a wall bears wherever one is over it, at its corners too
+    const along = this.bars.filter((o) => o !== b && (o.role === 'wall' || isAlong(o, b)));
     // the plates of a wall are pieced together, so each spot may lie on another one
     const lying = spots.map((t) =>
       along.find((o) => {
@@ -71,7 +72,7 @@ export class Contacts {
     );
     const [lower] = lying;
     if (lower && lying.every(Boolean))
-      return lying.every((o) => o!.role === 'plate' && (this.isWall(o!) || this.bed(o!) !== null))
+      return lying.every((o) => this.isWall(o!) || (o!.role === 'plate' && this.bed(o!) !== null))
         ? { on: 'wall', id: lower.id }
         : 'stacked';
     if (Math.abs(b.slope) > FLAT) return null;
@@ -85,8 +86,9 @@ export class Contacts {
     return null;
   }
 
-  /** A plate on studs is the top of a wall. */
+  /** Blocks and timbers are a wall by themselves; a plate on studs is the top of one. */
   isWall(b: Bar): boolean {
+    if (b.role === 'wall') return true;
     if (b.role !== 'plate') return false;
     return this.bodies.posts.some((p) => {
       const { t, off } = locate(b, p.head);

@@ -10,8 +10,8 @@ import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import { containerPart, needsOf } from './needs';
 import { checkPile, type PileLoad } from './piles';
 import { StickChecks, type Brought, type Piece } from './sticks';
-import { most, type Ask, type Doubt, type Force, type PartKind, type Verdict } from './types';
-import { racking, studs, wallLines } from './walls';
+import { most, type Ask, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
+import { isSolid, racking, solids, studs, wallLines } from './walls';
 
 type Model = Pick<FramingModel, 'items' | 'land'>;
 
@@ -61,6 +61,16 @@ export function judge(
   }
   const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
   return all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) }));
+}
+
+/** Walls of one material as one line, by the worst of them. */
+function alike(parts: readonly PartVerdict[]): PartVerdict[] {
+  const by = new Map<string, PartVerdict>();
+  for (const p of parts) {
+    const old = by.get(p.material);
+    by.set(p.material, { ...(old && old.use >= p.use ? old : p), count: (old?.count ?? 0) + 1 });
+  }
+  return [...by.values()];
 }
 
 const pressedBy = ({ id, bearers, spacing }: Regulated, q: number): Pressed => ({ id, bearers, spacing, q });
@@ -202,7 +212,8 @@ class Structure {
     const checks = new StickChecks(site.code, grade, this.cases, catalogue);
     const lines = wallLines(model, find, [pressing.ends, lifting.ends]);
     const wallWind = this.wallWind * margin;
-    const wall = studs(model, find, lines, wallWind);
+    const [firm, framed] = [lines.filter(isSolid), lines.filter((l) => !isSolid(l))];
+    const wall = studs(model, find, framed, wallWind);
     wall.doubts.forEach((d) => doubt(d.code, d.id));
     const { parts, unknown } = checks.parts(
       [...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!)]), ...wall.sticks],
@@ -210,10 +221,13 @@ class Structure {
     );
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
     unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
-    if (lines.length) {
-      const rack = racking(model, find, lines, { code: site.code, sideways, wallWind });
-      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id: lines[0]!.plates[0]!.id, use: rack.use, checks: [rack], span: 0 });
-      else doubt('openSide', lines[0]!.plates[0]!.id);
+    const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin }) : null;
+    if (heavy) parts.push(...alike(heavy.parts));
+    else if (framed.length) {
+      const rack = racking(model, find, framed, { code: site.code, sideways, wallWind });
+      const { id } = framed[0]!.plates[0]!;
+      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id, use: rack.use, checks: [rack], span: 0 });
+      else doubt('openSide', id);
     }
 
     // ---- what it stands on
@@ -267,6 +281,7 @@ class Structure {
       model,
       { code: site.code, grade, soil, frost, cargo, margin },
     );
+    if (heavy?.dowels) needs.unshift(heavy.dowels);
     const asks: Ask[] = [];
     const ask = (kind: Ask['kind'], list: readonly Force[]) => {
       if (!list.length) return;

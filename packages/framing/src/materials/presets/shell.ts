@@ -1,0 +1,345 @@
+import type { StuffId } from '@buildkit/physics';
+import type {
+  BlockMaterial,
+  BulkMaterial,
+  Material,
+  RollMaterial,
+  SheetMaterial,
+  SlabMaterial,
+  StickMaterial,
+  UnitMaterial,
+} from '../materials';
+import type { BuiltInId } from './types';
+
+/**
+ * What the walls, floors and foundations of a warm house are made of besides their frame: insulation,
+ * films, boards, blocks, concrete, windows, pipes. Sizes are usual shop sizes: ask the supplier.
+ */
+const FT = 304.8;
+const IN = 25.4;
+const typical = { basis: 'typical' } as const;
+
+const slab = (
+  id: string,
+  en: string,
+  ru: string,
+  stuff: StuffId,
+  thickness: number,
+  [length, width]: readonly [number, number] = [1200, 600],
+): SlabMaterial =>
+  // prettier-ignore
+  ({ id: `${id}-${thickness}`, kind: 'slab', label: { en, ru }, stuff, length, width, thickness, ...typical });
+const slabs = (id: string, en: string, ru: string, stuff: StuffId, sizes: readonly number[], face?: readonly [number, number]) =>
+  sizes.map((t) => slab(id, en, ru, stuff, t, face));
+const roll = (id: string, en: string, ru: string, stuff: StuffId, area: number, thickness: number): RollMaterial => ({
+  id,
+  kind: 'roll',
+  label: { en, ru },
+  stuff,
+  area,
+  unit: 'roll',
+  thickness,
+  ...typical,
+});
+const board = (id: string, en: string, ru: string, stuff: StuffId, length: number, width: number, thickness: number): SheetMaterial => ({
+  id,
+  kind: 'sheet',
+  label: { en, ru },
+  stuff,
+  length,
+  width,
+  thickness,
+  ...typical,
+});
+const bulk = (id: string, en: string, ru: string, stuff: StuffId, layers: readonly number[]): BulkMaterial => ({
+  id,
+  kind: 'bulk',
+  label: { en, ru },
+  stuff,
+  layers,
+  ...typical,
+});
+const block = (
+  id: string,
+  en: string,
+  ru: string,
+  stuff: StuffId,
+  [length, width, height]: readonly [number, number, number],
+  joint: number,
+  walls: readonly number[] = [width],
+  source?: string,
+): BlockMaterial =>
+  // prettier-ignore
+  ({ id, kind: 'block', label: { en, ru }, stuff, length, width, height, joint, walls, ...(source ? { basis: 'standard', source } : typical) });
+const unit = (id: string, opening: 'window' | 'door', en: string, ru: string, u: number, g: number): UnitMaterial => ({
+  id,
+  kind: 'unit',
+  label: { en, ru },
+  opening,
+  thickness: 70,
+  u,
+  g,
+  ...typical,
+});
+const round = (id: string, en: string, ru: string, d: number, stock: readonly number[], more: Partial<StickMaterial>): StickMaterial => ({
+  id,
+  kind: 'stick',
+  label: { en, ru },
+  width: d,
+  height: d,
+  profile: { shape: 'round' },
+  stock,
+  ...typical,
+  ...more,
+});
+const rebar = (d: number, stock: number) => round(`x-rebar-${d}`, 'Reinforcing bar', 'Арматура', d, [stock], { substance: 'steel' });
+const pipe = (id: string, en: string, ru: string, d: number, wall: number, metres: readonly number[]) =>
+  round(id, en, ru, d, metres.map((m) => m * 1000), { profile: { shape: 'pipe', wall }, substance: 'plastic', coil: true }); // prettier-ignore
+const duct = (d: number) =>
+  round(`x-duct-${d}`, 'Round duct', 'Воздуховод круглый', d, [3000], { profile: { shape: 'pipe', wall: 0.5 }, substance: 'steel' });
+
+/** Sold much alike everywhere. */
+const EVERYWHERE: readonly Material[] = [
+  bulk('x-concrete', 'Concrete C20/25', 'Бетон B25', 'concrete', [100, 150, 200]),
+  bulk('x-gravel', 'Crushed stone', 'Щебень', 'gravel', [200, 300, 400]),
+  bulk('x-sand', 'Sand', 'Песок', 'gravel', [200, 300]),
+  bulk('x-cellulose', 'Blown cellulose', 'Эковата', 'cellulose', [150, 200, 300, 400]),
+  bulk('x-leca', 'Expanded clay, loose', 'Керамзит', 'leca', [200, 300, 400]),
+  bulk('x-foam', 'Closed-cell spray foam', 'Напыляемый ППУ', 'foam', [50, 100, 150]),
+  bulk('x-screed', 'Cement screed', 'Стяжка цементная', 'mortar', [50, 70]),
+  bulk('x-render', 'Cement render', 'Штукатурка цементная', 'mortar', [10, 20]),
+  bulk('x-plaster', 'Lime plaster', 'Штукатурка известковая', 'lime', [10, 15, 20]),
+  unit('x-window-2', 'window', 'Window, double glazing', 'Окно, однокамерный стеклопакет', 1.7, 0.44),
+  unit('x-window-3', 'window', 'Window, triple glazing', 'Окно, двухкамерный стеклопакет', 1.3, 0.4),
+  unit('x-window-best', 'window', 'Window, triple, warm frame', 'Окно, двухкамерный, тёплая рама', 0.85, 0.37),
+  unit('x-door', 'door', 'Insulated entrance door', 'Дверь входная утеплённая', 1.3, 0),
+  unit('x-door-best', 'door', 'Entrance door for warm houses', 'Дверь входная, тёплая', 0.9, 0),
+  pipe('x-pex-16', 'Floor heating pipe PEX', 'Труба тёплого пола PEX', 16, 2, [100, 200, 600]),
+  pipe('x-pe-32', 'Ground loop pipe PE', 'Труба геотермальная ПНД', 32, 3, [100, 200, 300, 400]),
+  pipe('x-pe-40', 'Ground loop pipe PE', 'Труба геотермальная ПНД', 40, 3.7, [100, 200, 300, 400]),
+  pipe('x-drain-110', 'Drainage pipe', 'Труба дренажная', 110, 5, [50]),
+  duct(100),
+  duct(125),
+  duct(160),
+  duct(200),
+];
+
+const METRIC: readonly Material[] = [
+  ...slabs('x-wool-cross', 'Mineral wool slab', 'Минвата, плита', 'wool', [50]),
+  ...slabs('x-facade', 'Facade mineral wool', 'Минвата фасадная', 'woolFirm', [50, 100, 150]),
+  ...slabs('x-eps', 'EPS foam board', 'Пенополистирол ППС', 'eps', [50, 100]),
+  ...slabs('x-eps-grey', 'EPS with graphite', 'Пенополистирол с графитом', 'epsGrey', [50, 100, 150]),
+  ...slabs('x-xps', 'XPS foam board', 'Пенополистирол XPS', 'xps', [50, 100], [1185, 585]),
+  ...slabs('x-pir', 'PIR board, foil faced', 'ПИР-плита, фольга', 'pir', [50, 100]),
+  ...slabs('x-hemp', 'Hemp or flax mat', 'Льняные маты', 'hemp', [50, 100]),
+  ...slabs('x-woodwool', 'Flexible wood fibre', 'Гибкая древесная вата', 'woodWool', [50, 100, 160]),
+  ...slabs('x-foamglass', 'Foam glass', 'Пеностекло', 'foamGlass', [50, 100], [600, 450]),
+  slab('x-woodfibre', 'Wood fibre board', 'Плита древесноволокнистая', 'woodFibre', 60),
+  roll('x-vapour', 'Vapour barrier film 200 µm', 'Пароизоляция 200 мкм', 'vapourBarrier', 75, 0.2),
+  roll('x-vapour-smart', 'Smart vapour membrane', 'Пароизоляция переменная', 'vapourSmart', 75, 0.3),
+  roll('x-windproof', 'Wind barrier membrane', 'Мембрана ветрозащитная', 'windproof', 75, 0.5),
+  roll('x-bitumen', 'Bitumen waterproofing', 'Гидроизоляция рулонная', 'bitumen', 10, 3),
+  roll('x-geotextile', 'Geotextile', 'Геотекстиль', 'geotextile', 100, 1),
+  board('x-gypsum-12.5', 'Plasterboard', 'Гипсокартон', 'gypsum', 2500, 1200, 12.5),
+  board('x-boards-20', 'Board cladding', 'Обшивка доской', 'softwood', 6000, 140, 20),
+  board('x-lining-14', 'Tongue and groove lining', 'Вагонка', 'softwood', 3000, 90, 14),
+  board('x-floor-28', 'Floor boards', 'Доска пола', 'softwood', 6000, 135, 28),
+  round('x-log-200', 'Log, turned', 'Бревно оцилиндрованное', 200, [3000, 4000, 6000], {}),
+  round('x-log-240', 'Log, turned', 'Бревно оцилиндрованное', 240, [3000, 4000, 6000], {}),
+  { id: 'x-glulam-160x185', kind: 'stick', label: { en: 'Glued wall timber', ru: 'Брус клееный' }, width: 160, height: 185, stock: [6000, 12_000], ...typical }, // prettier-ignore
+  { id: 'x-glulam-200x185', kind: 'stick', label: { en: 'Glued wall timber', ru: 'Брус клееный' }, width: 200, height: 185, stock: [6000, 12_000], ...typical }, // prettier-ignore
+  block('x-stone', 'Limestone, rubble', 'Бутовый камень, известняк', 'stone', [400, 200, 200], 20, [400, 500, 600]),
+  rebar(8, 11_700),
+  rebar(12, 11_700),
+];
+
+const lintel = (id: string, width: number, height: number, stock: readonly number[], source?: string): StickMaterial => ({
+  id,
+  kind: 'stick',
+  label: { en: 'Concrete lintel', ru: 'Перемычка железобетонная' },
+  width,
+  height,
+  substance: 'concrete',
+  stock,
+  ...(source ? { basis: 'standard', source } : typical),
+});
+const METRIC_LINTEL = lintel('x-lintel-100x140', 100, 140, [1200, 1500, 1800, 2100, 2400, 2700, 3000, 3600]);
+
+const aac = (id: string, density: 400 | 500, widths: readonly number[], [length, height]: readonly [number, number] = [625, 250]) =>
+  widths.map(
+    (w) =>
+    block(`${id}-${density}-${w}`, `Aerated concrete D${density}`, `Газобетон D${density}`, density === 400 ? 'aac400' : 'aac500', [length, w, height], 2), // prettier-ignore
+  );
+const ceramic = (id: string, widths: readonly number[], length: number, height: number) =>
+  widths.map((w) => block(`${id}-${w}`, 'Large clay block', 'Керамический блок', 'ceramic', [length, w, height], 8));
+
+const RU: readonly Material[] = [
+  ...aac('ru-aac', 400, [200, 250, 300, 375, 400]),
+  ...aac('ru-aac', 500, [200, 250, 300, 375, 400]),
+  ...ceramic('ru-ceramic', [250, 380, 440, 510], 250, 219),
+  block('ru-brick', 'Solid clay brick', 'Кирпич полнотелый', 'brick', [250, 120, 65], 10, [120, 250, 380, 510, 640], 'GOST 530-2012'),
+  block('ru-brick-hollow', 'Hollow clay brick', 'Кирпич пустотелый', 'brickHollow', [250, 120, 65], 10, [120, 250, 380, 510, 640], 'GOST 530-2012'), // prettier-ignore
+  block('ru-claydite', 'Expanded clay concrete block', 'Керамзитобетонный блок', 'claydite', [390, 190, 188], 10, [190, 390]),
+  lintel('ru-lintel-120x140', 120, 140, [1030, 1290, 1550, 1940, 2200, 2460, 2720, 2980], 'GOST 948-2016'),
+];
+const EU: readonly Material[] = [
+  ...aac('eu-aac', 400, [240, 300, 365, 425], [599, 249]),
+  ...ceramic('eu-ceramic', [240, 300, 365, 425], 248, 249),
+  block('eu-brick', 'Clay brick NF', 'Кирпич NF', 'brick', [240, 115, 71], 10, [115, 240, 365, 490]),
+  METRIC_LINTEL,
+];
+const UK: readonly Material[] = [
+  ...aac('uk-aac', 500, [100, 140, 215], [440, 215]),
+  block('uk-brick', 'Clay brick', 'Кирпич', 'brick', [215, 102.5, 65], 10, [102.5, 215, 327.5]),
+  METRIC_LINTEL,
+];
+const AU: readonly Material[] = [
+  ...aac('au-aac', 500, [200, 250, 300], [600, 200]),
+  block('au-brick', 'Clay brick', 'Кирпич', 'brick', [230, 110, 76], 10, [110, 230, 350]),
+  METRIC_LINTEL,
+];
+
+const SHEET = [8 * FT, 4 * FT] as const;
+const NA: readonly Material[] = [
+  ...slabs('na-xps', 'XPS foam board', 'Пенополистирол XPS', 'xps', [25.4, 50.8], SHEET),
+  ...slabs('na-eps', 'EPS foam board', 'Пенополистирол EPS', 'eps', [50.8, 101.6], SHEET),
+  ...slabs('na-polyiso', 'Polyiso board, foil faced', 'ПИР-плита, фольга', 'pir', [25.4, 50.8], SHEET),
+  ...slabs('na-rock', 'Rigid mineral wool', 'Минвата жёсткая', 'woolFirm', [38.1, 50.8, 76.2], [4 * FT, 2 * FT]),
+  roll('na-poly', 'Polyethylene 6 mil', 'Плёнка полиэтиленовая 6 mil', 'vapourBarrier', 92.9, 0.15),
+  roll('na-smart', 'Smart vapor retarder', 'Пароизоляция переменная', 'vapourSmart', 92.9, 0.3),
+  roll('na-wrap', 'Housewrap', 'Мембрана ветрозащитная', 'windproof', 83.6, 0.3),
+  roll('na-dampproof', 'Waterproofing membrane', 'Гидроизоляция рулонная', 'bitumen', 20.9, 1.5),
+  roll('na-geotextile', 'Geotextile', 'Геотекстиль', 'geotextile', 111.5, 1),
+  board('na-drywall', 'Drywall 1/2"', 'Гипсокартон 1/2"', 'gypsum', 8 * FT, 4 * FT, 12.7),
+  board('na-siding', 'Board siding', 'Обшивка доской', 'softwood', 16 * FT, 5.5 * IN, 19.1),
+  board('na-floor', 'Strip flooring', 'Доска пола', 'softwood', 8 * FT, 3.25 * IN, 19.1),
+  round('na-log-8', 'Log, milled', 'Бревно оцилиндрованное', 8 * IN, [8, 12, 16].map((f) => f * FT), {}), // prettier-ignore
+  round('na-log-10', 'Log, milled', 'Бревно оцилиндрованное', 10 * IN, [8, 12, 16].map((f) => f * FT), {}), // prettier-ignore
+  block('na-cmu-8', 'Concrete block 8×8×16"', 'Бетонный блок 8×8×16"', 'claydite', [396.9, 193.7, 193.7], 9.5),
+  block('na-cmu-12', 'Concrete block 12×8×16"', 'Бетонный блок 12×8×16"', 'claydite', [396.9, 295.3, 193.7], 9.5),
+  ...aac('na-aac', 500, [203.2, 254, 304.8], [609.6, 203.2]),
+  block('na-brick', 'Modular brick', 'Кирпич modular', 'brick', [193.7, 92.1, 57.2], 9.5, [92.1, 193.7]),
+  lintel('na-lintel-8', 193.7, 193.7, [4, 5, 6, 7, 8, 10].map((f) => f * FT)), // prettier-ignore
+  round('na-rebar-3', 'Rebar #3', 'Арматура #3', 9.5, [20 * FT], { substance: 'steel' }),
+  round('na-rebar-4', 'Rebar #4', 'Арматура #4', 12.7, [20 * FT], { substance: 'steel' }),
+];
+
+const METRIC_ALL = [...EVERYWHERE, ...METRIC];
+export const SHELL_MATERIALS: Readonly<Record<BuiltInId, readonly Material[]>> = {
+  ru: [...METRIC_ALL, ...RU],
+  eu: [...METRIC_ALL, ...EU],
+  uk: [...METRIC_ALL, ...UK],
+  au: [...METRIC_ALL, ...AU],
+  us: [...EVERYWHERE, ...NA],
+  ca: [...EVERYWHERE, ...NA],
+};
+
+/** What layers begin with. */
+export interface ShellDefaults {
+  readonly vapour: string;
+  /** In its place where summers are damp: lets water out when it is wet. */
+  readonly smart: string;
+  readonly windproof: string;
+  /** Under a slab, and on top of a plinth. */
+  readonly film: string;
+  readonly damp: string;
+  readonly textile: string;
+  /** What the room sees, and the street. */
+  readonly lining: string;
+  readonly cladding: string;
+  /** What one walks on. */
+  readonly floor: string;
+  readonly plaster: string;
+  readonly render: string;
+  /** Battens of walls and ceilings. */
+  readonly furring: string;
+  /** Insulation: soft between battens, firm on a wall, and under a slab. */
+  readonly soft: string;
+  readonly firm: string;
+  /** Under rafters and joists, where there is little room; and loose, on top of a ceiling. */
+  readonly thin: string;
+  readonly loose: string;
+  readonly foam: string;
+  readonly skirt: string;
+  readonly concrete: string;
+  readonly cushion: string;
+  readonly mesh: string;
+  readonly bars: string;
+  readonly pipe: string;
+  readonly drain: string;
+  readonly window: string;
+  readonly door: string;
+  readonly log: string;
+  readonly block: string;
+  readonly thick: number;
+  readonly lintel: string;
+  /** The low wall of a Finnish foundation. */
+  readonly stem: string;
+  readonly stemWidth: number;
+  /** In the ground. */
+  readonly loop: string;
+}
+const METRIC_DEFAULTS = {
+  vapour: 'x-vapour',
+  smart: 'x-smart',
+  windproof: 'x-windproof',
+  film: 'x-vapour',
+  damp: 'x-bitumen',
+  textile: 'x-geotextile',
+  lining: 'x-gypsum-12.5',
+  cladding: 'x-boards-20',
+  floor: 'x-floor-28',
+  plaster: 'x-plaster',
+  render: 'x-render',
+  soft: 'x-wool-cross-50',
+  firm: 'x-facade-100',
+  thin: 'x-pir-50',
+  loose: 'x-cellulose',
+  foam: 'x-eps-100',
+  skirt: 'x-xps-50',
+  concrete: 'x-concrete',
+  cushion: 'x-gravel',
+  mesh: 'x-rebar-8',
+  bars: 'x-rebar-12',
+  pipe: 'x-pex-16',
+  drain: 'x-drain-110',
+  window: 'x-window-3',
+  door: 'x-door',
+  lintel: 'x-lintel-100x140',
+  loop: 'x-pe-40',
+} as const;
+const NA_DEFAULTS: ShellDefaults = {
+  ...METRIC_DEFAULTS,
+  vapour: 'na-poly',
+  smart: 'na-smart',
+  windproof: 'na-wrap',
+  film: 'na-poly',
+  damp: 'na-dampproof',
+  textile: 'na-geotextile',
+  lining: 'na-drywall',
+  cladding: 'na-siding',
+  floor: 'na-floor',
+  furring: 'na-1x4',
+  soft: 'na-rock-38.1',
+  firm: 'na-rock-50.8',
+  thin: 'na-polyiso-50.8',
+  foam: 'na-eps-101.6',
+  skirt: 'na-xps-50.8',
+  mesh: 'na-rebar-3',
+  bars: 'na-rebar-4',
+  window: 'x-window-2',
+  log: 'na-log-10',
+  block: 'na-aac-500-304.8',
+  thick: 304.8,
+  lintel: 'na-lintel-8',
+  stem: 'na-cmu-8',
+  stemWidth: 193.7,
+};
+export const SHELL_DEFAULTS: Readonly<Record<BuiltInId, ShellDefaults>> = {
+  ru: { ...METRIC_DEFAULTS, furring: 'ru-50x50', log: 'ru-200x200', block: 'ru-aac-400-375', thick: 375, lintel: 'ru-lintel-120x140', stem: 'ru-claydite', stemWidth: 390 }, // prettier-ignore
+  eu: { ...METRIC_DEFAULTS, furring: 'eu-batten-30x50', log: 'x-glulam-200x185', block: 'eu-aac-400-365', thick: 365, stem: 'eu-ceramic-300', stemWidth: 300 }, // prettier-ignore
+  uk: { ...METRIC_DEFAULTS, furring: 'uk-batten-25x50', log: 'x-glulam-200x185', block: 'uk-aac-500-215', thick: 215, stem: 'uk-aac-500-215', stemWidth: 215 }, // prettier-ignore
+  au: { ...METRIC_DEFAULTS, furring: 'au-70x35', log: 'x-glulam-200x185', block: 'au-aac-500-200', thick: 200, stem: 'au-aac-500-200', stemWidth: 200 }, // prettier-ignore
+  us: NA_DEFAULTS,
+  ca: { ...NA_DEFAULTS, window: 'x-window-3' },
+};

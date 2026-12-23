@@ -11,6 +11,12 @@
   --mat-concrete: oklch(0.78 0.01 95);
   --mat-print: oklch(0.72 0.07 205);
   --mat-ground: oklch(0.74 0.07 130);
+  --mat-brick: oklch(0.66 0.1 40);
+  --mat-stone: oklch(0.7 0.02 80);
+  --mat-plaster: oklch(0.88 0.015 90);
+  --mat-glass: oklch(0.78 0.06 225);
+  --mat-film: oklch(0.72 0.08 190);
+  --mat-pipe: oklch(0.6 0.13 250);
 }
 
 .dark {
@@ -25,4 +31,10 @@
   --mat-concrete: oklch(0.68 0.01 95);
   --mat-print: oklch(0.66 0.07 205);
   --mat-ground: oklch(0.5 0.06 130);
+  --mat-brick: oklch(0.55 0.09 40);
+  --mat-stone: oklch(0.55 0.02 80);
+  --mat-plaster: oklch(0.74 0.015 90);
+  --mat-glass: oklch(0.62 0.07 225);
+  --mat-film: oklch(0.6 0.07 190);
+  --mat-pipe: oklch(0.62 0.12 250);
 }

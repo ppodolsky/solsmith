@@ -1,10 +1,13 @@
-import { PROFILE_SHAPES, SOILS, type Profile, type SoilId } from '@buildkit/physics';
+import { PROFILE_SHAPES, SOILS, STUFFS, type Profile, type SoilId } from '@buildkit/physics';
 import { CODES, FLOOR_USES, SUBJECTS, TIMBER } from '@buildkit/norms';
 import type { Land, Pad } from '@buildkit/terrain';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { invalidFields, type Material, type PileSpec } from '../materials/materials';
 import {
+  AIR_WAYS,
+  DEFAULT_HEAT,
   DEFAULT_SETTINGS,
+  type HeatPlan,
   MAKERS,
   PRICE_UNITS,
   ROLES,
@@ -48,6 +51,7 @@ export function readModel(raw: unknown): FramingModel {
     customMaterials,
     settings: readSettings(raw.settings),
     ...(raw.site == null ? {} : { site: readSite(raw.site) }),
+    ...(raw.heat == null ? {} : { heat: readHeat(raw.heat) }),
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
     ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),
   };
@@ -146,6 +150,7 @@ export function readItem(v: unknown): Item {
       material,
       points: ring(o.points),
       holes: list(o.holes).map(ring),
+      ...(o.thickness == null ? {} : { thickness: size(o.thickness) }),
       ...(o.is == null ? {} : { is: ([...SUBJECTS, 'none'] as const).find((s) => s === o.is) ?? fail() }),
       ...(o.use == null ? {} : { use: FLOOR_USES.find((u) => u === o.use) ?? fail() }),
     };
@@ -232,7 +237,13 @@ function readPile(v: unknown): PileSpec {
 export function readMaterial(v: unknown): Material {
   const o = object(v);
   const label = object(o.label);
-  const base = { id: text(o.id), label: { en: text(label.en), ru: text(label.ru) }, basis: 'custom' as const };
+  const base = {
+    id: text(o.id),
+    label: { en: text(label.en), ru: text(label.ru) },
+    basis: 'custom' as const,
+    ...(o.stuff == null ? {} : { stuff: STUFFS.find((s) => s === o.stuff) ?? fail() }),
+    ...(o.lambda == null ? {} : { lambda: number(o.lambda) }),
+  };
   const side = (key: string) => number(o[key]);
   let m: Material;
   switch (o.kind) {
@@ -244,8 +255,11 @@ export function readMaterial(v: unknown): Material {
         height: side('height'),
         stock: list(o.stock).map(number),
         ...(o.profile == null ? {} : { profile: readProfile(o.profile) }),
-        ...(o.substance == null ? {} : { substance: (['wood', 'steel', 'concrete'] as const).find((s) => s === o.substance) ?? fail() }),
+        ...(o.substance == null
+          ? {}
+          : { substance: (['wood', 'steel', 'concrete', 'plastic'] as const).find((s) => s === o.substance) ?? fail() }),
         ...(o.mass == null ? {} : { mass: number(o.mass) }),
+        ...(o.coil === true ? { coil: true } : {}),
         ...(o.pile == null ? {} : { pile: readPile(o.pile) }),
       };
       break;
@@ -265,6 +279,30 @@ export function readMaterial(v: unknown): Material {
       break;
     case 'roll':
       m = { ...base, kind: 'roll', area: side('area'), unit: o.unit === 'pack' ? 'pack' : 'roll', thickness: side('thickness') };
+      break;
+    case 'block':
+      m = {
+        ...base,
+        kind: 'block',
+        length: side('length'),
+        width: side('width'),
+        height: side('height'),
+        joint: side('joint'),
+        walls: list(o.walls).map(number),
+      };
+      break;
+    case 'bulk':
+      m = { ...base, kind: 'bulk', layers: list(o.layers).map(number) };
+      break;
+    case 'unit':
+      m = {
+        ...base,
+        kind: 'unit',
+        opening: o.opening === 'door' ? 'door' : 'window',
+        thickness: side('thickness'),
+        u: side('u'),
+        g: side('g'),
+      };
       break;
     default:
       return fail();
@@ -288,6 +326,30 @@ export function readSite(v: unknown): LoadSite {
     ...(o.frost == null ? {} : { frost: load(o.frost, 5)! }),
     ...(o.cargo == null ? {} : { cargo: load(o.cargo, 40)! }),
     ...(o.margin == null ? {} : { margin: load(o.margin, 2)! }),
+  };
+}
+
+/** What is said about warmth; what is left out is as usual. */
+export function readHeat(v: unknown): HeatPlan {
+  const o = object(v);
+  const d = DEFAULT_HEAT;
+  const within = (n: unknown, low: number, high: number, usual: number): number =>
+    n == null ? usual : number(n) >= low && number(n) <= high ? number(n) : fail();
+  const whole = (n: unknown, high: number, usual: number): number =>
+    n == null || Number.isInteger(n) ? within(n, 0, high, usual) : fail();
+  return {
+    ...(o.inside == null ? {} : { inside: within(o.inside, 5, 30, 20) }),
+    ...(o.humidity == null ? {} : { humidity: within(o.humidity, 0.1, 0.95, 0.5) }),
+    people: whole(o.people, 50, d.people),
+    bedrooms: whole(o.bedrooms, 20, d.bedrooms),
+    baths: whole(o.baths, 10, d.baths),
+    toilets: whole(o.toilets, 10, d.toilets),
+    air: o.air == null ? d.air : (AIR_WAYS.find((a) => a === o.air) ?? fail()),
+    back: within(o.back, 0, 0.98, d.back),
+    moist: o.moist === true,
+    leak: within(o.leak, 0, 20, d.leak),
+    north: within(o.north, -360, 360, d.north),
+    flow: within(o.flow, 25, 80, d.flow),
   };
 }
 

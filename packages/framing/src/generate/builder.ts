@@ -16,6 +16,8 @@ export interface Note {
     | 'edgeDistance' // bolts nearer to the side of the post than usual for timber
     | 'shim' // gap left under a beam between the corner fittings
     | 'closePiles' // piles that would touch
+    | 'vented' // render would have kept water in: cladding over a gap instead
+    | 'settles' // walls of timber sink as they dry: openings need room over them
     | 'highSide'; // level of the highest point
   readonly value?: number;
 }
@@ -73,8 +75,17 @@ export class Builder {
     return m;
   }
 
-  panel(role: Role, material: string, points: readonly Vec3[], holes: readonly (readonly Vec3[])[] = []): Panel {
-    const p: Panel = { id: this.id(), kind: 'panel', group: this.group, role, material, points, holes };
+  panel(role: Role, material: string, points: readonly Vec3[], holes: readonly (readonly Vec3[])[] = [], thickness?: number): Panel {
+    const p: Panel = {
+      id: this.id(),
+      kind: 'panel',
+      group: this.group,
+      role,
+      material,
+      points,
+      holes,
+      ...(thickness === undefined ? {} : { thickness }),
+    };
     this.items.push(p);
     return p;
   }

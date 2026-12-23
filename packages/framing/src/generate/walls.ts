@@ -1,11 +1,30 @@
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { onModule, splitRun } from './layout';
-import type { Material, StickMaterial } from '../materials/materials';
+import { isFree, type Material, type StickMaterial } from '../materials/materials';
+import { generateBase, type BaseSpec } from './base';
 import { Builder, SpecError, type Generated } from './builder';
+import {
+  coatRole,
+  coatsThickness,
+  grown,
+  knownCoat,
+  levelCoats,
+  levelLayer,
+  wallBattens,
+  wallLayer,
+  type Coat,
+  type Hole,
+  type Rect,
+  type WallPlane,
+} from './coats';
+import { onModule, splitRun } from './layout';
 
 /** Walls by where they stand: front is y = 0, then right, back, left. */
 export const WALLS = ['front', 'right', 'back', 'left'] as const;
 export type WallSide = (typeof WALLS)[number];
+
+/** What carries the walls: studs, timbers or logs lying on each other, or bricks and blocks. */
+export const WALL_KINDS = ['frame', 'timber', 'masonry'] as const;
+export type WallKind = (typeof WALL_KINDS)[number];
 
 export interface Opening {
   readonly id: string;
@@ -19,46 +38,95 @@ export interface Opening {
   readonly sill: number;
 }
 
+/** Joists over the rooms, and what is between, above and below them. */
+export interface CeilingSpec {
+  readonly joist: string;
+  readonly spacing: number;
+  readonly fill: string | null;
+  /** From the joists down, and from them up. */
+  readonly below: readonly Coat[];
+  readonly above: readonly Coat[];
+}
+
+/** A house without partitions: its walls layer by layer, its floor or foundation, and its ceiling. */
 export interface HouseSpec {
   readonly origin: Vec3;
   readonly length: number;
   readonly width: number;
-  /** Height of the frame, bottom of the sole plate to top of the top plate. */
+  /** Height of the walls, from the floor to what the roof lies on. */
   readonly height: number;
+  /** A frame when left out. */
+  readonly wall?: WallKind;
   readonly stud: string;
   readonly studSpacing: number;
   /** Sole and top plates; as wide as the studs are deep. */
   readonly plate: string;
   readonly topPlates: 1 | 2;
   readonly header: string;
+  /** Of walls of timber: what lies on each other. */
+  readonly log?: string;
+  /** Of masonry: the block, how thick the wall is, what is over openings, and mm of concrete round the top. */
+  readonly block?: string;
+  readonly thick?: number;
+  readonly lintel?: string;
+  readonly ring?: number;
+  readonly concrete?: string;
   readonly openings: readonly Opening[];
+  readonly window?: string | null;
+  readonly door?: string | null;
+  /** Boards right on the studs, and what is between them. */
   readonly sheathing: string | null;
   readonly insulation: string | null;
+  /** Further layers: from the wall outwards, and from it into the room. */
+  readonly outside?: readonly Coat[];
+  readonly inside?: readonly Coat[];
   readonly joist: string | null;
   readonly joistSpacing: number;
   readonly subfloor: string | null;
+  /** Between the joists, under them, and on the subfloor. */
+  readonly floorFill?: string | null;
+  readonly under?: readonly Coat[];
+  readonly over?: readonly Coat[];
+  /** A slab in place of joists. */
+  readonly base?: BaseSpec | null;
+  readonly ceiling?: CeilingSpec | null;
+  /** Insulation goes as thick as the code of the place asks for, every time it is made. */
+  readonly fit?: boolean;
 }
 
-/** A wall in its own plane: `at(u, z, depth)` with u along it and depth inwards from the outer face. */
-interface Wall {
+interface Wall extends Omit<WallPlane, 'holes'> {
   readonly side: WallSide;
   readonly length: number;
-  at(u: number, z: number, depth: number): Vec3;
-  readonly inward: Vec3;
+}
+interface Hollow extends Opening {
+  /** Along the wall itself: short walls start one wall thickness in. */
+  readonly from: number;
+  readonly to: number;
 }
 
-/** Ordinary sticks and surfaces of a stud-frame house; its footprint can carry a roof. */
-export function generateHouse(spec: HouseSpec, find: (id: string) => Material | undefined, group: string, name: string): Generated {
-  const stick = (id: string): StickMaterial => {
-    const m = find(id);
+/** A course of round logs is lower than they are thick: each lies in a groove as wide as half of it. */
+const LOG_COURSE = Math.sqrt(3) / 2;
+export const isRound = (m: StickMaterial): boolean => m.profile?.shape === 'round';
+export const courseOf = (m: StickMaterial): number => (isRound(m) ? m.width * LOG_COURSE : m.height);
+
+const BEARS = 200; // mm of a lintel on the wall on each side
+
+type Find = (id: string) => Material | undefined;
+
+/** Ordinary sticks and surfaces of a house; its footprint can carry a roof. */
+export function generateHouse(spec: HouseSpec, find: Find, group: string, name: string): Generated {
+  const kind = spec.wall ?? 'frame';
+  const stick = (id: string | undefined): StickMaterial => {
+    const m = id ? find(id) : undefined;
     if (m?.kind !== 'stick') throw new SpecError('needsStick');
     return m;
   };
-  const stud = stick(spec.stud);
-  const plate = stick(spec.plate);
-  const [t, depth] = [stud.width, stud.height];
-  const pt = plate.width;
-  if (Math.abs(plate.height - depth) > 0.5) throw new SpecError('plateWidth');
+  const block = kind === 'masonry' ? find(spec.block ?? '') : undefined;
+  if (kind === 'masonry' && !isFree(block)) throw new SpecError('needsBlock');
+  const log = kind === 'timber' ? stick(spec.log) : null;
+  const depth = block ? (spec.thick ?? 0) : log ? log.width : stick(spec.stud).height;
+  if (!(depth >= 50 && depth <= 1200)) throw new SpecError('wallThick');
+  if (kind === 'frame' && Math.abs(stick(spec.plate).height - depth) > 0.5) throw new SpecError('plateWidth');
   if (!(spec.length >= 1000 && spec.width >= 1000)) throw new SpecError('houseTooSmall');
   if (!(spec.height >= 1000 && spec.height <= 6000)) throw new SpecError('wallHeight');
   if (!(spec.studSpacing >= 150 && spec.joistSpacing >= 150)) throw new SpecError('spacing');
@@ -66,24 +134,17 @@ export function generateHouse(spec: HouseSpec, find: (id: string) => Material | 
   const b = new Builder(group);
   const { x: ox, y: oy } = spec.origin;
   const { length: L, width: W } = spec;
+  const outline: Rect = { x0: ox, x1: ox + L, y0: oy, y1: oy + W };
   let floor = spec.origin.z;
+  const [outside, inside] = [spec.outside ?? [], spec.inside ?? []];
+  const skin = coatsThickness(inside, find);
 
-  if (spec.joist) {
-    const j = stick(spec.joist);
-    const longest = Math.max(...j.stock);
-    // rim joists along both long sides, joists between them across the width
-    for (const y of [j.width / 2, W - j.width / 2])
-      for (const r of splitRun(0, L, [], longest).runs)
-        b.stick('joist', j, vec(ox + r.from, oy + y, floor + j.height / 2), vec(ox + r.to, oy + y, floor + j.height / 2));
-    for (const x of onModule(L, spec.joistSpacing, j.width))
-      b.stick('joist', j, vec(ox + x, oy + j.width, floor + j.height / 2), vec(ox + x, oy + W - j.width, floor + j.height / 2));
-    if (W - 2 * j.width > longest) b.note({ code: 'floatingJoint' });
-    floor += j.height;
-    const sub = spec.subfloor ? find(spec.subfloor) : undefined;
-    if (sub?.kind === 'sheet') {
-      b.panel('sheathing', sub.id, [vec(ox, oy, floor), vec(ox + L, oy, floor), vec(ox + L, oy + W, floor), vec(ox, oy + W, floor)]);
-      floor += sub.thickness;
-    }
+  if (spec.base) floor = generateBase(b, spec.base, find, outline, spec.origin.z);
+  else if (spec.joist) {
+    const under = coatsThickness(spec.under ?? [], find);
+    floor += under;
+    levelCoats(b, find, spec.under ?? [], outline, floor, 'down', 'x');
+    floor = joistFloor(b, spec, stick(spec.joist), find, outline, floor);
   }
 
   const side = W - 2 * depth; // short walls stand between the long ones
@@ -95,97 +156,298 @@ export function generateHouse(spec: HouseSpec, find: (id: string) => Material | 
   ];
   if (side < 500) throw new SpecError('houseTooSmall');
 
-  const H = spec.height;
-  const plateTop = H - spec.topPlates * pt; // underside of the top plates
-  const header = stick(spec.header);
-  const mid = depth / 2;
-  const sheet = spec.sheathing ? find(spec.sheathing) : undefined;
-  const wool = spec.insulation ? find(spec.insulation) : undefined;
+  // timbers come in whole courses
+  const H = log ? Math.round(spec.height / courseOf(log)) * courseOf(log) : spec.height;
+  const ceiling = spec.ceiling ? ceilingOf(spec.ceiling, stick, find) : null;
+  const room = H - (ceiling?.depth ?? 0);
+  if (ceiling && room < 1500) throw new SpecError('wallHeight');
+  const sheet = kind === 'frame' && spec.sheathing ? find(spec.sheathing) : undefined;
+  const boards = sheet?.kind === 'sheet' ? sheet : undefined;
+  const units = { window: unitOf(spec.window, find), door: unitOf(spec.door, find) };
 
   for (const w of walls) {
-    // offsets are given for the whole façade; short walls start one wall thickness in
-    const shift = w.side === 'right' || w.side === 'left' ? depth : 0;
+    const isShort = w.side === 'right' || w.side === 'left';
+    const shift = isShort ? depth : 0;
     const openings = spec.openings
       .filter((o) => o.wall === w.side)
-      .map((o) => ({ ...o, from: o.offset - shift, to: o.offset - shift + o.width, sill: o.kind === 'door' ? 0 : o.sill }))
+      .map((o): Hollow => ({ ...o, from: o.offset - shift, to: o.offset - shift + o.width, sill: o.kind === 'door' ? 0 : o.sill }))
       .sort((p, q) => p.from - q.from);
-    openings.forEach((o, i) => {
-      const next = openings[i + 1];
-      if (!(o.width >= 200 && o.height >= 200 && o.sill >= 0)) throw new SpecError('openingSize');
-      if (o.from < 2 * t || o.to > w.length - 2 * t) throw new SpecError('openingOutside');
-      if (o.kind === 'window' && o.sill < pt + t) throw new SpecError('openingSill');
-      if (o.sill + o.height + header.height > plateTop + 1e-6) throw new SpecError('openingTooHigh', plateTop - header.height - o.sill);
-      if (next && next.from - o.to < 4 * t) throw new SpecError('openingsOverlap');
+    const plane: WallPlane = {
+      at: w.at,
+      inward: w.inward,
+      holes: openings.map((o): Hole => ({ from: o.from, to: o.to, sill: o.sill, head: o.sill + o.height })),
+    };
+    if (block) masonryWall(b, plane, openings, w.length, H, spec, { block, depth, find, stick });
+    else if (log) timberWall(b, plane, openings, w.length, H, log, isShort);
+    else frameWall(b, plane, openings, w.length, H, spec, { find, stick, depth });
+
+    // boards on the studs, then coat after coat; the long walls go round the corners
+    const foot = spec.joist && !spec.base ? spec.origin.z - floor : 0;
+    let out = 0;
+    const cover = (thick: number): [number, number] => [-shift - out - (isShort ? 0 : thick), w.length + shift + out + (isShort ? 0 : thick)]; // prettier-ignore
+    if (boards) {
+      wallLayer(b, plane, 'sheathing', boards, { u: [-shift, w.length + shift], z: [0, H], depth: 0, grows: 'out' });
+      out += boards.thickness;
+    }
+    outside.forEach((c, i) => {
+      const k = knownCoat(c, find);
+      const u = cover(k.thickness);
+      if (k.batten) wallBattens(b, plane, { ...k, batten: k.batten }, u, [foot, H], -out - k.thickness / 2);
+      if (k.panel)
+        wallLayer(b, plane, coatRole(k.panel, 'out', i === outside.length - 1), k.panel, { u, z: [foot, H], depth: -out, grows: 'out', ...(c.thickness && { thickness: c.thickness }) }); // prettier-ignore
+      out += k.thickness;
     });
-
-    const post = (role: 'stud' | 'sill', u: number, z0: number, z1: number) => {
-      if (z1 - z0 > 1) b.stick(role, stud, w.at(u, z0, mid), w.at(u, z1, mid), { up: w.inward });
-    };
-    const flat = (role: 'plate' | 'sill', from: number, to: number, z: number, joints: readonly number[]) => {
-      const m = role === 'plate' ? plate : stud;
-      for (const r of splitRun(from, to, joints, Math.max(...m.stock)).runs)
-        b.stick(role, m, w.at(r.from, z + m.width / 2, mid), w.at(r.to, z + m.width / 2, mid), { up: w.inward });
-    };
-
-    const grid = onModule(w.length, spec.studSpacing, t);
-    const free = grid.filter((u) => !openings.some((o) => u > o.from - 2.5 * t && u < o.to + 2.5 * t));
-
-    // plates: the sole is cut out at doors
-    let from = 0;
-    for (const o of openings.filter((p) => p.kind === 'door')) {
-      flat('plate', from, o.from, 0, grid);
-      from = o.to;
-    }
-    flat('plate', from, w.length, 0, grid);
-    for (let i = 0; i < spec.topPlates; i++) {
-      // joints of the second plate move to other studs
-      const joints = grid.filter((_, k) => k % 2 === i % 2);
-      flat('plate', 0, w.length, plateTop + i * pt, joints);
-    }
-
-    for (const u of free) post('stud', u, pt, plateTop);
+    let into = 0;
+    inside.forEach((c, i) => {
+      const k = knownCoat(c, find);
+      // measured along the inner face, from corner to corner of the room
+      const from = (isShort ? 0 : depth) + into + (isShort ? k.thickness : 0);
+      const u: [number, number] = [from, w.length - from];
+      if (k.batten) wallBattens(b, plane, { ...k, batten: k.batten }, u, [0, room], depth + into + k.thickness / 2);
+      if (k.panel)
+        wallLayer(b, plane, coatRole(k.panel, 'in', i === inside.length - 1), k.panel, { u, z: [0, room], depth: depth + into, grows: 'in', ...(c.thickness && { thickness: c.thickness }) }); // prettier-ignore
+      into += k.thickness;
+    });
     for (const o of openings) {
-      const head = o.sill + o.height;
-      for (const [king, jack] of [
-        [o.from - 1.5 * t, o.from - 0.5 * t],
-        [o.to + 1.5 * t, o.to + 0.5 * t],
-      ] as const) {
-        post('stud', king, pt, plateTop);
-        post('stud', jack, pt, head);
-      }
-      const pieces = Math.max(1, Math.min(2, Math.floor(depth / header.width)));
-      for (let i = 0; i < pieces; i++) {
-        const d = pieces === 1 ? mid : i === 0 ? header.width / 2 : depth - header.width / 2;
-        b.stick('header', header, w.at(o.from - t, head + header.height / 2, d), w.at(o.to + t, head + header.height / 2, d));
-      }
-      const cripples = grid.filter((u) => u > o.from + t && u < o.to - t);
-      for (const u of cripples) post('stud', u, head + header.height, plateTop);
-      if (o.sill > 0) {
-        flat('sill', o.from, o.to, o.sill - t, []);
-        for (const u of [o.from + t / 2, ...cripples, o.to - t / 2]) post('stud', u, pt, o.sill - t);
-      }
-    }
-
-    // surfaces: sheathing covers the whole façade, insulation the wall between the plates
-    const surface = (role: 'sheathing' | 'insulation', id: string, u0: number, u1: number, z0: number, z1: number, d: number) => {
-      const outline = [w.at(u0, z0, d)];
-      const holes: Vec3[][] = [];
-      for (const o of openings) {
-        const head = o.sill + o.height;
-        // a door cuts into the bottom edge, a window is a hole
-        if (o.sill <= z0) outline.push(w.at(o.from, z0, d), w.at(o.from, head, d), w.at(o.to, head, d), w.at(o.to, z0, d));
-        else holes.push([w.at(o.from, o.sill, d), w.at(o.from, head, d), w.at(o.to, head, d), w.at(o.to, o.sill, d)]);
-      }
-      outline.push(w.at(u1, z0, d), w.at(u1, z1, d), w.at(u0, z1, d));
-      b.panel(role, id, outline, holes);
-    };
-    if (sheet?.kind === 'sheet') surface('sheathing', sheet.id, -shift, w.length + shift, 0, H, 0);
-    if (wool?.kind === 'slab') {
-      if (wool.thickness > depth) b.note({ code: 'insulationTooThick' });
-      surface('insulation', wool.id, 0, w.length, pt, plateTop, Math.min(wool.thickness, depth));
+      const m = units[o.kind];
+      if (!m) continue;
+      const [z0, z1] = [o.sill, o.sill + o.height];
+      // seen from outside it runs anticlockwise, and grows out from the back of its frame
+      const back = Math.min(depth, (depth + m.thickness) / 2);
+      b.panel(o.kind, m.id, [w.at(o.from, z0, back), w.at(o.to, z0, back), w.at(o.to, z1, back), w.at(o.from, z1, back)]);
     }
   }
+  if (log && openingsIn(spec)) b.note({ code: 'settles' });
+
+  const within = grown(outline, -depth);
+  if (ceiling) ceilingUnder(b, ceiling, find, within, floor + H, skin);
+  if (spec.over?.length && (spec.joist || spec.base)) levelCoats(b, find, spec.over, grown(within, -skin), floor, 'up', 'x');
 
   const footprint = { origin: spec.origin, length: L, width: W, top: floor + H };
   return b.done({ name, footprint });
+}
+const openingsIn = (spec: HouseSpec) => spec.openings.length > 0;
+
+function unitOf(id: string | null | undefined, find: Find) {
+  if (!id) return null;
+  const m = find(id);
+  if (m?.kind !== 'unit') throw new SpecError('needsUnit');
+  return m;
+}
+
+/** Joists with rims round them, what is between them, and the boards on top; gives the level of the floor. */
+function joistFloor(b: Builder, spec: HouseSpec, j: StickMaterial, find: Find, r: Rect, from: number): number {
+  const longest = Math.max(...j.stock);
+  const z = from + j.height / 2;
+  // rim joists along both long sides, joists between them across the width
+  for (const y of [r.y0 + j.width / 2, r.y1 - j.width / 2])
+    for (const run of splitRun(0, r.x1 - r.x0, [], longest).runs) b.stick('joist', j, vec(r.x0 + run.from, y, z), vec(r.x0 + run.to, y, z));
+  for (const x of onModule(r.x1 - r.x0, spec.joistSpacing, j.width))
+    b.stick('joist', j, vec(r.x0 + x, r.y0 + j.width, z), vec(r.x0 + x, r.y1 - j.width, z));
+  if (r.y1 - r.y0 - 2 * j.width > longest) b.note({ code: 'floatingJoint' });
+  const fill = spec.floorFill ? find(spec.floorFill) : undefined;
+  if (fill && (fill.kind === 'slab' || isFree(fill))) {
+    const thick = fill.kind === 'slab' ? fill.thickness : j.height;
+    if (thick > j.height) b.note({ code: 'insulationTooThick' });
+    levelLayer(b, 'insulation', fill, grown(r, -j.width), from, 'up', isFree(fill) ? j.height : undefined);
+  }
+  const top = from + j.height;
+  const sub = spec.subfloor ? find(spec.subfloor) : undefined;
+  if (sub?.kind !== 'sheet') return top;
+  levelLayer(b, 'sheathing', sub, r, top, 'up');
+  return top + sub.thickness;
+}
+
+interface Ceiling extends CeilingSpec {
+  readonly stick: StickMaterial;
+  /** From the top of the walls to the underside of the lining, mm. */
+  readonly depth: number;
+}
+const ceilingOf = (c: CeilingSpec, stick: (id: string) => StickMaterial, find: Find): Ceiling => {
+  const m = stick(c.joist);
+  if (!(c.spacing >= 150)) throw new SpecError('spacing');
+  return { ...c, stick: m, depth: m.height + coatsThickness(c.below, find) };
+};
+
+/** Joists hung between the walls, level with their tops, so that the roof has the walls for itself. */
+function ceilingUnder(b: Builder, c: Ceiling, find: Find, r: Rect, top: number, skin: number): void {
+  const m = c.stick;
+  const across = r.y1 - r.y0;
+  if (across > Math.max(...m.stock)) b.note({ code: 'floatingJoint' });
+  for (const x of onModule(r.x1 - r.x0, c.spacing, m.width))
+    for (const run of splitRun(0, across, [], Math.max(...m.stock)).runs)
+      b.stick('joist', m, vec(r.x0 + x, r.y0 + run.from, top - m.height / 2), vec(r.x0 + x, r.y0 + run.to, top - m.height / 2));
+  const fill = c.fill ? find(c.fill) : undefined;
+  if (fill && (fill.kind === 'slab' || isFree(fill))) {
+    if (fill.kind === 'slab' && fill.thickness > m.height) b.note({ code: 'insulationTooThick' });
+    levelLayer(b, 'insulation', fill, r, top - m.height, 'up', isFree(fill) ? m.height : undefined);
+  }
+  levelCoats(b, find, c.above, r, top, 'up', 'x');
+  levelCoats(b, find, c.below, grown(r, -skin), top - m.height, 'down', 'x');
+}
+
+interface Parts {
+  readonly find: Find;
+  readonly stick: (id: string | undefined) => StickMaterial;
+  readonly depth: number;
+}
+
+const checkOpenings = (openings: readonly Hollow[], length: number, o: { edge: number; apart: number; top: number; least: number }) =>
+  openings.forEach((p, i) => {
+    const next = openings[i + 1];
+    if (!(p.width >= 200 && p.height >= 200 && p.sill >= 0)) throw new SpecError('openingSize');
+    if (p.from < o.edge || p.to > length - o.edge) throw new SpecError('openingOutside');
+    if (p.kind === 'window' && p.sill < o.least) throw new SpecError('openingSill');
+    if (p.sill + p.height > o.top + 1e-6) throw new SpecError('openingTooHigh', o.top - p.sill);
+    if (next && next.from - p.to < o.apart) throw new SpecError('openingsOverlap');
+  });
+
+function frameWall(
+  b: Builder,
+  w: WallPlane,
+  openings: readonly Hollow[],
+  length: number,
+  H: number,
+  spec: HouseSpec,
+  { find, stick, depth }: Parts,
+): void {
+  const stud = stick(spec.stud);
+  const plate = stick(spec.plate);
+  const header = stick(spec.header);
+  const [t, pt, mid] = [stud.width, plate.width, depth / 2];
+  const plateTop = H - spec.topPlates * pt; // underside of the top plates
+  checkOpenings(openings, length, { edge: 2 * t, apart: 4 * t, top: plateTop - header.height, least: pt + t });
+
+  const post = (role: 'stud' | 'sill', u: number, z0: number, z1: number) => {
+    if (z1 - z0 > 1) b.stick(role, stud, w.at(u, z0, mid), w.at(u, z1, mid), { up: w.inward });
+  };
+  const flat = (role: 'plate' | 'sill', from: number, to: number, z: number, joints: readonly number[]) => {
+    const m = role === 'plate' ? plate : stud;
+    for (const r of splitRun(from, to, joints, Math.max(...m.stock)).runs)
+      b.stick(role, m, w.at(r.from, z + m.width / 2, mid), w.at(r.to, z + m.width / 2, mid), { up: w.inward });
+  };
+
+  const grid = onModule(length, spec.studSpacing, t);
+  const free = grid.filter((u) => !openings.some((o) => u > o.from - 2.5 * t && u < o.to + 2.5 * t));
+
+  // plates: the sole is cut out at doors
+  let from = 0;
+  for (const o of openings.filter((p) => p.kind === 'door')) {
+    flat('plate', from, o.from, 0, grid);
+    from = o.to;
+  }
+  flat('plate', from, length, 0, grid);
+  for (let i = 0; i < spec.topPlates; i++) {
+    // joints of the second plate move to other studs
+    const joints = grid.filter((_, k) => k % 2 === i % 2);
+    flat('plate', 0, length, plateTop + i * pt, joints);
+  }
+
+  for (const u of free) post('stud', u, pt, plateTop);
+  for (const o of openings) {
+    const head = o.sill + o.height;
+    for (const [king, jack] of [
+      [o.from - 1.5 * t, o.from - 0.5 * t],
+      [o.to + 1.5 * t, o.to + 0.5 * t],
+    ] as const) {
+      post('stud', king, pt, plateTop);
+      post('stud', jack, pt, head);
+    }
+    const pieces = Math.max(1, Math.min(2, Math.floor(depth / header.width)));
+    for (let i = 0; i < pieces; i++) {
+      const d = pieces === 1 ? mid : i === 0 ? header.width / 2 : depth - header.width / 2;
+      b.stick('header', header, w.at(o.from - t, head + header.height / 2, d), w.at(o.to + t, head + header.height / 2, d));
+    }
+    const cripples = grid.filter((u) => u > o.from + t && u < o.to - t);
+    for (const u of cripples) post('stud', u, head + header.height, plateTop);
+    if (o.sill > 0) {
+      flat('sill', o.from, o.to, o.sill - t, []);
+      for (const u of [o.from + t / 2, ...cripples, o.to - t / 2]) post('stud', u, pt, o.sill - t);
+    }
+  }
+  const wool = spec.insulation ? find(spec.insulation) : undefined;
+  if (wool && (wool.kind === 'slab' || isFree(wool))) {
+    const thick = wool.kind === 'slab' ? Math.min(wool.thickness, depth) : depth;
+    if (wool.kind === 'slab' && wool.thickness > depth) b.note({ code: 'insulationTooThick' });
+    // against the outer boards, so that a gap is left on the warm side
+    wallLayer(b, w, 'insulation', wool, {
+      u: [0, length],
+      z: [pt, plateTop],
+      depth: thick,
+      grows: 'out',
+      ...(isFree(wool) && { thickness: thick }),
+    });
+  }
+}
+
+/** Timbers or logs on each other; at the corners the walls take turns to go through. */
+function timberWall(
+  b: Builder,
+  w: WallPlane,
+  openings: readonly Hollow[],
+  length: number,
+  H: number,
+  log: StickMaterial,
+  isShort: boolean,
+): void {
+  const c = courseOf(log);
+  const n = Math.round(H / c);
+  checkOpenings(openings, length, { edge: 200, apart: 300, top: H - 2 * c, least: c });
+  const t = log.width;
+  for (let i = 0; i < n; i++) {
+    const [low, high] = [i * c, (i + 1) * c];
+    // even courses: the long walls go through; odd ones: the short ones
+    const isThrough = isShort === (i % 2 === 1);
+    const [from, to] = isShort ? (isThrough ? [-t, length + t] : [0, length]) : isThrough ? [0, length] : [t, length - t];
+    let at = from;
+    const cuts = openings.filter((o) => o.sill < high - 0.3 * c && o.sill + o.height > low + 0.3 * c);
+    for (const [a, z] of [...cuts.map((o) => [o.from, o.to] as const), [to, to] as const]) {
+      if (a - at > 50)
+        for (const r of splitRun(at, a, [], Math.max(...log.stock)).runs)
+          b.stick('course', log, w.at(r.from, low + c / 2, t / 2), w.at(r.to, low + c / 2, t / 2), { up: vec(0, 0, 1) });
+      at = z;
+    }
+  }
+}
+
+function masonryWall(
+  b: Builder,
+  w: WallPlane,
+  openings: readonly Hollow[],
+  length: number,
+  H: number,
+  spec: HouseSpec,
+  { block, depth, find, stick }: Parts & { readonly block: Material },
+): void {
+  if (!isFree(block)) return;
+  const ring = spec.ring ?? 0;
+  const top = H - ring;
+  const lintel = spec.lintel ? stick(spec.lintel) : null;
+  const high = lintel?.height ?? 0;
+  checkOpenings(openings, length, { edge: 250, apart: 2 * BEARS + 50, top: top - high, least: 100 });
+  // blocks make room for the lintels, which reach into the wall on both sides
+  const holes = openings.flatMap((o): Hole[] => {
+    const head = o.sill + o.height;
+    return [{ from: o.from, to: o.to, sill: o.sill, head }];
+  });
+  wallLayer(b, { ...w, holes }, 'masonry', block, { u: [0, length], z: [0, top], depth, grows: 'out', thickness: depth });
+  if (lintel) {
+    const across = Math.max(1, Math.floor((depth + 10) / (lintel.width + 10)));
+    for (const o of openings)
+      for (let i = 0; i < across; i++) {
+        const d = ((i + 0.5) * depth) / across;
+        const z = o.sill + o.height + high / 2;
+        const [from, to] = [Math.max(0, o.from - BEARS), Math.min(length, o.to + BEARS)];
+        const need = to - from;
+        // they are made in certain lengths, and are not cut
+        const size = lintel.stock.find((l) => l >= need - 1) ?? need;
+        const mid = (from + to) / 2;
+        b.stick('header', lintel, w.at(mid - size / 2, z, d), w.at(mid + size / 2, z, d));
+      }
+  }
+  if (ring > 0) {
+    const concrete = find(spec.concrete ?? '');
+    if (!isFree(concrete)) throw new SpecError('needsSurface');
+    wallLayer(b, { ...w, holes: [] }, 'slab', concrete, { u: [0, length], z: [top, H], depth, grows: 'out', thickness: depth });
+  }
 }

@@ -6,8 +6,8 @@ what to order, and how to put it together step by step. It runs in the browser. 
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 **3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
-presets (roof, house frame, container, piles), puts it on a survey of the land, checks it under snow and wind by the
-code of the country, and turns it into volumes, a cutting plan and an order list. It also opens, edits and saves models for 3D printing.
+presets (roof, house, container, piles, heat from the ground), puts it on a survey of the land, checks it under snow and
+wind by the code of the country, tells how warm and dry a house will be, and turns it into volumes, a cutting plan and an order list. It also opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
 
@@ -60,6 +60,14 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   timber, steel, walls and screw piles against the code and frost, and says go, no-go or, when a part could not be
   checked, neither. `margin` of the site asks for strength on top of the code. What joints and footings have to be it
   works out (`needs`); the little that is left it lists with the forces (`asks`).
+
+- **Heat** — a house is made with all of its layers (`generate/pies.ts`: frame, timber or masonry walls on an insulated
+  Swedish slab, a Finnish foundation or joists) and `heat/fit.ts` makes the insulation as thick as the code of the place
+  asks, and dry. `heat/envelope.ts` and `stack.ts` read the layers back from the 3D model, so what is changed by hand
+  counts; `report.ts` puts together heat loss (ISO 6946, ISO 13370, SP 50), water inside the layers month by month
+  (ISO 13788), air with or without a recuperator (`airing.ts`), sun in the rooms (`sunlight.ts`), and a heat pump on
+  pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
+  `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
 
 ## Repository layout
 

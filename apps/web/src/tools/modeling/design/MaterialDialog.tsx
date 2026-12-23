@@ -1,7 +1,7 @@
 import { PROFILE_SHAPES, type Profile, type ProfileShape } from '@buildkit/physics';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { invalidFields, parseFeetInches, type Material, type MaterialKind } from '@buildkit/framing';
+import { invalidFields, parseFeetInches, type Material } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Input } from '@/components/ui/input';
 import { parseNum } from '@/lib/format';
@@ -9,11 +9,15 @@ import { uid } from '@/lib/id';
 import { usePreset } from '../model/derived';
 import { Choice, FormDialog, Len, Num, Part } from './form';
 
+/** What can be typed in; blocks, windows and what is poured come from the catalogue. */
+const KINDS = ['stick', 'metal', 'sheet', 'cover', 'roll', 'slab'] as const;
+type Kind = (typeof KINDS)[number];
+
 /** A material that is not in the catalogue, typed in by the user. */
 export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (m: Material) => void }) {
   const { t } = useTranslation('framing');
   const { units } = usePreset();
-  const [kind, setKind] = useState<MaterialKind | 'metal'>('stick');
+  const [kind, setKind] = useState<Kind>('stick');
   const [shape, setShape] = useState<ProfileShape | 'flat'>('tube');
   const [id] = useState(() => uid('own-'));
   const [name, setName] = useState('');
@@ -86,7 +90,7 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
           label={t('custom.kind')}
           value={kind}
           onValue={setKind}
-          options={(['stick', 'metal', 'sheet', 'cover', 'roll', 'slab'] as const).map((k) => ({ value: k, label: t(`kind.${k}`) }))}
+          options={KINDS.map((k) => ({ value: k, label: t(`kind.${k}`) }))}
         />
         <Field label={t('custom.name')} htmlFor="x-name">
           <Input id="x-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />

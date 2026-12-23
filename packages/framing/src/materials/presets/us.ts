@@ -2,6 +2,7 @@ import type { Material } from '../materials';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -36,7 +37,9 @@ export const us: Preset = {
     ...NA_ROOFING,
     ...NA_STEEL,
     ...US_PILES,
+    ...SHELL_MATERIALS.us,
   ],
+  shell: SHELL_DEFAULTS.us,
   defaults: {
     ...LUMBER_DEFAULTS,
     covering: 'na-metal-36',

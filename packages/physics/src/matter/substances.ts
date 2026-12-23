@@ -1,11 +1,11 @@
 import { entry } from './entry';
 
-export type Substance = 'wood' | 'steel' | 'concrete';
+export type Substance = 'wood' | 'steel' | 'concrete' | 'plastic';
 
 /** What things are made of, whatever their size. */
 export const SUBSTANCES = {
   /** Concrete with its bars. Timber is not here: it is bought by volume, and how heavy it is depends on how wet it is. */
-  density: entry('makers’ tables', 'kg/m³', { steel: 7850, concrete: 2500 }),
+  density: entry('makers’ tables', 'kg/m³', { steel: 7850, concrete: 2500, plastic: 950 }),
   steel: entry('EN 1993-1-1, 3.2.6; SP 16, T Б.1', 'modulus of elasticity, MPa: the lowest any code has', { e: 206_000 }),
 };
 export const DENSITY = SUBSTANCES.density.value;

@@ -90,12 +90,14 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
 
 /**
  * What the model does not show and what it has to be, for the worst place; forces in kN, for `sheet`
- * in kPa. `screws`: rafters to beams; `battens` to rafters; `straps`: beams to posts; `clamps` of a
+ * in kPa. `screws`: rafters to beams; `dowels` between
+ * the timbers of a wall, `size` apart; `battens` to rafters; `straps`: beams to posts; `clamps` of a
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
  * posts; square `footing` under posts and `corner` of a container; `strip` under walls; `sheet`: roofing.
  */
 export interface Need {
-  readonly kind: 'screws' | 'battens' | 'straps' | 'clamps' | 'anchor' | 'ties' | 'braces' | 'footing' | 'corner' | 'strip' | 'sheet';
+  readonly kind:
+    'screws' | 'dowels' | 'battens' | 'straps' | 'clamps' | 'anchor' | 'ties' | 'braces' | 'footing' | 'corner' | 'strip' | 'sheet';
   readonly down: number;
   readonly up: number;
   /** Screws or bolts in each place, clamps in all. */

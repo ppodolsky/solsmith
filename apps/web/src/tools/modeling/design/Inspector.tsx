@@ -12,6 +12,7 @@ import {
   memberLength,
   memberVolume,
   panelArea,
+  panelThickness,
   whatOf,
   type Member,
   type Panel,
@@ -226,7 +227,9 @@ function PanelFields({ p, mat }: { p: Panel; mat: PanelMaterial | undefined }) {
         <>
           {' '}
           · {t('inspect.thickness')}{' '}
-          <span className="font-mono">{u.units === 'mm' ? `${fmt(mat.thickness, 1)} ${t('mm')}` : u.len(mat.thickness)}</span>
+          <span className="font-mono">
+            {u.units === 'mm' ? `${fmt(panelThickness(p, mat), 1)} ${t('mm')}` : u.len(panelThickness(p, mat))}
+          </span>
         </>
       )}
     </p>

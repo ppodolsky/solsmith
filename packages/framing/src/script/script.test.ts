@@ -5,6 +5,7 @@ import { dist } from '@buildkit/geometry/vec3';
 import { fittingPoints } from '../materials/iso-container';
 import { emptyModel } from '../model/model';
 import { fromFile, toFile } from '../file/world';
+import { emptySite } from '@buildkit/norms';
 import { ABOUT_BUILDING, act, BUILDING, type Project } from './index';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
@@ -33,7 +34,8 @@ const LAND = {
 
 describe('the language of the building site', () => {
   it('runs every example of its own manual', () => {
-    const ready = { ...HOUSE, model: { ...HOUSE.model, land: LAND } };
+    const site = { ...emptySite('ru'), code: 'ru', place: 'Москва' } as const;
+    const ready = { ...HOUSE, model: { ...HOUSE.model, land: LAND, site } };
     const words = { ...BUILDING.verbs, ...BUILDING.queries };
     for (const [name, w] of Object.entries(words)) {
       const on =

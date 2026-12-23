@@ -1,10 +1,11 @@
 import { RAD, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { evenly, splitRun } from './layout';
-import type { Material, StickMaterial } from '../materials/materials';
+import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
 import type { Footprint, Role } from '../model/model';
 import { CLAMP } from '../materials/parts';
 import { ROOF_DROP } from '../materials/iso-container';
 import { Builder, SpecError, type Generated } from './builder';
+import { coatRole, knownCoat, type Coat } from './coats';
 import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
 
 /**
@@ -49,6 +50,8 @@ export interface RoofSpec {
   readonly sheathing: string | null;
   readonly membrane: string | null;
   readonly insulation: string | null;
+  /** Further layers over the rooms, from the rafters down. */
+  readonly inside?: readonly Coat[];
   readonly fascia: string | null;
   readonly covering: string | null;
   /**
@@ -294,13 +297,34 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
       }
     }
 
-    // layers, from the rafters up
+    // layers over the rooms, from the rafters down: between the beams, and up to the ridge
+    const [low, high] = [beam && yA + beamW / 2, beam && yB - beamW / 2].map((y, i) => y ?? (i ? W : 0)) as [number, number];
+    const [ya, yb] = [Math.max(s.y0, low), Math.min(s.y1, high)];
+    let into = 0;
+    spec.inside?.forEach((c, i, all) => {
+      const k = knownCoat(c, find);
+      if (k.batten) {
+        const m = k.batten;
+        const isOnEdge = Math.abs(m.height - k.thickness) < Math.abs(m.width - k.thickness);
+        const rad = spec.pitch * RAD;
+        const up = isOnEdge ? vec(0, -s.rise * Math.sin(rad), cos) : vec(0, cos, s.rise * Math.sin(rad));
+        for (const t of evenly((yb - ya) / cos, k.spacing, isOnEdge ? m.width : m.height)) {
+          const y = ya + t * cos;
+          along('furring', m, y, s.under(y) - (into + k.thickness / 2) / cos, rafterXs, up, true, [0, L]);
+        }
+      }
+      if (k.panel)
+        b.panel(coatRole(k.panel, 'in', i === all.length - 1), k.panel.id, patch(0, L, ya, yb, -into).reverse(), [], c.thickness);
+      into += k.thickness;
+    });
+
+    // and from them up
     let d = rafter.height;
     const layer = (role: Role, id: string | null) => {
       const m = id ? find(id) : undefined;
       if (!m || m.kind === 'stick') return;
       b.panel(role, m.id, patch(x0, x1, s.y0, s.y1, d));
-      d += m.thickness;
+      d += panelThickness({}, m);
     };
     const counter = optional(spec.counterBatten);
     const batten = optional(spec.batten);

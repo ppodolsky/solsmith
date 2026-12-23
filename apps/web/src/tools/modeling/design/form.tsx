@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MaterialKind } from '@buildkit/framing';
+import type { Material, MaterialKind } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
@@ -125,6 +125,7 @@ export function Mat({
   onValue,
   none,
   piles,
+  only,
 }: {
   id: string;
   label: string;
@@ -133,10 +134,11 @@ export function Mat({
   onValue: (v: string | null) => void;
   none?: string;
   piles?: boolean;
+  only?: (m: Material) => boolean;
 }) {
   return (
     <Field label={label} htmlFor={id}>
-      <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} piles={piles} />
+      <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} piles={piles} {...(only && { only })} />
     </Field>
   );
 }

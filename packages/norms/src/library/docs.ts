@@ -3,6 +3,9 @@ import type { CodeId, Subject } from '../types';
 export type DocId =
   | 'sp20'
   | 'sp64'
+  | 'sp15'
+  | 'sp516'
+  | 'sp71'
   | 'sp22'
   | 'sp24'
   | 'sp131'
@@ -31,7 +34,33 @@ export type DocId =
   | 'nbc9'
   | 'irc'
   | 'dca6'
-  | 'metalTile';
+  | 'metalTile'
+  | 'sto012'
+  | 'mcs022'
+  | 'iso13370'
+  | 'sp131new'
+  | 'sp50'
+  | 'gost30494'
+  | 'sp55'
+  | 'sp60'
+  | 'sanpin'
+  | 'iecc'
+  | 'ircAir'
+  | 'nbc936'
+  | 'geg'
+  | 'fi1010'
+  | 'bfs'
+  | 'wt'
+  | 'lbn002'
+  | 'en16798'
+  | 'din1946'
+  | 'fi1009'
+  | 'en17037'
+  | 'iso6946'
+  | 'iso13788'
+  | 'recuperator'
+  | 'ashrae'
+  | 'power';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -53,7 +82,24 @@ export interface NormDoc {
   /** `T`: a table, `F`: a figure, in brackets: a formula, bare: a clause. */
   readonly clauses: readonly {
     readonly about:
-      Subject | 'snow' | 'wind' | 'weight' | 'combination' | 'timber' | 'sag' | 'soil' | 'steel' | 'joints' | 'frost' | 'container' | 'law';
+      | Subject
+      | 'snow'
+      | 'wind'
+      | 'weight'
+      | 'combination'
+      | 'timber'
+      | 'sag'
+      | 'soil'
+      | 'steel'
+      | 'joints'
+      | 'frost'
+      | 'container'
+      | 'law'
+      | 'heat'
+      | 'air'
+      | 'sun'
+      | 'damp'
+      | 'climate';
     readonly clause: string;
   }[];
 }
@@ -93,7 +139,40 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://meganorm.ru/mega_doc/norm/grafik/0/sp_64_13330_2017_svod_pravil_derevyannye_konstruktsii.html',
     free: true,
     use: 'read',
-    clauses: [{ about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10' }],
+    clauses: [{ about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10, 8.13, T 18' }],
+  },
+  sp15: {
+    id: 'sp15',
+    code: 'ru',
+    number: 'СП 15.13330.2020',
+    title: { en: 'Masonry structures', ru: 'Каменные и армокаменные конструкции' },
+    edition: { en: 'with amendment 1, as of 21 December 2023', ru: 'с изменением 1, редакция от 21.12.2023' },
+    url: 'https://meganorm.ru/mega_doc/norm/polozhenie_polozheniya/0/sp_15_13330_2020_svod_pravil_kamennye_i_armokamennye.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'wall', clause: 'T 6.1–6.3, T 6.6, T 6.9, T 6.11, T 7.1' }],
+  },
+  sp516: {
+    id: 'sp516',
+    code: 'ru',
+    number: 'СП 516.1325800.2022',
+    title: { en: 'Buildings of logs and timbers', ru: 'Здания из деревянных срубных конструкций' },
+    edition: { en: 'with amendment 1, as of 28 December 2023', ru: 'с изменением 1, редакция от 28.12.2023' },
+    url: 'https://meganorm.ru/mega_doc/norm/pravila/0/sp_516_1325800_2022_svod_pravil_zdaniya_iz_derevyannykh.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'wall', clause: '5.2.5, 5.2.6, 5.2.15, Д.5, Д.6' }],
+  },
+  sp71: {
+    id: 'sp71',
+    code: 'ru',
+    number: 'СП 71.13330.2017',
+    title: { en: 'Insulation and finishes', ru: 'Изоляционные и отделочные покрытия' },
+    edition: { en: 'as of September 2025', ru: 'редакция на сентябрь 2025' },
+    url: 'https://meganorm.ru/mega_doc/norm_update_30092025/akt_forma/0/sp_71_13330_2017_svod_pravil_izolyatsionnye_i_otdelochnye.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'damp', clause: '5.2.4, 5.2.5' }],
   },
   sp22: {
     id: 'sp22',
@@ -502,5 +581,325 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: false,
     use: 'none',
     clauses: [],
+  },
+  sp131new: {
+    id: 'sp131new',
+    code: 'ru',
+    number: 'СП 131.13330.2025',
+    title: { en: 'Building climatology, the edition for heating', ru: 'Строительная климатология, редакция для отопления' },
+    edition: { en: 'in force since 9 September 2025', ru: 'действует с 09.09.2025' },
+    url: 'https://meganorm.ru/mega_doc/norm_update_01112025/pravila/0/sp_131_13330_2025_svod_pravil_stroitelnaya_klimatologiya.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'climate', clause: 'T 3.1, T 5.1, T 7.1, T 11.1' }],
+  },
+  sp50: {
+    id: 'sp50',
+    code: 'ru',
+    number: 'СП 50.13330.2024',
+    title: { en: 'Thermal protection of buildings', ru: 'Тепловая защита зданий' },
+    edition: { en: 'in force since 16 June 2024', ru: 'действует с 16.06.2024' },
+    url: 'https://meganorm.ru/mega_doc/norm/pasport_forma/0/sp_50_13330_2024_svod_pravil_teplovaya_zashchita_zdaniy.html',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'heat', clause: 'T 3, T 4, T 5, T 6, T М.1' },
+      { about: 'damp', clause: '5.7, T Ж.1' },
+    ],
+  },
+  gost30494: {
+    id: 'gost30494',
+    code: 'ru',
+    number: 'ГОСТ 30494-2011',
+    title: { en: 'Air in dwellings and public buildings', ru: 'Параметры микроклимата в помещениях жилых и общественных зданий' },
+    edition: { en: 'as published', ru: 'первоначальная редакция' },
+    url: 'https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/0/gost_30494-2011_mezhgosudarstvennyy_standart_zdaniya_zhilye.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: 'T 1' }],
+  },
+  sp55: {
+    id: 'sp55',
+    code: 'ru',
+    number: 'СП 55.13330.2016',
+    title: { en: 'Houses for one family', ru: 'Дома жилые одноквартирные' },
+    edition: { en: 'amendment 1; amendment 2 has not been checked', ru: 'с изменением 1; изменение 2 не сверено' },
+    url: 'https://meganorm.ru/Data2/1/4293748/4293748498.htm',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: '9.7' }],
+  },
+  sp60: {
+    id: 'sp60',
+    code: 'ru',
+    number: 'СП 60.13330.2020',
+    title: { en: 'Heating, ventilation and air conditioning', ru: 'Отопление, вентиляция и кондиционирование воздуха' },
+    edition: { en: 'with amendment 3', ru: 'с изменением 3' },
+    url: 'https://meganorm.ru/mega_doc/norm/metodika/0/sp_60_13330_2020_svod_pravil_otoplenie_ventilyatsiya_i.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: 'T В.1, T Л.1' }],
+  },
+  sanpin: {
+    id: 'sanpin',
+    code: 'ru',
+    number: 'СанПиН 1.2.3685-21',
+    title: { en: 'Hygienic norms: sun in dwellings', ru: 'Гигиенические нормативы: инсоляция жилья' },
+    edition: {
+      en: 'edition of 30 December 2022; the method is that of GOST R 57795-2017',
+      ru: 'редакция от 30.12.2022; расчёт по ГОСТ Р 57795-2017',
+    },
+    url: 'https://faolex.fao.org/docs/pdf/rus215586.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'sun', clause: 'T 5.58, п. 166' }],
+  },
+  iecc: {
+    id: 'iecc',
+    code: 'us',
+    number: 'IECC 2024',
+    title: { en: 'International Energy Conservation Code, houses', ru: 'Международный кодекс энергосбережения, жилые дома' },
+    edition: { en: 'values shared by the states that adopted it', ru: 'значения, общие для принявших его штатов' },
+    url: 'https://up.codes/viewer/colorado/iecc-2024/chapter/RE_4/re-residential-energy-efficiency',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'heat', clause: 'T R402.1.2, T R402.1.3' },
+      { about: 'air', clause: 'R403.6.1' },
+    ],
+  },
+  ircAir: {
+    id: 'ircAir',
+    code: 'us',
+    number: 'IRC 2021, R702.7, M1505',
+    title: {
+      en: 'International Residential Code: vapour retarders and exhaust',
+      ru: 'Международный жилищный кодекс: пароизоляция и вытяжка',
+    },
+    edition: { en: 'as adopted by Montana', ru: 'в редакции штата Монтана' },
+    url: 'https://up.codes/viewer/montana/irc-2021/chapter/15/exhaust-systems',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'air', clause: 'M1505.4.3, T M1505.4.4' },
+      { about: 'damp', clause: 'R702.7' },
+    ],
+  },
+  nbc936: {
+    id: 'nbc936',
+    code: 'ca',
+    number: 'NBC 2020, 9.32, 9.36',
+    title: {
+      en: 'National Building Code of Canada, part 9: energy and air of houses',
+      ru: 'Национальный строительный кодекс Канады, часть 9: тепло и воздух домов',
+    },
+    edition: { en: 'first printing', ru: 'первое издание' },
+    url: 'https://nrc-publications.canada.ca/eng/view/ft/?id=515340b5-f4e0-4798-be69-692e4ec423e8',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'heat', clause: 'T 9.36.2.6.-A, T 9.36.2.7.-A, T 9.36.2.8.-A' },
+      { about: 'air', clause: '9.32.3.3, 9.32.3.7, 9.36.3.9' },
+      { about: 'climate', clause: 'T C-2' },
+    ],
+  },
+  geg: {
+    id: 'geg',
+    code: 'eu',
+    number: 'GEG (GModG)',
+    title: { en: 'Germany: energy of buildings', ru: 'Германия: закон об энергии зданий' },
+    edition: { en: 'in force since 29 July 2026', ru: 'действует с 29.07.2026' },
+    url: 'https://www.gesetze-im-internet.de/geg/BJNR172810020.html',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'Anlage 1' }],
+  },
+  fi1010: {
+    id: 'fi1010',
+    code: 'eu',
+    number: '1010/2017',
+    title: { en: 'Finland: energy performance of new buildings', ru: 'Финляндия: энергоэффективность новых зданий' },
+    edition: { en: 'decree 868/2026 may be used instead from 2027', ru: 'с 2027 года можно применять 868/2026' },
+    url: 'https://www.finlex.fi/fi/laki/alkup/2017/20171010',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'reference values' }],
+  },
+  bfs: {
+    id: 'bfs',
+    code: 'eu',
+    number: 'BFS 2026:9',
+    title: { en: 'Sweden: energy of buildings', ru: 'Швеция: энергосбережение зданий' },
+    edition: { en: 'in force since 1 October 2026', ru: 'действует с 01.10.2026' },
+    url: 'https://rinfo.boverket.se/BFS2026-9/pdf/BFS2026-9.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'bilaga 2, T 6' }],
+  },
+  wt: {
+    id: 'wt',
+    code: 'eu',
+    number: 'Warunki techniczne',
+    title: { en: 'Poland: technical conditions for buildings', ru: 'Польша: технические условия для зданий' },
+    edition: { en: 'Dz.U. 2022 poz. 1225', ru: 'Dz.U. 2022 poz. 1225' },
+    url: 'https://cdn.architekturaibiznes.pl/upload/filemanager/AiB/PRAWO/2_WARUNKI_TECHNICZNE/ZALACZNIKI/ZALACZNIK_2/ZALACZNIK_2_WYMAGANIA-IZOLACYJNOSCI-CIEPLNEJ-I-INNE_D20221225-2.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'zał. 2' }],
+  },
+  lbn002: {
+    id: 'lbn002',
+    code: 'eu',
+    number: 'LBN 002-19',
+    title: { en: 'Latvia: thermal engineering of buildings', ru: 'Латвия: теплотехника зданий' },
+    edition: { en: 'Cabinet rules 280 of 25 June 2019', ru: 'правила кабинета министров № 280 от 25.06.2019' },
+    url: 'https://likumi.lv/ta/id/307966',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'T 3' }],
+  },
+  en16798: {
+    id: 'en16798',
+    code: 'eu',
+    number: 'EN 16798-1:2019',
+    title: { en: 'Indoor air of buildings', ru: 'Микроклимат зданий' },
+    edition: { en: 'as quoted by Eurovent and REHVA', ru: 'по выдержкам Eurovent и REHVA' },
+    url: 'https://www.eurovent.eu/wp-content/uploads/publications-files/indoor-environmental-quality-guidance-2025.pdf',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'category II' }],
+  },
+  din1946: {
+    id: 'din1946',
+    code: 'eu',
+    number: 'DIN 1946-6:2019-12',
+    title: { en: 'Germany: ventilation of homes', ru: 'Германия: вентиляция жилья' },
+    edition: { en: 'as quoted by FGK', ru: 'по выдержкам FGK' },
+    url: 'https://downloads.fgk.de/359_SR50_Waermedaemmung_Luftleitungsnetz_V1_200206.pdf',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: '(8)' }],
+  },
+  fi1009: {
+    id: 'fi1009',
+    code: 'eu',
+    number: '1009/2017',
+    title: { en: 'Finland: indoor climate and ventilation', ru: 'Финляндия: микроклимат и вентиляция' },
+    edition: { en: 'the draft sent to the WTO', ru: 'проект, направленный в ВТО' },
+    url: 'https://members.wto.org/crnattachments/2017/TBT/FIN/17_1258_00_x.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: '9 §' }],
+  },
+  en17037: {
+    id: 'en17037',
+    code: 'eu',
+    number: 'EN 17037:2018',
+    title: { en: 'Daylight in buildings: sun in rooms', ru: 'Естественное освещение зданий: солнце в комнатах' },
+    edition: { en: 'from a preview and published examples', ru: 'по фрагментам и опубликованным примерам' },
+    url: 'https://help.iesve.com/ve2026/10_4_exposure_to_sunlight_hours.htm',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'sun', clause: 'T A.6, T D.1' }],
+  },
+  iso6946: {
+    id: 'iso6946',
+    code: 'any',
+    number: 'ISO 6946',
+    title: { en: 'Resistance of layers to heat', ru: 'Сопротивление слоёв теплопередаче' },
+    edition: { en: 'table 1 of 2007, unchanged in 2017', ru: 'таблица 1 редакции 2007, та же в 2017' },
+    url: 'https://cdn.standards.iteh.ai/samples/40968/eef030b005bd4146b90cddaf78c64f06/ISO-6946-2007.pdf',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'heat', clause: 'T 1, 6.9' }],
+  },
+  iso13788: {
+    id: 'iso13788',
+    code: 'any',
+    number: 'ISO 13788',
+    title: { en: 'Damp in and on layers of buildings', ru: 'Влага в слоях и на поверхности конструкций' },
+    edition: { en: '2001 by a preview, humidity classes from memory', ru: 'редакция 2001 по фрагменту, классы влажности по памяти' },
+    url: 'https://cdn.standards.iteh.ai/samples/22203/9af8a82659944443b0873c17f99960e7/ISO-13788-2001.pdf',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'damp', clause: 'T 2, 4.2' }],
+  },
+  recuperator: {
+    id: 'recuperator',
+    code: 'any',
+    number: 'PHI, ASHRAE HVAC S 26',
+    title: {
+      en: 'Heat recovery units: Passive House criteria, ASHRAE on frost',
+      ru: 'Рекуператоры: критерии Passive House, ASHRAE об обмерзании',
+    },
+    edition: { en: 'version 0.95 of 16 July 2025; ASHRAE Handbook 2020', ru: 'версия 0.95 от 16.07.2025; ASHRAE Handbook 2020' },
+    url: 'https://passiv.de/downloads/03_certification_criteria_ventilation_small_en.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: '2.2–2.6' }],
+  },
+  ashrae: {
+    id: 'ashrae',
+    code: 'any',
+    number: 'ASHRAE Handbook 2021, ch. 14',
+    title: { en: 'Climatic design information', ru: 'Климатические данные для проектирования' },
+    edition: {
+      en: '99 % values and monthly means, as published by ashrae-meteo.info',
+      ru: 'значения 99 % и средние за месяц, по ashrae-meteo.info',
+    },
+    url: 'https://ashrae-meteo.info/',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'climate', clause: '99 %' }],
+  },
+  power: {
+    id: 'power',
+    code: 'any',
+    number: 'NASA POWER',
+    title: { en: 'Sun and humidity by satellite, 2001–2025', ru: 'Солнце и влажность по спутникам, 2001–2025' },
+    edition: { en: 'means of 25 years for a cell of the grid', ru: 'средние за 25 лет по ячейке сетки' },
+    url: 'https://power.larc.nasa.gov/',
+    free: true,
+    use: 'read',
+    clauses: [
+      { about: 'sun', clause: 'ALLSKY_SFC_SW_DWN' },
+      { about: 'climate', clause: 'RH2M' },
+    ],
+  },
+  sto012: {
+    id: 'sto012',
+    code: 'ru',
+    number: 'СТО 36554501-012-2008',
+    title: {
+      en: 'Insulation that keeps frost from shallow foundations',
+      ru: 'Применение теплоизоляции из плит полистирольных в малозаглублённых фундаментах',
+    },
+    edition: { en: 'as published', ru: 'первоначальная редакция' },
+    url: 'https://files.stroyinf.ru/Data1/53/53217/index.htm',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'frost', clause: 'T 1' }],
+  },
+  mcs022: {
+    id: 'mcs022',
+    code: 'any',
+    number: 'MCS 022',
+    title: { en: 'Ground heat exchangers for heat pumps: look-up tables', ru: 'Грунтовые теплообменники тепловых насосов: таблицы' },
+    edition: { en: 'issue 1.0 of 2011; the model here is checked against it', ru: 'выпуск 1.0 2011 года; здешняя модель сверена с ним' },
+    url: 'https://web.archive.org/web/2015/http://www.gshp.org.uk/pdf/MIS_3005_Ground_loop_sizing_tables.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'pp. 11–25' }],
+  },
+  iso13370: {
+    id: 'iso13370',
+    code: 'any',
+    number: 'ISO 13370',
+    title: { en: 'Heat transfer into the ground', ru: 'Теплопередача через грунт' },
+    edition: { en: '2007; its formulas are the same in 2017', ru: '2007; в редакции 2017 года формулы те же' },
+    url: 'https://cdn.standards.iteh.ai/samples/40965/c4b43cc46f1240ee95264990c9a3df14/ISO-13370-2007.pdf',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'heat', clause: 'T 1, 8.1, 9.1' }],
   },
 };

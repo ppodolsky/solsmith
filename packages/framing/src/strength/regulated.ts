@@ -47,7 +47,7 @@ type Part = Pick<FramingModel, 'items' | 'land'>;
 const NEAR = 700; // mm between things that belong together
 const SAME_WAY = 0.9995; // cosine: 1.8°
 const STEEP = Math.cos((70 * Math.PI) / 180);
-const LAYERS: readonly Panel['role'][] = ['membrane', 'insulation'];
+const LAYERS: readonly Panel['role'][] = ['membrane', 'insulation', 'vapour', 'lining', 'slab', 'cushion', 'window', 'door'];
 
 const normalOf = (p: Panel): Vec3 => {
   const n = unit(areaVector(p.points)) ?? vec(0, 0, 1);

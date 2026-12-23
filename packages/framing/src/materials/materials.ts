@@ -1,4 +1,4 @@
-import { DENSITY, sectionArea, type Profile, type Section, type Substance } from '@buildkit/physics';
+import { DENSITY, FILMS, isFilm, sectionArea, SOLIDS, type Profile, type Section, type StuffId, type Substance } from '@buildkit/physics';
 import { BOARD_FOOT, feetInches, FT2, type LengthUnits } from './units';
 
 /**
@@ -26,6 +26,10 @@ interface MaterialBase {
   readonly source?: string;
   /** The label already says the size (`OSB 7/16", 4×8 ft`). */
   readonly sized?: boolean;
+  /** What it is made of, to heat and vapour; see `stuffOf`. */
+  readonly stuff?: StuffId;
+  /** W/(m·K) by its maker, where that is not what is usual for its stuff. */
+  readonly lambda?: number;
 }
 
 /** What makes a stick a pile: its lower end, and the blade of a screw pile. */
@@ -51,6 +55,8 @@ export interface StickMaterial extends MaterialBase, Section {
   readonly pile?: PileSpec;
   /** Lengths it is sold in, ascending. */
   readonly stock: readonly number[];
+  /** Sold in coils: pieces are counted by what they come to together. */
+  readonly coil?: boolean;
   /** Nominal size in inches, for board feet (North America). */
   readonly nominal?: { readonly thickness: number; readonly width: number };
 }
@@ -90,7 +96,36 @@ export interface SlabMaterial extends MaterialBase {
   readonly thickness: number;
 }
 
-export type PanelMaterial = SheetMaterial | CoverMaterial | RollMaterial | SlabMaterial;
+/** Bricks and blocks laid in courses. How thick a wall they make is up to who lays them. */
+export interface BlockMaterial extends MaterialBase {
+  readonly kind: 'block';
+  readonly length: number;
+  readonly width: number;
+  readonly height: number;
+  /** Of mortar or glue between them, mm. */
+  readonly joint: number;
+  /** Walls that come out in whole pieces, mm. */
+  readonly walls: readonly number[];
+}
+
+/** Poured or loose, sold by volume: concrete, gravel, blown insulation, plaster. */
+export interface BulkMaterial extends MaterialBase {
+  readonly kind: 'bulk';
+  /** Usual thicknesses of a layer of it, mm. */
+  readonly layers: readonly number[];
+}
+
+/** Windows and doors, made to size. */
+export interface UnitMaterial extends MaterialBase {
+  readonly kind: 'unit';
+  readonly opening: 'window' | 'door';
+  readonly thickness: number;
+  /** W/(m²·K) with its frame, and the share of the sun's heat that gets through all of it. */
+  readonly u: number;
+  readonly g: number;
+}
+
+export type PanelMaterial = SheetMaterial | CoverMaterial | RollMaterial | SlabMaterial | BlockMaterial | BulkMaterial | UnitMaterial;
 export type Material = StickMaterial | PanelMaterial;
 export type MaterialKind = Material['kind'];
 
@@ -121,6 +156,11 @@ export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
     case 'sheet':
     case 'slab':
       return [m.length, m.width, m.thickness].map(len).join(by);
+    case 'block':
+      return [m.length, m.width, m.height].map(len).join(by);
+    case 'bulk':
+    case 'unit':
+      return '';
     case 'cover':
       return len(m.coverWidth);
     case 'roll':
@@ -131,7 +171,7 @@ export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
 /** "Board 50×150"; covering and rolls carry their own names. */
 export const materialName = (m: Material, lang: Language, units: LengthUnits = 'mm'): string => {
   const label = m.label[lang] || m.label.en;
-  if (m.kind === 'cover') return label;
+  if (m.kind === 'cover' || m.kind === 'bulk' || m.kind === 'unit') return label;
   if (m.sized) return label;
   const size = sizeOf(m, units);
   if (m.kind === 'roll') return `${label}, ${lang === 'ru' ? size.replace('m²', 'м²').replace('ft²', 'фут²').replace('.', ',') : size}`;
@@ -139,6 +179,53 @@ export const materialName = (m: Material, lang: Language, units: LengthUnits = '
 };
 
 export const substanceOf = (m: Material): Substance => ('substance' in m ? m.substance : undefined) ?? 'wood';
+
+/** What a material is to heat and vapour; what nobody has said is taken for the usual of its kind. */
+export function stuffOf(m: Material): StuffId {
+  if (m.stuff) return m.stuff;
+  switch (m.kind) {
+    case 'stick':
+      return ({ wood: 'softwood', steel: 'steel', concrete: 'concrete', plastic: 'plastic' } as const)[substanceOf(m)];
+    case 'sheet':
+      return m.substance === 'steel' ? 'steel' : 'osb';
+    case 'cover':
+      return 'steel';
+    case 'slab':
+      return 'wool';
+    case 'roll':
+      return m.unit === 'pack' ? 'bitumen' : 'underlay';
+    case 'block':
+      return 'brick';
+    case 'bulk':
+      return 'concrete';
+    case 'unit':
+      return 'glass';
+  }
+}
+
+/** kg/m³; null for films, whose weight goes by the area. */
+export const densityOf = (m: Material): number | null => {
+  const stuff = stuffOf(m);
+  return isFilm(stuff) ? null : SOLIDS[stuff].value.density;
+};
+/** kg/m² of a film. */
+export const filmMass = (m: Material): number => {
+  const stuff = stuffOf(m);
+  return isFilm(stuff) ? FILMS[stuff].value.mass : 0;
+};
+
+/** Blocks and poured layers are as thick as whoever draws them says; everything else is as it is sold. */
+export const isFree = (m: Material | undefined): m is BlockMaterial | BulkMaterial => m?.kind === 'block' || m?.kind === 'bulk';
+/** How thick a surface of it is, mm. */
+export const panelThickness = (p: { readonly thickness?: number }, m: PanelMaterial): number =>
+  p.thickness ?? (m.kind === 'block' ? (m.walls[0] ?? m.width) : m.kind === 'bulk' ? (m.layers[0] ?? 100) : m.thickness);
+
+/** What a square metre of a wall so thick takes: whole pieces, and m³ of the mortar or glue between them. */
+export function layingOf(m: BlockMaterial, wall: number): { readonly pieces: number; readonly mortar: number } {
+  const leaves = Math.max(1, Math.round((wall + m.joint) / (m.width + m.joint)));
+  const pieces = (leaves * 1e6) / ((m.length + m.joint) * (m.height + m.joint));
+  return { pieces, mortar: Math.max(0, wall / 1000 - (pieces * m.length * m.width * m.height) / 1e9) };
+}
 export type PileMaterial = StickMaterial & { readonly pile: PileSpec };
 export const isPileMaterial = (m: Material | undefined): m is PileMaterial => m?.kind === 'stick' && !!m.pile;
 export const isWood = (m: Material): boolean => substanceOf(m) === 'wood';
@@ -168,7 +255,7 @@ export function invalidFields(m: Material): string[] {
       positive('width', m.width, 2000);
       positive('height', m.height, 2000);
       bad.push(...badProfile(m));
-      if (!m.stock.length || m.stock.some((s) => !(s > 0 && s <= 30_000))) bad.push('stock');
+      if (!m.stock.length || m.stock.some((s) => !(s > 0 && s <= (m.coil ? 1_000_000 : 30_000)))) bad.push('stock');
       break;
     case 'sheet':
     case 'slab':
@@ -183,7 +270,21 @@ export function invalidFields(m: Material): string[] {
     case 'roll':
       positive('area', m.area, 1000);
       break;
+    case 'block':
+      for (const k of ['length', 'width', 'height'] as const) positive(k, m[k], 3000);
+      if (!(m.joint >= 0 && m.joint <= 50)) bad.push('joint');
+      if (!m.walls.length || m.walls.some((w) => !(w > 0 && w <= 2000))) bad.push('walls');
+      break;
+    case 'bulk':
+      if (!m.layers.length || m.layers.some((w) => !(w > 0 && w <= 5000))) bad.push('layers');
+      break;
+    case 'unit':
+      positive('thickness', m.thickness, 500);
+      positive('u', m.u, 10);
+      if (!(m.g >= 0 && m.g <= 1)) bad.push('g');
+      break;
   }
+  if (m.lambda !== undefined) positive('lambda', m.lambda, 500);
   return bad;
 }
 

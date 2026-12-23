@@ -2,7 +2,7 @@ import './strings';
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isPileMaterial, type MaterialKind } from '@buildkit/framing';
+import { isPileMaterial, type Material, type MaterialKind } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { useMaterials, useUnits } from './model/derived';
 import { grouped } from './model/groups';
@@ -37,6 +37,7 @@ export function MaterialSelect({
   onValue,
   none,
   piles = false,
+  only,
   ...rest
 }: {
   kinds: readonly MaterialKind[];
@@ -44,6 +45,8 @@ export function MaterialSelect({
   onValue: (id: string | null) => void;
   none?: string;
   piles?: boolean;
+  /** Which of these kinds. */
+  only?: (m: Material) => boolean;
   id?: string;
   'aria-label'?: string;
 }) {
@@ -53,7 +56,7 @@ export function MaterialSelect({
   // a material from another preset stays visible while something uses it
   const current = value ? find(value) : undefined;
   const all = current && !offered.includes(current) ? [current, ...offered] : offered;
-  const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles)));
+  const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles && (!only || only(m)))));
   return (
     <NativeSelect className="[&>select]:font-sans" value={value ?? ''} onChange={(e) => onValue(e.target.value || null)} {...rest}>
       {(none != null || !value) && <option value="">{none ?? '—'}</option>}

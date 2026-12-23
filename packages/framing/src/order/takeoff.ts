@@ -4,7 +4,9 @@ import { cutLength, memberVolume, panelArea, panelExtent } from '../model/geomet
 import {
   boardFeet,
   isWood,
+  layingOf,
   massPerMetre,
+  panelThickness,
   sheetMass,
   substanceOf,
   type CoverMaterial,
@@ -65,6 +67,10 @@ export interface PanelTakeoff {
   readonly boughtVolume?: number;
   /** kg, for steel sheets. */
   readonly boughtMass?: number;
+  /** Masonry: m³ of what holds it together. */
+  readonly mortar?: number;
+  /** Windows and doors, by their size. */
+  readonly sizes?: readonly { readonly width: number; readonly height: number; readonly count: number }[];
 }
 
 /** Hardware of one kind and length, and the plates on the heads of piles. */
@@ -144,7 +150,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
   const wood = sticks.filter((t) => isWood(t.material));
   const steel = sticks.filter((t) => substanceOf(t.material) === 'steel');
   const sum = <T>(list: readonly T[], f: (t: T) => number) => list.reduce((s, t) => s + f(t), 0);
-  const order = ['cover', 'sheet', 'roll', 'slab'];
+  const order = ['block', 'bulk', 'unit', 'cover', 'sheet', 'roll', 'slab'];
   panels.sort((a, b) => order.indexOf(a.material.kind) - order.indexOf(b.material.kind) || (a.material.id < b.material.id ? -1 : 1));
   return {
     sticks,
@@ -185,6 +191,20 @@ function wholePiles(pieces: readonly Piece[], stock: readonly number[]): Packing
   return { bins, oversize };
 }
 
+/** Pipe goes on from one run to the next, so only its whole length counts, and a little for the bends. */
+function coils(pieces: readonly Piece[], stock: readonly number[]): Packing {
+  const sizes = [...stock].sort((a, b) => a - b);
+  const bins: Bin[] = [];
+  let left = pieces.reduce((s, p) => s + p.length, 0) * (1 + BENDS);
+  while (left > 0.5) {
+    const size = sizes.find((s) => s >= left) ?? sizes.at(-1)!;
+    bins.push({ stock: size, pieces: [{ id: '', length: Math.min(size, left) }], used: Math.min(size, left) });
+    left -= size;
+  }
+  return { bins, oversize: [] };
+}
+const BENDS = 0.05;
+
 function stickTakeoff(material: StickMaterial, list: readonly Member[], s: TakeoffSettings): StickTakeoff {
   // cut a hair long rather than short, but 2000.0000001 is 2000
   const pieces = list.map((m) => {
@@ -203,7 +223,11 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
     rows.set(l, row);
   });
   const usable = s.maxStock ? material.stock.filter((l) => l <= s.maxStock!) : material.stock;
-  const packing = material.pile ? wholePiles(pieces, material.stock) : packStock(pieces, usable, s.kerf);
+  const packing = material.pile
+    ? wholePiles(pieces, material.stock)
+    : material.coil
+      ? coils(pieces, material.stock)
+      : packStock(pieces, usable, s.kerf);
   const counts = new Map<number, number>();
   for (const b of packing.bins) counts.set(b.stock, (counts.get(b.stock) ?? 0) + 1);
   const boughtLength = packing.bins.reduce((sum, b) => sum + b.stock, 0);
@@ -228,7 +252,22 @@ function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: Takeof
   const net = list.reduce((sum, p) => sum + panelArea(p), 0) / MM2;
   const base = { material, count: list.length, netArea: net };
   if (material.kind === 'cover') return { ...base, ...coverSheets(material, list) };
-  const gross = net * (1 + s.sheetWaste / 100);
+  const more = 1 + s.sheetWaste / 100;
+  const gross = net * more;
+  switch (material.kind) {
+    case 'unit':
+      return { ...base, ...unitSizes(list), boughtArea: net };
+    case 'bulk':
+    case 'block': {
+      const sum = (of: (p: Panel) => number) => list.reduce((t, p) => t + (panelArea(p) / MM2) * of(p), 0);
+      const netVolume = sum((p) => panelThickness(p, material) / 1000);
+      const boughtVolume = netVolume * (material.kind === 'block' ? LAID : POURED);
+      const whole = { ...base, boughtArea: net, netVolume, boughtVolume };
+      if (material.kind === 'bulk') return { ...whole, pieces: Math.ceil(boughtVolume * 10 - 1e-6) / 10 };
+      const laid = (of: 'pieces' | 'mortar') => sum((p) => layingOf(material, panelThickness(p, material))[of]);
+      return { ...whole, pieces: Math.ceil(laid('pieces') * LAID - 1e-6), mortar: laid('mortar') };
+    }
+  }
   const each = material.kind === 'roll' ? material.area : (material.length * material.width) / MM2;
   const pieces = Math.ceil(gross / each - 1e-9);
   const boughtArea = pieces * each;
@@ -243,6 +282,22 @@ function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: Takeof
     boughtVolume: boughtArea * t,
     ...(whole ? { boughtMass: pieces * whole } : {}),
   };
+}
+
+/** Bought over what is in place: broken and cut blocks; what stays in the pump and goes into uneven ground. */
+const LAID = 1.05;
+const POURED = 1.05;
+
+/** Windows and doors of one size together. */
+function unitSizes(list: readonly Panel[]): Pick<PanelTakeoff, 'pieces' | 'sizes'> {
+  const rows = new Map<string, { width: number; height: number; count: number }>();
+  for (const p of list) {
+    const { across, along } = panelExtent(p);
+    const [width, height] = [Math.round(across), Math.round(along)];
+    const key = `${width}×${height}`;
+    rows.set(key, { width, height, count: (rows.get(key)?.count ?? 0) + 1 });
+  }
+  return { pieces: list.length, sizes: [...rows.values()].sort((a, b) => b.width * b.height - a.width * a.height) };
 }
 
 /** Roofing cut to length: whole sheets side by side, each as long as the slope (halved while too long to order). */

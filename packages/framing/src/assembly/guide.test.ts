@@ -59,3 +59,27 @@ describe('the guide', () => {
     expect(first!.facts.cut).toBeGreaterThan(1);
   });
 });
+
+describe('the guide of a warm house', () => {
+  const steps = (wall: string, foot: string) => {
+    const m = run(
+      `house({ warm: true, wall: "${wall}", foot: "${foot}", length: 8000, width: 6000, name: "House" }); roof({ on: "House", shape: "gable" })`,
+    );
+    const all = guide(m);
+    expect(all.flatMap((s) => s.ids).sort()).toEqual(m.items.map((i) => i.id).sort());
+    return all.map((s) => s.kind).filter((k) => !ROOF.includes(k));
+  };
+  const ROOF = ['beams', 'rafters', 'membrane', 'counter', 'battens', 'fascia', 'covering'];
+
+  it('begins in the ground and ends with what the room sees', () => {
+    const inside = ['windows', 'outer', 'insulation', 'vapour', 'lining'];
+    expect(steps('frame', 'swedish')).toEqual(['bed', 'boards', 'slab', 'walls', 'ceiling', ...inside]);
+    expect(steps('masonry', 'finnish')).toEqual(['bed', 'footing', 'stem', 'boards', 'slab', 'blocks', 'ceiling', ...inside]);
+    expect(steps('timber', 'joists')).toEqual(['floor', 'timbers', 'ceiling', ...inside]);
+  });
+  it('counts holes for a heat pump, not the pipes in them, and tells how deep they are from the ground', () => {
+    const [first] = guide(run('house({ warm: true, name: "House" }); loop({ kind: "holes", holes: 3, deep: 90000 })'));
+    expect(first!.kind).toBe('loop');
+    expect(first!.facts).toMatchObject({ count: 3, deep: 90_000 });
+  });
+});

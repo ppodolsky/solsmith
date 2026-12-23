@@ -31,6 +31,8 @@ export interface Shape {
   readonly selected?: boolean;
   /** What the shapes stand on: it is not fitted into the view when there are any, nor picked by a tap. */
   readonly backdrop?: boolean;
+  /** Reaches so far out that fitting it into the view would leave the rest too small to see. */
+  readonly isFar?: boolean;
 }
 
 export interface Grid {
@@ -80,6 +82,7 @@ interface Drawn {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   outline: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> | null;
   backdrop: boolean;
+  isFar: boolean;
 }
 
 /**
@@ -348,7 +351,7 @@ export class Stage {
       outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial());
     }
     if (outline) this.scene.add(outline);
-    return { source: s.source, mesh, outline, backdrop: !!s.backdrop };
+    return { source: s.source, mesh, outline, backdrop: !!s.backdrop, isFar: !!s.isFar };
   }
 
   private paint(d: Drawn, s: Shape): void {
@@ -362,7 +365,8 @@ export class Stage {
     }
     m.depthWrite = opacity >= 1;
     // solids, their outlines, then what can be seen through: outlines must not show over the roofing
-    d.mesh.renderOrder = opacity < 1 ? 2 : 0;
+    // and of these the denser first, or insulation would show on top of the roofing over it
+    d.mesh.renderOrder = opacity < 1 ? 3 - opacity : 0;
     if (d.outline) d.outline.renderOrder = opacity < 1 ? 3 : 1;
     if (d.outline) {
       d.outline.material.color.copy(m.color).lerp(this.colour('--foreground'), 0.55);
@@ -459,11 +463,11 @@ export class Stage {
     return c;
   }
 
-  /** `all`: with what the shapes stand on. */
+  /** `all`: with what the shapes stand on and what reaches far out. */
   private bounds(all = false): THREE.Box3 {
     const box = new THREE.Box3();
     const drawn = [...this.drawn.values()];
-    const shapes = all ? drawn : drawn.filter((d) => !d.backdrop);
+    const shapes = all ? drawn : drawn.filter((d) => !d.backdrop && !d.isFar);
     for (const d of shapes.length ? shapes : drawn) {
       d.mesh.geometry.computeBoundingBox();
       box.union(d.mesh.geometry.boundingBox!);

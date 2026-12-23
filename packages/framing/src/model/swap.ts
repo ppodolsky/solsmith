@@ -1,5 +1,5 @@
 import { sectionArea } from '@buildkit/physics';
-import { substanceOf, type Material, type PanelMaterial, type StickMaterial } from '../materials/materials';
+import { panelThickness, substanceOf, type Material, type PanelMaterial, type StickMaterial } from '../materials/materials';
 import { materialOf, type FramingModel, type Item } from './model';
 import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from '../materials/presets';
 
@@ -16,7 +16,9 @@ export const offered = (m: Pick<FramingModel, 'preset' | 'customMaterials'>): re
 
 /** Things that can stand in for each other: timber for timber, a tube for a tube, a screw pile for a screw pile. */
 function family(m: Material): string {
-  if (m.kind !== 'stick') return `${m.kind} ${substanceOf(m)}`;
+  if (m.kind === 'unit') return `unit ${m.opening}`;
+  // a vapour barrier is no underlay, and brick is no aerated concrete
+  if (m.kind !== 'stick') return `${m.kind} ${m.stuff && m.stuff !== 'osb' ? m.stuff : substanceOf(m)}`;
   if (!m.pile) return `${substanceOf(m)} ${m.profile?.shape ?? ''}`;
   return `pile ${m.pile.helix ? 'screw' : substanceOf(m) === 'concrete' ? 'concrete' : 'section'}`;
 }
@@ -29,7 +31,8 @@ export function nearestMaterial(m: Material, among: readonly Material[]): Materi
       const size = Math.abs(s.width - m.width) * 2 + Math.abs(s.height - m.height);
       return m.profile ? size + (Math.abs(sectionArea(s) - sectionArea(m)) / sectionArea(m)) * 20 : size;
     }
-    return Math.abs((c as PanelMaterial).thickness - (m as PanelMaterial).thickness);
+    const [a, b] = [c, m].map((x) => panelThickness({}, x as PanelMaterial)) as [number, number];
+    return Math.abs(a - b);
   };
   return among.filter((c) => family(c) === family(m)).sort((a, b) => score(a) - score(b))[0];
 }
@@ -49,7 +52,7 @@ const isSmaller = (from: Material, to: Material): boolean =>
     ? to.width < from.width - TOLERANCE ||
       to.height < from.height - TOLERANCE ||
       (!!from.profile && sectionArea(to) < sectionArea(from) * 0.99)
-    : from.kind !== 'stick' && to.kind !== 'stick' && to.thickness < from.thickness - TOLERANCE;
+    : from.kind !== 'stick' && to.kind !== 'stick' && panelThickness({}, to) < panelThickness({}, from) - TOLERANCE;
 
 /** What swapping every part to the nearest size of another preset would change; smaller ones first. */
 export function sizeChanges(model: FramingModel, to: BuiltInId | OwnPreset): SizeChange[] {

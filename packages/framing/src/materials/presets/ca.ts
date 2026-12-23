@@ -2,6 +2,7 @@ import type { Material } from '../materials';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
+import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
 import type { Preset } from './types';
 
 /**
@@ -20,7 +21,7 @@ const sheet = (id: string, en: string, ru: string, t: number, source: string): M
   source,
 });
 const osb = (t: number) => sheet(`ca-osb-${t}`, 'OSB', 'ОСП (OSB)', t, 'CWC, OSB Sizes, table 1 (CSA O325)');
-const ply = (t: number) => sheet(`ca-ply-${t}`, 'Plywood', 'Фанера', t, 'CWC, Plywood Sizes, table 2');
+const ply = (t: number): Material => ({ ...sheet(`ca-ply-${t}`, 'Plywood', 'Фанера', t, 'CWC, Plywood Sizes, table 2'), stuff: 'plywood' });
 
 export const ca: Preset = {
   id: 'ca',
@@ -44,7 +45,9 @@ export const ca: Preset = {
     ...NA_ROOFING,
     ...NA_STEEL,
     ...US_PILES,
+    ...SHELL_MATERIALS.ca,
   ],
+  shell: SHELL_DEFAULTS.ca,
   defaults: {
     ...LUMBER_DEFAULTS,
     covering: 'na-metal-36',

@@ -431,7 +431,7 @@ test.describe('3D modeling', () => {
     for (const mode of ['order', 'loads', 'print', 'design']) {
       await page.goto(`./#/modeling/${mode}`);
       await expect(page.getByRole('heading').first()).toBeVisible();
-      for (const width of [768, 360]) {
+      for (const width of [1100, 1024, 768, 390, 360]) {
         await page.setViewportSize({ width, height: 740 });
         await noHorizontalOverflow(page);
       }
@@ -725,10 +725,75 @@ test.describe('loads by building codes', () => {
     await page.getByLabel('Building code').selectOption('ca');
     await expect(page.getByLabel(/^Rain in the snow/)).toHaveValue('');
     await page.getByText('Where the numbers come from').click();
-    await expect(page.getByRole('link', { name: 'Open NBC 2020' })).toHaveAttribute('href', /nrc\.canada\.ca/);
+    await expect(page.getByRole('link', { name: 'Open NBC 2020', exact: true })).toHaveAttribute('href', /nrc\.canada\.ca/);
     await page.getByLabel(/^Snow on the ground/).fill('2');
     await page.getByLabel('Building code').selectOption('eu');
     await expect(page.getByLabel(/^Snow on the ground/)).toHaveValue('');
+    await noHorizontalOverflow(page);
+  });
+});
+
+test.describe('heat', () => {
+  test('a warm house: its layers, its air, its pump in the ground, and a warm roof', async ({ page }) => {
+    await fresh(page, '/modeling/heat');
+    await expect(page.getByText('There is no house yet')).toBeVisible();
+    await page.getByLabel('Nearest place').selectOption('Барнаул');
+    await page.getByRole('button', { name: 'Add a house' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Walls of' }).selectOption('masonry');
+    await dialog.getByRole('combobox', { name: 'Stands on' }).selectOption('finnish');
+    await expect(dialog.getByText(/kW .*kWh/).first()).toBeVisible();
+    await dialog.getByRole('button', { name: 'Build the house' }).click();
+    const answer = page.getByRole('status').filter({ hasText: 'Warm and dry' });
+    await expect(answer).toBeVisible();
+
+    // what a surface is made of, from the room to the street
+    await page.locator('summary').filter({ hasText: 'Walls' }).first().click();
+    const wall = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Section of: Walls' }) });
+    await expect(wall).toContainText('Aerated concrete D400');
+    await expect(wall).toContainText('Facade mineral wool');
+    await noHorizontalOverflow(page);
+
+    // a recuperator keeps heat in, but in such frost it is itself kept from ice by a heater, unless it gives moisture back too
+    const air = page.locator('summary').filter({ hasText: /^Air/ });
+    const watts = async () => {
+      const [, value, kilo] = (await air.innerText()).match(/([\d.,]+)\s*(k?)W/)!;
+      return Number(value!.replace(',', '')) * (kilo ? 1000 : 1);
+    };
+    const before = await watts();
+    await page.getByLabel('Gives moisture back too').click();
+    await expect.poll(watts).toBeLessThan(before - 100);
+    const least = await watts();
+    await page.getByLabel('Fresh air comes').selectOption('natural');
+    await expect.poll(watts).toBeGreaterThan(least * 1.8);
+    await page.getByLabel('Fresh air comes').selectOption('recuperator');
+
+    await page.getByRole('button', { name: /^Deep holes/ }).click();
+    await expect(page.getByRole('img', { name: 'Liquid in the pipes, month by month' })).toBeVisible();
+    await expect(page.getByText(/1 kWh of electricity gives [\d.]+ kWh of heat/)).toBeVisible();
+    await expect(answer).toBeVisible();
+
+    // rooms up to the roof: the ceiling goes, and one step back brings it again
+    await page.goto('./#/modeling/design');
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await dialog.getByLabel('Rooms go up to the roof').click();
+    await expect(dialog.getByText('The ceiling of the house goes.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Build the roof' }).click();
+    const ceilings = async () => (await model(page)).items.filter((i: { role?: string }) => i.role === 'ceiling').length;
+    await expect.poll(ceilings).toBe(0);
+    await page.goto('./#/modeling/heat');
+    await expect(page.locator('summary').filter({ hasText: /^Roof/ })).toBeVisible();
+  });
+
+  test('fits a narrow phone in Russian', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await fresh(page, '/modeling/heat', 'ru');
+    await page.getByLabel('Ближайшее место').selectOption('Москва');
+    await page.getByRole('button', { name: 'Добавить дом' }).click();
+    await page.getByRole('button', { name: 'Построить дом' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Тепло и сухо' })).toBeVisible();
+    for (const row of await page.locator('li > details > summary').all()) await row.click();
     await noHorizontalOverflow(page);
   });
 });
