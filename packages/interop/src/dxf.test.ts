@@ -41,7 +41,7 @@ describe('toDXF — R12 structure (AutoCAD DXF reference)', () => {
   it('has HEADER, TABLES, ENTITIES and EOF, AC1009, codes right-aligned in three columns', () => {
     const sections = pairs.filter((p, i) => pairs[i - 1]?.value === 'SECTION' && p.code === 2).map((p) => p.value);
     expect(sections).toEqual(['HEADER', 'TABLES', 'ENTITIES']);
-    expect(text.split('\n').slice(0, 2)).toEqual(['999', 'Buildkit interop export — units: millimetres']);
+    expect(text.split('\n').slice(0, 2)).toEqual(['999', 'Solsmith interop export — units: millimetres']);
     expect(text).toContain('  9\n$ACADVER\n  1\nAC1009\n');
     expect(text.endsWith('  0\nENDSEC\n  0\nEOF\n')).toBe(true);
     expect(

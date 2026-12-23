@@ -9,7 +9,7 @@ function downloadBackup(): void {
   const saved = Object.fromEntries(
     Object.entries(localStorage).filter(([k]) => (k.startsWith('buildkit/') || k.startsWith('pile-setout/')) && !k.includes('auth')),
   );
-  download(new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' }), 'buildkit-backup.json');
+  download(new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' }), 'solsmith-backup.json');
 }
 
 /** Shown instead of a screen that crashed: what happened, a way on, and the user's data. */

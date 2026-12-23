@@ -51,7 +51,7 @@ export function exportDXF(doc: InteropDocument, opts: DxfOptions = {}): ExportRe
   const box = extents(doc, piles);
   const h = opts.textHeight ?? defaultTextHeight(box);
   const out = new DxfOut();
-  out.comment('Buildkit interop export — units: millimetres');
+  out.comment('Solsmith interop export — units: millimetres');
   header(out, box, h);
   tables(out, box);
   out.section('ENTITIES');

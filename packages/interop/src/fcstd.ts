@@ -229,7 +229,7 @@ function documentXml(label: string, geo: readonly FcGeo[], cons: readonly FcCon[
   return `<?xml version='1.0' encoding='utf-8'?>
 <!--
  FreeCAD Document, see https://www.freecad.org for more information...
- Written by Buildkit interop.
+ Written by Solsmith interop.
 -->
 <Document SchemaVersion="4" ProgramVersion="1.0" FileVersion="1">
 <Properties Count="1" TransientCount="0">

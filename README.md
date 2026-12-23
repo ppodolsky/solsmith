@@ -1,10 +1,13 @@
-# Buildkit
+# Solsmith
 
-Browser tools for building sites — starting with **Pile field**: design the pile plan under shipping
+The workshop of **Martian Forge Company**: browser tools for building sites — starting with **Pile field**: design the pile plan under shipping
 containers as a CAD sketch (piles + geometric constraints), then take it to site and set it out with a
 tape (what to measure next, which piles to move and where, minimal move plans, misread detection).
 
 Live: https://ppodolsky.github.io/pile-setout/ · works offline once opened (installable PWA).
+
+> Formerly Buildkit. Saved data, project files and package names keep the old `buildkit` identifiers, so
+> existing sketches and files still open. Don't rename them.
 
 ## Quick start
 

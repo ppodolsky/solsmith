@@ -1,6 +1,7 @@
 /** Shared words and the app shell. */
 export const common = {
-  app: 'Buildkit',
+  app: 'Solsmith',
+  company: 'Martian Forge Company',
   loading: 'Loading…',
   mm: 'mm',
   cancel: 'Cancel',

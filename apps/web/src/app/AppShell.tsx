@@ -56,6 +56,11 @@ export function AppShell() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
+                <DropdownMenuLabel className="leading-tight">
+                  {t('app')}
+                  <span className="block text-xs font-normal text-muted-foreground">{t('company')}</span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
                 {TOOLS.map((o) => (
                   <DropdownMenuItem key={o.id} asChild>
                     <Link to={`/${o.id}`} aria-current={o.id === tool.id ? 'page' : undefined}>
@@ -68,7 +73,10 @@ export function AppShell() {
             <span className="shrink-0 max-sm:hidden">{logo}</span>
             <div className="hidden min-w-0 leading-tight sm:block">
               <div className="truncate text-sm font-semibold">{toolName}</div>
-              <div className="text-xs text-muted-foreground">{t('app')}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {t('app')}
+                <span className="max-xl:hidden"> · {t('company')}</span>
+              </div>
             </div>
           </div>
 

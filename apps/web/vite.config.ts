@@ -16,8 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Buildkit — site tools',
-        short_name: 'Buildkit',
+        name: 'Solsmith — Martian Forge Company',
+        short_name: 'Solsmith',
         description: 'Pile field design and setout, in the browser and offline.',
         theme_color: '#0f766e',
         background_color: '#f6f5f2',
