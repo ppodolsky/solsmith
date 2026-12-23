@@ -1,30 +1,23 @@
 import type { OwnWeight } from '@buildkit/norms';
 import { memberLength, panelArea } from './geometry';
-import { DENSITY, massPerMetre, sectionArea, substanceOf, type Material, type PanelMaterial } from './materials';
+import { DENSITY, LOADING, sectionArea } from '@buildkit/physics';
+import { massPerMetre, substanceOf, type Material, type PanelMaterial } from './materials';
 import type { Item } from './model';
 
-/**
- * Weights for load calculations only: what buildings are usually reckoned with, on the heavy side.
- * Timber as in service, not freshly sawn; profiled steel sheet 0.5 mm thick.
- */
-const TIMBER = 500; // kg/m³
-const BOARDS = 650; // kg/m³: OSB, plywood
-const WOOL = 40; // kg/m³
-const ROOF_SHEET = 5.5; // kg/m²
-const SHINGLES = 12; // kg/m²
-const MEMBRANE = 0.2; // kg/m²
+const { timber, boards, wool } = LOADING.byVolume.value;
+const { roofSheet, shingles, membrane } = LOADING.byArea.value;
 
 /** kg per m² of a surface material. */
 export function arealMass(m: PanelMaterial): number {
   switch (m.kind) {
     case 'sheet':
-      return (m.thickness / 1000) * (m.substance === 'steel' ? DENSITY.steel : BOARDS);
+      return (m.thickness / 1000) * (m.substance === 'steel' ? DENSITY.steel : boards);
     case 'cover':
-      return ROOF_SHEET;
+      return roofSheet;
     case 'slab':
-      return (m.thickness / 1000) * WOOL;
+      return (m.thickness / 1000) * wool;
     case 'roll':
-      return m.unit === 'pack' ? SHINGLES : MEMBRANE;
+      return m.unit === 'pack' ? shingles : membrane;
   }
 }
 
@@ -38,7 +31,7 @@ export function itemMass(i: Item, find: (id: string) => Material | undefined): O
   if (m.kind === 'stick') {
     if (i.kind !== 'member') return none;
     const metres = memberLength(i) / 1000;
-    const kg = metres * (massPerMetre(m) ?? (sectionArea(m) / 1e6) * TIMBER);
+    const kg = metres * (massPerMetre(m) ?? (sectionArea(m) / 1e6) * timber);
     return steel ? { ...none, steel: kg } : substanceOf(m) === 'concrete' ? { ...none, other: kg } : { ...none, wood: kg };
   }
   if (i.kind !== 'panel') return none;

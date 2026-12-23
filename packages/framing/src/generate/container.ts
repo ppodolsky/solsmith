@@ -1,6 +1,6 @@
 import { CONTAINER_WIDTH, CONTAINERS, type ContainerType } from '@buildkit/pile-field';
 import type { Box, Footprint } from '../model';
-import { vec, type Vec3 } from '../vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /** Outside heights, ISO 668: 2591 (8 ft 6 in) and 2896 (9 ft 6 in, high cube). */
 export const CONTAINER_HEIGHTS = { standard: 2591, high: 2896 } as const;

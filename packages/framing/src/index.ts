@@ -4,8 +4,8 @@
  * codes regulate (`regulated`; the loads themselves are in `@buildkit/norms`), and whether the
  * what carries a roof bears them (`strength`).
  */
-export * as v3 from './vec3';
-export { vec, type Vec3 } from './vec3';
+export * as v3 from '@buildkit/geometry/vec3';
+export { vec, type Vec3 } from '@buildkit/geometry/vec3';
 export * from './materials';
 export * from './presets';
 export * from './units';

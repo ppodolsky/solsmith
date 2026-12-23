@@ -3,7 +3,7 @@ import { groundOf } from './ground';
 import { areaVector, isUpright, itemPoints, memberLength, panelArea, boundsOf, type Bounds } from './geometry';
 import type { Material } from './materials';
 import type { Box, FramingModel, Item, Member, Panel } from './model';
-import { dot, sub, unit, vec, type Vec3 } from './vec3';
+import { dot, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { itemMass } from './weight';
 
 /**

@@ -2,7 +2,7 @@ import { rollFor } from '../geometry';
 import type { StickMaterial } from '../materials';
 import type { Group, Item, Member, Panel, Part, Role, Turn } from '../model';
 import type { PartId } from '../parts';
-import { sub, type Vec3 } from '../vec3';
+import { sub, type Vec3 } from '@buildkit/geometry/vec3';
 
 /** Something the user should know about a generated frame; the app words it. */
 export interface Note {

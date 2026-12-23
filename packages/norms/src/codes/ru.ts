@@ -1,5 +1,6 @@
+import { RAD } from '@buildkit/physics';
 import { SP20 } from '../library';
-import { interpolate, maxBy, n, onPlan, RAD, rowAt, total, unevenLine } from '../math';
+import { interpolate, maxBy, n, onPlan, rowAt, total, unevenLine } from '../math';
 import type { Code, Design, District, Load, NoteCode, Site, Surface } from '../types';
 import { canopyCoefficients } from './eu';
 import { gableEnd, leeward, windward } from '../zones';

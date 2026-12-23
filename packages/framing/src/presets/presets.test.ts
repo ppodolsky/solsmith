@@ -12,7 +12,7 @@ import { orderLines, quantity, type OrderWords } from '../order';
 import { offered, ownMaterials, sizeChanges, withPreset } from '../swap';
 import { takeoff } from '../takeoff';
 import { feetInches, FT3, parseFeetInches } from '../units';
-import { vec } from '../vec3';
+import { vec } from '@buildkit/geometry/vec3';
 import {
   brokenDefaults,
   BUILT_IN,

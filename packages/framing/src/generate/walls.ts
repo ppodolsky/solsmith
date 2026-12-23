@@ -1,6 +1,6 @@
 import { onModule, splitRun } from '../layout';
 import type { Material, StickMaterial } from '../materials';
-import { vec, type Vec3 } from '../vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { Builder, SpecError, type Generated } from './builder';
 
 /** Walls by where they stand: front is y = 0, then right, back, left. */

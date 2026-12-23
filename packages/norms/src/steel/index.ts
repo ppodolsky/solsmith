@@ -1,3 +1,4 @@
+import { bladeBends, SUBSTANCES } from '@buildkit/physics';
 import { AISC360, EN1993, S16, SP16 } from '../library';
 import { n } from '../math';
 import type { Allowed, CodeId } from '../types';
@@ -16,7 +17,7 @@ interface Rules {
   /** Part of the strength left to a column by its slenderness: 1 where it buckles at the yield load. */
   buckling(slim: number): number;
 }
-const E = 206_000; // MPa, the lowest of the four
+const E = SUBSTANCES.steel.value.e;
 
 const RULES: Readonly<Record<CodeId, Rules>> = {
   ru: {
@@ -91,13 +92,6 @@ export function steel(code: CodeId): SteelResistance {
   };
 }
 
-/**
- * kPa on the blade of a screw pile that bend it off the shaft: yield lines round the shaft and across
- * the ring outside it. `thickness` in mm, radii in metres.
- */
-export function bladeStrength(code: CodeId, thickness: number, blade: number, shaft: number): number {
-  const { fy, share } = RULES[code];
-  const [R, r] = [blade / 2, shaft / 2];
-  const plastic = (share * fy * thickness ** 2) / 4 / 1000; // kN·m per m
-  return (plastic * R) / ((R ** 3 - r ** 3) / 3 - (r * (R ** 2 - r ** 2)) / 2);
-}
+/** kPa on the blade of a screw pile that it may be loaded with before it bends off the shaft; its thickness in mm, diameters in m. */
+export const bladeStrength = (code: CodeId, thickness: number, blade: number, shaft: number): number =>
+  bladeBends(RULES[code].share * RULES[code].fy, thickness, blade, shaft);

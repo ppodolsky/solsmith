@@ -2,7 +2,7 @@ import { boxCorners, itemPoints } from './geometry';
 import { fittingPoints } from './iso-container';
 import type { Material } from './materials';
 import type { Item } from './model';
-import { add, dist, dot, lerp, scale, sub, vec, type Vec3 } from './vec3';
+import { add, dist, dot, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 export type SnapKind = 'end' | 'middle' | 'corner' | 'axis' | 'grid' | 'free';
 

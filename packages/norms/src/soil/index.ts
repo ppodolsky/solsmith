@@ -1,6 +1,7 @@
-import { EN1997, FEEL, IBC2024, NBC2020, SP22, SP24 } from '../library';
-import { interpolate, n, PSF, RAD, rowAt } from '../math';
-import type { Allowed, CodeId, KnownSoil, Ref, SoilId } from '../types';
+import { PSF, type KnownSoil, type SoilId, SOIL, underBlade } from '@buildkit/physics';
+import { EN1997, IBC2024, NBC2020, PRACTICE, SP22, SP24 } from '../library';
+import { interpolate, n, rowAt } from '../math';
+import type { Allowed, CodeId, Ref } from '../types';
 
 /** A pile with one blade. Metres. */
 export interface ScrewPile {
@@ -23,7 +24,7 @@ interface Bearing {
   readonly grip: Allowed;
 }
 
-const UNDER_WATER = FEEL.underWater.value;
+const UNDER_WATER = SOIL.underWater.value;
 const isSandy = (soil: KnownSoil) => SP22.strength.value[soil].sandy;
 
 /** How deep a blade has to be, in the unit of its diameter. */
@@ -65,13 +66,6 @@ function russian(soil: KnownSoil, p: ScrewPile): Bearing {
 
 // ---- the rest: the soil under (or over) the blade alone
 
-/** Of a blade in sand, by Terzaghi. */
-export function bladeFactor(phi: number): number {
-  const p = phi * RAD;
-  const a = Math.exp((0.75 * Math.PI - p / 2) * Math.tan(p));
-  return (FEEL.blade.value.nq * a ** 2) / (2 * Math.cos(Math.PI / 4 + p / 2) ** 2);
-}
-
 type Other = Exclude<CodeId, 'ru'>;
 /** Part of the full strength that may be used, pressed and pulled. */
 const SHARE: Readonly<Record<Other, { down: number; up: number; ref: Ref }>> = {
@@ -81,17 +75,13 @@ const SHARE: Readonly<Record<Other, { down: number; up: number; ref: Ref }>> = {
 };
 
 function blade(code: Other, soil: KnownSoil, p: ScrewPile): Bearing {
-  const s = FEEL.strength.value[soil];
-  const { nc } = FEEL.blade.value;
-  const [what, pressure] =
-    'cu' in s
-      ? [`${nc} × ${s.cu}`, nc * s.cu]
-      : [`${n(bladeFactor(s.phi))} × ${UNDER_WATER} × ${n(p.depth)}`, bladeFactor(s.phi) * UNDER_WATER * p.depth];
+  const { kPa, factors } = underBlade(soil, p.depth);
+  const what = factors.map((f) => n(f)).join(' × ');
   const { ref, down, up } = SHARE[code];
   const all = (Math.PI * p.blade ** 2) / 4;
   const ring = all - (Math.PI * p.shaft ** 2) / 4;
-  const bears = (part: number, area: number): Allowed => ({ value: part * pressure * area, how: `${part} × ${what} × ${n(area, 4)}`, ref });
-  return { down: bears(down, all), up: bears(up, ring), grip: bears(FEEL.frostGrip.value, ring) };
+  const bears = (part: number, area: number): Allowed => ({ value: part * kPa * area, how: `${part} × ${what} × ${n(area, 4)}`, ref });
+  return { down: bears(down, all), up: bears(up, ring), grip: bears(PRACTICE.frostGrip.value, ring) };
 }
 
 /** What a screw pile bears in a soil, design values; null where only a load test can tell. */
@@ -128,26 +118,4 @@ export function heave(soil: KnownSoil, shaft: number, frozen: number): Allowed {
     how: `${n(k)} × ${steel} × ${simple} × π × ${n(shaft, 3)} × ${n(frozen)}`,
     ref: { doc: 'sp22', clause: '(6.35), T 6.12' },
   };
-}
-
-// ---- from the side
-
-/**
- * kN that push the head of a long pile over, `arm` m above the ground, when its shaft bends at `moment`
- * kN·m; Broms 1964. The soil presses back with 9 cu below 1.5 shafts in clay, with 3 Kp γ z in sand.
- */
-export function sidePush(soil: KnownSoil, shaft: number, arm: number, moment: number): number {
-  const s = FEEL.strength.value[soil];
-  const bends = (H: number) => {
-    if ('cu' in s) return H * (arm + 1.5 * shaft + (0.5 * H) / (9 * s.cu * shaft));
-    const kp = Math.tan(Math.PI / 4 + (s.phi * RAD) / 2) ** 2;
-    return H * (arm + (2 / 3) * Math.sqrt(H / (1.5 * kp * UNDER_WATER * shaft)));
-  };
-  let [low, high] = [0, 1000];
-  for (let i = 0; i < 40; i++) {
-    const mid = (low + high) / 2;
-    if (bends(mid) < moment) low = mid;
-    else high = mid;
-  }
-  return low;
 }

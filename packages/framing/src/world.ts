@@ -5,7 +5,7 @@ import { materialName } from './materials';
 import { PART_IDS, type PartId } from './parts';
 import { findMaterial } from './presets';
 import { ownMaterials } from './swap';
-import { vec, type Vec3 } from './vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /**
  * The state of the world as text: what stands where, on what land and under which code. The same

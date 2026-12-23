@@ -1,11 +1,12 @@
-import type { CodeId, FloorUse, Site, SoilId, Subject } from '@buildkit/norms';
+import type { SoilId } from '@buildkit/physics';
+import type { CodeId, FloorUse, Site, Subject } from '@buildkit/norms';
 import type { Land } from '@buildkit/terrain';
 import type { JointSpecs } from './joints';
 import type { Material } from './materials';
 import type { PartId } from './parts';
 import type { PlanLink } from './plan';
 import type { BuiltInId, OwnPreset } from './presets';
-import type { Vec3 } from './vec3';
+import type { Vec3 } from '@buildkit/geometry/vec3';
 
 /** What a piece does — for names, colours and the order list, never for calculations. */
 export const ROLES = [

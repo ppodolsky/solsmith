@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CODE_IDS,
-  CODES,
-  DOCS,
-  emptySite,
-  loadsOn,
-  PSF,
-  RU_TOWNS,
-  SUBJECTS,
-  type CodeId,
-  type Site,
-  type Subject,
-  type Surface,
-} from './index';
+import { PSF } from '@buildkit/physics';
+import { CODE_IDS, CODES, DOCS, emptySite, loadsOn, RU_TOWNS, SUBJECTS, type CodeId, type Site, type Subject, type Surface } from './index';
 import { peakPressure } from './codes/eu';
 import { correlation } from './codes/ru';
 import { velocityPressure } from './codes/us';

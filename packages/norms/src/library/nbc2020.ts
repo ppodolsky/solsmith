@@ -1,4 +1,5 @@
-import type { FloorUse, KnownSoil } from '../types';
+import type { KnownSoil } from '@buildkit/physics';
+import type { FloorUse } from '../types';
 import { entry, type Line } from './entry';
 
 /** NBC 2020, division B, buildings of normal importance (Is = Iw = 1). */

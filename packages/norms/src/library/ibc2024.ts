@@ -1,4 +1,5 @@
-import type { FloorUse, KnownSoil } from '../types';
+import type { KnownSoil } from '@buildkit/physics';
+import type { FloorUse } from '../types';
 import { entry } from './entry';
 
 /** IBC 2024, chapters 16 and 18. */

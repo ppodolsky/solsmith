@@ -8,7 +8,7 @@ import type { Box, Footprint, FramingModel, Item } from '../model';
 import { presetOf } from '../presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../units';
-import { vec, type Vec3 } from '../vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { containerBox, footprintOf, type ContainerHeight } from './container';
 import { MIN_POST_WIDTH, type PileUnder } from './fixings';
 import type { PileFieldSpec } from './piles';

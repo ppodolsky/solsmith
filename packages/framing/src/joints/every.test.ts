@@ -1,13 +1,14 @@
+import { SOILS } from '@buildkit/physics';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
-import { emptySite, SOILS } from '@buildkit/norms';
+import { emptySite } from '@buildkit/norms';
 import { guideOf } from '../guide';
 import { emptyModel, type FramingModel, type Member } from '../model';
 import { findMaterial, presetOf } from '../presets';
 import { offered } from '../swap';
 import { BUILDING } from '../script';
 import { judge } from '../strength';
-import { dist, unit, sub, vec, type Vec3 } from '../vec3';
+import { dist, unit, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { bestEye, drawing, fixedJoints, jointRows, jointsOf, jointsUnder, placement, type Fixed } from './index';
 
 const PRESETS = ['ru', 'eu', 'uk', 'us', 'ca', 'au'] as const;
@@ -168,7 +169,7 @@ describe('sticks drawn by hand', () => {
     const joints = jointsUnder(m, find).filter((f) => f.joint.kind === 'counter');
     expect(joints).toHaveLength(counters.length);
     expect(joints[0]!.joint.gap).toBeGreaterThan(10);
-    const [{ from, to }] = placement(joints[0]!, find).fasteners as [{ from: Vec3; to: Vec3 }];
+    const { from, to } = placement(joints[0]!, find).fasteners[0]!;
     expect(dist(from, to)).toBeGreaterThan(sub(from, to).z);
   });
 });

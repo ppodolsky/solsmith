@@ -7,7 +7,7 @@ import { type FileError, readModel } from './file';
 import { fromFile, toFile } from './world';
 import type { StickMaterial } from './materials';
 import { emptyModel, type FramingModel, type Member } from './model';
-import { vec, type Vec3 } from './vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 const find = (id: string) => findMaterial(id);
 const m: Member = {

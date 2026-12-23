@@ -1,5 +1,5 @@
 import type { Material } from '../materials';
-import { vec, type Vec3 } from '../vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { Builder, SpecError, type Generated } from './builder';
 import { drivePile, type PileUnder } from './fixings';
 

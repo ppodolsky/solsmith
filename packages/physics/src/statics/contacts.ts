@@ -1,0 +1,146 @@
+import { crossing, isAlong, locate, over, under, within, type Bar, type Block, type Bodies, type Post } from './bodies';
+
+const TOUCH = { over: 60, under: 30 } as const; // mm a stick may cut into, or hang over, what it lies on
+export const SIDE = 20; // mm
+export const FLAT = 0.02;
+const BESIDE = 30; // mm off the edge of a stick where a post still holds it
+/** Things closer together than this along a stick hold it as one. */
+const SAME_PLACE = 80; // mm
+
+/** What something rests on. */
+export type Rest =
+  | { readonly on: 'bar'; readonly bar: Bar; readonly s: number }
+  | { readonly on: 'post'; readonly post: Post }
+  | { readonly on: 'pile' | 'box' | 'wall' | 'ground'; readonly id: string }
+  /** The top of a block away from its rails, which bears nothing. */
+  | { readonly on: 'sheet'; readonly id: string }
+  /** Another bar that leans against it. */
+  | { readonly on: 'peak' };
+export interface Contact {
+  /** Where along the bar, mm. */
+  readonly t: number;
+  readonly rest: Rest;
+}
+
+const touches = (gap: number) => gap > -TOUCH.over && gap < TOUCH.under;
+const clamp = (t: number, b: Bar) => Math.min(b.run, Math.max(0, t));
+
+/** How far inside each of the four sides of a block a place is, mm. */
+const sidesOf = ({ min, max }: Block, p: { readonly x: number; readonly y: number }): readonly number[] => [
+  p.x - min.x,
+  max.x - p.x,
+  p.y - min.y,
+  max.y - p.y,
+];
+
+/** Finds what every stick rests on, from where things touch. */
+export class Contacts {
+  private readonly bars: readonly Bar[];
+  private readonly byId: ReadonlyMap<string, Bar | Post>;
+  private readonly found = new Map<Bar, readonly Contact[]>();
+
+  constructor(readonly bodies: Bodies) {
+    this.byId = new Map([...bodies.bars, ...bodies.posts].map((b) => [b.id, b]));
+    const bearing = bodies.bars.filter((b) => b.role !== 'batten' && b.role !== 'other');
+    // a ridge board between rafters carries nothing unless something holds it up
+    this.bars = bearing.filter((b) => b.role !== 'ridge' || this.search(b, bearing).length > 1);
+  }
+
+  bar(id: string): Bar | undefined {
+    const b = this.byId.get(id);
+    return b && 'run' in b ? b : undefined;
+  }
+  stick(id: string): Bar | Post | undefined {
+    return this.byId.get(id);
+  }
+
+  /** Lies along what is under it, all the way: `wall` for the plates of a wall, `box` for a block. */
+  bed(b: Bar): Rest | 'stacked' | null {
+    // a short end past the support is held by the rest of the stick
+    const free = Math.max(0.1 * b.run, Math.min(0.25 * b.run, 3 * b.height));
+    const n = Math.max(1, Math.ceil((b.run - 2 * free) / 400));
+    const spots = Array.from({ length: n + 1 }, (_, i) => free + ((b.run - 2 * free) * i) / n);
+    const place = (t: number) => ({ x: b.at.x + b.dir.x * t, y: b.at.y + b.dir.y * t });
+    const along = this.bars.filter((o) => o !== b && isAlong(o, b));
+    // the plates of a wall are pieced together, so each spot may lie on another one
+    const lying = spots.map((t) =>
+      along.find((o) => {
+        const p = locate(o, place(t));
+        return within(p.t, o, SIDE) && p.off < (o.width + b.width) / 2 - 10 && touches(under(b, t) - over(o, p.t));
+      }),
+    );
+    const [lower] = lying;
+    if (lower && lying.every(Boolean))
+      return lying.every((o) => o!.role === 'plate' && (this.isWall(o!) || this.bed(o!) !== null))
+        ? { on: 'wall', id: lower.id }
+        : 'stacked';
+    if (Math.abs(b.slope) > FLAT) return null;
+    for (const x of this.bodies.blocks) {
+      if (!touches(under(b, 0) - x.max.z)) continue;
+      const at = spots.map((t) => sidesOf(x, place(t)));
+      // it has to lie along one and the same rail, not reach over the top from one to another
+      const railed = [0, 1, 2, 3].some((k) => at.every((d) => d[k]! > -b.width && d[k]! < x.rail.reach && Math.min(...d) > -b.width));
+      if (railed) return { on: 'box', id: x.id };
+    }
+    return null;
+  }
+
+  /** A plate on studs is the top of a wall. */
+  isWall(b: Bar): boolean {
+    if (b.role !== 'plate') return false;
+    return this.bodies.posts.some((p) => {
+      const { t, off } = locate(b, p.head);
+      return p.role === 'stud' && off < b.width && within(t, b, SIDE) && touches(under(b, t) - p.head.z);
+    });
+  }
+
+  /** Everything a bar rests on at a point, from its lower end up. */
+  below(b: Bar): readonly Contact[] {
+    const known = this.found.get(b) ?? this.search(b, this.bars);
+    this.found.set(b, known);
+    return known;
+  }
+  private search(b: Bar, bars: readonly Bar[]): Contact[] {
+    const found: Contact[] = [];
+    for (const o of bars) {
+      const at = o === b ? null : crossing(b, o);
+      if (!at || !within(at.t, b, o.width / 2 + SIDE) || !within(at.s, o, b.width / 2 + SIDE)) continue;
+      if (touches(under(b, at.t) - over(o, at.s)))
+        found.push({ t: clamp(at.t, b), rest: this.isWall(o) ? { on: 'wall', id: o.id } : { on: 'bar', bar: o, s: clamp(at.s, o) } });
+    }
+    for (const p of this.bodies.posts) {
+      const { t, off } = locate(b, p.head);
+      if (off > b.width / 2 + BESIDE || !within(t, b, p.width / 2 + SIDE) || !touches(under(b, t) - p.head.z)) continue;
+      found.push({ t: clamp(t, b), rest: p.role === 'pile' ? { on: 'pile', id: p.id } : { on: 'post', post: p } });
+    }
+    for (const x of this.bodies.blocks)
+      for (const k of ['x', 'y'] as const)
+        for (const line of [x.min[k], x.max[k]]) {
+          if (Math.abs(b.dir[k]) < 0.1) continue;
+          const t = (line - b.at[k]) / b.dir[k];
+          const other = k === 'x' ? 'y' : 'x';
+          const p = b.at[other] + b.dir[other] * t;
+          const inside = p > x.min[other] - SIDE && p < x.max[other] + SIDE;
+          if (inside && within(t, b, SIDE) && touches(under(b, t) - x.max.z)) found.push({ t: clamp(t, b), rest: { on: 'box', id: x.id } });
+        }
+    // two things at one place are one support: the first, bars before posts
+    const places: Contact[] = [];
+    for (const c of found.sort((p, q) => p.t - q.t)) if (!places.length || c.t - places.at(-1)!.t > SAME_PLACE) places.push(c);
+    return places;
+  }
+
+  /** What a post stands on; null when it hangs in the air. */
+  foot(p: Post): Rest | null {
+    const pile = this.bodies.posts.find(
+      (o) => o.role === 'pile' && Math.hypot(o.head.x - p.foot.x, o.head.y - p.foot.y) < 200 && Math.abs(o.head.z - p.foot.z) < 100,
+    );
+    if (pile) return { on: 'pile', id: pile.id };
+    for (const b of this.bars) {
+      const { t, off } = locate(b, p.foot);
+      if (off < b.width / 2 + BESIDE && within(t, b, SIDE) && touches(p.foot.z - over(b, t))) return { on: 'bar', bar: b, s: clamp(t, b) };
+    }
+    const box = this.bodies.blocks.find((x) => touches(p.foot.z - x.max.z) && Math.min(...sidesOf(x, p.foot)) > -SIDE);
+    if (box) return { on: Math.min(...sidesOf(box, p.foot)) < box.rail.reach ? 'box' : 'sheet', id: box.id };
+    return p.foot.z < this.bodies.ground(p.foot.x, p.foot.y) + 100 ? { on: 'ground', id: p.id } : null;
+  }
+}

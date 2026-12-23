@@ -1,6 +1,6 @@
+import type { SoilId } from '@buildkit/physics';
 import { describe, expect, it } from 'vitest';
-import { bladeFactor, heave, screwPile, sidePush, underFooting, type ScrewPile } from './index';
-import type { SoilId } from '../types';
+import { heave, screwPile, underFooting, type ScrewPile } from './index';
 
 const pile: ScrewPile = { blade: 0.3, shaft: 0.108, depth: 2, count: 4, pulled: true };
 
@@ -26,16 +26,6 @@ describe('screw piles', () => {
     expect(us.down.value).toBeCloseTo(0.5 * 450 * 0.070686, 2);
     expect(us.up.value).toBeCloseTo(0.5 * 450 * (0.070686 - 0.009161), 2);
     expect(screwPile('ca', 'firm', pile)!.down.value).toBeCloseTo(0.8 * us.down.value, 5);
-  });
-
-  it('has the factors makers print', () => {
-    for (const [phi, factor] of [
-      [20, 4.463],
-      [28, 10.685],
-      [34, 21.903],
-      [40, 48.762],
-    ] as const)
-      expect(bladeFactor(phi)).toBeCloseTo(factor, 1);
   });
 
   it('ranks soils, and grows with depth in all but clay', () => {
@@ -65,24 +55,11 @@ describe('footings', () => {
 });
 
 describe('frost', () => {
-  it('goes as deep as SP 22 says', () => {
-    // Moscow: 7.8 + 6.9 + 1.3 + 0.8 + 5.2 = 22
-  });
   it('lifts a pile by its shaft, but not in gravel', () => {
     expect(heave('firm', 0.108, 1.2).value).toBeCloseTo(90 * 0.72 * Math.PI * 0.108 * 1.2, 5);
     expect(heave('gravel', 0.108, 1.2).value).toBe(0);
     // the frozen part of the soil does not hold it
     const grip = (frozen: number) => screwPile('ru', 'firm', { ...pile, frozen })!.grip.value;
     expect(grip(1.2)).toBeLessThan(grip(0));
-  });
-});
-
-describe('a pile pushed from the side', () => {
-  it('bends at the moment its shaft bears', () => {
-    // clay: M = H (e + 1.5 d + H / (18 cu d))
-    const H = sidePush('firm', 0.1, 0.2, 5);
-    expect(H * (0.2 + 0.15 + H / (18 * 50 * 0.1))).toBeCloseTo(5, 4);
-    expect(sidePush('sand', 0.1, 0.5, 5)).toBeLessThan(sidePush('sand', 0.1, 0, 5));
-    expect(sidePush('soft', 0.1, 0.2, 5)).toBeLessThan(H);
   });
 });

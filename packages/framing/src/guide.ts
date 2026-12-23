@@ -6,7 +6,7 @@ import type { FramingModel, Item, Member, Role } from './model';
 import type { Fixed } from './joints';
 import { earthworkOf, standsOf } from './stands';
 import { FASTENER_RATES } from './takeoff';
-import { dot, sub, unit, type Vec3 } from './vec3';
+import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 
 /**
  * How to build a model, step by step, from the ground up: what goes in at each step, what it is

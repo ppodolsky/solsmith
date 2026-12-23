@@ -1,4 +1,4 @@
-import type { KnownSoil, SoilId } from '../types';
+import type { KnownSoil, SoilId } from '@buildkit/physics';
 import { entry, type Line } from './entry';
 
 /** SP 22.13330.2016 with amendments 1–5. Soils are matched to the kinds of `SOILS`, by the weaker half of each. */

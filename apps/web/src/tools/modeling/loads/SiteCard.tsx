@@ -1,3 +1,4 @@
+import { SOILS } from '@buildkit/physics';
 import { ExternalLink } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,6 @@ import {
   frostPlaces,
   frostSource,
   RU_TOWNS,
-  SOILS,
   TIMBER,
   type CodeId,
   type DocId,

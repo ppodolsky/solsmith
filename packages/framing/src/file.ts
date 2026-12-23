@@ -1,6 +1,8 @@
-import { CODES, FLOOR_USES, SOILS, SUBJECTS, TIMBER, type SoilId } from '@buildkit/norms';
+import { SOILS, type SoilId } from '@buildkit/physics';
+import { CODES, FLOOR_USES, SUBJECTS, TIMBER } from '@buildkit/norms';
 import type { Land, Pad } from '@buildkit/terrain';
-import { invalidFields, PROFILE_SHAPES, type Material, type PileSpec, type Profile } from './materials';
+import { PROFILE_SHAPES, type Profile } from '@buildkit/physics';
+import { invalidFields, type Material, type PileSpec } from './materials';
 import {
   DEFAULT_SETTINGS,
   MAKERS,
@@ -20,7 +22,7 @@ import type { PlanBox, PlanLink, PlanPile } from './plan';
 import { isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from './joints';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from './presets';
 import { LENGTH_UNITS } from './units';
-import { vec, type Vec3 } from './vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /** Why a file cannot be opened. */
 export type FileProblem = 'notJson' | 'otherKind' | 'newer' | 'damaged';

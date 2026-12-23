@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@buildkit/geometry": "workspace:*",
     "@buildkit/norms": "workspace:*",
+    "@buildkit/physics": "workspace:*",
     "@buildkit/pile-field": "workspace:*",
     "@buildkit/script": "workspace:*",
     "@buildkit/terrain": "workspace:*",

@@ -1,6 +1,7 @@
+import { PSI } from '@buildkit/physics';
 import { IBC2024, NDS2018 } from '../library';
 import type { RowUs, SpeciesUs } from '../library/nds2018';
-import { n, PSI } from '../math';
+import { n } from '../math';
 import type { Section, TimberCode } from './types';
 
 const GRADES = NDS2018.grades.value;

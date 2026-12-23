@@ -14,7 +14,6 @@ import type { Code, CodeId, Report, Site, Surface } from './types';
 
 export * from './types';
 export * from './library';
-export { PSF } from './math';
 export * from './timber';
 export * from './soil';
 export * from './frost';

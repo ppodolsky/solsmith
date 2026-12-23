@@ -1,8 +1,8 @@
+import { FREEZING, freezesTo, IN, type SoilId } from '@buildkit/physics';
 import {
   CA_FROST,
   CA_RULES,
   EU_FROST,
-  FROST_CURVE,
   FROST_SOURCES,
   LV_SAND,
   NO_FROST,
@@ -13,8 +13,7 @@ import {
   US_FROST,
   type FrostSource,
 } from './library';
-import { IN } from './math';
-import type { CodeId, SoilId } from './types';
+import type { CodeId } from './types';
 
 /** How deep the ground freezes at a place, and who says so. */
 export interface Frost {
@@ -35,16 +34,13 @@ export interface FrostPlace {
 }
 
 const PER_C = 1.8; // °F in a °C
-/** By the curve, m, from an index in °F-days. */
-const byCold = (index: number): number => {
-  const { metres, at, power } = FROST_CURVE.depth.value;
-  return index > 0 ? metres * (index / at) ** power : 0;
-};
 
 type Known = { readonly place: FrostPlace; readonly of: (soil: SoilId) => Frost | null };
 const place = (region: string, name: string): FrostPlace => ({ id: `${name}, ${region}`, region, name });
-const cold = (index: number, source: FrostSource): Frost | null =>
-  index > FROST_CURVE.never.value ? null : { depth: byCold(index), by: 'cold', source };
+const cold = (index: number, source: FrostSource): Frost | null => {
+  const depth = freezesTo(index);
+  return depth === null ? null : { depth, by: 'cold', source };
+};
 
 const us = (): Known[] =>
   US_FROST.map(([state, town, index, inches, rule]) => {
@@ -57,7 +53,7 @@ const us = (): Known[] =>
   });
 const ca = (): Known[] =>
   CA_FROST.map(([province, town, mean, design]) => {
-    const { base, times } = FROST_CURVE.coldest.value;
+    const { base, times } = FREEZING.coldest.value;
     const usual = mean === null ? 0 : (base + (times * mean) / PER_C) * PER_C;
     const own = cold(Math.max(usual, (design ?? 0) * PER_C), mean === null ? 'horne' : 'boyd1973');
     const rule = CA_RULES[province];

@@ -1,10 +1,10 @@
-import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type CodeId, type Entry, type KnownSoil } from '@buildkit/norms';
+import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type CodeId, type Entry } from '@buildkit/norms';
+import { G, type KnownSoil } from '@buildkit/physics';
 import type { Box, FramingModel } from '../model';
-import type { Vec3 } from '../vec3';
+import type { Vec3 } from '@buildkit/geometry/vec3';
 import { UNEVEN, WALL_WEIGHT } from './assumed';
 import { most, worstOf, type Check, type Force, type Need, type PartVerdict } from './types';
 
-const G = 9.81;
 /** Two braces at 45° take a push. */
 const HALF = Math.SQRT1_2;
 

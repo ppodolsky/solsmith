@@ -5,7 +5,7 @@ import { solidVolume } from '../solid';
 import { evenly, onModule, splitRun } from '../layout';
 import type { StickMaterial } from '../materials';
 import type { Item, Member, Panel, Role } from '../model';
-import { vec } from '../vec3';
+import { vec } from '@buildkit/geometry/vec3';
 import { SpecError } from './builder';
 import { containerBox, footprintOf } from './container';
 import { generateRoof, type RoofSpec } from './roof';

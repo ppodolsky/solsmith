@@ -1,39 +1,39 @@
 import { SDPWS, windFactor, type CodeId } from '@buildkit/norms';
+import { axis, FT, LBF, locate, solveBeam, within, type Bar, type End } from '@buildkit/physics';
 import { isUpright, memberLength } from '../geometry';
 import type { FramingModel, Panel } from '../model';
 import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
-import { solveBeam } from './beam';
-import { axis, locate, within, type Bar, type Find } from './bearing';
-import { barsOf, type End, type Loaded } from './flow';
+import { barsOf, sticksOf, type Find } from './bodies';
+import type { Piece } from './sticks';
 import type { Check, Doubt } from './types';
 
 type Part = Pick<FramingModel, 'items'>;
 
-/** Plates in one line with what the roof brings to them, N under every load, and the roofs. */
+/** Plates in one line with what the roof brings to them, N under every load, and from which roofs. */
 export interface WallLine {
   readonly plates: readonly Bar[];
   readonly force: readonly number[];
   /** mm of plates. */
   readonly run: number;
-  readonly roofs: ReadonlySet<string>;
+  readonly from: ReadonlySet<string>;
 }
 
 /** lb per ft in kN per m. */
-const LINE = 14.5939 / 1000;
+const LINE = LBF / FT / 1000;
 const inLine = (a: Bar, b: Bar) => Math.abs(a.dir.x * b.dir.x + a.dir.y * b.dir.y) > 0.99 && locate(a, b.at).off < 200;
 
 /** Walls the roof lies on, by lines; `ends` under every load, in the same order. */
 export function wallLines(model: Part, find: Find, ends: readonly (readonly End[])[]): WallLine[] {
-  const bars = new Map(barsOf(model, find, (m) => m.role === 'plate').map((b) => [b.m.id, b]));
-  const lines: { plates: Bar[]; force: number[]; roofs: Set<string> }[] = [];
+  const bars = new Map(barsOf(model, find, (m) => m.role === 'plate').map((b) => [b.id, b]));
+  const lines: { plates: Bar[]; force: number[]; from: Set<string> }[] = [];
   ends[0]!.forEach((e, i) => {
     const bar = e.on === 'wall' ? bars.get(e.id) : undefined;
     if (!bar) return;
     let line = lines.find((l) => inLine(l.plates[0]!, bar));
-    if (!line) lines.push((line = { plates: [], force: ends.map(() => 0), roofs: new Set() }));
+    if (!line) lines.push((line = { plates: [], force: ends.map(() => 0), from: new Set() }));
     line.plates.push(bar);
     ends.forEach((all, k) => (line.force[k]! += all[i]!.force));
-    e.roofs.forEach((r) => line.roofs.add(r));
+    e.from.forEach((r) => line.from.add(r));
   });
   return lines.map((l) => ({ ...l, run: l.plates.reduce((s, p) => s + p.run, 0) }));
 }
@@ -57,11 +57,12 @@ export function studs(
   find: Find,
   lines: readonly WallLine[],
   wallWind: number,
-): { sticks: Loaded[][]; doubts: { code: Doubt; id: string }[] } {
-  const sticks: Loaded[][] = [];
+): { sticks: Piece[][]; doubts: { code: Doubt; id: string }[] } {
+  const sticks: Piece[][] = [];
   const doubts: { code: Doubt; id: string }[] = [];
   const clad = boards(model, find);
   const headers = barsOf(model, find, (m) => m.role === 'header');
+  const made = new Map(sticksOf(model, find).map((s) => [s.m.id, s.mat]));
   for (const line of lines) {
     const own = model.items.flatMap((i) => {
       if (i.kind !== 'member' || i.role !== 'stud' || !isUpright(i)) return [];
@@ -76,17 +77,17 @@ export function studs(
     const longest = Math.max(0, ...own.map((s) => s.length));
     const full = own.filter((s) => s.length >= FULL_STUD * longest);
     if (!full.length) {
-      doubts.push({ code: 'studs', id: line.plates[0]!.m.id });
+      doubts.push({ code: 'studs', id: line.plates[0]!.id });
       continue;
     }
     const held = clad.some((p) => alongside(p, line.plates[0]!));
     const even = (wallWind * line.run) / full.length / 1000;
     for (const { m, mat, length } of full) {
       sticks.push(
-        line.force.map((force): Loaded => {
+        line.force.map((force): Piece => {
           const push = (force / full.length) * UNEVEN;
           const pressed = Math.max(0, push) / (mat.width * mat.height);
-          const base = { kind: 'stud', m, mat, turned: mat.width > mat.height, shared: true, push, cos: 1, length, pressed, roofs: line.roofs, stiff: true } as const; // prettier-ignore
+          const base = { kind: 'stud', id: m.id, mat, turned: mat.width > mat.height, shared: true, push, cos: 1, length, pressed, from: line.from, stiff: true } as const; // prettier-ignore
           // sheets keep a stud from bending along the wall; without them it can go either way
           return { ...base, beam: held ? solveBeam(length, [0, length], { even, points: [] }) : null };
         }),
@@ -96,9 +97,9 @@ export function studs(
     for (const b of headers.filter((h) => inLine(line.plates[0]!, h))) {
       const plies = headers.filter((o) => inLine(o, b) && Math.abs(locate(o, b.at).t) < 200 && Math.abs(axis(o, 0) - axis(b, 0)) < 50);
       sticks.push(
-        line.force.map((force): Loaded => {
+        line.force.map((force): Piece => {
           const beam = solveBeam(b.run, [0, b.run], { even: force / line.run / plies.length, points: [] });
-          return { kind: 'beam', m: b.m, mat: b.mat, turned: b.width !== b.mat.width, shared: false, beam, push: 0, cos: 1, length: b.run, pressed: 0, roofs: line.roofs }; // prettier-ignore
+          return { kind: 'beam', id: b.id, mat: made.get(b.id)!, turned: b.turned, shared: false, beam, push: 0, cos: 1, length: b.run, pressed: 0, from: line.from }; // prettier-ignore
         }),
       );
     }
@@ -154,7 +155,8 @@ export function racking(
   { code, sideways, wallWind }: { code: CodeId; sideways: number; wallWind: number },
 ): Check | null {
   const near = lines.flatMap((l) => l.plates);
-  const plates = barsOf(model, find, (m) => m.role === 'plate' && (!near[0]!.m.group || m.group === near[0]!.m.group));
+  const house = model.items.find((i) => i.id === near[0]!.id)?.group;
+  const plates = barsOf(model, find, (m) => m.role === 'plate' && (!house || m.group === house));
   const levels = plates.map((b) => axis(b, 0));
   const [top, bottom] = [Math.max(...levels), Math.min(...levels)];
   const walls: Bar[][] = [];

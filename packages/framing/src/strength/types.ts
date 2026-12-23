@@ -1,4 +1,5 @@
 import type { Ref } from '@buildkit/norms';
+import type { Loaded, Unclear } from '@buildkit/physics';
 
 /**
  * Whether a roof holds: the load goes from the battens and rafters down through whatever they touch
@@ -19,7 +20,7 @@ export interface Verdict {
   readonly wants: readonly ('soil' | 'frost')[];
 }
 
-export type PartKind = 'batten' | 'rafter' | 'beam' | 'post' | 'stud' | 'wall' | 'pile' | 'box';
+export type PartKind = Loaded['kind'] | 'wall' | 'pile' | 'box';
 /**
  * `crushing`: where a stick lies on another. Of a pile: `soil` presses back on it, `pull` holds it
  * down against wind and `heave` against frost, `depth` and `frost` say how deep the blade has to be,
@@ -79,28 +80,13 @@ export interface PartVerdict {
 }
 
 /**
- * `spread`: rafters lean on each other and nothing ties them, so they push the walls apart (this is
- * a no). The rest leave the verdict open. `loose`: rests on fewer than two things. `material`: a
- * section or grade the code's tables do not have. `floats`: a post with nothing under it. `soil`:
- * peat or fill, which no table has. `stacked`: lies along another beam. `highTie`: ties sit too high
- * to be reckoned with here. `roofSheet`: a post stands on the roof sheet of a container, away from
- * its rails. `studs`: a wall with none to be seen. `openSide`: fewer than two sheathed walls against
- * wind from one side. `permafrost`: the ground may never thaw there. `valley`: snow gathers between two slopes, and no load here has it.
+ * Where the load could not be followed (`spread` is a no, the rest leave the verdict open), and what
+ * else does. `material`: a section or grade the code's tables do not have. `soil`: peat or fill, which
+ * no table has. `studs`: a wall with none to be seen. `openSide`: fewer than two sheathed walls against wind
+ * from one side. `permafrost`: the ground may never thaw there. `valley`: snow gathers between two
+ * slopes, and no load here has it.
  */
-export type Doubt =
-  | 'spread'
-  | 'bearers'
-  | 'loose'
-  | 'material'
-  | 'floats'
-  | 'soil'
-  | 'stacked'
-  | 'highTie'
-  | 'roofSheet'
-  | 'studs'
-  | 'openSide'
-  | 'valley'
-  | 'permafrost';
+export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'valley' | 'permafrost';
 
 /**
  * What the model does not show and what it has to be, for the worst place; forces in kN, for `sheet`

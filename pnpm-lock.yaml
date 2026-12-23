@@ -59,6 +59,9 @@ importers:
       '@buildkit/norms':
         specifier: workspace:*
         version: link:../../packages/norms
+      '@buildkit/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../../packages/pile-field
@@ -177,9 +180,15 @@ importers:
 
   packages/framing:
     dependencies:
+      '@buildkit/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@buildkit/norms':
         specifier: workspace:*
         version: link:../norms
+      '@buildkit/physics':
+        specifier: workspace:*
+        version: link:../physics
       '@buildkit/pile-field':
         specifier: workspace:*
         version: link:../pile-field
@@ -218,7 +227,17 @@ importers:
         specifier: ^24.19.2
         version: 24.19.2
 
-  packages/norms: {}
+  packages/norms:
+    dependencies:
+      '@buildkit/physics':
+        specifier: workspace:*
+        version: link:../physics
+
+  packages/physics:
+    dependencies:
+      '@buildkit/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/pile-field:
     dependencies:

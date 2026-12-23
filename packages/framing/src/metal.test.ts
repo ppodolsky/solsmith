@@ -6,16 +6,18 @@ import { generatePiles } from './generate/piles';
 import { generateRoof, MOUNT_CLEARANCE, type RoofSpec } from './generate/roof';
 import { boundsOf, itemSolid } from './geometry';
 import { containerKind, fittingPoints } from './iso-container';
-import { DENSITY, isPileMaterial, massPerMetre, materialName, sectionArea, substanceOf, type StickMaterial } from './materials';
+import { DENSITY, sectionArea } from '@buildkit/physics';
+import { isPileMaterial, massPerMetre, materialName, substanceOf, type StickMaterial } from './materials';
 import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member, type Part } from './model';
 import { orderLines, quantity, type OrderWords } from './order';
 import { PART_IDS, partSolid, screwLength } from './parts';
 import { applySheet, hull, modelSheet, planItemId, sheetChanges, type PlanPile, type PlanSheet } from './plan';
 import { BUILT_IN, findMaterial, PRESETS } from './presets';
-import { openEdges, section, solidVolume, type Solid } from './solid';
+import { outlineOf } from '@buildkit/physics';
+import { openEdges, solidVolume, type Solid } from './solid';
 import { nearestMaterial } from './swap';
 import { takeoff } from './takeoff';
-import { vec, type Vec3 } from './vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 const find = (id: string) => findMaterial(id);
 const words: OrderWords = {
@@ -65,7 +67,7 @@ describe('steel and piles', () => {
       if (m.pile) continue;
       const round = m.profile?.shape === 'pipe' || m.profile?.shape === 'round';
       expect(solidVolume(s) / (sectionArea(m) * 1000), m.id).toBeCloseTo(1, round ? 1 : 6);
-      expect(section(m).outline.length).toBeGreaterThan(3);
+      expect(outlineOf(m).outline.length).toBeGreaterThan(3);
     }
   });
 

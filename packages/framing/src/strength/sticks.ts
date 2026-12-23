@@ -1,7 +1,6 @@
 import { crushing, steel, TIMBER, type Allowed, type CodeId, type Sag, type Service } from '@buildkit/norms';
+import { shapeOf, type Loaded } from '@buildkit/physics';
 import { isWood, substanceOf, type Material, type StickMaterial } from '../materials';
-import type { Loaded } from './flow';
-import { shapeOf } from './shape';
 import { most, worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 
 /** What a roof brings: the design load the forces were solved for, and the everyday one that makes sticks sag, kPa. */
@@ -12,8 +11,14 @@ export interface Brought {
   readonly deadShare: number;
 }
 
+/** A stick with what a load does to it. */
+export interface Piece extends Loaded {
+  readonly mat: StickMaterial;
+  /** Only bent by wind on a wall: how it sags is not checked. */
+  readonly stiff?: boolean;
+}
 /** One stick under every way the load can act; the first is the one that presses. */
-export type Cases = readonly Loaded[];
+export type Cases = readonly Piece[];
 
 export class StickChecks {
   private readonly crush: Allowed;
@@ -37,14 +42,14 @@ export class StickChecks {
     return [...worst.values()];
   }
 
-  private under(x: Loaded, mat: StickMaterial, sags: boolean): Check[] | null {
+  private under(x: Piece, mat: StickMaterial, sags: boolean): Check[] | null {
     const code = TIMBER[this.code];
     const metal = steel(this.code);
     const wood = isWood(mat) && !mat.profile;
     if (!wood && substanceOf(mat) !== 'steel') return null;
     const [width, height] = x.turned ? [mat.height, mat.width] : [mat.width, mat.height];
     const s = { width, height, shared: x.shared };
-    const from = [...x.roofs].map((id) => this.roofs.get(id)!);
+    const from = [...x.from].map((id) => this.roofs.get(id)!);
     const timber = wood ? code.resist(s, this.grade, Math.max(...from.map((r) => r.deadShare))) : null;
     if (wood && !timber) return null;
     const can = timber ?? metal;
@@ -83,9 +88,9 @@ export class StickChecks {
   }
 
   /** Sticks of a kind and a size as one line, by the worst of them; what the code has no values for apart. */
-  parts(sticks: readonly Cases[], spacing: number | null): { parts: PartVerdict[]; unknown: Loaded[] } {
+  parts(sticks: readonly Cases[], spacing: number | null): { parts: PartVerdict[]; unknown: Piece[] } {
     const groups = new Map<string, { cases: Cases; checks: Check[]; count: number }>();
-    const unknown: Loaded[] = [];
+    const unknown: Piece[] = [];
     for (const cases of sticks) {
       const x = cases[0]!;
       const checks = this.of(cases);
@@ -93,7 +98,7 @@ export class StickChecks {
         unknown.push(x);
         continue;
       }
-      const key = `${x.kind} ${x.m.material}`;
+      const key = `${x.kind} ${x.mat.id}`;
       const old = groups.get(key);
       if (!old || worstOf(checks) > worstOf(old.checks)) groups.set(key, { cases, checks, count: (old?.count ?? 0) + 1 });
       else old.count++;
@@ -103,7 +108,7 @@ export class StickChecks {
       const use = worstOf(checks);
       const span = x.beam && x.kind !== 'stud' ? Math.max(...x.beam.spans.map((p) => p.length)) / x.cos : x.length;
       const advice = use > 1 ? { better: this.better(cases), ...closer(x, checks, span, spacing) } : {};
-      return { kind: x.kind, material: x.m.material, count, id: x.m.id, use, checks, span, ...advice };
+      return { kind: x.kind, material: x.mat.id, count, id: x.id, use, checks, span, ...advice };
     });
     return { parts, unknown };
   }
@@ -132,7 +137,7 @@ export class StickChecks {
 }
 
 /** Halving the strip of a rafter halves everything; bending goes with the square of a span, sag with its cube. */
-function closer(x: Loaded, checks: readonly Check[], span: number, spacing: number | null): { closer?: number } {
+function closer(x: Piece, checks: readonly Check[], span: number, spacing: number | null): { closer?: number } {
   if (x.kind === 'rafter') return spacing ? { closer: spacing / worstOf(checks) } : {};
   if (x.kind !== 'beam') return {};
   const power: Partial<Record<CheckKind, number>> = { bending: 1 / 2, sag: 1 / 3 };

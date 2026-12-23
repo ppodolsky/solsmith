@@ -1,6 +1,6 @@
 import earcut from 'earcut';
-import type { StickMaterial } from './materials';
-import { cross, dot, sub, vec, type Vec3 } from './vec3';
+import { rect, signedArea, type Flat } from '@buildkit/geometry';
+import { cross, dot, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /** Triangles of a closed solid; indices run anticlockwise seen from outside. */
 export interface Solid {
@@ -8,14 +8,6 @@ export interface Solid {
   readonly triangles: readonly number[];
 }
 
-/** A point of a flat outline. */
-export type Flat = readonly [number, number];
-
-const signedArea = (ring: readonly Flat[]): number =>
-  ring.reduce((s, [x, y], i) => {
-    const [x2, y2] = ring[(i + 1) % ring.length]!;
-    return s + (x * y2 - x2 * y) / 2;
-  }, 0);
 const wound = (ring: readonly Flat[], up: boolean): readonly Flat[] => (signedArea(ring) > 0 === up ? ring : [...ring].reverse());
 
 /**
@@ -73,20 +65,6 @@ export const placed = (s: Solid, f: (p: Vec3) => Vec3): Solid => ({ positions: s
 export const block = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Solid =>
   prism(rect(x0, x1, y0, y1), [], ([x, y], end) => vec(x, y, end ? z1 : z0));
 
-export const rect = (a0: number, a1: number, b0: number, b1: number): Flat[] => [
-  [a0, b0],
-  [a1, b0],
-  [a1, b1],
-  [a0, b1],
-];
-
-export const CIRCLE_STEPS = 24;
-export const circle = (r: number, [cx, cy]: Flat = [0, 0], steps = CIRCLE_STEPS): Flat[] =>
-  Array.from({ length: steps }, (_, i) => {
-    const a = ((i + 0.5) * 2 * Math.PI) / steps;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  });
-
 /** A hole with two straight and two round sides: `w` across (the first axis), `h` along the second. */
 export function slot(w: number, h: number, [cx, cy]: Flat, steps = 8): Flat[] {
   const r = w / 2;
@@ -97,68 +75,6 @@ export function slot(w: number, h: number, [cx, cy]: Flat, steps = 8): Flat[] {
       return [cx + r * Math.cos(a), cy + y + r * Math.sin(a)];
     });
   return [...arc(0, up), ...arc(Math.PI, -up)];
-}
-
-/** Outline and holes of a stick's section, centred in its width (first axis) and height (second). */
-export function section(m: StickMaterial): { outline: Flat[]; holes: Flat[][] } {
-  const [w, h] = [m.width / 2, m.height / 2];
-  const p = m.profile;
-  switch (p?.shape) {
-    case 'tube':
-      return { outline: rect(-w, w, -h, h), holes: [rect(-w + p.wall, w - p.wall, -h + p.wall, h - p.wall)] };
-    case 'pipe':
-      return { outline: circle(w), holes: [circle(w - p.wall)] };
-    case 'round':
-      return { outline: circle(w), holes: [] };
-    case 'angle':
-      return {
-        outline: [
-          [-w, -h],
-          [w, -h],
-          [w, -h + p.wall],
-          [-w + p.wall, -h + p.wall],
-          [-w + p.wall, h],
-          [-w, h],
-        ],
-        holes: [],
-      };
-    case 'channel':
-      return {
-        outline: [
-          [-w, -h],
-          [w, -h],
-          [w, -h + p.flange],
-          [-w + p.web, -h + p.flange],
-          [-w + p.web, h - p.flange],
-          [w, h - p.flange],
-          [w, h],
-          [-w, h],
-        ],
-        holes: [],
-      };
-    case 'beam': {
-      const [t, f] = [p.web / 2, h - p.flange];
-      return {
-        outline: [
-          [-w, -h],
-          [w, -h],
-          [w, -f],
-          [t, -f],
-          [t, f],
-          [w, f],
-          [w, h],
-          [-w, h],
-          [-w, f],
-          [-t, f],
-          [-t, -f],
-          [-w, -f],
-        ],
-        holes: [],
-      };
-    }
-    default:
-      return { outline: rect(-w, w, -h, h), holes: [] };
-  }
 }
 
 /** A cone or a pyramid from a flat base to a tip; the base's axes run anticlockwise seen from the tip. */

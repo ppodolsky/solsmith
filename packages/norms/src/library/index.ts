@@ -35,10 +35,9 @@ import { SP64 } from './sp64';
 
 export type { Entry } from './entry';
 export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
-export { FEEL } from './soil-feel';
+export { PRACTICE } from './practice';
 export { RU_TOWNS } from './ru-towns';
 export { CA_FROST, CA_RULES } from './frost/ca';
-export { FROST_CURVE } from './frost/curve';
 export { EU_FROST, LV_SAND, NO_FROST } from './frost/eu';
 export { RU_FROST, RU_NEAR, RU_PERMAFROST } from './frost/ru';
 export { FROST_SOURCES, type FrostSource } from './frost/sources';

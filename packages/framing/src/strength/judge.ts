@@ -1,15 +1,15 @@
-import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type KnownSoil, type Report } from '@buildkit/norms';
+import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type Report } from '@buildkit/norms';
+import { Contacts, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
 import { firmGroundOf } from '../ground';
 import { containerKind } from '../iso-container';
-import type { Material, StickMaterial } from '../materials';
-import type { Box, FramingModel, LoadSite, Member } from '../model';
+import type { Material } from '../materials';
+import type { Box, FramingModel, LoadSite } from '../model';
 import { regulated, type Regulated } from '../regulated';
 import { RUB, UNEVEN } from './assumed';
-import { Frame, type Find } from './bearing';
-import { follow, type Flow } from './flow';
+import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import { containerPart, needsOf } from './needs';
 import { checkPile, type PileLoad } from './piles';
-import { StickChecks, type Brought } from './sticks';
+import { StickChecks, type Brought, type Piece } from './sticks';
 import { most, type Ask, type Doubt, type Force, type PartKind, type Verdict } from './types';
 import { racking, studs, wallLines } from './walls';
 
@@ -52,23 +52,25 @@ export function judge(
     ({ r, report }) =>
       (r.subject === 'roof' || r.subject === 'canopy') && ['down', 'up'].every((k) => report.designs.some((d) => d.kind === k)),
   );
-  const frame = new Frame(model, find);
+  const contacts = new Contacts(bodiesOf(model, find));
   const verdicts = new Map<Roof, Verdict>();
   const later = new Set<Roof>();
-  for (const together of structures(roofs, frame, model, find)) {
-    verdicts.set(together[0]!, new Structure(together, frame, model, site, find, catalogue, wallWind).verdict());
+  for (const together of structures(roofs, contacts)) {
+    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind).verdict());
     together.slice(1).forEach((x) => later.add(x));
   }
   const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
   return all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) }));
 }
 
+const pressedBy = ({ id, bearers, spacing }: Regulated, q: number): Pressed => ({ id, bearers, spacing, q });
+
 /** Roofs that share a post, a beam, a wall or a container have to be judged as one. */
-function structures(roofs: readonly Roof[], frame: Frame, model: Model, find: Find): Roof[][] {
+function structures(roofs: readonly Roof[], contacts: Contacts): Roof[][] {
   const groups: { roofs: Roof[]; ids: Set<string> }[] = [];
   for (const roof of roofs) {
-    const flow = follow(frame, model, find, [{ r: roof.r, q: 1 }]);
-    const ids = new Set([...flow.sticks.map((s) => s.m.id), ...flow.ends.map((e) => e.id)]);
+    const flow = follow(contacts, [pressedBy(roof.r, 1)]);
+    const ids = new Set([...flow.sticks.map((s) => s.id), ...flow.ends.map((e) => e.id)]);
     const [first, ...more] = groups.filter((g) => [...ids].some((id) => g.ids.has(id)));
     if (!first) {
       groups.push({ roofs: [roof], ids });
@@ -83,7 +85,6 @@ function structures(roofs: readonly Roof[], frame: Frame, model: Model, find: Fi
   return groups.map((g) => g.roofs);
 }
 
-const G = 9.81;
 const ORDER: readonly PartKind[] = ['batten', 'rafter', 'beam', 'post', 'stud', 'wall', 'box', 'pile'];
 
 /** What one roof brings under every way it can be loaded, kPa of plan. */
@@ -102,10 +103,11 @@ class Structure {
   /** The load pressing, lifting, and only its own weight. */
   private readonly flows: readonly [down: Flow, up: Flow, rests: Flow];
   private readonly sideways: number;
+  private readonly sticks: ReadonlyMap<string, Stick>;
 
   constructor(
     private readonly roofs: readonly Roof[],
-    private readonly frame: Frame,
+    contacts: Contacts,
     private readonly model: Model,
     private readonly site: LoadSite,
     private readonly find: Find,
@@ -114,10 +116,11 @@ class Structure {
     private readonly wallWind: number,
   ) {
     this.margin = 1 + (site.margin ?? 0);
+    this.sticks = new Map(sticksOf(model, find).map((s) => [s.m.id, s]));
     this.cases = new Map(roofs.map((x) => [x.r.id, this.casesOf(x)]));
     const grain = site.code === 'eu' ? 30 : 0; // the Eurocode lets the grain past a support help, 6.1.5
     const flow = (of: (c: Cases) => number) =>
-      follow(this.frame, model, find, roofs.map(({ r }) => ({ r, q: of(this.cases.get(r.id)!) })), grain); // prettier-ignore
+      follow(contacts, roofs.map(({ r }) => pressedBy(r, of(this.cases.get(r.id)!))), grain); // prettier-ignore
     this.flows = [flow((c) => c.q), flow((c) => c.up), flow((c) => c.rests)];
     this.sideways = [...this.cases.values()].reduce((s, c) => s + c.sideways, 0);
   }
@@ -130,7 +133,7 @@ class Structure {
     // the windward edge gets more of the wind than an even share
     const windy = 1 + (report.uneven - 1) * Math.min(1, (wind * load('windDown')) / down);
     const service = { dead: load('dead') * margin, snow: Math.max(load('snow'), load('drift')) * margin };
-    const slope = (r.surface.slope * Math.PI) / 180;
+    const slope = r.surface.slope * RAD;
     // what of the wind on the roof is level, and a little for rubbing along it
     const level = (Math.sin(slope) + RUB) / Math.cos(slope);
     return {
@@ -152,11 +155,8 @@ class Structure {
       e.on === on ? [{ id: e.id, ...this.force((f) => f.ends[i]!.force), rests: this.flows[2].ends[i]!.force / 1000 }] : [],
     );
   }
-  private member(id: string): { m: Member; mat: StickMaterial } | null {
-    const m = this.model.items.find((i): i is Member => i.kind === 'member' && i.id === id);
-    const mat = m && this.find(m.material);
-    return m && mat?.kind === 'stick' ? { m, mat } : null;
-  }
+  /** What a load does to a stick, with what that is made of. */
+  private piece = (x: Loaded): Piece => ({ ...x, mat: this.sticks.get(x.id)!.mat });
   /** The worst joint of a kind. */
   private joint(kind: 'rafter' | 'beam'): Force | null {
     const all = this.flows[0].meetings.flatMap((j, i) =>
@@ -169,7 +169,7 @@ class Structure {
   private strapped(): number {
     const wide = this.flows[0].meetings.flatMap((j) => {
       if (j.kind !== 'beam' || j.on !== 'post') return [];
-      const [beam, post] = [this.member(j.upper), this.member(j.lower)];
+      const [beam, post] = [this.sticks.get(j.upper), this.sticks.get(j.lower)];
       return beam && post ? [Math.min(beam.mat.width, post.mat.width, post.mat.height)] : [];
     });
     return wide.length ? Math.min(...wide) : 100;
@@ -182,7 +182,7 @@ class Structure {
       return { state: 'unclear', parts: [], doubts: [{ code: 'bearers', ids: [] }], needs: [], asks: [], pileUp: null, wants: [] };
     const doubts = new Map<Doubt, Set<string>>();
     const doubt = (code: Doubt, id = '') => doubts.set(code, (doubts.get(code) ?? new Set()).add(id));
-    pressing.doubts.forEach((d) => doubt(d.code, d.id));
+    pressing.unclear.forEach((d) => doubt(d.code, d.id));
 
     // ---- sticks, and the walls they stand on
     const grade = gradeOf(site.code, site.timber);
@@ -192,13 +192,16 @@ class Structure {
     const wallWind = this.wallWind * margin;
     const wall = studs(model, find, lines, wallWind);
     wall.doubts.forEach((d) => doubt(d.code, d.id));
-    const { parts, unknown } = checks.parts([...pressing.sticks.map((x, i) => [x, lifting.sticks[i]!]), ...wall.sticks], spacing);
+    const { parts, unknown } = checks.parts(
+      [...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!)]), ...wall.sticks],
+      spacing,
+    );
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
-    unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.m.id));
+    unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
     if (lines.length) {
       const rack = racking(model, find, lines, { code: site.code, sideways, wallWind });
-      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id: lines[0]!.plates[0]!.m.id, use: rack.use, checks: [rack], span: 0 });
-      else doubt('openSide', lines[0]!.plates[0]!.m.id);
+      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id: lines[0]!.plates[0]!.id, use: rack.use, checks: [rack], span: 0 });
+      else doubt('openSide', lines[0]!.plates[0]!.id);
     }
 
     // ---- what it stands on
@@ -284,7 +287,7 @@ class Structure {
   private piles(): PileLoad[] {
     const ground = firmGroundOf(this.model);
     return this.ends('pile').flatMap((e): PileLoad[] => {
-      const own = this.member(e.id);
+      const own = this.sticks.get(e.id);
       const weight = ((this.flows[0].standing.get(e.id) ?? 0) * G) / 1000;
       return own ? [{ ...own, down: e.down, up: e.up, rests: e.rests, weight, ground: ground(own.m.start.x, own.m.start.y) }] : [];
     });

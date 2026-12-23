@@ -1,11 +1,5 @@
+import { RAD } from '@buildkit/physics';
 import type { OwnWeight } from './types';
-
-export const RAD = Math.PI / 180;
-export const PSF = 0.04788026; // kPa
-export const PSI = 0.00689476; // MPa
-export const FT = 0.3048; // m
-export const IN = 25.4; // mm
-export const LBF = 4.44822; // N
 
 /** Between the points of a table, held at its ends. `rows` ascend. */
 export function interpolate(rows: readonly (readonly [number, number])[], x: number): number {

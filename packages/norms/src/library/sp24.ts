@@ -1,4 +1,4 @@
-import type { KnownSoil } from '../types';
+import type { KnownSoil } from '@buildkit/physics';
 import { entry } from './entry';
 
 /** SP 24.13330: screw piles. Read in the 2011 edition; see `DOCS.sp24`. */

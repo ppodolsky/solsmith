@@ -1,7 +1,8 @@
 import { CONTAINER_WIDTH, CONTAINERS, POCKETS, type ContainerType } from '@buildkit/pile-field';
 import type { Box } from './model';
-import { block, circle, merge, placed, prism, rect, slot, type Flat, type Solid } from './solid';
-import { vec, type Vec3 } from './vec3';
+import { circle, rect, type Flat } from '@buildkit/geometry';
+import { block, merge, placed, prism, slot, type Solid } from './solid';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /**
  * Corner fitting, ISO 1161 (figures 1 and 3 of the 1984 edition), mm. The overall size is the

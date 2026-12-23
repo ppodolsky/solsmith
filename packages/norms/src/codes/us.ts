@@ -1,5 +1,6 @@
+import { FT, PSF } from '@buildkit/physics';
 import { ASCE7, IBC2024 } from '../library';
-import { FT, interpolate, maxBy, n, onPlan, PSF, rowAt, total } from '../math';
+import { interpolate, maxBy, n, onPlan, rowAt, total } from '../math';
 import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
 
 /**

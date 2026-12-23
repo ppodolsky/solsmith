@@ -1,14 +1,7 @@
+import { PROFILE_SHAPES, type Profile, type ProfileShape } from '@buildkit/physics';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  invalidFields,
-  parseFeetInches,
-  PROFILE_SHAPES,
-  type Material,
-  type MaterialKind,
-  type Profile,
-  type ProfileShape,
-} from '@buildkit/framing';
+import { invalidFields, parseFeetInches, type Material, type MaterialKind } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Input } from '@/components/ui/input';
 import { parseNum } from '@/lib/format';

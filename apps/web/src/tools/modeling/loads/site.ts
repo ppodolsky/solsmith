@@ -1,7 +1,8 @@
+import { PSF } from '@buildkit/physics';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { groundOf, judge, offered, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
-import { emptySite, frostDepth, PSF, type CodeId, type Frost } from '@buildkit/norms';
+import { emptySite, frostDepth, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { perModel, usePreset } from '../model/derived';
 import { doing, findIn, useProject } from '@/project/store';

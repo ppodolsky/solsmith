@@ -1,4 +1,5 @@
-import type { Localized, Material, Profile, SheetMaterial, StickMaterial } from '../materials';
+import type { Profile } from '@buildkit/physics';
+import type { Localized, Material, SheetMaterial, StickMaterial } from '../materials';
 
 /**
  * Steel by the metre. Sizes and masses per metre are the tables' own; corner radii and flange

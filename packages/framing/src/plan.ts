@@ -2,7 +2,7 @@ import { moveItem } from './edit';
 import { containerKind } from './iso-container';
 import { isPileMaterial, type Material } from './materials';
 import type { Box, FramingModel, Group, Item, Member } from './model';
-import { sub, vec, type Vec3 } from './vec3';
+import { sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 /**
  * A 2D drawing and a 3D model showing the same piles and containers. Each side may be changed on

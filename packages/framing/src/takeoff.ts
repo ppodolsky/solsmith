@@ -1,10 +1,9 @@
 import { cutLength, memberVolume, panelArea, panelExtent } from './geometry';
+import { DENSITY, sectionArea } from '@buildkit/physics';
 import {
   boardFeet,
-  DENSITY,
   isWood,
   massPerMetre,
-  sectionArea,
   sheetMass,
   substanceOf,
   type CoverMaterial,

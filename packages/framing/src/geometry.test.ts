@@ -4,7 +4,7 @@ import { solidVolume } from './solid';
 import { findMaterial } from './presets';
 import type { StickMaterial } from './materials';
 import type { Member, Panel } from './model';
-import { vec, type Vec3 } from './vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 const board = findMaterial('ru-50x200') as StickMaterial;
 const member = (start: Vec3, end: Vec3, extra: Partial<Member> = {}): Member => ({

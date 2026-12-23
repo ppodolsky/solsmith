@@ -17,6 +17,7 @@
     "@buildkit/interop": "workspace:*",
     "@buildkit/mesh": "workspace:*",
     "@buildkit/norms": "workspace:*",
+    "@buildkit/physics": "workspace:*",
     "@buildkit/pile-field": "workspace:*",
     "@buildkit/script": "workspace:*",
     "@buildkit/sketch": "workspace:*",

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { cornerClamps, generateHouse, PRESETS, vec, type HouseSpec, type Item, type LoadSite, type RoofSpec } from '../index';
 import type { Panel } from '../model';
-import { Frame } from './bearing';
 import { box, check, codes, cover, deck, finder, judgeAll, judgeOne, need, part, roofItems, stick } from './fixture';
-import { follow } from './flow';
-import { regulated } from '../regulated';
+import { Contacts, follow } from '@buildkit/physics';
+import { bodiesOf } from './bodies';
+import { regulated, type Regulated } from '../regulated';
 
 const TOP = box.size.z; // of the container
 const find = finder('ru');
+/** A kilopascal on it. */
+const pressed = ({ id, bearers, spacing }: Regulated) => ({ id, bearers, spacing, q: 1 });
 
 const houseSpec = (patch: Partial<HouseSpec> = {}): HouseSpec => {
   const d = PRESETS.ru.defaults;
@@ -53,14 +55,14 @@ describe('the load path', () => {
     };
     for (const [name, items] of Object.entries(models)) {
       const roofs = regulated({ items }, find).filter((r) => r.subject === 'roof' || r.subject === 'canopy');
-      const flow = follow(new Frame({ items }, find), { items }, find, roofs.map((r) => ({ r, q: 1 }))); // prettier-ignore
+      const flow = follow(new Contacts(bodiesOf({ items }, find)), roofs.map(pressed));
       const down = flow.ends.reduce((s, e) => s + e.force, 0) / 1000;
       const rafters = new Map(items.flatMap((i) => (i.kind === 'member' ? [[i.id, i] as const] : [])));
       const carried = roofs.flatMap((r) => r.bearers).reduce((s, b) => {
         const m = rafters.get(b.id)!;
         return s + (b.width * Math.hypot(m.end.x - m.start.x, m.end.y - m.start.y)) / 1e6;
       }, 0); // prettier-ignore
-      expect(flow.doubts, name).toEqual([]);
+      expect(flow.unclear, name).toEqual([]);
       expect(down / carried, name).toBeCloseTo(1, 3);
     }
   });
@@ -72,10 +74,8 @@ describe('the load path', () => {
     expect(check(v, 'rafter', 'bending').use).toBeGreaterThan(0.5);
     // lying along a rail there is nothing to bend
     const rail = stick('beam', 'ru-100x150', vec(0, 50, TOP + 75), vec(box.size.x, 50, TOP + 75));
-    expect(new Frame({ items: [box, rail] }, find).bed(new Frame({ items: [box, rail] }, find)['bars'][0]!)).toEqual({
-      on: 'box',
-      id: box.id,
-    });
+    const contacts = new Contacts(bodiesOf({ items: [box, rail] }, find));
+    expect(contacts.bed(contacts.bar(rail.id)!)).toEqual({ on: 'box', id: box.id });
   });
 
   it('adds up two roofs that lie on the same beams', () => {
@@ -145,7 +145,7 @@ describe('rafters that lean on each other', () => {
   it('give their beams all of the weight, the part of the ridge too', () => {
     const items = at(0);
     const [r] = regulated({ items }, find);
-    const flow = follow(new Frame({ items }, find), { items }, find, [{ r: r!, q: 1 }]);
+    const flow = follow(new Contacts(bodiesOf({ items }, find)), [pressed(r!)]);
     const middle = flow.meetings.filter((m) => m.kind === 'rafter').map((m) => m.force);
     expect(Math.max(...middle)).toBeCloseTo(600 * 2, 0); // 0.6 m × 2 m × 1 kPa, N
   });

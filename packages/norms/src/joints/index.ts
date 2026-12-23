@@ -1,5 +1,6 @@
+import { IN, LBF, PSI } from '@buildkit/physics';
 import { EN1995, EN338, NDS2018, O86, SP64 } from '../library';
-import { IN, LBF, n, PSI } from '../math';
+import { n } from '../math';
 import type { Allowed, CodeId } from '../types';
 
 /** What joints of softwood bear when wind or snow is on. Screws: with a wide head, thread in the lower stick. */

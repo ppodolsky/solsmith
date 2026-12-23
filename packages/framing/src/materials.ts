@@ -1,3 +1,4 @@
+import { DENSITY, sectionArea, type Profile, type Section, type Substance } from '@buildkit/physics';
 import { BOARD_FOOT, feetInches, FT2, type LengthUnits } from './units';
 
 /**
@@ -27,21 +28,6 @@ interface MaterialBase {
   readonly sized?: boolean;
 }
 
-export type Substance = 'wood' | 'steel' | 'concrete';
-/** kg/m³; reinforced concrete as pile makers weigh it. Timber is bought by volume, not weighed here. */
-export const DENSITY = { steel: 7850, concrete: 2500 } as const;
-
-/**
- * The section of a stick that is not a solid rectangle. It sits centred in `width` × `height`;
- * corner radii are left out. `web` and `flange` are the thicknesses of channels and beams.
- */
-export type Profile =
-  | { readonly shape: 'tube' | 'pipe' | 'angle'; readonly wall: number }
-  | { readonly shape: 'round' }
-  | { readonly shape: 'channel' | 'beam'; readonly web: number; readonly flange: number };
-export type ProfileShape = Profile['shape'];
-export const PROFILE_SHAPES: readonly ProfileShape[] = ['tube', 'pipe', 'round', 'angle', 'channel', 'beam'];
-
 /** What makes a stick a pile: its lower end, and the blade of a screw pile. */
 export interface PileSpec {
   /** `point`: a cast pyramid below the shaft; `cone`: the shaft ends in a point; `open`: cut off square. */
@@ -50,7 +36,7 @@ export interface PileSpec {
 }
 
 /** Timber, steel sections and piles: anything sold by its length. */
-export interface StickMaterial extends MaterialBase {
+export interface StickMaterial extends MaterialBase, Section {
   readonly kind: 'stick';
   /** The side of the section across: of timber the smaller one, of a beam or a channel the flange. */
   readonly width: number;
@@ -156,27 +142,6 @@ export const substanceOf = (m: Material): Substance => ('substance' in m ? m.sub
 export type PileMaterial = StickMaterial & { readonly pile: PileSpec };
 export const isPileMaterial = (m: Material | undefined): m is PileMaterial => m?.kind === 'stick' && !!m.pile;
 export const isWood = (m: Material): boolean => substanceOf(m) === 'wood';
-
-/** Section area of a stick, mm²; hollow and shaped sections without their corner radii. */
-export function sectionArea(m: StickMaterial): number {
-  const { width: w, height: h, profile: p } = m;
-  switch (p?.shape) {
-    case 'tube':
-      return w * h - (w - 2 * p.wall) * (h - 2 * p.wall);
-    case 'pipe':
-      return Math.PI * p.wall * (w - p.wall);
-    case 'round':
-      return (Math.PI * w * w) / 4;
-    case 'angle':
-      return p.wall * (w + h - p.wall);
-    case 'channel':
-      return p.web * h + 2 * p.flange * (w - p.web);
-    case 'beam':
-      return p.web * (h - 2 * p.flange) + 2 * p.flange * w;
-    default:
-      return w * h;
-  }
-}
 
 /** kg per metre; undefined for timber. */
 export function massPerMetre(m: StickMaterial): number | undefined {

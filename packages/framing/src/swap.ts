@@ -1,4 +1,5 @@
-import { sectionArea, substanceOf, type Material, type PanelMaterial, type StickMaterial } from './materials';
+import { sectionArea } from '@buildkit/physics';
+import { substanceOf, type Material, type PanelMaterial, type StickMaterial } from './materials';
 import { materialOf, type FramingModel, type Item } from './model';
 import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from './presets';
 

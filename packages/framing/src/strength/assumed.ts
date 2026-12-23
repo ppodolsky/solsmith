@@ -12,5 +12,3 @@ export const BOTH_WALLS = 1.3;
 export const RUB = 0.04;
 /** Studs much shorter than the longest ones stand under windows and over doors. */
 export const FULL_STUD = 0.6;
-/** Ties above this part of the height of the rafters are left to an engineer. */
-export const HIGHEST_TIE = 1 / 3;

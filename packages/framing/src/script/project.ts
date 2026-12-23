@@ -1,5 +1,6 @@
+import { SOILS } from '@buildkit/physics';
 import { ScriptError } from '@buildkit/script';
-import { CODE_IDS, emptySite, SOILS, type CodeId } from '@buildkit/norms';
+import { CODE_IDS, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
 import { readJoints, readMaterial, readPreset, readSettings, readSite } from '../file';
 import type { LoadSite, Price } from '../model';

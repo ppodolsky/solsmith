@@ -1,7 +1,7 @@
 import type { Material, StickMaterial } from '../materials';
 import type { Member } from '../model';
 import type { Solid } from '../solid';
-import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '../vec3';
+import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { APART, EDGE, isToed, sizesOf, STRAP, strappedOf, type Fixed, type Strapped } from './fixing';
 import { blockOf, reach, thickness, type Block, type Joint } from './touch';
 

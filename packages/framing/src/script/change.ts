@@ -13,7 +13,7 @@ import {
 } from '../edit';
 import { readItem } from '../file';
 import type { FramingModel, Item } from '../model';
-import { add, type Vec3 } from '../vec3';
+import { add, type Vec3 } from '@buildkit/geometry/vec3';
 import { checked, finder, idsOf, materialIn, numberOf, optionsOf, pointIn, some, type Given } from './read';
 import { change, type Verbs } from './state';
 

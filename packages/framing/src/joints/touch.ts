@@ -1,7 +1,7 @@
 import { memberFrame, memberLength } from '../geometry';
 import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials';
 import type { FramingModel, Member, Role } from '../model';
-import { add, cross, dot, scale, sub, unit, type Vec3 } from '../vec3';
+import { add, cross, dot, scale, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 
 /**
  * Where sticks meet, by what they do there. `first` is what the fastener goes through, `second`

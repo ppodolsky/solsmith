@@ -1,8 +1,8 @@
-import { bladeStrength, heave, leastDepth, screwPile, sidePush, steel, type CodeId, type SoilId } from '@buildkit/norms';
+import { bladeStrength, heave, leastDepth, screwPile, steel, type CodeId } from '@buildkit/norms';
+import { G, rusted, shapeOf, sidePush, type KnownSoil } from '@buildkit/physics';
 import { bladeBelow, memberLength } from '../geometry';
-import type { Material, StickMaterial } from '../materials';
+import { substanceOf, type Material, type StickMaterial } from '../materials';
 import type { Member } from '../model';
-import { rusted, shapeOf } from './shape';
 import { worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 import { itemMass } from '../weight';
 
@@ -19,7 +19,7 @@ export interface PileLoad {
 }
 export interface PileSite {
   readonly code: CodeId;
-  readonly soil: Exclude<SoilId, 'bad'>;
+  readonly soil: KnownSoil;
   /** m; null when not known. */
   readonly frost: number | null;
   /** kN from the side on the worst one. */
@@ -51,7 +51,7 @@ export function checkPile(
     const depth = below + longer - head;
     const [blade, shaft] = [diameter / 1000, mat.width / 1000];
     const kg = Object.values(itemMass(m, () => mat)).reduce((a, b) => a + b, 0) * (1 + longer / memberLength(m));
-    const weight = (kg * 9.81) / 1000 + posts;
+    const weight = (kg * G) / 1000 + posts;
     const pull = up - 0.9 * weight;
     const can = screwPile(code, soil, { blade, shaft, depth: depth / 1000, count: piles.length, pulled: pull > 0, frozen: frost ?? 0 });
     if (!can) return null;
@@ -59,7 +59,7 @@ export function checkPile(
     const of = (kind: CheckKind, value: number, c: { value: number; how: string; ref: Check['ref'] }): Check => ({ kind, use: value / c.value, value, allowed: c.value, how: c.how, ref: c.ref }); // prettier-ignore
     const deep = (kind: CheckKind, least: number, ref: Check['ref']): Check => ({ kind, use: least / depth, value: depth, allowed: least, how: '', ref }); // prettier-ignore
 
-    const thin = rusted(mat);
+    const thin = substanceOf(mat) === 'steel' ? rusted(mat) : mat; // a millimetre all round in its life
     const shape = shapeOf(thin);
     const metal = steel(code);
     // held where the soil is firm enough: 5 ft down, 10 ft in soft soil

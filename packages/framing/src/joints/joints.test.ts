@@ -5,7 +5,7 @@ import { memberFrame } from '../geometry';
 import { emptyModel, type FramingModel, type Member } from '../model';
 import { findMaterial } from '../presets';
 import { BUILDING } from '../script';
-import { dist, dot, sub, unit, vec, type Vec3 } from '../vec3';
+import { dist, dot, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import {
   countFixings,
   drawing,

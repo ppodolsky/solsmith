@@ -1,9 +1,12 @@
 import { containerSolid } from './iso-container';
-import { sectionArea, type Material, type StickMaterial } from './materials';
+import { sectionArea } from '@buildkit/physics';
+import { type Material, type StickMaterial } from './materials';
 import type { Box, Item, Member, Panel } from './model';
 import { partSolid } from './parts';
-import { blade, merge, placed, prism, rect, section, spike, type Flat, type Solid } from './solid';
-import { add, cross, dist, dot, RAD, rotateAbout, scale, sub, unit, vec, ZERO, type Vec3 } from './vec3';
+import { rect, type Flat } from '@buildkit/geometry';
+import { outlineOf } from '@buildkit/physics';
+import { blade, merge, placed, prism, spike, type Solid } from './solid';
+import { add, cross, dist, dot, RAD, rotateAbout, scale, sub, unit, vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 
 /** Orthonormal axes of a member: `dir` along it, `up` along the larger side, `side` along the smaller. */
 export interface Frame {
@@ -107,7 +110,7 @@ export const CAP_THICKNESS = 5;
 export function memberSolid(m: Member, mat: StickMaterial): Solid {
   if (mat.pile) return pileSolid(m, mat);
   const f = memberFrame(m);
-  const { outline, holes } = section(mat);
+  const { outline, holes } = outlineOf(mat);
   const [t0, t1] = [Math.tan(m.cutStart * RAD), Math.tan(m.cutEnd * RAD)];
   // side × up = dir, so the outline runs anticlockwise seen from the end
   return prism(outline, holes, ([s, u], end) =>
@@ -132,7 +135,7 @@ function pileSolid(m: Member, mat: StickMaterial): Solid {
   const length = dist(head, foot);
   const at = ([s, u]: Flat, d: number) => add(head, add(add(scale(f.side, s), scale(f.up, u)), scale(f.dir, d)));
   const { tip, helix } = mat.pile!;
-  const { outline, holes } = section(mat);
+  const { outline, holes } = outlineOf(mat);
   const cap = m.cap ? Math.min(CAP_THICKNESS, length / 2) : 0;
   // a screw pile's point is part of its length, a cast one comes on top of it
   const cone = tip === 'cone' ? Math.min(mat.width, length / 3) : 0;

@@ -3,7 +3,7 @@ import { findMaterial } from './presets';
 import { DEFAULT_SETTINGS, type Item, type Member, type Panel } from './model';
 import { orderCsv, orderLines, type OrderWords } from './order';
 import { takeoff } from './takeoff';
-import { vec } from './vec3';
+import { vec } from '@buildkit/geometry/vec3';
 
 const stick = (id: string, material: string, length: number): Member => ({
   id,

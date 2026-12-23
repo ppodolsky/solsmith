@@ -5,7 +5,7 @@ import type { Material } from '../materials';
 import type { FramingModel, Item } from '../model';
 import { findMaterial } from '../presets';
 import { CONTAINER, thingOf } from '../world';
-import { vec, type Vec3 } from '../vec3';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { SpecError } from '../generate/builder';
 
 /** Reading what a command was given, with words for what is wrong. */
