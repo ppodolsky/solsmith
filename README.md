@@ -4,6 +4,8 @@ The workshop of **Martian Forge Company**: browser tools for building sites. **2
 dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
+**Frame & roof** models timber frames and roofs in 3D from the standard sizes of a country and turns them into
+volumes, a cutting plan and an order list; it also opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/pile-setout/ · works offline once opened (installable PWA).
 
@@ -40,17 +42,26 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
   pile-field/                 the pile-field domain: container catalog (ISO 668), pile sketches and
                               the container and grid presets, measurements, minimal-moves placement
                               search, plan pipeline, ordered set-out instructions
+  framing/                    timber frames and roofs: sticks, surfaces and boxes made of catalogue
+                              materials, standard sizes by country, roof and house generators,
+                              quantities, cutting plan, order list
+  mesh/                       triangle meshes for 3D printing: STL / OBJ / 3MF in and out, checks,
+                              transforms, solid operations (Manifold, WebAssembly)
 apps/web/                     the React app
   src/app/                    shell, routing, theme, tool registry, sketch library, accounts (backend/)
   src/cad/                    the CAD editor (canvas, glyphs, constraint rows) any tool can use
   src/components/ui/          shadcn/ui components (Radix + Tailwind) — generated, keep as is
   src/components/             app-level form helpers (NumberInput, NativeSelect)
   src/drawing/                drawing kit: world-mm viewport (pan/zoom/pinch/fit), primitives
+  src/stage/                  3D view (three.js, loaded only when a 3D mode opens)
   src/tools/<tool>/           one folder per tool (feature): model, drawing, modes
     drawing/model/            project types, parsing of saved data, store (persist + undo), derived hooks
     drawing/piles/            pile layers (heads, marks, set-out lines) and card diagrams
     drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
+    framing/frame/            Model mode — draw sticks and surfaces, roof / house / container dialogs
+    framing/order/            Order mode — cutting plan, order list, prices, CSV
+    framing/print/            3D print mode — open, check, edit and save models
   e2e/                        Playwright tests (desktop + phone)
 ```
 
@@ -61,6 +72,7 @@ apps/web/                     the React app
   if it ever gets heavy.
 - `geometry` ← `sketch`, `survey` ← `cad`, `interop` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
   and `survey` and add their own domain package.
+- `framing` uses only the container catalog of `pile-field`; `mesh` stands alone.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
 ## Conventions
@@ -129,6 +141,28 @@ messages are translated in `i18n/interop.ts`, where a test finds any that lacks 
 
 To add a language: add it to `LANGUAGES` in `i18n/index.ts`, copy `locales/en` to `locales/<code>`
 as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
+
+## Frame and roof
+
+`tools/framing` calculates **quantities, not strength**: it never says that a section, a spacing or a
+joint is strong enough, and the pages say so. An engineer or the local span tables decide that.
+
+- **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a
+  sheet or covering) and boxes (containers). Millimetres, X along the building, Y across, **Z up**. The
+  generators (`generateRoof`, `generateHouse`) make the same ordinary parts that are drawn by hand.
+- **Standard sizes** — `packages/framing/src/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
+  material names its source, or is marked as typical. No prices are built in. A size that people add,
+  or a whole preset of their own, travels inside the project file. Material ids are saved in projects:
+  never rename or reuse one.
+- **Order** — `takeoff()`: cut lengths are packed into stock lengths with the saw cut counted; surfaces
+  become sheets, rolls or square metres with waste. What fits no stock length is reported, not hidden.
+- **3D print** — `packages/mesh`: `readMeshFile()` treats files as untrusted (size limits, own errors).
+  Solid operations need closed meshes and refuse others. Models are kept in IndexedDB.
+- three.js, the solid kernel and the tool's texts load with the tool, so the other tools stay small.
+  The service worker keeps them for offline use.
+
+To add a country: a file in `presets/`, an entry in `presets/index.ts` and its name in
+`locales/*/framing.ts`. Tests check ids, sizes and sources.
 
 ## Shop
 

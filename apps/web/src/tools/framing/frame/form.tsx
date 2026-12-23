@@ -1,0 +1,156 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { MaterialKind } from '@buildkit/framing';
+import { Field } from '@/components/field';
+import { NativeSelect } from '@/components/native-select';
+import { NumberInput } from '@/components/number-input';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { LengthInput } from '../LengthInput';
+import { usePreset } from '../model/derived';
+import { MaterialSelect } from '../ui';
+
+/** Shell of the generator dialogs: a scrolling form with its error and buttons always in view. */
+export function FormDialog({
+  title,
+  description,
+  error,
+  submit,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  title: string;
+  description: string;
+  error: string | null;
+  submit: string;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation('common');
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-3 p-4 sm:max-w-2xl sm:p-6">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+        >
+          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">{children}</div>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-err">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit" disabled={!!error}>
+              {submit}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="space-y-3">
+      <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+export function Num({
+  id,
+  label,
+  value,
+  onValue,
+  min = 0,
+  max = 50_000,
+  digits = 1,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  onValue: (v: number) => void;
+  min?: number;
+  max?: number;
+  digits?: number;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <NumberInput id={id} value={value} min={min} max={max} digits={digits} onValue={(v) => v != null && onValue(v)} />
+    </Field>
+  );
+}
+
+/** A length, named with its unit where the value itself does not say it. */
+export function Len({ label, value, onValue, min = 0, max = 50_000, id }: Omit<Parameters<typeof Num>[0], 'digits'>) {
+  const { t } = useTranslation('framing');
+  const { units } = usePreset();
+  return (
+    <Field label={units === 'mm' ? `${label}, ${t('mm')}` : label} htmlFor={id}>
+      <LengthInput id={id} value={value} min={min} max={max} digits={1} onValue={(v) => v != null && onValue(v)} />
+    </Field>
+  );
+}
+
+export function Mat({
+  id,
+  label,
+  kinds,
+  value,
+  onValue,
+  none,
+}: {
+  id: string;
+  label: string;
+  kinds: readonly MaterialKind[];
+  value: string | null;
+  onValue: (v: string | null) => void;
+  none?: string;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} />
+    </Field>
+  );
+}
+
+export function Choice<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onValue,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  options: readonly { readonly value: T; readonly label: string }[];
+  onValue: (v: T) => void;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <NativeSelect id={id} className="[&>select]:font-sans" value={value} onChange={(e) => onValue(e.target.value as T)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </NativeSelect>
+    </Field>
+  );
+}

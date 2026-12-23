@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { findMaterial } from './presets';
+import { arrayItems, carryFootprints, moveItems, quarterTurn, splitMember, turnAbout, withLength } from './edit';
+import { memberCorners, memberFrame } from './geometry';
+import { alongAxis, anchors, pick, type PickInput } from './infer';
+import { fromFile, type FileError, readModel, toFile } from './file';
+import type { StickMaterial } from './materials';
+import { emptyModel, type FramingModel, type Member } from './model';
+import { vec, type Vec3 } from './vec3';
+
+const find = (id: string) => findMaterial(id);
+const m: Member = {
+  id: 'a',
+  kind: 'member',
+  role: 'stick',
+  material: 'ru-50x150',
+  start: vec(0, 0, 0),
+  end: vec(3000, 0, 0),
+  roll: 0,
+  cutStart: 0,
+  cutEnd: 0,
+  group: 'g',
+};
+const ids = new Set(['a']);
+
+describe('edits', () => {
+  it('moves and arrays', () => {
+    expect(moveItems([m], ids, vec(0, 0, 100))[0]).toMatchObject({ start: vec(0, 0, 100), end: vec(3000, 0, 100) });
+    let n = 0;
+    const copies = arrayItems([m], ids, vec(0, 600, 0), 3, () => `n${++n}`) as Member[];
+    expect(copies.map((c) => c.start.y)).toEqual([600, 1200, 1800]);
+    expect(copies[0]!.group).toBeUndefined();
+  });
+
+  it('turns a flat upright stud with its section, four turns are none', () => {
+    const post: Member = { ...m, end: vec(0, 0, 3000), roll: 0 };
+    const once = quarterTurn([post], ids, vec(0, 0, 0))[0] as Member;
+    expect(Math.abs(memberFrame(once).up.x)).toBeCloseTo(1);
+    let items = quarterTurn([post], ids, vec(100, 50, 0));
+    for (let i = 0; i < 3; i++) items = quarterTurn(items, ids, vec(100, 50, 0));
+    const [a, b] = [post, items[0] as Member].map((x) => memberCorners(x, find(x.material) as StickMaterial));
+    a!.forEach((p, i) => (['x', 'y', 'z'] as const).forEach((k) => expect(b![i]![k]).toBeCloseTo(p[k], 6)));
+  });
+
+  it('takes the footprint along when the whole group moves or turns', () => {
+    const footprint = { origin: vec(0, 0, 0), length: 6000, width: 4000, top: 2700 };
+    const model: FramingModel = { ...emptyModel(), items: [m], groups: [{ id: 'g', name: '', footprint }] };
+    const moved = carryFootprints(model, ids, (p) => ({ ...p, x: p.x + 500, z: p.z + 100 }));
+    expect(moved[0]!.footprint).toEqual({ ...footprint, origin: vec(500, 0, 100), top: 2800 });
+    // about the origin the house lands on the other side of Y
+    expect(carryFootprints(model, ids, turnAbout(vec(0, 0, 0)), true)[0]!.footprint).toEqual({
+      origin: vec(-4000, 0, 0),
+      length: 4000,
+      width: 6000,
+      top: 2700,
+    });
+    expect(carryFootprints(model, new Set(), (p) => p)).toEqual(model.groups);
+  });
+
+  it('splits and stretches', () => {
+    const [a, b] = splitMember(m, 0.25, () => 'b');
+    expect([a.end.x, b.start.x, b.id]).toEqual([750, 750, 'b']);
+    expect(withLength(m, 1234).end).toEqual(vec(1234, 0, 0));
+  });
+});
+
+describe('snapping', () => {
+  // looking straight down from 10 m; one pixel is 10 mm
+  const at = (x: number, y: number, extra: Partial<PickInput> = {}): PickInput => ({
+    ray: { origin: vec(x, y, 10_000), dir: vec(0, 0, -1) },
+    pointer: { x: x / 10, y: y / 10 },
+    project: (p: Vec3) => ({ x: p.x / 10, y: p.y / 10 }),
+    radius: 12,
+    anchors: anchors([m], find),
+    level: 0,
+    grid: 50,
+    ...extra,
+  });
+
+  it('prefers a stick end, then its corners, then the grid', () => {
+    expect(pick(at(2990, 10))).toMatchObject({ kind: 'end', point: vec(3000, 0, 0) });
+    expect(pick(at(1512, 6))).toMatchObject({ kind: 'middle', point: vec(1500, 0, 0) });
+    expect(pick(at(812, 1033))).toEqual({ kind: 'grid', point: vec(800, 1050, 0) });
+  });
+
+  it('follows an axis from the start point and stays on a locked one', () => {
+    expect(pick(at(812, 1033, { from: vec(800, 0, 0) }))).toMatchObject({ kind: 'axis', axis: 'y', point: vec(800, 1050, 0) });
+    // locked to X, pointing at the stick's far end: level with it, still on the axis
+    expect(pick(at(2995, 5, { from: vec(0, 500, 0), lock: 'x' }))).toMatchObject({ point: vec(3000, 500, 0), axis: 'x' });
+  });
+
+  it('gives no distance along an axis seen end-on', () => {
+    expect(alongAxis({ origin: vec(0, 0, 10), dir: vec(0, 0, -1) }, vec(0, 0, 0), vec(0, 0, 1))).toBeNull();
+  });
+});
+
+describe('files', () => {
+  const model: FramingModel = { ...emptyModel(), items: [m], groups: [{ id: 'g', name: 'Навес' }] };
+  const problem = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return (e as FileError).problem;
+    }
+    return null;
+  };
+
+  it('round-trips', () => {
+    expect(fromFile(toFile('Дом', model))).toEqual({ name: 'Дом', model });
+  });
+
+  it('says why a file is refused', () => {
+    expect(problem(() => fromFile('{'))).toBe('notJson');
+    expect(problem(() => fromFile('{"kind":"buildkit.pile-field"}'))).toBe('otherKind');
+    expect(problem(() => fromFile(JSON.stringify({ kind: 'buildkit.framing', version: 9 })))).toBe('newer');
+    expect(problem(() => readModel({ ...model, items: [{ ...m, start: { x: 'a', y: 0, z: 0 } }] }))).toBe('damaged');
+    expect(problem(() => readModel({ ...model, items: [m, m] }))).toBe('damaged');
+  });
+});

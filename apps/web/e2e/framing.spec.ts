@@ -1,0 +1,255 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+
+const KEY = 'buildkit/framing/v1';
+
+/** Opens `route` on a clean device in English; the Russian browser still gets Russian sizes first. */
+const fresh = async (page: Page, route: string, language = 'en') => {
+  await page.goto('./#/framing/order');
+  await page.evaluate((l) => {
+    localStorage.clear();
+    localStorage.setItem('buildkit/language', l);
+  }, language);
+  await page.goto(`./#${route}`);
+  await page.reload();
+};
+const noHorizontalOverflow = async (page: Page) =>
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+const model = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state.model, KEY);
+const saved = async (page: Page, click: () => Promise<void>) => {
+  const [file] = await Promise.all([page.waitForEvent('download'), click()]);
+  return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+};
+const buildRoof = async (page: Page) => {
+  await page.getByRole('button', { name: 'Roof', exact: true }).click();
+  await page.getByRole('button', { name: 'Build the roof' }).click();
+  await expect(page.getByText('In total')).toBeVisible();
+};
+
+test.describe('frame and roof', () => {
+  test('a roof over a container becomes an order list with volumes, prices and CSV', async ({ page }) => {
+    await fresh(page, '/framing/frame');
+    await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
+    await expect(page.getByText('It does not check strength')).toBeVisible();
+    await buildRoof(page);
+    await expect(page.getByText(/Highest point of the frame above the ground: 3,844 mm/)).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.getByRole('link', { name: 'Order list' }).click();
+
+    // 13 rafters of 50×200, one 6 m board each: 13 × 0.05 × 0.2 × 6 = 0.78 m³
+    const rafters = page.getByRole('list', { name: 'Order list' }).getByRole('listitem').filter({ hasText: 'Board 50×200' }).first();
+    await expect(rafters).toContainText('6 m × 13 pcs');
+    await expect(rafters).toContainText('0.78 m³');
+    await page.getByLabel('Price: Board 50×200').fill('20000');
+    await expect(rafters).toContainText('15,600 ₽');
+    await expect(page.getByText('This counts material')).toBeVisible();
+    await noHorizontalOverflow(page);
+
+    const csv = await saved(page, () => page.getByRole('button', { name: 'CSV' }).click());
+    expect(csv.name).toBe('order.csv');
+    expect(csv.data.toString()).toContain('Board 50×200,6000,13,pcs,0.78,,20000,m³,15600');
+
+    // it is all still there after a reload
+    await page.reload();
+    await expect(rafters).toContainText('15,600 ₽');
+  });
+
+  test('every part can be drawn and typed, copied in a row and undone', async ({ page }) => {
+    await fresh(page, '/framing/frame');
+    await page.getByRole('radio', { name: 'Draw a stick' }).click();
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const spot = { x: box.width * 0.45, y: box.height * 0.7 };
+    await canvas.click({ position: spot });
+    await page.getByRole('radio', { name: 'Along Z' }).click();
+    await page.getByLabel('Length', { exact: true }).fill('2500');
+    await page.getByRole('button', { name: 'Apply the length' }).click();
+    await expect.poll(async () => (await model(page)).items.length).toBe(1);
+    const [stick] = (await model(page)).items;
+    expect([stick.material, stick.end.z - stick.start.z]).toEqual(['ru-50x150', 2500]);
+
+    await page.getByRole('radio', { name: 'Select', exact: true }).click();
+    // shown whole, the only stick stands in the middle of the view
+    await page.getByRole('button', { name: 'Show all', exact: true }).click();
+    const view = (await canvas.boundingBox())!;
+    await canvas.click({ position: { x: view.width / 2, y: view.height / 2 } });
+    await expect(page.getByLabel('Length, mm')).toHaveValue('2500');
+    await page.getByRole('radio', { name: 'Copy in a row' }).click();
+    await page.getByRole('radio', { name: 'Along X' }).click();
+    await page.getByLabel('Copies').fill('3');
+    await page.getByLabel('Length', { exact: true }).fill('600');
+    await page.getByRole('button', { name: 'Apply the length' }).click();
+    const xs = async () => (await model(page)).items.map((i: { start: { x: number } }) => i.start.x - stick.start.x);
+    await expect.poll(xs).toEqual([0, 600, 1200, 1800]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(xs).toEqual([0]);
+  });
+
+  test('changing the country asks about parts, shows what gets smaller, and can be undone', async ({ page }) => {
+    await fresh(page, '/framing/frame');
+    await buildRoof(page);
+    const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
+    const materials = async () => new Set<string>((await model(page)).items.map((i: { material?: string }) => i.material ?? 'box'));
+    await sizes.selectOption('us');
+    const ask = page.getByRole('alertdialog');
+    await expect(ask.getByText('Board 50×200 → Lumber 2×8 (38×184)')).toBeVisible();
+    await expect(ask.getByText('smaller', { exact: true }).first()).toBeVisible();
+    await noHorizontalOverflow(page);
+    await ask.getByRole('button', { name: 'Only new parts' }).click();
+    await expect(sizes).toHaveValue('us');
+    expect((await materials()).has('ru-50x200')).toBe(true);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(sizes).toHaveValue('ru');
+    await sizes.selectOption('us');
+    await ask.getByRole('button', { name: 'Swap the parts too' }).click();
+    await expect.poll(async () => (await materials()).has('na-2x8')).toBe(true);
+    expect([...(await materials())].filter((m) => m.startsWith('ru-'))).toEqual([]);
+    await page.getByRole('link', { name: 'Order list' }).click();
+    await expect(page.getByText('Lumber 2×8').first()).toBeVisible();
+    await expect(page.getByText(/ft³/).first()).toBeVisible();
+  });
+
+  test('an own preset is kept on the device and travels in the project file', async ({ page }) => {
+    await fresh(page, '/framing/frame');
+    await page.getByRole('button', { name: 'Save as my preset' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('My sawmill');
+    await page.getByLabel('Rafters', { exact: true }).selectOption({ label: 'Board 50×150' });
+    await page.getByLabel('Rafter spacing, mm').fill('500');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
+    await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await expect(page.getByLabel('Rafters', { exact: true }).locator('option:checked')).toHaveText('Board 50×150');
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+
+    const menu = async (item: string) => {
+      await page.getByRole('button', { name: 'Project menu' }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+    const file = await saved(page, () => menu('Project file (.json)'));
+    // another device: nothing saved there
+    await fresh(page, '/framing/frame');
+    await expect(sizes).toHaveValue('ru');
+    await page
+      .locator('input[type=file][accept*=json]')
+      .setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
+    await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
+    await expect(page.getByText('In total')).toBeVisible();
+
+    await page
+      .locator('input[type=file][accept*=json]')
+      .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
+    await expect(page.getByText('This file belongs to another tool.')).toBeVisible();
+  });
+
+  test('fits a narrow phone in Russian', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await fresh(page, '/framing/frame', 'ru');
+    await noHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Крыша', exact: true }).click();
+    await noHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Построить крышу' }).click();
+    for (const mode of ['order', 'print', 'frame']) {
+      await page.goto(`./#/framing/${mode}`);
+      await expect(page.getByRole('heading').first()).toBeVisible();
+      await noHorizontalOverflow(page);
+    }
+  });
+});
+
+/** An ASCII STL named "box"; `open` leaves one triangle out. */
+function boxStl([w, d, h]: [number, number, number], open = false): Buffer {
+  const p = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? w : 0, i & 2 ? d : 0, i & 4 ? h : 0].join(' '));
+  const faces = '0 2 1,1 2 3,4 5 6,5 7 6,0 1 4,1 5 4,2 6 3,3 6 7,0 4 2,2 4 6,1 3 5,3 7 5'.split(',').slice(open ? 1 : 0);
+  const facet = (f: string) =>
+    `facet normal 0 0 0\nouter loop\n${f
+      .split(' ')
+      .map((i) => `vertex ${p[Number(i)]}`)
+      .join('\n')}\nendloop\nendfacet`;
+  return Buffer.from(`solid box\n${faces.map(facet).join('\n')}\nendsolid box\n`);
+}
+
+test.describe('models for 3D printing', () => {
+  const open = (page: Page, name: string, buffer: Buffer) =>
+    page.locator('input[type=file][accept*=".stl"]').setInputFiles({ name, mimeType: 'model/stl', buffer });
+
+  test('opens a model, resizes it, drills a hole and saves it', async ({ page }) => {
+    await fresh(page, '/framing/print');
+    await open(page, 'block.stl', boxStl([40, 30, 20]));
+    await expect(page.getByText('Closed: ready to print')).toBeVisible();
+    await expect(page.getByText('24 cm³')).toBeVisible();
+    // twice as long, everything else along with it: 8 times the volume
+    await page.getByLabel('X', { exact: true }).first().fill('80');
+    await page.getByLabel('X', { exact: true }).first().press('Enter');
+    await expect(page.getByText('192 cm³')).toBeVisible();
+
+    await page.getByLabel('Shape').selectOption('cylinder');
+    await page.getByLabel('Diameter').fill('10');
+    await page.getByLabel('Height').fill('60');
+    await page.getByRole('button', { name: 'Add to the bed' }).click();
+    // the block first: the cylinder is taken from it
+    await page.getByRole('button', { name: /^box/ }).click();
+    await page.getByRole('checkbox', { name: 'Select Cylinder' }).check();
+    await page.getByRole('button', { name: 'Subtract' }).click();
+    // 192 − π·25·40 mm³ (a many-sided cylinder is a little less): 188.86–188.9 cm³
+    await expect(page.getByText(/188\.(8|9)\d? cm³/)).toBeVisible();
+    await expect(page.getByText('Closed: ready to print')).toBeVisible();
+    await noHorizontalOverflow(page);
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: 'STL' }).click();
+    const file = await saved(page, () => dialog.getByRole('button', { name: 'Save', exact: true }).click());
+    expect(file.name).toBe('block.stl');
+    expect(file.data.length).toBe(84 + 50 * file.data.readUInt32LE(80));
+
+    await page.reload();
+    await expect(page.getByText('1 model on the bed')).toBeVisible();
+  });
+
+  test('says when a mesh is broken, and before saving it', async ({ page }) => {
+    await fresh(page, '/framing/print');
+    await open(page, 'broken.stl', boxStl([10, 10, 10], true));
+    await expect(page.getByText('Not closed: a slicer may print it wrong')).toBeVisible();
+    await expect(page.getByText('3 open edges — there are holes in the surface')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText(/1 model is not closed: box/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save anyway' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await open(page, 'notes.stl', Buffer.from('hello'));
+    await expect(page.getByText(/Could not open notes\.stl/)).toBeVisible();
+  });
+
+  test('takes the drawn frame to the bed as one closed scale model', async ({ page }) => {
+    await fresh(page, '/framing/frame');
+    await buildRoof(page);
+    await page.goto('./#/framing/print');
+    await page.getByRole('button', { name: 'From the frame' }).click();
+    await page.getByRole('button', { name: 'Put on the bed' }).click();
+    await expect(page.getByText('1 model on the bed')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Closed: ready to print')).toBeVisible();
+  });
+});
+
+test('works offline once opened, solid modelling included', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto('./#/framing/print');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.waitForFunction(async () =>
+    (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url))))
+      .flat()
+      .some((u) => u.includes('.wasm')),
+  );
+  await page.reload();
+  await context.setOffline(true);
+  await page.evaluate(() => localStorage.setItem('buildkit/language', 'en'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Add to the bed' }).click();
+  await page.getByRole('button', { name: 'Cut in two' }).click();
+  await expect(page.getByText('2 models on the bed')).toBeVisible({ timeout: 15_000 });
+});

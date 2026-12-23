@@ -1,0 +1,125 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  feetInches,
+  FT2,
+  FT3,
+  materialName,
+  offered,
+  orderLines,
+  presetOf,
+  takeoff,
+  type FramingModel,
+  type Language,
+  type LengthUnits,
+  type Material,
+  type OrderLine,
+  type Preset,
+  type Takeoff,
+} from '@buildkit/framing';
+import { fmt } from '@/lib/format';
+import { findIn, useFraming } from './store';
+
+let last: { items: unknown; settings: unknown; custom: unknown; preset: unknown; value: Takeoff } | null = null;
+
+/** The take-off of a model, computed once per change however many components ask. */
+export function takeoffOf(m: FramingModel): Takeoff {
+  const { kerf, sheetWaste, maxStock, fasteners } = m.settings;
+  const settings = `${kerf} ${sheetWaste} ${maxStock} ${fasteners}`; // prices do not matter here
+  if (!last || last.items !== m.items || last.settings !== settings || last.custom !== m.customMaterials || last.preset !== m.preset)
+    last = { items: m.items, settings, custom: m.customMaterials, preset: m.preset, value: takeoff(m, findIn(m)) };
+  return last.value;
+}
+
+export const useTakeoff = (): Takeoff => takeoffOf(useFraming((s) => s.model));
+
+/** Language of material names. */
+export function useMaterialLanguage(): Language {
+  const { i18n } = useTranslation();
+  return i18n.language === 'ru' ? 'ru' : 'en';
+}
+
+/** The preset of the project, own changes applied. */
+export function usePreset(): Preset {
+  const preset = useFraming((s) => s.model.preset);
+  return useMemo(() => presetOf(preset), [preset]);
+}
+
+/** Currency of the prices: typed in the project, else the preset's. */
+export function useCurrency(): string {
+  const own = useFraming((s) => s.model.settings.currency);
+  const { currency } = usePreset();
+  return own || currency;
+}
+
+/** Sizes written the way the project's preset does: millimetres and m³, or feet and inches and ft³. */
+export interface Units {
+  readonly units: LengthUnits;
+  /** A length with its unit. */
+  len(mm: number): string;
+  /** A length without one, for places that name the unit once. */
+  bare(mm: number): string;
+  /** A stock length: metres, or feet and inches. */
+  long(mm: number): string;
+  area(m2: number): string;
+  volume(m3: number, digits?: number): string;
+  name(m: Material): string;
+}
+
+export function useUnits(override?: LengthUnits): Units {
+  const { t } = useTranslation('framing');
+  const lang = useMaterialLanguage();
+  const units = usePreset().units;
+  return unitsFor(override ?? units, lang, {
+    mm: t('mm'),
+    m: t('unit.m'),
+    m2: t('unit.m2'),
+    m3: t('unit.m3'),
+    ft2: t('unit.ft2'),
+    ft3: t('unit.ft3'),
+  });
+}
+
+function unitsFor(units: LengthUnits, lang: Language, w: Record<'mm' | 'm' | 'm2' | 'm3' | 'ft2' | 'ft3', string>): Units {
+  const name = (m: Material) => materialName(m, lang, units);
+  if (units === 'ftin')
+    return {
+      units,
+      len: feetInches,
+      bare: feetInches,
+      long: feetInches,
+      area: (v) => `${fmt(v / FT2, 0)} ${w.ft2}`,
+      volume: (v) => `${fmt(v / FT3, 1)} ${w.ft3}`,
+      name,
+    };
+  return {
+    units,
+    len: (v) => `${fmt(v, 0)} ${w.mm}`,
+    bare: (v) => fmt(v, 0),
+    long: (v) => `${fmt(v / 1000, 3)} ${w.m}`,
+    area: (v) => `${fmt(v, 2)} ${w.m2}`,
+    volume: (v, digits = 3) => `${fmt(v, digits)} ${w.m3}`,
+    name,
+  };
+}
+
+export function useOrderLines(): OrderLine[] {
+  const { t } = useTranslation('framing');
+  const model = useFraming((s) => s.model);
+  const lang = useMaterialLanguage();
+  const { units } = usePreset();
+  const fastener = {
+    roofScrews: t('fastener.roofScrews'),
+    sheetScrews: t('fastener.sheetScrews'),
+    frameScrews: t('fastener.frameScrews'),
+    staples: t('fastener.staples'),
+  };
+  return orderLines(takeoffOf(model), lang, { fastener }, model.settings.prices, units);
+}
+
+/** Materials on offer: the preset's and the project's own. */
+export function useMaterials(): readonly Material[] {
+  const preset = useFraming((s) => s.model.preset);
+  const customMaterials = useFraming((s) => s.model.customMaterials);
+  return useMemo(() => offered({ preset, customMaterials }), [preset, customMaterials]);
+}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { en } from './locales/en';
-import { ru } from './locales/ru';
+import { STRINGS } from '@/tools/framing/strings';
+import { en as shell } from './locales/en';
+import { ru as shellRu } from './locales/ru';
+
+// the framing tool brings its own texts
+const en = { ...shell, ...STRINGS.en };
+const ru = { ...shellRu, ...STRINGS.ru };
 
 type Tree = { readonly [k: string]: string | Tree };
 

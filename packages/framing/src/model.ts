@@ -1,0 +1,131 @@
+import type { Material } from './materials';
+import type { BuiltInId, OwnPreset } from './presets';
+import type { Vec3 } from './vec3';
+
+/** What a piece does — for names, colours and the order list, never for calculations. */
+export const ROLES = [
+  'stick',
+  'surface',
+  'rafter',
+  'beam',
+  'plate',
+  'post',
+  'ridge',
+  'tie',
+  'batten',
+  'counterBatten',
+  'fascia',
+  'stud',
+  'header',
+  'sill',
+  'joist',
+  'covering',
+  'sheathing',
+  'membrane',
+  'insulation',
+] as const;
+export type Role = (typeof ROLES)[number];
+
+interface ItemBase {
+  readonly id: string;
+  /** Items made together (one roof, one house) share a group. */
+  readonly group?: string;
+}
+
+/** A stick: a rectangular section swept along its centre line. */
+export interface Member extends ItemBase {
+  readonly kind: 'member';
+  readonly role: Role;
+  readonly material: string;
+  readonly start: Vec3;
+  readonly end: Vec3;
+  /** Turn about the centre line, degrees. At 0 the larger side stands up (see `memberFrame`). */
+  readonly roll: number;
+  /** End cuts, degrees from square, in the plane of the larger side. */
+  readonly cutStart: number;
+  readonly cutEnd: number;
+}
+
+/** A flat surface covered with a sheet material; `points` run anticlockwise seen from outside. */
+export interface Panel extends ItemBase {
+  readonly kind: 'panel';
+  readonly role: Role;
+  readonly material: string;
+  readonly points: readonly Vec3[];
+  readonly holes: readonly (readonly Vec3[])[];
+}
+
+/** Something that is already there (a container): drawn and snapped to, never ordered. */
+export interface Box extends ItemBase {
+  readonly kind: 'box';
+  readonly name: string;
+  readonly origin: Vec3;
+  readonly size: Vec3;
+}
+
+export type Item = Member | Panel | Box;
+
+/** Where a roof can sit: a rectangle in plan and the level of its top. */
+export interface Footprint {
+  readonly origin: Vec3;
+  readonly length: number;
+  readonly width: number;
+  /** Level of the bearing surface. */
+  readonly top: number;
+}
+
+export interface Group {
+  readonly id: string;
+  readonly name: string;
+  readonly footprint?: Footprint;
+}
+
+export interface TakeoffSettings {
+  /** Saw cut, mm. */
+  readonly kerf: number;
+  /** Extra on sheets, membrane and insulation for offcuts and laps, %. */
+  readonly sheetWaste: number;
+  /** Longest stick that can be delivered or carried, mm; null for no limit. */
+  readonly maxStock: number | null;
+  /** Whether rough fastener counts are added to the list. */
+  readonly fasteners: boolean;
+  /** Empty: the preset's. */
+  readonly currency: string;
+  /** By material, fastener, or order line (a price per piece belongs to one length); empty until the user types them. */
+  readonly prices: Readonly<Record<string, Price>>;
+}
+
+/** `bf`: a board foot; `ft`: a running foot. */
+export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft'] as const;
+export type PriceUnit = (typeof PRICE_UNITS)[number];
+
+export interface Price {
+  readonly value: number;
+  readonly per: PriceUnit;
+}
+
+export interface FramingModel {
+  /** Whose sizes and habits it uses. An own preset travels inside, so a file opens the same anywhere. */
+  readonly preset: BuiltInId | OwnPreset;
+  readonly items: readonly Item[];
+  readonly groups: readonly Group[];
+  readonly customMaterials: readonly Material[];
+  readonly settings: TakeoffSettings;
+}
+
+export const DEFAULT_SETTINGS: TakeoffSettings = {
+  kerf: 4,
+  sheetWaste: 10,
+  maxStock: null,
+  fasteners: true,
+  currency: '',
+  prices: {},
+};
+
+export const emptyModel = (preset: FramingModel['preset'] = 'ru'): FramingModel => ({
+  preset,
+  items: [],
+  groups: [],
+  customMaterials: [],
+  settings: DEFAULT_SETTINGS,
+});

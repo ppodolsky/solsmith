@@ -1,0 +1,248 @@
+import { evenly, splitRun } from '../layout';
+import type { Material, StickMaterial } from '../materials';
+import type { Footprint, Role } from '../model';
+import { RAD, vec, type Vec3 } from '../vec3';
+import { Builder, SpecError, type Generated } from './builder';
+
+/**
+ * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
+ * `canopy`: one slope on three support lines — A and B on the long sides, C a row of posts in front.
+ */
+export type RoofShape = 'mono' | 'gable' | 'canopy';
+
+export interface RoofSpec {
+  readonly shape: RoofShape;
+  readonly base: Footprint;
+  /** Level the canopy posts stand on. */
+  readonly ground: number;
+  /** Degrees. */
+  readonly pitch: number;
+  /** Which way a single slope runs down: `back` to the far side (A), `front` to the near one. */
+  readonly fall: 'back' | 'front';
+  /** From support line B to the row of posts, centre to centre. */
+  readonly canopySpan: number;
+  /** From the edge of the base to the centre of the beam on it; null sets the beam flush. */
+  readonly inset: number | null;
+  /** Level overhang past the edges, mm. */
+  readonly eaves: number;
+  readonly sides: number;
+  readonly rafter: string;
+  readonly rafterSpacing: number;
+  /** `continuous` rafters run over the middle support where stock allows; `split` ones are joined there. */
+  readonly rafterRun: 'continuous' | 'split';
+  /** Beam (wall plate) under the rafters; null sits them straight on the base. */
+  readonly beam: string | null;
+  readonly post: string;
+  readonly postSpacing: number;
+  readonly ridge: string | null;
+  readonly tie: string | null;
+  readonly counterBatten: string | null;
+  readonly batten: string | null;
+  readonly battenSpacing: number;
+  readonly sheathing: string | null;
+  readonly membrane: string | null;
+  readonly insulation: string | null;
+  readonly fascia: string | null;
+  readonly covering: string | null;
+}
+
+type Find = (id: string) => Material | undefined;
+
+interface Slope {
+  /** Level of the underside of the rafters at `y`. */
+  under(y: number): number;
+  /** Lower end of the plan range, upper end of it. */
+  readonly y0: number;
+  readonly y1: number;
+  /** +1 when the roof climbs with y. */
+  readonly rise: 1 | -1;
+  /** Support centre lines inside the range. */
+  readonly supports: readonly number[];
+}
+
+const MIN_POST = 50;
+
+/** Ordinary sticks and surfaces of a roof over `spec.base`. */
+export function generateRoof(spec: RoofSpec, find: Find, group: string, name: string): Generated {
+  const stick = (id: string): StickMaterial => {
+    const m = find(id);
+    if (m?.kind !== 'stick') throw new SpecError('needsStick');
+    return m;
+  };
+  const optional = (id: string | null) => (id ? stick(id) : null);
+  if (!(spec.pitch >= 1 && spec.pitch <= 60)) throw new SpecError('pitch');
+  if (!(spec.base.length >= 500 && spec.base.width >= 500)) throw new SpecError('baseTooSmall');
+  if (!(spec.rafterSpacing >= 100 && spec.battenSpacing >= 50 && spec.postSpacing >= 200)) throw new SpecError('spacing');
+  if (!(spec.eaves >= 0 && spec.sides >= 0)) throw new SpecError('overhang');
+
+  const b = new Builder(group);
+  const { origin: o, length: L, width: W, top } = spec.base;
+  const rafter = stick(spec.rafter);
+  const beam = optional(spec.beam);
+  const post = stick(spec.post);
+  const tan = Math.tan(spec.pitch * RAD);
+  const cos = Math.cos(spec.pitch * RAD);
+  const beamH = beam?.height ?? 0;
+  const beamW = beam?.width ?? rafter.width;
+  const inset = spec.inset ?? beamW / 2;
+  if (inset * 2 >= W) throw new SpecError('inset');
+  const longest = (m: StickMaterial) => Math.max(...m.stock);
+
+  // support lines across the building, relative to the base
+  const [yA, yB] = [inset, W - inset];
+  const lines = [
+    { y: yA, level: top },
+    { y: yB, level: top },
+  ];
+  if (spec.shape === 'canopy') {
+    if (!(spec.canopySpan >= 300)) throw new SpecError('canopySpan');
+    if (!beam) throw new SpecError('beamNeeded');
+    lines.push({ y: yB + spec.canopySpan, level: spec.ground });
+  }
+
+  const slopes: Slope[] = [];
+  if (spec.shape === 'gable') {
+    const mid = W / 2;
+    const half = (optional(spec.ridge)?.width ?? 0) / 2;
+    const bearing = top + beamH;
+    slopes.push(
+      { under: (y) => bearing + (y - yA) * tan, y0: -spec.eaves, y1: mid - half, rise: 1, supports: [yA] },
+      { under: (y) => bearing + (yB - y) * tan, y0: mid + half, y1: W + spec.eaves, rise: -1, supports: [yB] },
+    );
+  } else {
+    const rise = spec.fall === 'back' ? 1 : -1;
+    // as low as it goes with every beam on the base clear of it
+    const c = Math.max(...lines.slice(0, 2).map((l) => l.level + beamH - rise * l.y * tan));
+    const front = spec.shape === 'canopy' ? lines[2]!.y + beamW / 2 : W;
+    slopes.push({
+      under: (y) => c + rise * y * tan,
+      y0: -spec.eaves,
+      y1: front + spec.eaves,
+      rise,
+      supports: lines.map((l) => l.y),
+    });
+  }
+
+  const [x0, x1] = [-spec.sides, L + spec.sides];
+  const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
+  const at = (x: number, y: number, z: number): Vec3 => vec(o.x + x, o.y + y, z);
+
+  /** Sticks along the building, joined over `supports` where they are longer than stock. */
+  const along = (role: Role, m: StickMaterial, y: number, z: number, supports: readonly number[], up?: Vec3, resting = false) => {
+    const { runs, floating } = splitRun(x0, x1, supports, longest(m));
+    if (floating && !resting) b.note({ code: 'floatingJoint' });
+    for (const r of runs) b.stick(role, m, at(r.from, y, z), at(r.to, y, z), up ? { up } : {});
+  };
+
+  // beams and posts
+  for (const l of lines) {
+    const slope = slopes.length > 1 && l.y > W / 2 ? slopes[1]! : slopes[0]!;
+    const under = slope.under(l.y);
+    const gap = under - beamH - l.level;
+    const onPosts = gap > 1;
+    if (l === lines[2]) {
+      if (gap < MIN_POST) throw new SpecError('canopyBelowGround');
+      if (gap < 2000) b.note({ code: 'lowHeadroom', value: gap });
+    } else if (onPosts && !beam) throw new SpecError('beamNeeded');
+    else if (onPosts && gap < MIN_POST) b.note({ code: 'thinPacking', value: gap });
+    const posts = onPosts ? evenly(L, spec.postSpacing, post.width) : [];
+    for (const x of posts) b.stick('post', post, at(x, l.y, l.level), at(x, l.y, l.level + gap));
+    if (beam) along(onPosts ? 'beam' : 'plate', beam, l.y, under - beamH / 2, posts, undefined, !onPosts);
+  }
+
+  const insulation = spec.insulation ? find(spec.insulation) : undefined;
+  if (insulation?.kind === 'slab' && insulation.thickness > rafter.height) b.note({ code: 'insulationTooThick' });
+
+  for (const s of slopes) {
+    /** Point on the slope, `d` above the underside of the rafters, square to the roof. */
+    const on = (x: number, y: number, d: number) => at(x, y, s.under(y) + d / cos);
+    const cut = s.rise * spec.pitch;
+    const patch = (xa: number, xb: number, ya: number, yb: number, d: number) => [
+      on(xa, ya, d),
+      on(xb, ya, d),
+      on(xb, yb, d),
+      on(xa, yb, d),
+    ];
+
+    // rafters: a joint goes over a support; the blank also needs the slant of the plumb cut
+    const reach = (longest(rafter) - rafter.height * tan) * cos;
+    const inner = s.supports.filter((y) => y > s.y0 + 1 && y < s.y1 - 1);
+    const middle = spec.shape === 'canopy' && spec.rafterRun === 'split' ? [yB] : [];
+    const cuts = [s.y0, ...middle, s.y1];
+    const runs = cuts.slice(1).flatMap((to, i) => {
+      const r = splitRun(cuts[i]!, to, inner, reach);
+      if (r.floating) b.note({ code: 'floatingJoint' });
+      if (r.runs.length > 1) b.note({ code: 'splicedRafter' });
+      return r.runs;
+    });
+    for (const x of rafterXs)
+      for (const r of runs)
+        b.stick('rafter', rafter, on(x, r.from, rafter.height / 2), on(x, r.to, rafter.height / 2), { cutStart: cut, cutEnd: cut });
+
+    if (insulation) {
+      const [ya, yb] = [Math.max(s.y0, Math.min(...s.supports)), spec.shape === 'gable' ? (s.rise > 0 ? s.y1 : s.y0) : Math.min(s.y1, yB)];
+      for (let i = 1; i < rafterXs.length; i++) {
+        const [xa, xb] = [rafterXs[i - 1]! + rafter.width / 2, rafterXs[i]! - rafter.width / 2];
+        if (xb - xa > 1) b.panel('insulation', insulation.id, patch(xa, xb, Math.min(ya, yb), Math.max(ya, yb), 0));
+      }
+    }
+
+    // layers, from the rafters up
+    let d = rafter.height;
+    const layer = (role: Role, id: string | null) => {
+      const m = id ? find(id) : undefined;
+      if (!m || m.kind === 'stick') return;
+      b.panel(role, m.id, patch(x0, x1, s.y0, s.y1, d));
+      d += m.thickness;
+    };
+    const counter = optional(spec.counterBatten);
+    const batten = optional(spec.batten);
+    if (!batten) layer('sheathing', spec.sheathing);
+    layer('membrane', spec.membrane);
+    if (counter) {
+      const lie = vec(1, 0, 0);
+      const { runs: pieces } = splitRun(s.y0, s.y1, [], longest(counter) * cos);
+      for (const x of rafterXs)
+        for (const r of pieces)
+          b.stick('counterBatten', counter, on(x, r.from, d + counter.width / 2), on(x, r.to, d + counter.width / 2), { up: lie });
+      d += counter.width;
+    }
+    if (batten) {
+      const slope = (s.y1 - s.y0) / cos;
+      const flat = vec(0, cos, s.rise * Math.sin(spec.pitch * RAD));
+      for (const t of evenly(slope, spec.battenSpacing, batten.height)) {
+        const y = s.y0 + t * cos;
+        along('batten', batten, y, s.under(y) + (d + batten.width / 2) / cos, rafterXs, flat);
+      }
+      d += batten.width;
+      layer('sheathing', spec.sheathing);
+    }
+    layer('covering', spec.covering);
+
+    const fascia = optional(spec.fascia);
+    if (fascia) {
+      const ends = spec.shape === 'gable' ? [s.rise > 0 ? s.y0 : s.y1] : [s.y0, s.y1];
+      for (const y of ends) {
+        const out = y === s.y0 ? -1 : 1;
+        along('fascia', fascia, y + (out * fascia.width) / 2, s.under(y) + rafter.height / cos - fascia.height / 2, rafterXs);
+      }
+    }
+  }
+
+  if (spec.shape === 'gable') {
+    const s = slopes[0]!;
+    const ridge = optional(spec.ridge);
+    if (ridge) along('ridge', ridge, W / 2, s.under(s.y1) + rafter.height / cos - ridge.height / 2, rafterXs);
+    const tie = optional(spec.tie);
+    if (tie)
+      rafterXs.forEach((x, i) => {
+        const beside = x + (i === rafterXs.length - 1 ? -1 : 1) * ((rafter.width + tie.width) / 2);
+        const z = top + beamH + tie.height / 2;
+        b.stick('tie', tie, at(beside, 0, z), at(beside, W, z));
+      });
+  }
+
+  const tops = slopes.flatMap((s) => [s.under(s.y0), s.under(s.y1)].map((z) => z + rafter.height / cos));
+  b.note({ code: 'highSide', value: Math.max(...tops) - spec.ground });
+  return b.done({ name });
+}

@@ -1,0 +1,20 @@
+/* Materials in the 3D views, for both themes. */
+:root {
+  --mat-wood: oklch(0.8 0.08 75);
+  --mat-batten: oklch(0.71 0.09 62);
+  --mat-sheet: oklch(0.76 0.06 85);
+  --mat-roof: oklch(0.55 0.05 245);
+  --mat-insulation: oklch(0.87 0.09 100);
+  --mat-steel: oklch(0.72 0.03 225);
+  --mat-print: oklch(0.72 0.07 205);
+}
+
+.dark {
+  --mat-wood: oklch(0.7 0.075 72);
+  --mat-batten: oklch(0.6 0.085 60);
+  --mat-sheet: oklch(0.64 0.055 85);
+  --mat-roof: oklch(0.52 0.055 245);
+  --mat-insulation: oklch(0.76 0.09 100);
+  --mat-steel: oklch(0.55 0.03 225);
+  --mat-print: oklch(0.66 0.07 205);
+}

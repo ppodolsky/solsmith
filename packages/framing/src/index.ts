@@ -1,0 +1,24 @@
+/**
+ * Frames, roofs and surfaces from standard materials: a small 3D model (`model`), generators for
+ * roofs and houses, and what to buy for it (`takeoff`, `order`). Quantities only — nothing here
+ * checks strength, spans, snow or wind.
+ */
+export * as v3 from './vec3';
+export { vec, type Vec3 } from './vec3';
+export * from './materials';
+export * from './presets';
+export * from './units';
+export * from './model';
+export * from './geometry';
+export * from './layout';
+export * from './generate/builder';
+export * from './generate/container';
+export * from './generate/roof';
+export * from './generate/walls';
+export * from './packing';
+export * from './takeoff';
+export * from './order';
+export * from './edit';
+export * from './infer';
+export * from './swap';
+export * from './file';

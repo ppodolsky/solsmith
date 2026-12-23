@@ -1,0 +1,52 @@
+import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { fmt } from '@/lib/format';
+import { useTakeoff, useUnits } from '../model/derived';
+import { useEditor } from '../model/editor';
+import { Section } from '../ui';
+
+/** Totals at a glance, on the way to the order. */
+export function SummaryCard() {
+  const { t } = useTranslation('framing');
+  const take = useTakeoff();
+  const u = useUnits();
+  const pieces = take.sticks.reduce((s, x) => s + x.count, 0);
+  if (!pieces && !take.panels.length) return null;
+  return (
+    <Section
+      title={t('summary.title')}
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link to="/framing/order">
+            {t('summary.order')} <ArrowRight />
+          </Link>
+        </Button>
+      }
+    >
+      <dl className="grid grid-cols-3 gap-2 text-sm">
+        {(
+          [
+            [t('summary.pieces'), fmt(pieces, 0)],
+            [t('summary.net'), u.volume(take.timberNet)],
+            [t('summary.bought'), u.volume(take.timberBought)],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd className="font-mono font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {take.oversize.length > 0 && (
+        <button
+          className="text-left text-xs font-medium text-err underline underline-offset-2"
+          onClick={() => useEditor.getState().select(take.oversize)}
+        >
+          {t('order.oversize', { count: take.oversize.length })}
+        </button>
+      )}
+    </Section>
+  );
+}

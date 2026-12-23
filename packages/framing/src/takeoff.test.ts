@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { findMaterial } from './presets';
+import { DEFAULT_SETTINGS, type Item, type Member, type Panel } from './model';
+import { orderCsv, orderLines, type OrderWords } from './order';
+import { takeoff } from './takeoff';
+import { vec } from './vec3';
+
+const stick = (id: string, material: string, length: number): Member => ({
+  id,
+  kind: 'member',
+  role: 'stud',
+  material,
+  start: vec(0, 0, 0),
+  end: vec(0, 0, length),
+  roll: 0,
+  cutStart: 0,
+  cutEnd: 0,
+});
+const sheet = (id: string, material: string, w: number, h: number): Panel => ({
+  id,
+  kind: 'panel',
+  role: 'covering',
+  material,
+  points: [vec(0, 0, 0), vec(w, 0, 0), vec(w, h, 0), vec(0, h, 0)],
+  holes: [],
+});
+const run = (items: Item[], settings = {}) =>
+  takeoff({ items, settings: { ...DEFAULT_SETTINGS, fasteners: false, ...settings } }, (id) => findMaterial(id));
+const words: OrderWords = { fastener: { roofScrews: 'Roof', sheetScrews: 'Sheet', frameScrews: 'Frame', staples: 'Staples' } };
+
+describe('takeoff', () => {
+  it('counts ten 50×150×2500 studs: 0.1875 m³ net, five 6 m boards = 0.225 m³ bought', () => {
+    const t = run(Array.from({ length: 10 }, (_, i) => stick(`s${i}`, 'ru-50x150', 2500)));
+    const s = t.sticks[0]!;
+    expect(s.cuts).toMatchObject([{ length: 2500, count: 10 }]);
+    expect(s.netVolume).toBeCloseTo(0.1875, 6);
+    expect(s.buy).toEqual([{ stock: 6000, count: 5 }]); // ten 3 m boards would be the same 30 m, but more sticks
+    expect(s.boughtVolume).toBeCloseTo(0.225, 6);
+    expect(s.waste).toBeCloseTo(1 - 25 / 30, 6);
+    expect(t.timberBought).toBeCloseTo(0.225, 6);
+  });
+
+  it('flags members longer than stock and respects a delivery limit', () => {
+    expect(run([stick('a', 'ru-50x150', 6200)]).oversize).toEqual(['a']);
+    expect(run([stick('a', 'ru-50x150', 3500)]).oversize).toEqual([]);
+    expect(run([stick('a', 'ru-50x150', 3500)], { maxStock: 3000 }).oversize).toEqual(['a']);
+  });
+
+  it('buys whole sheets with waste: 10 m² + 10 % over 3.125 m² sheets is 4', () => {
+    const p = run([sheet('p', 'ru-osb-12', 4000, 2500)]).panels[0]!;
+    expect(p.netArea).toBeCloseTo(10);
+    expect(p.pieces).toBe(4);
+    expect(p.boughtArea).toBeCloseTo(12.5);
+    expect(p.boughtVolume).toBeCloseTo(0.15);
+  });
+
+  it('cuts roofing to the slope: 6658 across at 1000 cover is 7 sheets of 5000', () => {
+    const p = run([sheet('p', 'ru-c21', 6658, 5000)]).panels[0]!;
+    expect(p.lengths).toEqual([{ length: 5000, count: 7 }]);
+    expect(p.boughtArea).toBeCloseTo(35);
+    expect(p.netArea).toBeCloseTo(33.29);
+  });
+
+  it('counts board feet by nominal size: a 2×6 of 16 ft is 16', () => {
+    const s = run([stick('a', 'na-2x6', 4800)]).sticks[0]!;
+    expect(s.boardFeet).toBeCloseTo(16, 6);
+  });
+
+  it('leaves unknown materials out and says so', () => {
+    expect(run([stick('a', 'nope', 1000)]).unknown).toEqual(['a']);
+  });
+});
+
+describe('order', () => {
+  const t = run([stick('a', 'ru-50x150', 2900), sheet('p', 'ru-osb-12', 1000, 1000)]);
+
+  it('prices timber by volume: 0.0225 m³ at 20 000 is 450', () => {
+    const l = orderLines(t, 'ru', words, { 'ru-50x150': { value: 20_000, per: 'm3' } });
+    expect(l[0]).toMatchObject({ name: 'Доска 50×150', length: 3000, count: 1 });
+    expect(l[0]!.total).toBeCloseTo(450);
+    expect(l[1]!.total).toBeUndefined();
+  });
+
+  it('writes a CSV spreadsheets read with a decimal comma, and defuses formulas', () => {
+    const lines = orderLines(t, 'en', words).map((l, i) => (i ? l : { ...l, name: '=HYPERLINK("x")' }));
+    const csv = orderCsv(lines, {
+      headers: ['Name', 'mm', 'n', 'unit', 'm3', 'm2', 'price', 'per', 'total'],
+      units: { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs' },
+      per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft' },
+      decimal: ',',
+      roughMark: 'rough',
+    });
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    const rows = csv.slice(1).split('\r\n');
+    expect(rows[1]).toBe(`"'=HYPERLINK(""x"")";3000;1;pcs;0,023;;;;`);
+    expect(rows[2]).toBe('OSB-3 2500×1250×12;;1;sheets;0,038;3,13;;;');
+  });
+});

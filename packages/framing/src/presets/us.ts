@@ -1,0 +1,43 @@
+import type { Material } from '../materials';
+import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
+import type { Preset } from './types';
+
+/**
+ * USA. Sheathing: the common Performance Categories named by APA (OSB Performance Rated Panels);
+ * 4×8 ft. Thickness is the category as a fraction of an inch.
+ */
+const osb = (id: string, name: string, inch: number): Material => ({
+  id,
+  kind: 'sheet',
+  label: { en: `OSB ${name}, 4×8 ft`, ru: `ОСП ${name}, 4×8 футов` },
+  sized: true,
+  length: 2438.4,
+  width: 1219.2,
+  thickness: Math.round(inch * 254) / 10,
+  basis: 'standard',
+  source: 'APA, Performance Category',
+});
+
+export const us: Preset = {
+  id: 'us',
+  name: { en: 'USA', ru: 'США' },
+  grade: { en: 'No. 2', ru: 'No. 2' },
+  units: 'ftin',
+  currency: '$',
+  priceUnit: 'pcs',
+  materials: [
+    ...LUMBER,
+    osb('na-osb-716', '7/16"', 7 / 16),
+    osb('us-osb-1532', '15/32"', 15 / 32),
+    osb('na-osb-1932', '19/32"', 19 / 32),
+    osb('na-osb-2332', '23/32"', 23 / 32),
+    ...NA_ROOFING,
+  ],
+  defaults: {
+    ...LUMBER_DEFAULTS,
+    covering: 'na-metal-36',
+    sheathing: 'na-osb-716',
+    membrane: 'na-underlayment',
+    insulation: 'na-batt-r19',
+  },
+};

@@ -1,0 +1,242 @@
+import { Check, Copy, FileSpreadsheet } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { orderCsv, type OrderLine, type PriceUnit } from '@buildkit/framing';
+import { NativeSelect } from '@/components/native-select';
+import { NumberInput } from '@/components/number-input';
+import { Button } from '@/components/ui/button';
+import { download, fileBase } from '@/lib/file';
+import { decimalSeparator, fmt } from '@/lib/format';
+import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
+import { useEditor } from '../model/editor';
+import { useFraming } from '../model/store';
+import { NotStructural, Section } from '../ui';
+import { CuttingList } from './CuttingList';
+import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
+import { SettingsCard } from './SettingsCard';
+
+/** What to buy, what to cut it into, and the list to send to a supplier. */
+export default function OrderMode() {
+  const { t } = useTranslation('framing');
+  const take = useTakeoff();
+  const lines = useOrderLines();
+  const name = useFraming((s) => s.name);
+  const currency = useCurrency();
+  const u = useUnits();
+  const grade = usePreset().grade[useMaterialLanguage()];
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+
+  if (!lines.length && !take.oversize.length)
+    return (
+      <div className="mx-auto max-w-xl space-y-3 p-6 text-center">
+        <p className="text-sm text-muted-foreground">{t('order.empty')}</p>
+        <Button asChild>
+          <Link to="/framing/frame">{t('order.toModel')}</Link>
+        </Button>
+      </div>
+    );
+
+  const amount = (l: OrderLine) => {
+    const parts = [l.volume ? u.volume(l.volume) : '', l.area ? u.area(l.area) : '', l.rough ? t('order.rough') : ''];
+    return parts.filter(Boolean).join(', ');
+  };
+  const count = (l: OrderLine) => t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) });
+  const long = (l: OrderLine) => (l.length ? u.long(l.length) : '');
+  const total = lines.reduce((s, l) => s + (l.total ?? 0), 0);
+  const unpriced = lines.filter((l) => l.total == null).length;
+
+  const copy = async () => {
+    const text = [
+      name,
+      `${t('order.grade')}: ${grade}`,
+      ...lines.map((l) => `${[l.name, long(l)].filter(Boolean).join(', ')} — ${count(l)}${amount(l) ? ` (${amount(l)})` : ''}`),
+      take.oversize.length ? t('order.oversize', { count: take.oversize.length }) : '',
+      t('order.disclaimer'),
+    ];
+    try {
+      await navigator.clipboard.writeText(text.filter(Boolean).join('\n'));
+      setCopied('yes');
+    } catch {
+      setCopied('no');
+    }
+    setTimeout(() => setCopied(null), 2500);
+  };
+
+  const csv = () => {
+    const perUnit = { m3: t('unit.m3'), m2: t('unit.m2'), m: t('unit.m'), pcs: t('unit.pcs'), bf: t('unit.bf'), ft: t('unit.ft') };
+    const text = orderCsv(lines, {
+      headers: [
+        t('order.col.name'),
+        u.units === 'mm' ? `${t('order.col.length')}, ${t('mm')}` : t('order.col.length'),
+        t('order.col.count'),
+        t('order.col.unit'),
+        t('unit.m3'),
+        t('unit.m2'),
+        t('order.col.price'),
+        t('order.col.per'),
+        currency ? `${t('order.total')}, ${currency}` : t('order.total'),
+      ],
+      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs') },
+      per: perUnit,
+      decimal: decimalSeparator(),
+      roughMark: t('order.rough'),
+      ...(u.units === 'mm' ? {} : { length: u.long }),
+    });
+    download(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${fileBase(name, 'order')}.csv`);
+  };
+
+  // lengths of one material follow each other
+  const groups = lines.reduce<OrderLine[][]>((all, l) => {
+    const same = all.at(-1);
+    if (same?.[0]!.priceKey === l.priceKey) same.push(l);
+    else all.push([l]);
+    return all;
+  }, []);
+
+  return (
+    <div className="touch-targets mx-auto grid max-w-[1600px] gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-4">
+        <Section
+          title={t('order.title')}
+          action={
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => void copy()}>
+                {copied === 'yes' ? <Check /> : <Copy />}{' '}
+                {t(copied === 'yes' ? 'order.copied' : copied === 'no' ? 'order.copyFailed' : 'order.copy')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={csv}>
+                <FileSpreadsheet /> CSV
+              </Button>
+            </div>
+          }
+        >
+          {take.oversize.length > 0 && (
+            <p role="alert" className="rounded-lg border border-err/50 bg-err/10 px-3 py-2 text-xs">
+              {t('order.oversize', { count: take.oversize.length })}. {t('order.oversizeHint')}{' '}
+              <Link to="/framing/frame" className="font-medium underline" onClick={() => useEditor.getState().select(take.oversize)}>
+                {t('order.show')}
+              </Link>
+            </p>
+          )}
+          {take.unknown.length > 0 && (
+            <p role="alert" className="text-xs text-err">
+              {t('order.unknown', { count: take.unknown.length })}
+            </p>
+          )}
+          <ul className="divide-y" aria-label={t('order.title')}>
+            {groups.map((g) => (
+              <Group key={g[0]!.priceKey} lines={g} u={u} count={count} amount={amount} />
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t pt-3 text-sm">
+            <span>
+              {t('order.timber')} <span className="font-mono font-semibold">{u.volume(take.timberBought)}</span>{' '}
+              <span className="text-xs text-muted-foreground">{t('order.timberNet', { value: u.volume(take.timberNet) })}</span>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {t('order.grade')}: {grade}
+            </span>
+            {total > 0 && (
+              <span>
+                {t('order.total')}{' '}
+                <span className="font-mono font-semibold">
+                  {fmt(total, 2)} {currency}
+                </span>{' '}
+                {unpriced > 0 && <span className="text-xs text-muted-foreground">{t('order.unpriced', { count: unpriced })}</span>}
+              </span>
+            )}
+          </div>
+        </Section>
+        <CuttingList take={take} />
+      </div>
+      <aside className="space-y-4">
+        <NotStructural />
+        <SettingsCard />
+      </aside>
+    </div>
+  );
+}
+
+function Group({
+  lines,
+  u,
+  count,
+  amount,
+}: {
+  lines: readonly OrderLine[];
+  u: Units;
+  count: (l: OrderLine) => string;
+  amount: (l: OrderLine) => string;
+}) {
+  const { t } = useTranslation('framing');
+  const first = lines[0]!;
+  const currency = useCurrency();
+  const preset = usePreset();
+  const units = priceUnits(first.kind, preset, unitOf(lines));
+  const [chosen, setChosen] = useState<PriceUnit>(units[0]!);
+  const per = unitOf(lines) ?? chosen;
+  const setPrices = useFraming((s) => s.setPrices);
+  const byLine = pricedByLine(lines, per);
+  const price = (l: OrderLine, key: string, name: string) => (
+    <NumberInput
+      className="w-24"
+      value={l.price?.value ?? null}
+      min={0}
+      max={1e9}
+      allowEmpty
+      placeholder={t('order.price')}
+      aria-label={t('order.priceOf', { name })}
+      onValue={(v) => setPrices({ [key]: v == null ? null : { value: v, per } })}
+    />
+  );
+  return (
+    <li className="space-y-1.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <div className="min-w-0 text-sm font-medium">{first.name}</div>
+        <div className="ml-auto flex items-center gap-1.5">
+          {!byLine && price(first, first.priceKey, first.name)}
+          {units.length > 1 ? (
+            <NativeSelect
+              className="w-24 sm:w-32"
+              value={per}
+              aria-label={t('order.col.per')}
+              onChange={(e) => {
+                const next = e.target.value as PriceUnit;
+                setChosen(next);
+                setPrices(reprice(lines, next));
+              }}
+            >
+              {units.map((x) => (
+                <option key={x} value={x}>
+                  / {t(`unit.${x}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : (
+            <span className="w-24 pl-2 text-xs text-muted-foreground sm:w-32">/ {t(`unit.${units[0]!}`)}</span>
+          )}
+        </div>
+      </div>
+      <ul className="space-y-1 text-sm">
+        {lines.map((l) => (
+          <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono">
+              {l.length ? `${u.long(l.length)} × ` : ''}
+              <strong className="font-semibold">{count(l)}</strong>
+            </span>
+            <span className="text-xs text-muted-foreground">{amount(l)}</span>
+            <span className="ml-auto flex items-center gap-2">
+              {l.total != null && (
+                <span className="font-mono text-xs">
+                  {fmt(l.total, 2)} {currency}
+                </span>
+              )}
+              {byLine && price(l, l.id, `${first.name} ${l.length ? u.long(l.length) : ''}`)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@buildkit/framing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@buildkit/pile-field": "workspace:*",
+    "earcut": "^3.3.0"
+  }
+}

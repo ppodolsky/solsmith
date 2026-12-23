@@ -16,9 +16,13 @@ export const common = {
       name: '2D drawing',
       description: 'Dimensioned plans: shapes, containers and piles — then set the piles out on site with a tape.',
     },
+    framing: {
+      name: 'Frame & roof',
+      description: 'Timber frames and roofs from standard sizes: draw in 3D, then get volumes and an order list.',
+    },
     shop: { name: 'Shop', description: 'Parts for container sites.' },
   },
-  modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog' },
+  modes: { design: 'Design', fieldwork: 'Field work', catalog: 'Catalog', frame: 'Model', order: 'Order', print: '3D print' },
   error: {
     title: 'This screen ran into a problem',
     description:
