@@ -7,6 +7,7 @@ import { ProjectMenu } from './ProjectMenu';
 export const drawingTool: ToolDescriptor = {
   id: 'drawing',
   formerIds: ['piles'],
+  twin: 'modeling',
   name: '2D drawing',
   icon: PencilRuler,
   description: 'Drawings to size, with presets for containers and piles; set the piles out on site with a tape.',

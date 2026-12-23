@@ -31,9 +31,9 @@ interface PostFixing {
   readonly turn: Turn;
   /** Thickness of the post, square to the container. */
   readonly depth: number;
-  /** Level the post starts at, and of the container's underside. */
+  /** Level the post starts at, and of the container's underside; null leaves the lower fittings alone. */
   readonly from: number;
-  readonly bottom: number;
+  readonly bottom: number | null;
   /** At a corner fitting; the posts between are held by the top rail. */
   readonly corner: boolean;
 }
@@ -53,11 +53,47 @@ export function fixPost(b: Builder, p: PostFixing): void {
     for (const d of BRACKET.holes.web) bolt(0, roof + BRACKET.bar - d);
     return;
   }
-  for (const z of [p.at.z - FITTING.side.z, p.bottom + FITTING.side.z]) {
+  for (const z of [p.at.z - FITTING.side.z, ...(p.bottom === null ? [] : [p.bottom + FITTING.side.z])]) {
     if (z - CLAMP.height / 2 < p.from) continue; // the post starts above it
     b.part('corner-clamp', on(0, 0, z), p.turn);
     for (const x of [-1, 1]) for (const up of [-1, 1]) bolt(x * CLAMP.holes.x, z + up * CLAMP.holes.z);
   }
+}
+
+interface TieDown {
+  /** Where along the container; the first and the last are at its corner fittings. */
+  readonly xs: readonly number[];
+  /** Middle line of the beam, and the side of the container next to it. */
+  readonly y: number;
+  readonly side: number;
+  readonly turn: Turn;
+  /** Level of the container's top. */
+  readonly top: number;
+  /** The upright pieces next to the beam, and the level they end at. */
+  readonly cleat: StickMaterial;
+  readonly end: number;
+  /** Laid flat under the beam, clear of the brackets' screws; `blocks` on it lift the beam higher. */
+  readonly pack: StickMaterial;
+  readonly beam: StickMaterial;
+  readonly blocks: number;
+  at(x: number, y: number, z: number): Vec3;
+}
+
+/** Packs up a beam lying on a container and ties it down to clamps and brackets on the side. */
+export function tieDown(b: Builder, t: TieDown): void {
+  const lie = vec(1, 0, 0);
+  const out = t.turn === 0 ? 1 : -1;
+  const middle = t.side + out * (CLAMP.thickness + t.cleat.width / 2);
+  const from = t.top - FITTING.side.z - CLAMP.height / 2 - 20;
+  t.xs.forEach((x, i) => {
+    const corner = i === 0 || i === t.xs.length - 1;
+    b.stick('stick', t.cleat, t.at(x, middle, from), t.at(x, middle, t.end), { up: lie });
+    fixPost(b, { at: t.at(x, t.side, t.top), turn: t.turn, depth: t.cleat.width, from, bottom: null, corner });
+    const [px, z] = corner ? [x, t.top] : [x + BRACKET.width / 2 + 10 + t.pack.height / 2, t.top - ROOF_DROP];
+    const mid = z + t.pack.width / 2;
+    b.stick('stick', t.pack, t.at(px, t.y - t.beam.width / 2, mid), t.at(px, t.y + t.beam.width / 2, mid), { up: lie });
+    if (t.blocks) b.stick('post', t.beam, t.at(px, t.y, t.top + t.pack.width), t.at(px, t.y, t.top + t.pack.width + t.blocks));
+  });
 }
 
 /** Piles whose shafts or blades would share space with another's, seen from above. */

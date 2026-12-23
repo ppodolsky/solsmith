@@ -233,7 +233,7 @@ describe('roof on long posts clamped to a container', () => {
     insulation: null,
     fascia: null,
     covering: null,
-    mount: { bottom: 300 },
+    mount: { by: 'posts', bottom: 300 },
   };
   const g = generateRoof(spec, find, 'r', 'Roof');
   const members = (role: string, items: readonly Item[] = g.items) =>
@@ -287,6 +287,64 @@ describe('roof on long posts clamped to a container', () => {
     expect(Math.max(...parts('rail-bracket').map((p) => b(p).max.z))).toBeLessThan(top + MOUNT_CLEARANCE);
     // the short leg passes under the 60 mm rail
     expect(Math.min(...parts('rail-bracket').map((p) => b(p).min.z))).toBeLessThan(top - 6 - 60);
+  });
+
+  describe('on beams on top of it', () => {
+    const top = 300 + 2591;
+    const build = (patch: Partial<RoofSpec> = {}) =>
+      generateRoof({ ...spec, mount: { by: 'top', bottom: 300 }, piles: null, ...patch }, find, 'r', 'Roof').items;
+    const count = (items: readonly Item[], id: string) => items.filter((i) => i.kind === 'part' && i.part === id).length;
+
+    it('ties each beam down to two clamps and two brackets', () => {
+      const items = build();
+      expect(['corner-clamp', 'rail-bracket', 'bolt-m12'].map((id) => count(items, id))).toEqual([4, 4, 24]);
+      // two beams along the container, and one on short posts where the roof is higher
+      const beams = members('plate', items);
+      expect(beams).toHaveLength(4); // each in two pieces: longer than 6 m
+      expect(new Set(beams.map((m) => Math.round(b(m).min.z)))).toEqual(new Set([top + 50]));
+      expect(
+        Math.min(
+          ...members('post', items)
+            .filter((m) => m.start.y < 2438)
+            .map((m) => m.start.z),
+        ),
+      ).toBeCloseTo(top + 50 + 150);
+    });
+
+    it.each([
+      ['canopy', 10],
+      ['canopy', 3],
+      ['mono', 5],
+      ['mono', 15],
+      ['gable', 30],
+    ] as const)('%s at %i°: clear of the container, and nothing runs through the rafters', (shape, pitch) => {
+      const items = build({ shape, pitch });
+      const sticks = items.filter((i): i is Member => i.kind === 'member');
+      const ties = sticks.filter((m) => m.role === 'stick').map(b);
+      expect(ties).toHaveLength(16);
+      for (const m of sticks) {
+        if (m.role === 'rafter') continue; // they slope: see below
+        const a = b(m);
+        const inside = a.max.x > 0 && a.min.x < 6058 && a.max.y > 0.01 && a.min.y < 2437.99 && a.max.z > 300 && a.min.z < top - 6.01;
+        expect(inside, m.role).toBe(false);
+      }
+      const tan = Math.tan((pitch * Math.PI) / 180);
+      for (const r of members('rafter', items)) {
+        const [lo, hi] = [r.start, r.end];
+        const k = (hi.z - lo.z) / (hi.y - lo.y);
+        const under = (y: number) => lo.z + (y - lo.y) * k - 100 / Math.cos((pitch * Math.PI) / 180);
+        expect(Math.abs(k)).toBeCloseTo(tan);
+        for (const y of [0, 2438]) if (y > Math.min(lo.y, hi.y) && y < Math.max(lo.y, hi.y)) expect(under(y)).toBeGreaterThan(top);
+        for (const t of ties)
+          if (t.max.y > Math.min(lo.y, hi.y) && t.min.y < Math.max(lo.y, hi.y))
+            expect(t.max.z).toBeLessThanOrEqual(Math.min(under(t.min.y), under(t.max.y)) + 0.01);
+      }
+    });
+
+    it('says when it is too steep, and keeps piles for the canopy posts only', () => {
+      expect(() => build({ shape: 'gable', pitch: 50 })).toThrow('steepOnTop');
+      expect(members('pile', build({ piles: { material: 'ru-pile-screw-108x4', length: 2500, cap: 250 } }))).toHaveLength(4);
+    });
   });
 
   it('nothing of it stands inside the container', () => {

@@ -3,9 +3,9 @@ import type { Material, StickMaterial } from '../materials';
 import type { Footprint, Role } from '../model';
 import { CLAMP } from '../parts';
 import { RAD, vec, type Vec3 } from '../vec3';
-import { FITTING } from '../iso-container';
+import { FITTING, ROOF_DROP } from '../iso-container';
 import { Builder, SpecError, type Generated } from './builder';
-import { drivePile, fixPost, MIN_POST_WIDTH, type PileUnder } from './fixings';
+import { drivePile, fixPost, MIN_POST_WIDTH, tieDown, type PileUnder } from './fixings';
 
 /**
  * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
@@ -48,11 +48,13 @@ export interface RoofSpec {
   readonly fascia: string | null;
   readonly covering: string | null;
   /**
-   * Stands the roof on long posts from the ground up, held to the container (whose underside is at
-   * `bottom`) by clamps in its corner fittings and brackets on its top rails. Without it the roof
-   * rests on the base.
+   * How it is held to a container whose underside is at `bottom`. Without it the roof only rests on
+   * the base.
+   *
+   * - `posts`: on long posts from the ground up, clamped to the sides of the container;
+   * - `top`: on beams lying on the container, tied down to the same clamps and brackets.
    */
-  readonly mount?: { readonly bottom: number } | null;
+  readonly mount?: { readonly by: 'posts' | 'top'; readonly bottom: number } | null;
   /** A pile under every post that stands on the ground. */
   readonly piles?: PileUnder | null;
 }
@@ -75,6 +77,8 @@ interface Slope {
 }
 
 const MIN_POST = 50;
+/** Least height by which the pieces that tie a beam down overlap it, mm. */
+const MIN_GRIP = 50;
 
 /** Ordinary sticks and surfaces of a roof over `spec.base`. */
 export function generateRoof(spec: RoofSpec, find: Find, group: string, name: string): Generated {
@@ -100,11 +104,14 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   const beamW = beam?.width ?? rafter.width;
   const mount = spec.mount ?? null;
   if (mount && !beam) throw new SpecError('beamNeeded');
-  if (mount && post.width < MIN_POST_WIDTH) throw new SpecError('postTooNarrow', MIN_POST_WIDTH);
-  // long posts stand outside the container, a clamp's thickness off its side
-  const outside = mount ? CLAMP.thickness + post.height : 0;
-  const inset = mount ? post.height / 2 - outside : (spec.inset ?? beamW / 2);
-  const bearsAt = mount ? top + MOUNT_CLEARANCE : top;
+  /** On long posts beside the container; or on beams on top of it, tied down by `cleat`s: offcuts of the rafters. */
+  const beside = mount?.by === 'posts';
+  const cleat = mount?.by === 'top' ? [rafter, post].find((m) => m.height >= MIN_POST_WIDTH) : undefined;
+  if ((beside && post.width < MIN_POST_WIDTH) || (mount?.by === 'top' && !cleat)) throw new SpecError('postTooNarrow', MIN_POST_WIDTH);
+  // what is bolted to the clamps stands outside the container, a clamp's thickness off its side
+  const outside = beside ? CLAMP.thickness + post.height : cleat ? CLAMP.thickness + cleat.width : 0;
+  const inset = beside ? post.height / 2 - outside : cleat ? beamW / 2 - CLAMP.thickness : (spec.inset ?? beamW / 2);
+  const bearsAt = beside ? top + MOUNT_CLEARANCE : cleat ? top + rafter.width : top;
   /** Where posts from the ground start: on their piles, level with the container, or on the ground. */
   const footing = mount && spec.piles ? mount.bottom : spec.ground;
   if (inset * 2 >= W) throw new SpecError('inset');
@@ -135,7 +142,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     const rise = spec.fall === 'back' ? 1 : -1;
     // as low as it goes with every beam on the base clear of it
     const c = Math.max(...lines.slice(0, 2).map((l) => l.level + beamH - rise * l.y * tan));
-    const front = spec.shape === 'canopy' ? lines[2]!.y + Math.max(beamW, mount ? post.height : 0) / 2 : W + outside;
+    const front = spec.shape === 'canopy' ? lines[2]!.y + Math.max(beamW, beside ? post.height : 0) / 2 : W + outside;
     slopes.push({
       under: (y) => c + rise * y * tan,
       y0: -outside - spec.eaves,
@@ -147,7 +154,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
 
   const [x0, x1] = [-spec.sides, L + spec.sides];
   const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
-  /** Posts along the container: at its corner fittings, and evenly between them. */
+  /** Fixings along the container: at its corner fittings, and evenly between them. */
   const mounted = mount ? evenly(L - 2 * FITTING.x, spec.postSpacing, 0).map((x) => x + FITTING.x) : null;
 
   const at = (x: number, y: number, z: number): Vec3 => vec(o.x + x, o.y + y, z);
@@ -163,9 +170,41 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   for (const l of lines) {
     const slope = slopes.length > 1 && l.y > W / 2 ? slopes[1]! : slopes[0]!;
     const under = slope.under(l.y);
-    const long = mount && l !== lines[2];
-    const level = long ? footing : l.level;
-    const gap = under - beamH - level;
+    const long = beside && l !== lines[2];
+    let level = long ? footing : l.level;
+    let gap = under - beamH - level;
+    if (cleat && beam && l !== lines[2]) {
+      // a beam along the container carries short posts where the roof is higher; too low for them, blocks do
+      const sill = gap >= beamH + MIN_POST;
+      const blocks = !sill && gap > 1 ? gap : 0;
+      if (blocks) b.note({ code: 'thinPacking', value: blocks });
+      const upper = level + blocks + beamH;
+      const out = l === lines[0] ? -1 : 1;
+      const [near, far] = [l.y + (out * beamW) / 2, l.y + out * (beamW / 2 + cleat.width)];
+      // the pieces end below the rafters going over them
+      const end = sill ? upper : Math.min(upper, slope.under(near) - 2, slope.under(far) - 2);
+      if (end < upper - beamH + MIN_GRIP) throw new SpecError('steepOnTop');
+      tieDown(b, {
+        xs: mounted!,
+        y: l.y,
+        side: l === lines[0] ? 0 : W,
+        turn: out < 0 ? 2 : 0,
+        top,
+        cleat,
+        end,
+        pack: rafter,
+        beam,
+        blocks,
+        at,
+      });
+      if (sill) along('plate', beam, l.y, level + beamH / 2, mounted!, undefined, true);
+      else {
+        along('plate', beam, l.y, under - beamH / 2, mounted!, undefined, true);
+        continue;
+      }
+      level += beamH;
+      gap -= beamH;
+    }
     const onPosts = gap > 1;
     if (l === lines[2]) {
       if (gap < MIN_POST) throw new SpecError('canopyBelowGround');
@@ -181,7 +220,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
           turn: l === lines[0] ? 2 : 0,
           depth: post.height,
           from: level,
-          bottom: mount.bottom,
+          bottom: mount!.bottom,
           corner: i === 0 || i === posts.length - 1,
         });
       if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
@@ -191,7 +230,8 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
 
   if (mount) {
     b.note({ code: 'clampsNotRated' });
-    const edge = post.width / 2 - CLAMP.holes.x;
+    if (cleat) b.note({ code: 'shim', value: ROOF_DROP });
+    const edge = (cleat ? cleat.height : post.width) / 2 - CLAMP.holes.x;
     if (edge < 3 * 12) b.note({ code: 'edgeDistance', value: edge });
   }
 

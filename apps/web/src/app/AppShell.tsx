@@ -61,7 +61,7 @@ export function AppShell() {
                   <span className="block text-xs font-normal text-muted-foreground">{t('company')}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {TOOLS.map((o) => (
+                {TOOLS.filter((o) => o.id !== tool.twin).map((o) => (
                   <DropdownMenuItem key={o.id} asChild>
                     <Link to={`/${o.id}`} aria-current={o.id === tool.id ? 'page' : undefined}>
                       <o.icon /> {nameOf(o)}
@@ -109,7 +109,7 @@ export function AppShell() {
 
           <div className={cn('flex items-center gap-1', tool.modes.length < 2 && 'ml-auto')}>
             <nav className="flex max-sm:hidden" aria-label={t('nav.sections')}>
-              {TOOLS.filter((o) => o.id !== tool.id).map((o) => (
+              {TOOLS.filter((o) => o.id !== tool.id && o.id !== tool.twin).map((o) => (
                 <Button key={o.id} asChild variant="ghost" className="max-lg:size-9 max-lg:px-0">
                   <Link to={`/${o.id}`}>
                     <o.icon />

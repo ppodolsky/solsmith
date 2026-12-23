@@ -196,8 +196,13 @@ export const framing = {
     newContainer: 'New {{type}}′ container, {{height}}',
     replace: 'Replace “{{name}}”',
     part: { shape: 'Shape', frame: 'Frame', ground: 'Support', layers: 'Layers' },
-    mount: 'Stand it on long posts clamped to the container',
-    mountHint: 'Posts from the ground up, clamps in the corner fittings, brackets on the top rail, M12 bolts — all in the order.',
+    mount: 'What carries it',
+    mounts: { posts: 'Long posts beside the container', top: 'The container: beams on top of it' },
+    mountHints: {
+      posts:
+        'Posts from piles up, held to the container by clamps in the corner fittings, brackets on the top rail and M12 bolts — all in the order.',
+      top: 'Beams lie on the corner fittings and are tied down to clamps, brackets on the top rail and M12 bolts — all in the order.',
+    },
     longPost: 'Long posts',
     ground: 'Ground level',
     piles: 'Pile under each post',
@@ -279,7 +284,8 @@ export const framing = {
       'The clamps and brackets are drawn from their outside sizes. They have not been tested for the load of a roof: snow, and above all wind lifting it, must be checked by an engineer.',
     edgeDistance:
       'The clamp bolts are {{value}} from the side of the post. Timber usually needs at least 36 mm there: a wider post is better.',
-    closePiles: 'Some piles are so close that they or their blades would touch. Move them, or put the post on the container’s own pile.',
+    closePiles: 'Some piles are so close that they or their blades would touch. Move them, or let the container carry the roof.',
+    shim: 'Between the corner fittings the container’s top is {{value}} lower: pack that gap under the beams. Whether the container may carry the roof there is for an engineer to say.',
     highSide: 'Highest point of the frame above the ground: {{value}}.',
   },
   specError: {
@@ -288,7 +294,9 @@ export const framing = {
     pileLength: 'A pile must be between 0.3 and 60 m long.',
     pileCount: 'Between 1 and 100 piles in a row, and 500 in all.',
     notContainer: 'Only an ISO container has corner fittings for the clamps.',
-    postTooNarrow: 'The clamp needs a post at least {{value}} wide. Choose a wider one.',
+    postTooNarrow: 'The clamp needs a post or rafter at least {{value}} wide. Choose a wider one.',
+    steepOnTop:
+      'Too steep for beams on top of the container: the pieces that tie them down would not fit under the rafters. Choose the long posts or a lower pitch.',
     pitch: 'The pitch must be between 1° and 60°.',
     baseTooSmall: 'The base is too small for a roof.',
     spacing: 'The spacing is too small.',

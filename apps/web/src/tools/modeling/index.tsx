@@ -9,6 +9,7 @@ const LazyMenu = lazy(() => import('./ProjectMenu').then((m) => ({ default: m.Pr
 export const modelingTool: ToolDescriptor = {
   id: 'modeling',
   formerIds: ['framing'],
+  twin: 'drawing',
   name: '3D modeling',
   icon: Box,
   description: 'Models from standard materials, with presets for roofs, houses and containers; volumes, an order list and 3D printing.',

@@ -14,6 +14,7 @@ export interface Note {
     | 'insulationTooThick'
     | 'clampsNotRated' // nobody has tested the clamps for a roof's loads
     | 'edgeDistance' // bolts nearer to the side of the post than usual for timber
+    | 'shim' // gap left under a beam between the corner fittings
     | 'closePiles' // piles that would touch
     | 'highSide'; // level of the highest point
   readonly value?: number;

@@ -50,6 +50,8 @@ test.describe('3D modeling', () => {
     await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
     await expect(order.filter({ hasText: 'Top rail bracket' })).toContainText('4 pcs');
     await expect(order.filter({ hasText: 'Bolt M12' })).toContainText('40 pcs');
+    // and every post on a pile
+    await expect(order.filter({ hasText: 'Screw pile' })).toContainText('12 pcs');
     await noHorizontalOverflow(page);
 
     const csv = await saved(page, () => page.getByRole('button', { name: 'CSV' }).click());
@@ -218,6 +220,22 @@ test.describe('3D modeling', () => {
     await expect(page).toHaveURL(/#\/modeling\/design$/);
     await page.waitForTimeout(500);
     expect(await piles()).toBe(8);
+  });
+
+  test('a container can carry the roof itself; one switch leads to the plan', async ({ page, isMobile }) => {
+    await fresh(page, '/modeling/design');
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    await page.getByLabel('What carries it').selectOption({ label: 'The container: beams on top of it' });
+    await page.getByLabel('Shape', { exact: true }).selectOption({ label: 'One slope' });
+    await expect(page.getByLabel('Pile under each post')).toBeHidden();
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+    await expect(page.getByText(/pack that gap under the beams/)).toBeVisible();
+    const parts = ((await model(page)).items as { kind: string; part?: string; role?: string }[]).filter((i) => i.part === 'corner-clamp');
+    expect(parts).toHaveLength(4);
+
+    if (isMobile) await page.getByRole('button', { name: 'Sections' }).click();
+    await expect(page.getByRole(isMobile ? 'menuitem' : 'link', { name: 'Shop' })).toBeVisible();
+    await expect(page.getByRole(isMobile ? 'menuitem' : 'link', { name: '2D drawing' })).toHaveCount(0);
   });
 
   test('fits a narrow phone in Russian', async ({ page, isMobile }) => {
