@@ -1,6 +1,7 @@
 import { Check, Copy, Mail, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,9 @@ const SIZES = ['20', '40', 'other'] as const;
 export function RequestCard({ product }: { product: Product }) {
   const { t } = useTranslation('shop');
   const [use, setUse] = useState('');
-  const [quantity, setQuantity] = useState('4');
+  // a link from a model says how many it needs
+  const asked = useSearchParams()[0].get('sets') ?? '';
+  const [quantity, setQuantity] = useState(/^[1-9]\d{0,3}$/.test(asked) ? asked : '4');
   const [size, setSize] = useState<(typeof SIZES)[number]>('20');
   const [copied, setCopied] = useState(false);
 

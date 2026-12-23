@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { download, fileBase } from '@/lib/file';
 import { decimalSeparator, fmt } from '@/lib/format';
+import { ShopLink } from '@/tools/shop/ShopLink';
 import { useCurrency, useMaterialLanguage, useOrderLines, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { useFraming } from '../model/store';
@@ -220,10 +221,14 @@ function Group({
       onValue={(v) => setPrices({ [key]: v == null ? null : { value: v, per } })}
     />
   );
+  const shop = first.kind === 'part' && <ShopLink part={first.priceKey} sets={lines.reduce((s, l) => s + l.count, 0)} />;
   if (!pricing)
     return (
       <li className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
-        <span className="min-w-0 font-medium">{first.name}</span>
+        <div className="min-w-0 font-medium">
+          {first.name}
+          {shop}
+        </div>
         <ul className="ml-auto space-y-1 text-right">
           {lines.map((l) => (
             <li key={l.id}>
@@ -240,7 +245,10 @@ function Group({
   return (
     <li className="space-y-1.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <div className="min-w-0 text-sm font-medium">{first.name}</div>
+        <div className="min-w-0 text-sm font-medium">
+          {first.name}
+          {shop}
+        </div>
         <div className="ml-auto flex items-center gap-1.5">
           {!byLine && price(first, first.priceKey, first.name)}
           {units.length > 1 ? (

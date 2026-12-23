@@ -6,7 +6,6 @@ import {
   isPileMaterial,
   massPerMetre,
   materialOf,
-  partName,
   substanceOf,
   itemPoints,
   boundsOf,
@@ -25,13 +24,15 @@ import { Field, FieldRow } from '@/components/field';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
+import { ShopLink } from '@/tools/shop/ShopLink';
 import { deleteSelection, splitInHalf, turnSelection, updateItems } from '../model/actions';
 import { LengthInput } from '../LengthInput';
-import { useMaterialLanguage, useUnits } from '../model/derived';
+import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { findIn, useFraming } from '../model/store';
 import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
+import { alikeIn, useTitle, wholeOf } from './selection';
 
 const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
 
@@ -39,13 +40,13 @@ const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
 export function Inspector() {
   const { t } = useTranslation('framing');
   const u = useUnits();
-  const lang = useMaterialLanguage();
   const model = useFraming((s) => s.model);
   const { selection, select } = useEditor();
   const items = useMemo(() => {
     const ids = new Set(selection);
     return model.items.filter((i) => ids.has(i.id));
   }, [model.items, selection]);
+  const title = useTitle(items);
   const find = findIn(model);
   const [first] = items;
   if (!first) return null;
@@ -57,23 +58,9 @@ export function Inspector() {
   const same = new Set(items.map(materialOf));
   const material = same.size === 1 ? [...same][0]! : null;
   const piles = members.filter((m) => isPileMaterial(find(m.material)));
-  const group = first.group && items.every((i) => i.group === first.group) ? model.groups.find((g) => g.id === first.group) : undefined;
-  const isAlike = (i: Item): boolean => {
-    if (first.kind === 'part') return i.kind === 'part' && i.part === first.part && i.length === first.length;
-    if (first.kind === 'box' || i.kind !== first.kind) return false;
-    return i.role === first.role && i.material === first.material;
-  };
-  const alike = model.items.filter(isAlike);
+  const group = wholeOf(items, model);
+  const alike = alikeIn(model.items, first);
   const bounds = boundsOf(items.flatMap((i) => [...itemPoints(i, find)]));
-
-  const title =
-    items.length > 1
-      ? t('inspect.many', { count: items.length })
-      : first.kind === 'box'
-        ? t('role.box', { name: first.name })
-        : first.kind === 'part'
-          ? partName(first.part, lang, first.length)
-          : t(`role.${first.role}`);
 
   return (
     <Section
@@ -84,8 +71,11 @@ export function Inspector() {
         </Button>
       }
     >
+      {first.kind === 'part' && items.every((i) => i.kind === 'part' && i.part === first.part) && (
+        <ShopLink part={first.part} sets={items.length} />
+      )}
       {members.length === items.length && (piles.length === 0 || piles.length === items.length) && (
-        <label className="block space-y-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           {t('draw.material')}
           <MaterialSelect
             kinds={['stick']}
@@ -96,7 +86,7 @@ export function Inspector() {
         </label>
       )}
       {panels.length === items.length && (
-        <label className="block space-y-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           {t('draw.material')}
           <MaterialSelect
             kinds={PANEL_KINDS}
@@ -134,30 +124,16 @@ export function Inspector() {
           </Button>
         )}
         {alike.length > items.length && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => select(alike.map((i) => i.id))}
-            title={material ? u.name(find(material)!) : undefined}
-          >
+          <Button variant="outline" size="sm" onClick={() => select(alike)} title={material ? u.name(find(material)!) : undefined}>
             {t('inspect.alike', { count: alike.length })}
           </Button>
         )}
         {group && (
           <>
-            <Button variant="outline" size="sm" onClick={() => select(model.items.filter((i) => i.group === group.id).map((i) => i.id))}>
+            <Button variant="outline" size="sm" onClick={() => select(group.ids)}>
               {t('inspect.whole', { name: group.name })}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                updateItems(
-                  model.items.filter((i) => i.group === group.id).map((i) => i.id),
-                  (i) => ({ ...i, group: undefined }),
-                )
-              }
-            >
+            <Button variant="ghost" size="sm" onClick={() => updateItems(group.ids, (i) => ({ ...i, group: undefined }))}>
               <Ungroup /> {t('inspect.ungroup')}
             </Button>
           </>

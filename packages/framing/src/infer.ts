@@ -130,6 +130,27 @@ export function alongAxis(ray: Ray, from: Vec3, dir: Vec3): number | null {
   return (b * dot(ray.dir, w) - dot(dir, w)) / den;
 }
 
+/**
+ * Dragging from a point: over the level it is on, or upright when looked at from the side; along the
+ * axis when one is locked. `dir` is the line of sight at the start, so that the plane does not change
+ * on the way. The way from the start is in whole steps of the grid.
+ */
+export function dragFrom(from: Vec3, dir: Vec3): (ray: Ray, lock: Axis | null, grid: number) => Vec3 | null {
+  const flat = Math.abs(dir.z) >= 0.2 ? AXES.z : Math.abs(dir.y) >= Math.abs(dir.x) ? AXES.y : AXES.x;
+  return (ray, lock, grid) => {
+    const step = grid || 1;
+    if (lock) {
+      const t = alongAxis(ray, from, AXES[lock]);
+      return t == null ? null : add(from, scale(AXES[lock], round(t, step)));
+    }
+    const slope = dot(ray.dir, flat);
+    const t = dot(sub(from, ray.origin), flat) / slope;
+    if (Math.abs(slope) < 1e-3 || t <= 0 || t > 1e6) return null;
+    const by = sub(add(ray.origin, scale(ray.dir, t)), from);
+    return add(from, vec(round(by.x, step), round(by.y, step), round(by.z, step)));
+  };
+}
+
 /** Where the ray meets the level plane, unless it runs away from it or grazes it. */
 export function onLevel(ray: Ray, level: number): Vec3 | null {
   if (Math.abs(ray.dir.z) < 1e-3) return null;

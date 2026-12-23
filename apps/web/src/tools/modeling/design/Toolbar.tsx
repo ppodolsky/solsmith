@@ -15,7 +15,7 @@ const ICONS = { select: MousePointer2, stick: PenLine, surface: Square, move: Mo
 
 export function Toolbar() {
   const { t } = useTranslation('framing');
-  const { tool, setTool, multi, patch, hidden, toggleLayer, selection } = useEditor();
+  const { tool, setTool, multi, patch, hidden, toggleLayer } = useEditor();
   const { undo, redo, pastStates, futureStates } = useStore(useFraming.temporal);
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -29,11 +29,10 @@ export function Toolbar() {
       >
         {(Object.keys(ICONS) as FrameTool[]).map((id) => {
           const Icon = ICONS[id];
-          const needsSelection = (id === 'move' || id === 'copy') && !selection.length;
           return (
             <Tooltip key={id}>
               <TooltipTrigger asChild>
-                <ToggleGroupItem value={id} aria-label={t(`tool.${id}`)} className="px-3" disabled={needsSelection}>
+                <ToggleGroupItem value={id} aria-label={t(`tool.${id}`)} className="px-3">
                   <Icon />
                 </ToggleGroupItem>
               </TooltipTrigger>

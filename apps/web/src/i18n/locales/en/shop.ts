@@ -3,6 +3,7 @@ export const shop = {
   title: 'Shop',
   intro: 'Parts for shipping containers on site.',
   back: 'All products',
+  link: 'In our shop',
   price: '{{value}} ₽',
   perSet: 'per set',
   specs: 'Specifications',
@@ -16,6 +17,7 @@ export const shop = {
         'A steel mount that goes into the side hole of the container’s corner fitting and tightens with one screw. No drilling or welding, and you can take it off and move it.',
       notice:
         'This is a prototype: we are collecting requests for the first batch and nothing is in stock. The pictures are 3D models and dimensions may change slightly. The safe load will be published after testing, and we won’t sell the mount before that. Not for lifting containers or fixing roofs.',
+      caution: 'Load not tested yet; not for fixing roofs.',
       images: {
         main: 'Mount on a container’s corner fitting',
         example: 'Example: floodlight on a pole',

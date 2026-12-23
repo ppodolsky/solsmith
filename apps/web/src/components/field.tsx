@@ -16,7 +16,7 @@ export function FieldRow({ cols, children }: { cols: number; children: ReactNode
 /** One labelled control; inside a {@link FieldRow} its label sits at the bottom of the label track. */
 export function Field({ label, htmlFor, children }: { label: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="row-span-2 grid grid-rows-subgrid">
+    <div className="row-span-2 grid grid-rows-subgrid gap-y-1.5">
       <Label htmlFor={htmlFor} className="self-end leading-snug">
         {label}
       </Label>

@@ -6,6 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { ViewSwitch } from '@/tools/bridge/ViewSwitch';
 import { useBackgroundGeometry, useBackgrounds, useDesign } from '../model/derived';
@@ -126,71 +127,76 @@ export default function DesignMode() {
   }, [tool, setTool, select, selection, constraint, selectConstraint, setLineStart, corner, setCorner, ops, model.doc]);
 
   return (
-    <div className="mx-auto grid h-full max-w-[1600px] grid-cols-1 gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section className="flex min-h-[64vh] flex-col gap-2 lg:min-h-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewSwitch value="2d" />
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={tool}
-            onValueChange={(id) => id && setTool(id)}
-            aria-label={t('mode.drawingTool')}
-            className="max-w-full flex-wrap"
-          >
-            {TOOLS.map((tl) => (
-              <Tooltip key={tl.id}>
-                <TooltipTrigger asChild>
-                  <ToggleGroupItem value={tl.id} aria-label={t(`mode.tools.${tl.id}`)} className="px-2.5 sm:px-3">
-                    <tl.icon />
-                  </ToggleGroupItem>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t(`mode.tools.${tl.id}`)} <kbd className="ml-1 font-mono opacity-70">{tl.key}</kbd>
-                </TooltipContent>
-              </Tooltip>
-            ))}
-          </ToggleGroup>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Toggle variant="outline" pressed={multi} onPressedChange={setMulti} aria-label={t('mode.multiSelect')} className="px-3">
-                <SquareDashedMousePointer />
-              </Toggle>
-            </TooltipTrigger>
-            <TooltipContent>{t('mode.multiSelectHint')}</TooltipContent>
-          </Tooltip>
-          <HistoryButtons className="flex" />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Switch checked={showConstraints} onCheckedChange={(v) => useProject.getState().setView({ showConstraints: v })} />{' '}
-            {t('mode.showConstraints')}
-          </label>
-          <SelectionToolbar model={model} ops={ops} />
-        </div>
-        <p className="text-xs text-muted-foreground">{message ?? t(hint(tool, selection.length, touch))}</p>
-        <div className="min-h-0 flex-1 rounded-xl border bg-card p-1 shadow-sm">
-          <CadCanvas
-            label={t('mode.canvas')}
-            model={model}
-            ops={ops}
-            extent={extent}
-            fitKey={`${sketchId}/${canvas}`}
-            showConstraints={showConstraints}
-            ghostSize={head}
-            background={<BackgroundLayer drawings={backgrounds} />}
-            reference={reference}
-            elements={<PileLayer />}
-          />
-        </div>
-      </section>
-      <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
-        <Inspector ops={ops} />
-        <LayersCard />
-        <PresetsCard />
-        <Suspense>
-          <PileTypeCard />
-        </Suspense>
-        <PileList />
-      </aside>
-    </div>
+    <Workbench
+      className="min-h-[64vh]"
+      tools={
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewSwitch value="2d" />
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={tool}
+              onValueChange={(id) => id && setTool(id)}
+              aria-label={t('mode.drawingTool')}
+              className="max-w-full flex-wrap"
+            >
+              {TOOLS.map((tl) => (
+                <Tooltip key={tl.id}>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem value={tl.id} aria-label={t(`mode.tools.${tl.id}`)} className="px-2.5 sm:px-3">
+                      <tl.icon />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t(`mode.tools.${tl.id}`)} <kbd className="ml-1 font-mono opacity-70">{tl.key}</kbd>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+            </ToggleGroup>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle variant="outline" pressed={multi} onPressedChange={setMulti} aria-label={t('mode.multiSelect')} className="px-3">
+                  <SquareDashedMousePointer />
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>{t('mode.multiSelectHint')}</TooltipContent>
+            </Tooltip>
+            <HistoryButtons className="flex" />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Switch checked={showConstraints} onCheckedChange={(v) => useProject.getState().setView({ showConstraints: v })} />{' '}
+              {t('mode.showConstraints')}
+            </label>
+            <SelectionToolbar model={model} ops={ops} />
+          </div>
+          <p className="text-xs text-muted-foreground">{message ?? t(hint(tool, selection.length, touch))}</p>
+        </>
+      }
+      stage={
+        <CadCanvas
+          label={t('mode.canvas')}
+          model={model}
+          ops={ops}
+          extent={extent}
+          fitKey={`${sketchId}/${canvas}`}
+          showConstraints={showConstraints}
+          ghostSize={head}
+          background={<BackgroundLayer drawings={backgrounds} />}
+          reference={reference}
+          elements={<PileLayer />}
+        />
+      }
+      panel={
+        <>
+          <Inspector ops={ops} />
+          <LayersCard />
+          <PresetsCard />
+          <Suspense>
+            <PileTypeCard />
+          </Suspense>
+          <PileList />
+        </>
+      }
+    />
   );
 }

@@ -1,7 +1,7 @@
 import {
-  arrayItems,
   AXES,
   carryFootprints,
+  copyItems,
   lowestCorner,
   memberFrame,
   moveItems,
@@ -57,17 +57,18 @@ export function moveSelection(by: Vec3): void {
   }));
 }
 
+/** Ids of copies start with this. */
+export const COPY = 'copy';
+
 export function copySelection(step: Vec3, count: number): void {
-  const made: string[] = [];
-  edit((items) => [
-    ...items,
-    ...arrayItems(items, selected(), step, count, () => {
-      const id = uid('i');
-      made.push(id);
-      return id;
-    }),
-  ]);
-  useEditor.getState().select(made);
+  const ids = selected();
+  let made: readonly Item[] = [];
+  useFraming.getState().change((m) => {
+    const copies = copyItems(m, ids, step, count, () => uid(COPY));
+    made = copies.items;
+    return { ...m, items: [...m.items, ...copies.items], groups: [...m.groups, ...copies.groups] };
+  });
+  useEditor.getState().select(made.map((i) => i.id));
 }
 
 export function deleteSelection(): void {

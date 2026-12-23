@@ -99,6 +99,105 @@ test.describe('3D modeling', () => {
     await expect.poll(xs).toEqual([0]);
   });
 
+  test('the menu of a post copies it to where the next click is', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const items = async () => (await model(page)).items as { id: string; kind: string; role?: string; group?: string }[];
+    const before = await items();
+    const middle = { x: box.width * 0.5, y: box.height * 0.4 };
+    await canvas.click({ button: 'right', position: middle });
+    const menu = page.getByRole('menu');
+    // one part first, the whole roof one step further
+    await menu.getByRole('menuitem', { name: /^All of/ }).click();
+    await expect(page.getByRole('heading', { name: /^\d+ parts$/ })).toBeVisible();
+    await canvas.click({ button: 'right', position: middle });
+    await menu.getByRole('menuitem', { name: /^Only this/ }).click();
+    await canvas.click({ button: 'right', position: middle });
+    await menu.getByRole('menuitem', { name: 'Copy' }).click();
+    await canvas.hover({ position: { x: middle.x + 40, y: middle.y + 60 } });
+    await expect(page.getByText('Choose where the first copy goes.')).toBeVisible();
+    await canvas.click({ position: { x: middle.x + 60, y: middle.y + 80 } });
+    await expect.poll(async () => (await items()).length).toBe(before.length + 1);
+    const known = new Set(before.map((i) => i.id));
+    expect((await items()).find((i) => !known.has(i.id))!.group).toBeUndefined();
+    await expect(page.getByRole('radio', { name: 'Select', exact: true })).toBeChecked();
+
+    // called off with Esc: nothing is added
+    await canvas.click({ button: 'right', position: middle });
+    await menu.getByRole('menuitem', { name: 'Copy' }).click();
+    await page.keyboard.press('Escape');
+    await canvas.click({ position: { x: middle.x + 60, y: middle.y + 80 } });
+    expect((await items()).length).toBe(before.length + 1);
+  });
+
+  test('Move takes hold of a whole roof, or of several things, with nothing selected before', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    type Placed = { id: string; kind: string; group?: string; start?: P; origin?: P; at?: P; points?: P[] };
+    type P = { x: number; y: number; z: number };
+    const items = async (): Promise<Placed[]> => (await model(page)).items;
+    const placeOf = (i: Placed) => (i.start ?? i.origin ?? i.at ?? i.points![0])!;
+    const before = await items();
+    const shifts = async () => {
+      const now = await items();
+      return new Map(
+        now.map((i, k) => {
+          const [a, b] = [placeOf(before[k]!), placeOf(i)];
+          return [i.id, [b.x - a.x, b.y - a.y, b.z - a.z].map(Math.round).join()] as const;
+        }),
+      );
+    };
+
+    const move = page.getByRole('radio', { name: 'Move', exact: true });
+    await move.click();
+    await expect(move).toBeChecked();
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const [x, y] = [box.width * 0.5, box.height * 0.4];
+    const drag = async (x: number, y: number) => {
+      await page.mouse.move(box.x + x, box.y + y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x + 30, box.y + y + 10, { steps: 3 });
+      await page.mouse.move(box.x + x + 60, box.y + y + 20, { steps: 3 });
+      await page.mouse.up();
+    };
+    await drag(x, y);
+    const roof = before.find((i) => i.kind === 'panel')!.group;
+    const container = before.find((i) => i.kind === 'box')!;
+    await expect.poll(async () => (await shifts()).get(container.id)).toBe('0,0,0');
+    const moved = new Set([...(await shifts())].filter(([id]) => before.find((i) => i.id === id)!.group === roof).map(([, by]) => by));
+    expect(moved.size).toBe(1);
+    expect([...moved][0]).not.toBe('0,0,0');
+    expect([...moved][0]).toMatch(/,0$/);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => new Set((await shifts()).values())).toEqual(new Set(['0,0,0']));
+
+    // everything together
+    await page.keyboard.press('ControlOrMeta+a');
+    await drag(x, y);
+    await expect.poll(async () => (await shifts()).get(container.id)).not.toBe('0,0,0');
+    expect(new Set((await shifts()).values()).size).toBe(1);
+  });
+
+  test('clamps in the order lead to our shop with their number', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    const clamps = (await model(page)).items.filter((i: { part?: string }) => i.part === 'corner-clamp').length;
+    expect(clamps).toBeGreaterThan(0);
+    await page.goto('./#/modeling/order');
+    const link = page.getByRole('link', { name: 'In our shop' });
+    await expect(link).toHaveCount(1);
+    await expect(page.getByText(/not for fixing roofs/)).toBeVisible();
+    await noHorizontalOverflow(page);
+    await link.click();
+    await expect(page).toHaveURL(/#\/shop\/catalog\/dc20\?sets=/);
+    await expect(page.getByLabel('Sets')).toHaveValue(String(clamps));
+  });
+
   test('changing the country asks about parts, shows what gets smaller, and can be undone', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);

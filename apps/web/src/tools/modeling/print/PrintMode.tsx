@@ -17,6 +17,7 @@ import {
   type ImportNote,
 } from '@buildkit/mesh';
 import { Button } from '@/components/ui/button';
+import { Workbench } from '@/components/workbench';
 import { fmt } from '@/lib/format';
 import { uid } from '@/lib/id';
 import { cn } from '@/lib/utils';
@@ -138,110 +139,113 @@ export default function PrintMode() {
   }, [undo, redo, selected, set]);
 
   return (
-    <div className="touch-targets mx-auto grid h-full max-w-[1600px] gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section
-        className="flex h-[66vh] min-h-[380px] flex-col gap-2 lg:h-auto lg:min-h-0"
+    <div className="touch-targets h-full">
+      <Workbench
+        className="h-[66vh] min-h-[380px]"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
           void openFiles([...e.dataTransfer.files]);
         }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => file.current?.click()} disabled={busy || !ready}>
-            <Upload /> {t('open')}
-          </Button>
-          <FromDrawing onAdd={add} onMessage={setMessage}>
-            <Button variant="outline">
-              <Import /> <span className="max-sm:sr-only">{t('drawing.button')}</span>
-            </Button>
-          </FromDrawing>
-          <Button variant="outline" onClick={() => setExporting(true)} disabled={!bodies.length}>
-            <Download /> {t('export.button')}
-          </Button>
-          <div className="flex">
-            <Button variant="ghost" size="icon" onClick={() => undo()} disabled={!pastStates.length} aria-label={t('undo')}>
-              <Undo2 />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => redo()} disabled={!futureStates.length} aria-label={t('redo')}>
-              <Redo2 />
-            </Button>
-          </div>
-          <input
-            ref={file}
-            type="file"
-            multiple
-            hidden
-            accept=".stl,.obj,.3mf"
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])];
-              e.target.value = '';
-              if (files.length) void openFiles(files);
-            }}
-          />
-        </div>
-        <p className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
-          {busy ? t('reading') : (message ?? t(bodies.length ? 'hint' : 'hintEmpty'))}
-        </p>
-        <div className="min-h-0 flex-1 rounded-xl border bg-card p-1 shadow-sm">
-          <StageView label={t('stage')} shapes={shapes} grid={grid} onTap={onTap} fitKey={fit} />
-        </div>
-      </section>
-      <aside className="flex flex-col gap-4 lg:overflow-y-auto lg:pb-4">
-        {bodies.length > 0 && (
-          <Section
-            title={t('bodies', { count: bodies.length })}
-            action={
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelection(selected.length === bodies.length ? [] : bodies.map((b) => b.id))}
-              >
-                {t(selected.length === bodies.length ? 'selectNone' : 'selectAll')}
+        tools={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => file.current?.click()} disabled={busy || !ready}>
+                <Upload /> {t('open')}
               </Button>
-            }
-          >
-            <ul className="max-h-64 divide-y overflow-y-auto">
-              {bodies.map((b) => {
-                const c = checkOf(b);
-                return (
-                  <li key={b.id} className={cn('flex items-center gap-2 px-1 py-1.5', selected.includes(b.id) && 'bg-accent/60')}>
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={selected.includes(b.id)}
-                      onChange={() => toggle(b.id)}
-                      aria-label={t('select', { name: b.name })}
-                    />
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setSelection([b.id])}>
-                      <span className="block truncate text-sm">{b.name}</span>
-                      <span className="block font-mono text-xs text-muted-foreground">
-                        {c.bounds &&
-                          sizeOfBounds(c.bounds)
-                            .map((v) => fmt(v, 1))
-                            .join(' × ')}
-                      </span>
-                    </button>
-                    <span className={cn('text-xs font-medium', isSound(c) ? 'text-ok' : 'text-err')}>
-                      {t(isSound(c) ? 'sound' : 'broken')}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('delete', { name: b.name })}
-                      onClick={() => set(bodies.filter((x) => x.id !== b.id))}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
-        )}
-        {selected.length > 0 && <BodyCard key={selected.join()} ids={selected} onSelect={setSelection} onMessage={setMessage} />}
-        <BedCard onAdd={addShape} />
-      </aside>
+              <FromDrawing onAdd={add} onMessage={setMessage}>
+                <Button variant="outline">
+                  <Import /> <span className="max-sm:sr-only">{t('drawing.button')}</span>
+                </Button>
+              </FromDrawing>
+              <Button variant="outline" onClick={() => setExporting(true)} disabled={!bodies.length}>
+                <Download /> {t('export.button')}
+              </Button>
+              <div className="flex">
+                <Button variant="ghost" size="icon" onClick={() => undo()} disabled={!pastStates.length} aria-label={t('undo')}>
+                  <Undo2 />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => redo()} disabled={!futureStates.length} aria-label={t('redo')}>
+                  <Redo2 />
+                </Button>
+              </div>
+              <input
+                ref={file}
+                type="file"
+                multiple
+                hidden
+                accept=".stl,.obj,.3mf"
+                onChange={(e) => {
+                  const files = [...(e.target.files ?? [])];
+                  e.target.value = '';
+                  if (files.length) void openFiles(files);
+                }}
+              />
+            </div>
+            <p className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
+              {busy ? t('reading') : (message ?? t(bodies.length ? 'hint' : 'hintEmpty'))}
+            </p>
+          </>
+        }
+        stage={<StageView label={t('stage')} shapes={shapes} grid={grid} onTap={onTap} fitKey={fit} />}
+        panel={
+          <>
+            {bodies.length > 0 && (
+              <Section
+                title={t('bodies', { count: bodies.length })}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelection(selected.length === bodies.length ? [] : bodies.map((b) => b.id))}
+                  >
+                    {t(selected.length === bodies.length ? 'selectNone' : 'selectAll')}
+                  </Button>
+                }
+              >
+                <ul className="max-h-64 divide-y overflow-y-auto">
+                  {bodies.map((b) => {
+                    const c = checkOf(b);
+                    return (
+                      <li key={b.id} className={cn('flex items-center gap-2 px-1 py-1.5', selected.includes(b.id) && 'bg-accent/60')}>
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-primary"
+                          checked={selected.includes(b.id)}
+                          onChange={() => toggle(b.id)}
+                          aria-label={t('select', { name: b.name })}
+                        />
+                        <button className="min-w-0 flex-1 text-left" onClick={() => setSelection([b.id])}>
+                          <span className="block truncate text-sm">{b.name}</span>
+                          <span className="block font-mono text-xs text-muted-foreground">
+                            {c.bounds &&
+                              sizeOfBounds(c.bounds)
+                                .map((v) => fmt(v, 1))
+                                .join(' × ')}
+                          </span>
+                        </button>
+                        <span className={cn('text-xs font-medium', isSound(c) ? 'text-ok' : 'text-err')}>
+                          {t(isSound(c) ? 'sound' : 'broken')}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t('delete', { name: b.name })}
+                          onClick={() => set(bodies.filter((x) => x.id !== b.id))}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Section>
+            )}
+            {selected.length > 0 && <BodyCard key={selected.join()} ids={selected} onSelect={setSelection} onMessage={setMessage} />}
+            <BedCard onAdd={addShape} />
+          </>
+        }
+      />
       {exporting && <ExportDialog ids={selected} onClose={() => setExporting(false)} />}
     </div>
   );

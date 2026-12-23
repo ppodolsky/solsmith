@@ -2,7 +2,7 @@ import { Box, Maximize } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { Stage, type Grid, type GuideLine, type Point3, type Shape, type TapEvent, type ViewName } from './Stage';
+import { Stage, type Carry, type Grid, type GuideLine, type Point3, type Shape, type TapEvent, type ViewName } from './Stage';
 
 export interface StageViewProps {
   readonly label: string;
@@ -12,6 +12,13 @@ export interface StageViewProps {
   readonly marker?: Point3 | null;
   readonly onTap?: (e: TapEvent, stage: Stage) => void;
   readonly onHover?: (e: TapEvent | null, stage: Stage) => void;
+  /** The right button, or a finger held still. */
+  readonly onMenu?: (e: TapEvent, stage: Stage) => void;
+  /** Says whether a drag from here takes hold of something instead of turning the view. */
+  readonly onGrab?: (e: TapEvent, stage: Stage) => boolean;
+  readonly onDrag?: (e: TapEvent, stage: Stage) => void;
+  readonly onDrop?: (e: TapEvent | null) => void;
+  readonly carry?: Carry | null;
   /** The view is fitted again whenever this changes. */
   readonly fitKey?: string | number;
 }
@@ -20,7 +27,21 @@ const NO_GUIDES: readonly GuideLine[] = [];
 const VIEWS: readonly ViewName[] = ['iso', 'top', 'front', 'side'];
 
 /** The 3D view with its view buttons. */
-export function StageView({ label, shapes, grid, guides = NO_GUIDES, marker = null, onTap, onHover, fitKey }: StageViewProps) {
+export function StageView({
+  label,
+  shapes,
+  grid,
+  guides = NO_GUIDES,
+  marker = null,
+  carry = null,
+  onTap,
+  onHover,
+  onMenu,
+  onGrab,
+  onDrag,
+  onDrop,
+  fitKey,
+}: StageViewProps) {
   const { t } = useTranslation('framing');
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -43,12 +64,17 @@ export function StageView({ label, shapes, grid, guides = NO_GUIDES, marker = nu
 
   useEffect(() => stage?.setGrid(grid), [stage, grid]);
   useEffect(() => stage?.setShapes(shapes), [stage, shapes]);
+  useEffect(() => stage?.setCarry(carry), [stage, carry]);
   useEffect(() => stage?.setGuides(guides, marker), [stage, guides, marker]);
   useEffect(() => {
     if (!stage) return;
     stage.onTap = onTap ? (e) => onTap(e, stage) : null;
     stage.onHover = onHover ? (e) => onHover(e, stage) : null;
-  }, [stage, onTap, onHover]);
+    stage.onMenu = onMenu ? (e) => onMenu(e, stage) : null;
+    stage.onGrab = onGrab ? (e) => onGrab(e, stage) : null;
+    stage.onDrag = onDrag ? (e) => onDrag(e, stage) : null;
+    stage.onDrop = onDrop ?? null;
+  }, [stage, onTap, onHover, onMenu, onGrab, onDrag, onDrop]);
   useEffect(() => stage?.view('iso'), [stage, fitKey]);
 
   if (failed)

@@ -10,29 +10,37 @@ import { LengthInput } from '../LengthInput';
 import { applyLength } from '../model/actions';
 import { useEditor, type StickAlign } from '../model/editor';
 import { MaterialSelect } from '../ui';
+import { isCarrying } from './tools';
 
 /** Options of the drawing tool in use: material, locked axis, typed length, working level. */
 export function ToolOptions({ onCloseSurface }: { onCloseSurface: () => void }) {
   const { t } = useTranslation('framing');
-  const { tool, picked, lock, hover, level, grid, align, copies, stick, surface, patch } = useEditor();
+  const { tool, picked, lock, hover, level, grid, align, copies, stick, surface, selection, patch } = useEditor();
   const [length, setLength] = useState<number | null>(null);
   if (tool === 'select') return null;
 
   const typed = tool !== 'surface';
-  const ready = !!length && (lock ? tool !== 'stick' || picked.length > 0 : !!hover && picked.length > 0);
+  const ready =
+    !!length &&
+    (!isCarrying(tool) || selection.length > 0) &&
+    (lock ? tool !== 'stick' || picked.length > 0 : !!hover && picked.length > 0);
   const apply = () => {
     if (length && applyLength(length)) setLength(null);
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('draw.options')}>
+    <div
+      className="flex flex-wrap items-center gap-1.5 p-1.5 lg:absolute lg:bottom-1.5 lg:left-1.5 lg:z-10 lg:rounded-lg lg:border lg:bg-card/90 lg:shadow-sm lg:backdrop-blur"
+      role="group"
+      aria-label={t('draw.options')}
+    >
       {tool === 'stick' && (
         <>
-          <div className="w-52 max-sm:w-full">
+          <div className="w-48 max-sm:w-full">
             <MaterialSelect kinds={['stick']} value={stick} onValue={(id) => id && patch({ stick: id })} aria-label={t('draw.material')} />
           </div>
           <NativeSelect
-            className="w-36 [&>select]:font-sans"
+            className="w-32 [&>select]:font-sans"
             value={align}
             onChange={(e) => patch({ align: e.target.value as StickAlign })}
             aria-label={t('draw.align')}
@@ -47,7 +55,7 @@ export function ToolOptions({ onCloseSurface }: { onCloseSurface: () => void }) 
       )}
       {tool === 'surface' && (
         <>
-          <div className="w-60 max-sm:w-full">
+          <div className="w-56 max-sm:w-full">
             <MaterialSelect
               kinds={['sheet', 'cover', 'roll', 'slab']}
               value={surface}
@@ -87,7 +95,7 @@ export function ToolOptions({ onCloseSurface }: { onCloseSurface: () => void }) 
           }}
         >
           <LengthInput
-            className="w-28"
+            className="w-24"
             value={length}
             onValue={setLength}
             allowEmpty
@@ -113,14 +121,16 @@ export function ToolOptions({ onCloseSurface }: { onCloseSurface: () => void }) 
           />
         </label>
       )}
-      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {t('draw.level')}
-        <LengthInput className="w-20 text-foreground" value={level} digits={1} onValue={(v) => v != null && patch({ level: v })} />
-      </label>
+      {!isCarrying(tool) && (
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {t('draw.level')}
+          <LengthInput className="w-16 text-foreground" value={level} digits={1} onValue={(v) => v != null && patch({ level: v })} />
+        </label>
+      )}
       <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {t('draw.grid')}
         <LengthInput
-          className="w-16 text-foreground"
+          className="w-14 text-foreground"
           value={grid}
           min={0}
           max={5000}

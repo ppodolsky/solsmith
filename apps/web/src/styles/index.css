@@ -136,7 +136,7 @@
   }
   @media (pointer: coarse) {
     /* fingers and gloves: large enough to hit, and 16 px so iOS doesn't zoom into the field */
-    .touch-targets :is(button, select, [data-slot='input']) {
+    .touch-targets :is(button:not([role='switch']), select, [data-slot='input']) {
       min-height: 2.75rem;
     }
   }

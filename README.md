@@ -202,6 +202,7 @@ message that the visitor sends from their own Telegram or mail, so the site stor
   `request.message` in `locales/*/shop.ts`; a unit test keeps the two in step.
 - **A new product:** add it to `catalog.ts`, its texts to `locales/*/shop.ts` under `products.<id>`, and
   its images as `public/shop/<id>/<image>-<language>.jpg` (4:3). A unit test checks the images exist.
+  With `part` set, that part of a 3D model links to the product from the order and the design.
 
 ## Adding things
 

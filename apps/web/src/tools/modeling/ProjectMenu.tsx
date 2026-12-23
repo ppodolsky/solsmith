@@ -160,7 +160,7 @@ function Projects({
           <SheetDescription>{t('file.onDevice')}</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 overflow-y-auto px-4 pb-6">
-          <label className="block space-y-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-medium">
             {t('file.name')}
             <Input value={name} onChange={(e) => rename(e.target.value)} />
           </label>

@@ -88,7 +88,11 @@ export const framing = {
     multiHint: 'Taps add to the selection (Shift does the same)',
   },
   hint: {
-    select: { '0': 'Tap a part to select it. Drag to turn the view.', '1': 'Delete, move or copy it, or change it in the panel.' },
+    select: {
+      '0': 'Tap a part to select it. Drag to turn the view.',
+      '1': 'Right-click it to copy, move or turn it.',
+      hold: 'Press and hold it for the menu.',
+    },
     stick: {
       '0': 'Tap where the stick starts. It snaps to ends, middles and corners.',
       '1': 'Tap the end, or pick an axis, type a length and press Enter.',
@@ -99,8 +103,16 @@ export const framing = {
       '2': 'Tap one more corner.',
       '3': 'Tap more corners, or Close to finish.',
     },
-    move: { '0': 'Tap a point to move from, or pick an axis and type a distance.', '1': 'Tap where that point goes.' },
-    copy: { '0': 'Tap a point to copy from, or pick an axis and type the spacing.', '1': 'Tap where the first copy goes.' },
+    move: {
+      '0': 'Drag an object to move it, or tap it to select.',
+      '1': 'Drag it, tap a point to move it by, or pick an axis and type a distance.',
+      '2': 'Choose where that point goes.',
+    },
+    copy: {
+      '0': 'Drag an object to copy it, or tap it to select.',
+      '1': 'Drag it, tap a point to copy it by, or pick an axis and type the spacing.',
+      '2': 'Choose where the first copy goes.',
+    },
   },
   snap: { end: 'end', middle: 'middle', corner: 'corner', axis: 'along the axis', grid: 'grid', free: 'on a surface' },
   draw: {
@@ -130,6 +142,7 @@ export const framing = {
     sheathing: 'Sheets',
     insulation: 'Membrane and insulation',
   },
+  menu: { copy: 'Copy', only: 'Only this: {{name}}', delete: 'Delete' },
   inspect: {
     many_one: '{{count}} part',
     many_other: '{{count}} parts',

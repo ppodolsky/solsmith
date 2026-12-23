@@ -27,7 +27,7 @@ export function SummaryCard() {
         </Button>
       }
     >
-      <dl className="grid grid-cols-3 gap-2 text-sm">
+      <dl className="space-y-1.5 text-sm">
         {(
           [
             [t('summary.pieces'), pieces && fmt(pieces, 0)],
@@ -39,8 +39,8 @@ export function SummaryCard() {
         )
           .filter(([, v]) => v)
           .map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-xs text-muted-foreground">{k}</dt>
+            <div key={k} className="flex items-baseline justify-between gap-3">
+              <dt className="text-muted-foreground">{k}</dt>
               <dd className="font-mono font-medium">{v}</dd>
             </div>
           ))}

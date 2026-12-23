@@ -12,7 +12,7 @@ import { find } from './model/store';
 export function NotStructural() {
   const { t } = useTranslation('framing');
   return (
-    <p role="note" className="flex gap-2 px-1 text-sm">
+    <p role="note" className="flex gap-2 px-4 text-sm">
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" /> {t('notStructural')}
     </p>
   );

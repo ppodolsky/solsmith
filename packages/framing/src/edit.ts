@@ -17,12 +17,40 @@ export const moveItem = (item: Item, by: Vec3): Item => mapPoints(item, (p) => a
 export const moveItems = (items: readonly Item[], ids: ReadonlySet<string>, by: Vec3): Item[] =>
   items.map((i) => (ids.has(i.id) ? moveItem(i, by) : i));
 
-/** `count` copies, each `step` further than the one before; copies leave their group. */
-export function arrayItems(items: readonly Item[], ids: ReadonlySet<string>, step: Vec3, count: number, newId: () => string): Item[] {
-  const picked = items.filter((i) => ids.has(i.id));
-  return Array.from({ length: count }, (_, k) =>
-    picked.map((i) => ({ ...moveItem(i, scale(step, k + 1)), id: newId(), group: undefined })),
-  ).flat();
+/** The item with everything made together with it: a whole roof, a whole house. */
+export function madeTogether(items: readonly Item[], id: string): string[] {
+  const group = items.find((i) => i.id === id)?.group;
+  return group ? items.filter((i) => i.group === group).map((i) => i.id) : [id];
+}
+
+/**
+ * `count` copies, each `step` further than the one before. A copy of a whole group is a group of its
+ * own; copies of some of its items stand alone.
+ */
+export function copyItems(
+  model: Pick<FramingModel, 'items' | 'groups'>,
+  ids: ReadonlySet<string>,
+  step: Vec3,
+  count: number,
+  newId: () => string,
+): Pick<FramingModel, 'items' | 'groups'> {
+  const picked = model.items.filter((i) => ids.has(i.id));
+  const whole = model.groups.filter((g) => {
+    const own = model.items.filter((i) => i.group === g.id);
+    return own.length > 1 && own.every((i) => ids.has(i.id));
+  });
+  const copies = Array.from({ length: count }, (_, k) => {
+    const by = scale(step, k + 1);
+    const groups = new Map(
+      whole.map(({ id, name, footprint: f }) => [
+        id,
+        { id: newId(), name, ...(f && { footprint: { ...f, origin: add(f.origin, by), top: f.top + by.z } }) },
+      ]),
+    );
+    const items = picked.map((i) => ({ ...moveItem(i, by), id: newId(), group: i.group && groups.get(i.group)?.id }));
+    return { items, groups: [...groups.values()] };
+  });
+  return { items: copies.flatMap((c) => c.items), groups: copies.flatMap((c) => c.groups) };
 }
 
 /** A quarter turn of a point about the vertical through `pivot`. */

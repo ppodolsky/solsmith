@@ -49,6 +49,13 @@ export interface TapEvent {
   readonly touch: boolean;
 }
 
+/** Things shown on their way somewhere: themselves, or with `copy` a second one of each. */
+export interface Carry {
+  readonly ids: readonly string[];
+  readonly by: Point3;
+  readonly copy: boolean;
+}
+
 export type ViewName = 'iso' | 'top' | 'front' | 'side';
 
 const VIEWS: Readonly<Record<ViewName, THREE.Vector3>> = {
@@ -60,6 +67,9 @@ const VIEWS: Readonly<Record<ViewName, THREE.Vector3>> = {
 };
 
 const TAP_PIXELS = 8;
+const HOLD_MS = 500;
+/** Where Ctrl with a click is the right button. */
+const IS_MAC = /Mac/.test(navigator.platform);
 
 interface Drawn {
   source: object;
@@ -74,6 +84,13 @@ interface Drawn {
 export class Stage {
   onTap: ((e: TapEvent) => void) | null = null;
   onHover: ((e: TapEvent | null) => void) | null = null;
+  /** The right button, or a finger held still. */
+  onMenu: ((e: TapEvent) => void) | null = null;
+  /** Says whether a drag from here takes hold of something instead of turning the view. */
+  onGrab: ((e: TapEvent) => boolean) | null = null;
+  onDrag: ((e: TapEvent) => void) | null = null;
+  /** The end of such a drag; null when it was called off. */
+  onDrop: ((e: TapEvent | null) => void) | null = null;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -86,12 +103,15 @@ export class Stage {
   private grid: Grid | null = null;
   private readonly guideLayer = new THREE.Group();
   private readonly gridLayer = new THREE.Group();
+  private readonly copyLayer = new THREE.Group();
+  private carried: ReadonlySet<string> = new Set();
   private readonly raycaster = new THREE.Raycaster();
   private readonly observers: { disconnect(): void }[] = [];
   private readonly colours = new Map<string, THREE.Color>();
   private frame = 0;
   private readonly pointers = new Set<number>();
-  private press: { x: number; y: number; moved: boolean } | null = null;
+  private press: { x: number; y: number; moved: boolean; grabbed: boolean; menu: boolean } | null = null;
+  private holding = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -119,9 +139,10 @@ export class Stage {
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-0.4, 0.6, 1); // over the viewer's shoulder
     this.camera.add(sun);
-    this.scene.add(this.camera, sky, this.gridLayer, this.guideLayer);
+    this.scene.add(this.camera, sky, this.gridLayer, this.guideLayer, this.copyLayer);
 
-    canvas.addEventListener('pointerdown', this.down);
+    // before the controls hear of it: what is grabbed must not turn the view
+    canvas.addEventListener('pointerdown', this.down, { capture: true });
     canvas.addEventListener('pointermove', this.move);
     canvas.addEventListener('pointerup', this.up);
     canvas.addEventListener('pointercancel', this.cancel);
@@ -156,6 +177,19 @@ export class Stage {
       this.paint(d, s);
     }
     for (const [id, d] of this.drawn) if (!seen.has(id)) this.drop(id, d);
+    this.invalidate();
+  }
+
+  setCarry(carry: Carry | null): void {
+    this.copyLayer.clear(); // geometry and materials belong to the originals
+    for (const id of this.carried) for (const o of this.objects(id)) o.position.set(0, 0, 0);
+    this.carried = new Set(carry && !carry.copy ? carry.ids : []);
+    for (const id of carry?.ids ?? [])
+      for (const o of this.objects(id)) {
+        const shown = carry!.copy ? o.clone() : o;
+        shown.position.set(carry!.by.x, carry!.by.y, carry!.by.z);
+        if (carry!.copy) this.copyLayer.add(shown);
+      }
     this.invalidate();
   }
 
@@ -224,7 +258,8 @@ export class Stage {
   private hitAt(clientX: number, clientY: number): { id: string; point: Point3 } | null {
     this.aim(clientX, clientY);
     const hits = this.raycaster.intersectObjects(
-      [...this.drawn.values()].map((d) => d.mesh),
+      // what is on its way is not something to put it on
+      [...this.drawn].filter(([id]) => !this.carried.has(id)).map(([, d]) => d.mesh),
       false,
     );
     const first = hits[0];
@@ -232,6 +267,7 @@ export class Stage {
   }
 
   dispose(): void {
+    clearTimeout(this.holding);
     cancelAnimationFrame(this.frame);
     this.frame = -1;
     for (const o of this.observers) o.disconnect();
@@ -314,6 +350,11 @@ export class Stage {
       d.outline.material.transparent = true;
       d.outline.material.opacity = opacity < 1 ? 0.5 : 0.8;
     }
+  }
+
+  private objects(id: string): (THREE.Mesh | THREE.LineSegments)[] {
+    const d = this.drawn.get(id);
+    return d ? [d.mesh, ...(d.outline ? [d.outline] : [])] : [];
   }
 
   private drop(id: string, d: Drawn): void {
@@ -424,7 +465,7 @@ export class Stage {
     this.render();
   }
 
-  // ---- pointer: a tap picks, a drag moves the view ----
+  // ---- pointer: a tap picks, a drag moves what was grabbed or else the view ----
 
   private aim(clientX: number, clientY: number): void {
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -438,25 +479,54 @@ export class Stage {
   private readonly down = (e: PointerEvent) => {
     this.pointers.add(e.pointerId);
     // a second finger means the view is being moved
-    this.press = this.pointers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, moved: false } : null;
+    this.letGo();
+    if (this.pointers.size !== 1 || (e.button !== 0 && e.button !== 2)) return;
+    const menu = e.button === 2 || (IS_MAC && e.ctrlKey);
+    const at = tap(e);
+    const grabbed = !menu && (this.onGrab?.(at) ?? false);
+    this.press = { x: e.clientX, y: e.clientY, moved: false, grabbed, menu };
+    if (at.touch)
+      this.holding = window.setTimeout(() => {
+        this.letGo();
+        this.onMenu?.(at);
+      }, HOLD_MS);
+    if (!grabbed) return;
+    this.controls.enableRotate = false;
+    this.controls.enablePan = e.pointerType !== 'mouse'; // Shift would pan; two fingers still may
   };
 
   private readonly move = (e: PointerEvent) => {
-    if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > TAP_PIXELS) this.press.moved = true;
+    if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > TAP_PIXELS) {
+      this.press.moved = true;
+      clearTimeout(this.holding);
+    }
+    if (this.press?.grabbed && this.press.moved) this.onDrag?.(tap(e));
     if (e.pointerType === 'mouse' && !e.buttons) this.onHover?.(tap(e));
   };
 
   private readonly up = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId);
     const press = this.press;
+    if (press?.grabbed && press.moved) this.onDrop?.(tap(e));
     this.press = null;
-    if (press && !press.moved && e.button === 0) this.onTap?.(tap(e));
+    this.letGo();
+    if (!press || press.moved) return;
+    if (press.menu) this.onMenu?.(tap(e));
+    else this.onTap?.(tap(e));
   };
 
   private readonly cancel = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId);
-    this.press = null;
+    this.letGo();
   };
+
+  /** Back to turning the view; a drag still under way is called off. */
+  private letGo(): void {
+    clearTimeout(this.holding);
+    if (this.press?.grabbed && this.press.moved) this.onDrop?.(null);
+    this.press = null;
+    this.controls.enableRotate = this.controls.enablePan = true;
+  }
 
   private readonly leave = () => this.onHover?.(null);
 }

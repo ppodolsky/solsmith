@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findMaterial } from './presets';
-import { arrayItems, carryFootprints, moveItems, quarterTurn, splitMember, turnAbout, withLength } from './edit';
+import { copyItems, carryFootprints, moveItems, quarterTurn, splitMember, turnAbout, withLength, madeTogether } from './edit';
 import { memberCorners, memberFrame } from './geometry';
-import { alongAxis, anchors, pick, type PickInput } from './infer';
+import { alongAxis, anchors, dragFrom, pick, type PickInput } from './infer';
 import { fromFile, type FileError, readModel, toFile } from './file';
 import type { StickMaterial } from './materials';
 import { emptyModel, type FramingModel, type Member } from './model';
@@ -27,9 +27,17 @@ describe('edits', () => {
   it('moves and arrays', () => {
     expect(moveItems([m], ids, vec(0, 0, 100))[0]).toMatchObject({ start: vec(0, 0, 100), end: vec(3000, 0, 100) });
     let n = 0;
-    const copies = arrayItems([m], ids, vec(0, 600, 0), 3, () => `n${++n}`) as Member[];
-    expect(copies.map((c) => c.start.y)).toEqual([600, 1200, 1800]);
-    expect(copies[0]!.group).toBeUndefined();
+    const footprint = { origin: vec(0, 0, 0), length: 3000, width: 50, top: 200 };
+    const model = { items: [m, { ...m, id: 'b' }], groups: [{ id: 'g', name: 'Roof', footprint }] };
+    const newId = () => `n${++n}`;
+    const some = copyItems(model, ids, vec(0, 600, 0), 3, newId);
+    expect((some.items as Member[]).map((c) => c.start.y)).toEqual([600, 1200, 1800]);
+    expect(some.items[0]!.group).toBeUndefined();
+    expect(some.groups).toEqual([]);
+    // a whole roof stays a roof
+    const all = copyItems(model, new Set(['a', 'b']), vec(0, 600, 10), 1, newId);
+    expect(all.groups).toMatchObject([{ name: 'Roof', footprint: { origin: vec(0, 600, 10), top: 210 } }]);
+    expect(new Set(all.items.map((i) => i.group))).toEqual(new Set([all.groups[0]!.id]));
   });
 
   it('turns a flat upright stud with its section, four turns are none', () => {
@@ -40,6 +48,12 @@ describe('edits', () => {
     for (let i = 0; i < 3; i++) items = quarterTurn(items, ids, vec(100, 50, 0));
     const [a, b] = [post, items[0] as Member].map((x) => memberCorners(x, find(x.material) as StickMaterial));
     a!.forEach((p, i) => (['x', 'y', 'z'] as const).forEach((k) => expect(b![i]![k]).toBeCloseTo(p[k], 6)));
+  });
+
+  it('knows what was made together', () => {
+    const items = [m, { ...m, id: 'n' }, { ...m, id: 'alone', group: undefined }];
+    expect(madeTogether(items, 'n')).toEqual([m.id, 'n']);
+    expect(madeTogether(items, 'alone')).toEqual(['alone']);
   });
 
   it('takes the footprint along when the whole group moves or turns', () => {
@@ -91,6 +105,17 @@ describe('snapping', () => {
 
   it('gives no distance along an axis seen end-on', () => {
     expect(alongAxis({ origin: vec(0, 0, 10), dir: vec(0, 0, -1) }, vec(0, 0, 0), vec(0, 0, 1))).toBeNull();
+  });
+
+  it('drags over the level, along a locked axis, and upright when seen from the side, in steps of the grid', () => {
+    const from = vec(103, 7, 2000);
+    const down = (x: number, y: number) => ({ origin: vec(x, y, 10_000), dir: vec(0, 0, -1) });
+    const over = dragFrom(from, vec(0, 0, -1));
+    expect(over(down(1120, -320), null, 50)).toEqual(vec(1103, -343, 2000));
+    expect(over(down(1120, -320), 'x', 50)).toEqual(vec(1103, 7, 2000));
+    expect(over({ origin: vec(0, 0, 10_000), dir: vec(0, 0, 1) }, null, 50)).toBeNull();
+    const side = { origin: vec(400, -5000, 2990), dir: vec(0, 1, 0) };
+    expect(dragFrom(from, side.dir)(side, null, 100)).toEqual(vec(403, 7, 3000));
   });
 });
 
