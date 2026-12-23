@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { cutLength, itemSolid, memberCorners, memberFrame, memberVolume, panelArea, panelExtent, panelSolid, rollFor } from './geometry';
 import { solidVolume } from './solid';
-import { findMaterial } from './presets';
-import type { StickMaterial } from './materials';
+import { findMaterial } from '../materials/presets';
+import type { StickMaterial } from '../materials/materials';
 import type { Member, Panel } from './model';
-import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 const board = findMaterial('ru-50x200') as StickMaterial;
 const member = (start: Vec3, end: Vec3, extra: Partial<Member> = {}): Member => ({

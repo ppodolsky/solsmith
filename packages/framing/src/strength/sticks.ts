@@ -1,6 +1,6 @@
 import { crushing, steel, TIMBER, type Allowed, type CodeId, type Sag, type Service } from '@buildkit/norms';
 import { shapeOf, type Loaded } from '@buildkit/physics';
-import { isWood, substanceOf, type Material, type StickMaterial } from '../materials';
+import { isWood, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { most, worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 
 /** What a roof brings: the design load the forces were solved for, and the everyday one that makes sticks sag, kPa. */

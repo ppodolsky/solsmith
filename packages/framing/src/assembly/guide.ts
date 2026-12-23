@@ -1,12 +1,12 @@
 import { BANK, DCA6, METAL_TILE, sheetNails, type Ref } from '@buildkit/norms';
-import { boundsOf, cutLength, isUpright, itemPoints, panelFrame } from './geometry';
-import { usualCode } from './presets';
-import { isPileMaterial, type Material } from './materials';
-import type { FramingModel, Item, Member, Role } from './model';
-import type { Fixed } from './joints';
-import { earthworkOf, standsOf } from './stands';
-import { FASTENER_RATES } from './takeoff';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
+import { boundsOf, cutLength, isUpright, itemPoints, panelFrame } from '../model/geometry';
+import { usualCode } from '../materials/presets';
+import { isPileMaterial, type Material } from '../materials/materials';
+import type { FramingModel, Item, Member, Role } from '../model/model';
+import type { Fixed } from '../joints';
+import { earthworkOf, standsOf } from '../model/stands';
+import { FASTENER_RATES } from '../order/takeoff';
 
 /**
  * How to build a model, step by step, from the ground up: what goes in at each step, what it is

@@ -1,11 +1,11 @@
 import type { Subject, FloorUse } from '@buildkit/norms';
-import { FileError, readModel } from './file';
-import { DEFAULT_SETTINGS, type FramingModel, type Group, type Item, type LoadSite, type TakeoffSettings } from './model';
-import { materialName } from './materials';
-import { PART_IDS, type PartId } from './parts';
-import { findMaterial } from './presets';
-import { ownMaterials } from './swap';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { FileError, readModel } from './file';
+import { DEFAULT_SETTINGS, type FramingModel, type Group, type Item, type LoadSite, type TakeoffSettings } from '../model/model';
+import { materialName } from '../materials/materials';
+import { PART_IDS, type PartId } from '../materials/parts';
+import { findMaterial } from '../materials/presets';
+import { ownMaterials } from '../model/swap';
 
 /**
  * The state of the world as text: what stands where, on what land and under which code. The same

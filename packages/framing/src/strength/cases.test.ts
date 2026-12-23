@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cornerClamps, generateHouse, PRESETS, vec, type HouseSpec, type Item, type LoadSite, type RoofSpec } from '../index';
-import type { Panel } from '../model';
-import { box, check, codes, cover, deck, finder, judgeAll, judgeOne, need, part, roofItems, stick } from './fixture';
 import { Contacts, follow } from '@buildkit/physics';
+import { cornerClamps, generateHouse, PRESETS, vec, type HouseSpec, type Item, type LoadSite, type RoofSpec } from '../index';
+import type { Panel } from '../model/model';
+import { box, check, codes, cover, deck, finder, judgeAll, judgeOne, need, part, roofItems, stick } from './fixture';
 import { bodiesOf } from './bodies';
-import { regulated, type Regulated } from '../regulated';
+import { regulated, type Regulated } from './regulated';
 
 const TOP = box.size.z; // of the container
 const find = finder('ru');

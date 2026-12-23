@@ -1,10 +1,10 @@
+import { gradeOf, type CodeId } from '@buildkit/norms';
 import type { Judged } from '../strength';
-import type { FramingModel } from '../model';
-import type { Material } from '../materials';
+import type { FramingModel } from '../model/model';
+import type { Material } from '../materials/materials';
 import { fixed, type Fastener, type Fixed, type Fixing, type JointForces } from './fixing';
 import { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';
-import { gradeOf, type CodeId } from '@buildkit/norms';
-import { usualCode } from '../presets';
+import { usualCode } from '../materials/presets';
 
 /** How the sticks of a model are fastened to each other: found from where they touch, by the tables of the code and the forces. */
 export { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';

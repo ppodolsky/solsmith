@@ -1,21 +1,32 @@
 /**
- * Frames, roofs and surfaces from standard materials: a small 3D model (`model`), generators for
- * roofs and houses, what to buy for it (`takeoff`, `order`), and which of its surfaces building
- * codes regulate (`regulated`; the loads themselves are in `@buildkit/norms`), and whether the
- * what carries a roof bears them (`strength`).
+ * What is built, and how: a 3D model of sticks, surfaces, boxes and hardware, and everything that is worked out from it.
+ *
+ * - `materials` what can be bought: sections, sheets, piles, hardware, containers, the standard sizes of each country
+ * - `model` the document itself, its geometry, the ground under it, and the ways to change it
+ * - `generate` roofs, houses, containers and piles, made of the same parts that are drawn by hand
+ * - `strength` whether it stands: reads the model as bodies for `@buildkit/physics` and judges the forces by `@buildkit/norms`
+ * - `joints` and `assembly` what holds the parts together, and the order to put them up in
+ * - `order` cutting plan and what to buy
+ * - `script` the verbs that build, and `file` the model as a file and as text
  */
 export * as v3 from '@buildkit/geometry/vec3';
 export { vec, type Vec3 } from '@buildkit/geometry/vec3';
-export * from './materials';
-export * from './presets';
-export * from './units';
-export * from './model';
-export * from './geometry';
-export * from './solid';
-export * from './iso-container';
-export * from './parts';
-export * from './plan';
-export * from './layout';
+export * from './materials/materials';
+export * from './materials/presets';
+export * from './materials/units';
+export * from './materials/iso-container';
+export * from './materials/parts';
+export * from './materials/weight';
+export * from './model/model';
+export * from './model/geometry';
+export * from './model/solid';
+export * from './model/plan';
+export * from './model/ground';
+export * from './model/stands';
+export * from './model/edit';
+export * from './model/infer';
+export * from './model/swap';
+export * from './generate/layout';
 export * from './generate/builder';
 export * from './generate/container';
 export * from './generate/fixings';
@@ -23,19 +34,13 @@ export * from './generate/piles';
 export * from './generate/roof';
 export * from './generate/start';
 export * from './generate/walls';
-export * from './packing';
-export * from './takeoff';
-export * from './order';
-export * from './weight';
-export * from './regulated';
-export * from './ground';
-export * from './stands';
+export * from './strength/regulated';
 export * from './strength';
 export * from './joints';
-export * from './guide';
-export * from './edit';
-export * from './infer';
-export * from './swap';
-export * from './file';
-export * from './world';
+export * from './assembly/guide';
+export * from './order/packing';
+export * from './order/takeoff';
+export * from './order/order';
 export * from './script';
+export * from './file/file';
+export * from './file/world';

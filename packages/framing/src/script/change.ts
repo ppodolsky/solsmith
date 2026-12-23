@@ -1,4 +1,5 @@
 import { DoneWith, ScriptError, type Json } from '@buildkit/script';
+import { add, type Vec3 } from '@buildkit/geometry/vec3';
 import {
   carryFootprints,
   copyItems,
@@ -10,10 +11,9 @@ import {
   turnAbout,
   withLength,
   type Spread,
-} from '../edit';
-import { readItem } from '../file';
-import type { FramingModel, Item } from '../model';
-import { add, type Vec3 } from '@buildkit/geometry/vec3';
+} from '../model/edit';
+import { readItem } from '../file/file';
+import type { FramingModel, Item } from '../model/model';
 import { checked, finder, idsOf, materialIn, numberOf, optionsOf, pointIn, some, type Given } from './read';
 import { change, type Verbs } from './state';
 

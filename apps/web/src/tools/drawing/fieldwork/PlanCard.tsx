@@ -9,10 +9,9 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { fmt } from '@/lib/format';
 import { SetoutLines } from '../piles/setout';
-import { BackgroundLayer, DrawingUnderlay } from '@/cad';
+import { BackgroundLayer, DrawingUnderlay, useCadEditor } from '@/cad';
 import { PileHead, PileMark } from '../piles/layers';
 import { useBackgroundGeometry, useBackgrounds, useFieldwork } from '../model/derived';
-import { useCadEditor } from '@/cad';
 import { useProject } from '@/project/store';
 import { drawing } from '../model/actions';
 

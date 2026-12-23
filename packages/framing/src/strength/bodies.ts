@@ -1,9 +1,9 @@
 import type { Bar, BarRole, Block, Bodies, Post } from '@buildkit/physics';
-import { isUpright, memberFrame, memberLength } from '../geometry';
-import { groundOf } from '../ground';
-import { substanceOf, type Material, type StickMaterial } from '../materials';
-import type { FramingModel, Member, Role } from '../model';
-import { itemMass } from '../weight';
+import { isUpright, memberFrame, memberLength } from '../model/geometry';
+import { groundOf } from '../model/ground';
+import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import type { FramingModel, Member, Role } from '../model/model';
+import { itemMass } from '../materials/weight';
 import { RAIL } from './assumed';
 
 /** A model as bodies that press on each other, for `@buildkit/physics`. */

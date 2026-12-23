@@ -1,9 +1,9 @@
-import { boardFeet, isWood, massPerMetre, materialName, type Language, type MaterialKind } from './materials';
-import type { Price, PriceUnit } from './model';
-import { fastenerSize } from './joints';
-import { partName, PARTS } from './parts';
+import { boardFeet, isWood, massPerMetre, materialName, type Language, type MaterialKind } from '../materials/materials';
+import type { Price, PriceUnit } from '../model/model';
+import { fastenerSize } from '../joints';
+import { partName, PARTS } from '../materials/parts';
 import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
-import type { LengthUnits } from './units';
+import type { LengthUnits } from '../materials/units';
 
 const POUND = 0.45359237;
 

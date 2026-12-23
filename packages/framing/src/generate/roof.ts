@@ -1,9 +1,9 @@
-import { evenly, splitRun } from '../layout';
-import type { Material, StickMaterial } from '../materials';
-import type { Footprint, Role } from '../model';
-import { CLAMP } from '../parts';
 import { RAD, vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { FITTING, ROOF_DROP } from '../iso-container';
+import { evenly, splitRun } from './layout';
+import type { Material, StickMaterial } from '../materials/materials';
+import type { Footprint, Role } from '../model/model';
+import { CLAMP } from '../materials/parts';
+import { FITTING, ROOF_DROP } from '../materials/iso-container';
 import { Builder, SpecError, type Generated } from './builder';
 import { drivePile, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
 

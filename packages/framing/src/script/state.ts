@@ -1,6 +1,6 @@
 import type { Verb } from '@buildkit/script';
-import type { FramingModel } from '../model';
-import type { PlanSheet } from '../plan';
+import type { FramingModel } from '../model/model';
+import type { PlanSheet } from '../model/plan';
 
 /** A project as scripts and the history see it. */
 export interface Project {

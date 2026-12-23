@@ -1,10 +1,10 @@
 import { DoneWith, ScriptError, type Json, type Query } from '@buildkit/script';
 import { BANK } from '@buildkit/norms';
 import { levelsUnder, naturalGround } from '@buildkit/terrain';
-import { readLand } from '../file';
-import { groundOf } from '../ground';
-import type { FramingModel } from '../model';
-import { depthFor, earthworkOf, evenLevel, fitToGround, placeOf, standsOf } from '../stands';
+import { readLand } from '../file/file';
+import { groundOf } from '../model/ground';
+import type { FramingModel } from '../model/model';
+import { depthFor, earthworkOf, evenLevel, fitToGround, placeOf, standsOf } from '../model/stands';
 import { checked, finder, idsOf, numberOf, oneOf, optionsOf, pointIn, some } from './read';
 import type { Project, Verbs } from './state';
 

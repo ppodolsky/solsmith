@@ -1,6 +1,6 @@
 import { CONTAINER_TYPES } from '@buildkit/pile-field';
 import { DoneWith, ScriptError, type Json } from '@buildkit/script';
-import { readItem } from '../file';
+import { readItem } from '../file/file';
 import type { Generated } from '../generate/builder';
 import { containerBox, type ContainerHeight } from '../generate/container';
 import { closePiles, cornerClamps } from '../generate/fixings';
@@ -18,8 +18,8 @@ import {
   type RoofChoice,
 } from '../generate/start';
 import { generateHouse, type HouseSpec } from '../generate/walls';
-import type { FramingModel, Group, Made } from '../model';
-import { rawItem } from '../world';
+import type { FramingModel, Group, Made } from '../model/model';
+import { rawItem } from '../file/world';
 import { checked, finder, materialIn, numberOf, oneOf, optionsOf, pointIn, textOf, type Given } from './read';
 import { change, prune, type Project, type Verbs } from './state';
 

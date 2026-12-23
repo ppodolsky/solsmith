@@ -1,7 +1,7 @@
 import { SDPWS, windFactor, type CodeId } from '@buildkit/norms';
 import { axis, FT, LBF, locate, solveBeam, within, type Bar, type End } from '@buildkit/physics';
-import { isUpright, memberLength } from '../geometry';
-import type { FramingModel, Panel } from '../model';
+import { isUpright, memberLength } from '../model/geometry';
+import type { FramingModel, Panel } from '../model/model';
 import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
 import { barsOf, sticksOf, type Find } from './bodies';
 import type { Piece } from './sticks';

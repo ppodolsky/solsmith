@@ -1,8 +1,8 @@
-import type { Localized } from './materials';
-import type { Part, Turn } from './model';
 import { circle, rect, type Flat } from '@buildkit/geometry';
-import { merge, placed, prism, type Solid } from './solid';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
+import type { Localized } from './materials';
+import type { Part, Turn } from '../model/model';
+import { merge, placed, prism, type Solid } from '../model/solid';
 
 /**
  * Hardware bought by the piece, drawn with its outside dimensions only. A part's own axes: Y points

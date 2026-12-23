@@ -1,10 +1,10 @@
 import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type Report } from '@buildkit/norms';
 import { Contacts, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
-import { firmGroundOf } from '../ground';
-import { containerKind } from '../iso-container';
-import type { Material } from '../materials';
-import type { Box, FramingModel, LoadSite } from '../model';
-import { regulated, type Regulated } from '../regulated';
+import { firmGroundOf } from '../model/ground';
+import { containerKind } from '../materials/iso-container';
+import type { Material } from '../materials/materials';
+import type { Box, FramingModel, LoadSite } from '../model/model';
+import { regulated, type Regulated } from './regulated';
 import { RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import { containerPart, needsOf } from './needs';

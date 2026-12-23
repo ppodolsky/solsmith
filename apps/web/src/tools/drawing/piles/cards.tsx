@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { Vec2 } from '@buildkit/geometry';
-import { bounds } from '@buildkit/geometry';
+import { bounds, type Vec2 } from '@buildkit/geometry';
 import type { Pile } from '@buildkit/pile-field';
 import { fmt } from '@/lib/format';
 

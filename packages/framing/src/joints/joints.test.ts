@@ -1,11 +1,11 @@
 import { boltPasses, screwHolds, SCREWS } from '@buildkit/norms';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
-import { memberFrame } from '../geometry';
-import { emptyModel, type FramingModel, type Member } from '../model';
-import { findMaterial } from '../presets';
-import { BUILDING } from '../script';
 import { dist, dot, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { memberFrame } from '../model/geometry';
+import { emptyModel, type FramingModel, type Member } from '../model/model';
+import { findMaterial } from '../materials/presets';
+import { BUILDING } from '../script';
 import {
   countFixings,
   drawing,

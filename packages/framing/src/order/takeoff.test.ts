@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { findMaterial } from './presets';
-import { DEFAULT_SETTINGS, type Item, type Member, type Panel } from './model';
+import { vec } from '@buildkit/geometry/vec3';
+import { findMaterial } from '../materials/presets';
+import { DEFAULT_SETTINGS, type Item, type Member, type Panel } from '../model/model';
 import { orderCsv, orderLines, type OrderWords } from './order';
 import { takeoff } from './takeoff';
-import { vec } from '@buildkit/geometry/vec3';
 
 const stick = (id: string, material: string, length: number): Member => ({
   id,

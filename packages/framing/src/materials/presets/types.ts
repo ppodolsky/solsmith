@@ -1,5 +1,5 @@
 import type { Localized, Material } from '../materials';
-import type { PriceUnit } from '../model';
+import type { PriceUnit } from '../../model/model';
 import type { LengthUnits } from '../units';
 
 /** Presets that come with the app. */

@@ -4,6 +4,14 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const APP = ['react', 'react-*', 'zustand', '@/*'];
+/** What each layer may know of the others: geometry ← physics ← norms ← framing. */
+const LAYERS = {
+  geometry: [],
+  physics: ['geometry'],
+  norms: ['geometry', 'physics'],
+};
+
 export default tseslint.config(
   { ignores: ['**/dist', '**/node_modules', 'legacy', '**/test-results', '**/playwright-report', 'apps/web/src/components/ui'] },
   {
@@ -13,6 +21,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
@@ -28,7 +37,13 @@ export default tseslint.config(
     // domain packages stay framework-free
     files: ['packages/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['react', 'react-*', 'zustand', '@/*'] }],
+      'no-restricted-imports': ['error', { patterns: APP }],
     },
   },
+  ...Object.entries(LAYERS).map(([name, below]) => ({
+    files: [`packages/${name}/src/**/*.ts`],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...APP, '@buildkit/*', ...below.map((b) => `!@buildkit/${b}`)] }],
+    },
+  })),
 );

@@ -1,12 +1,11 @@
-import { containerSolid } from './iso-container';
-import { sectionArea } from '@buildkit/physics';
-import { type Material, type StickMaterial } from './materials';
-import type { Box, Item, Member, Panel } from './model';
-import { partSolid } from './parts';
+import { outlineOf, sectionArea } from '@buildkit/physics';
 import { rect, type Flat } from '@buildkit/geometry';
-import { outlineOf } from '@buildkit/physics';
-import { blade, merge, placed, prism, spike, type Solid } from './solid';
 import { add, cross, dist, dot, RAD, rotateAbout, scale, sub, unit, vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
+import { containerSolid } from '../materials/iso-container';
+import { type Material, type StickMaterial } from '../materials/materials';
+import type { Box, Item, Member, Panel } from './model';
+import { partSolid } from '../materials/parts';
+import { blade, merge, placed, prism, spike, type Solid } from './solid';
 
 /** Orthonormal axes of a member: `dir` along it, `up` along the larger side, `side` along the smaller. */
 export interface Frame {

@@ -2,11 +2,11 @@ import { SOILS } from '@buildkit/physics';
 import { ScriptError } from '@buildkit/script';
 import { CODE_IDS, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
-import { readJoints, readMaterial, readPreset, readSettings, readSite } from '../file';
-import type { LoadSite, Price } from '../model';
-import { isBuiltIn, usualCode, type BuiltInId, type OwnPreset } from '../presets';
-import { withPreset } from '../swap';
-import { modelOf } from '../world';
+import { readJoints, readMaterial, readPreset, readSettings, readSite } from '../file/file';
+import type { LoadSite, Price } from '../model/model';
+import { isBuiltIn, usualCode, type BuiltInId, type OwnPreset } from '../materials/presets';
+import { withPreset } from '../model/swap';
+import { modelOf } from '../file/world';
 import { checked, oneOf, optionsOf, textOf } from './read';
 import { change, type Verbs } from './state';
 

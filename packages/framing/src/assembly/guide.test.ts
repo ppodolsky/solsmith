@@ -1,10 +1,10 @@
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
 import { guideOf, spacingOf, STEP_KINDS } from './guide';
-import { jointsUnder } from './joints';
-import { emptyModel, type FramingModel } from './model';
-import { findMaterial } from './presets';
-import { BUILDING } from './script';
+import { jointsUnder } from '../joints';
+import { emptyModel, type FramingModel } from '../model/model';
+import { findMaterial } from '../materials/presets';
+import { BUILDING } from '../script';
 
 const find = (id: string) => findMaterial(id);
 const run = (source: string): FramingModel => runScript(source, { name: '', model: emptyModel('ru') }, BUILDING, { step: 1 }).state.model;

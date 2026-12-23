@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { readModel, readPreset } from '../file';
-import { fromFile, toFile } from '../world';
-import { itemSolid } from '../geometry';
-import { solidVolume } from '../solid';
-import { containerBox, footprintOf } from '../generate/container';
-import { generateRoof } from '../generate/roof';
-import { generateHouse } from '../generate/walls';
-import { invalidFields, isWood, materialName, type Material } from '../materials';
-import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member } from '../model';
-import { orderLines, quantity, type OrderWords } from '../order';
-import { offered, ownMaterials, sizeChanges, withPreset } from '../swap';
-import { takeoff } from '../takeoff';
-import { feetInches, FT3, parseFeetInches } from '../units';
 import { vec } from '@buildkit/geometry/vec3';
+import { readModel, readPreset } from '../../file/file';
+import { fromFile, toFile } from '../../file/world';
+import { itemSolid } from '../../model/geometry';
+import { solidVolume } from '../../model/solid';
+import { containerBox, footprintOf } from '../../generate/container';
+import { generateRoof } from '../../generate/roof';
+import { generateHouse } from '../../generate/walls';
+import { invalidFields, isWood, materialName, type Material } from '../materials';
+import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member } from '../../model/model';
+import { orderLines, quantity, type OrderWords } from '../../order/order';
+import { offered, ownMaterials, sizeChanges, withPreset } from '../../model/swap';
+import { takeoff } from '../../order/takeoff';
+import { feetInches, FT3, parseFeetInches } from '../units';
 import {
   brokenDefaults,
   BUILT_IN,

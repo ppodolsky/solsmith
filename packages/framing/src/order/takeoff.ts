@@ -1,5 +1,6 @@
-import { cutLength, memberVolume, panelArea, panelExtent } from './geometry';
 import { DENSITY, sectionArea } from '@buildkit/physics';
+import { METAL_TILE } from '@buildkit/norms';
+import { cutLength, memberVolume, panelArea, panelExtent } from '../model/geometry';
 import {
   boardFeet,
   isWood,
@@ -10,12 +11,11 @@ import {
   type Material,
   type PanelMaterial,
   type StickMaterial,
-} from './materials';
-import type { FramingModel, Member, Panel, Role, TakeoffSettings } from './model';
-import { METAL_TILE } from '@buildkit/norms';
-import type { Fastener, FixingCount } from './joints';
+} from '../materials/materials';
+import type { FramingModel, Member, Panel, Role, TakeoffSettings } from '../model/model';
+import type { Fastener, FixingCount } from '../joints';
 import { packStock, type Bin, type Packing, type Piece } from './packing';
-import type { PartId } from './parts';
+import type { PartId } from '../materials/parts';
 
 const MM3 = 1e9;
 const MM2 = 1e6;

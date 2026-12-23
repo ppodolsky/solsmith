@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN, findMaterial, PRESETS } from '../presets';
-import { boundsOf, cutLength, itemSolid, memberCorners, panelArea } from '../geometry';
-import { solidVolume } from '../solid';
-import { evenly, onModule, splitRun } from '../layout';
-import type { StickMaterial } from '../materials';
-import type { Item, Member, Panel, Role } from '../model';
 import { vec } from '@buildkit/geometry/vec3';
+import { BUILT_IN, findMaterial, PRESETS } from '../materials/presets';
+import { boundsOf, cutLength, itemSolid, memberCorners, panelArea } from '../model/geometry';
+import { solidVolume } from '../model/solid';
+import { evenly, onModule, splitRun } from './layout';
+import type { StickMaterial } from '../materials/materials';
+import type { Item, Member, Panel, Role } from '../model/model';
 import { SpecError } from './builder';
 import { containerBox, footprintOf } from './container';
 import { generateRoof, type RoofSpec } from './roof';

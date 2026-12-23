@@ -1,8 +1,8 @@
-import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
-import type { Material } from './materials';
-import type { FramingModel, Item, Made, Member } from './model';
-import { turnBy } from './parts';
 import { add, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
+import type { Material } from '../materials/materials';
+import type { FramingModel, Item, Made, Member } from './model';
+import { turnBy } from '../materials/parts';
 
 /** The item with every point passed through `f`. */
 function mapPoints(item: Item, f: (p: Vec3) => Vec3): Item {

@@ -2,13 +2,13 @@ import { SOILS } from '@buildkit/physics';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
 import { emptySite } from '@buildkit/norms';
-import { guideOf } from '../guide';
-import { emptyModel, type FramingModel, type Member } from '../model';
-import { findMaterial, presetOf } from '../presets';
-import { offered } from '../swap';
+import { dist, unit, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { guideOf } from '../assembly/guide';
+import { emptyModel, type FramingModel, type Member } from '../model/model';
+import { findMaterial, presetOf } from '../materials/presets';
+import { offered } from '../model/swap';
 import { BUILDING } from '../script';
 import { judge } from '../strength';
-import { dist, unit, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { bestEye, drawing, fixedJoints, jointRows, jointsOf, jointsUnder, placement, type Fixed } from './index';
 
 const PRESETS = ['ru', 'eu', 'uk', 'us', 'ca', 'au'] as const;

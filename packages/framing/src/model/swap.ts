@@ -1,7 +1,7 @@
 import { sectionArea } from '@buildkit/physics';
-import { substanceOf, type Material, type PanelMaterial, type StickMaterial } from './materials';
+import { substanceOf, type Material, type PanelMaterial, type StickMaterial } from '../materials/materials';
 import { materialOf, type FramingModel, type Item } from './model';
-import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from './presets';
+import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from '../materials/presets';
 
 /** The project's own materials: its extra ones and those of its own preset. */
 export const ownMaterials = (m: Pick<FramingModel, 'preset' | 'customMaterials'>): readonly Material[] =>

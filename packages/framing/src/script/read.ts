@@ -1,11 +1,11 @@
 import { ScriptError, type Json } from '@buildkit/script';
-import { ownMaterials, offered } from '../swap';
-import { FileError } from '../file';
-import type { Material } from '../materials';
-import type { FramingModel, Item } from '../model';
-import { findMaterial } from '../presets';
-import { CONTAINER, thingOf } from '../world';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { ownMaterials, offered } from '../model/swap';
+import { FileError } from '../file/file';
+import type { Material } from '../materials/materials';
+import type { FramingModel, Item } from '../model/model';
+import { findMaterial } from '../materials/presets';
+import { CONTAINER, thingOf } from '../file/world';
 import { SpecError } from '../generate/builder';
 
 /** Reading what a command was given, with words for what is wrong. */

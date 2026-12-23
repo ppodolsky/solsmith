@@ -1,8 +1,8 @@
 import { manual, ScriptError, Timeline, writeScript } from '@buildkit/script';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
-import { emptyModel } from '../model';
-import { fromFile, toFile } from '../world';
+import { emptyModel } from '../model/model';
+import { fromFile, toFile } from '../file/world';
 import { ABOUT_BUILDING, act, BUILDING, type Project } from './index';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };

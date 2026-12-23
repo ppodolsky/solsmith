@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { findMaterial } from './presets';
+import { vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { findMaterial } from '../materials/presets';
 import { copyItems, carryFootprints, moveItems, quarterTurn, splitMember, turnAbout, withLength, madeTogether } from './edit';
 import { memberCorners, memberFrame } from './geometry';
 import { alongAxis, anchors, dragFrom, pick, type PickInput } from './infer';
-import { type FileError, readModel } from './file';
-import { fromFile, toFile } from './world';
-import type { StickMaterial } from './materials';
+import { type FileError, readModel } from '../file/file';
+import { fromFile, toFile } from '../file/world';
+import type { StickMaterial } from '../materials/materials';
 import { emptyModel, type FramingModel, type Member } from './model';
-import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 
 const find = (id: string) => findMaterial(id);
 const m: Member = {

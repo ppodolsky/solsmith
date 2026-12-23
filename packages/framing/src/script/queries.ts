@@ -1,17 +1,17 @@
 import type { Json, Query } from '@buildkit/script';
-import { boundsOf, itemPoints, memberLength, panelArea } from '../geometry';
+import { boundsOf, itemPoints, memberLength, panelArea } from '../model/geometry';
 import { roofBases } from '../generate/start';
-import { materialName } from '../materials';
-import type { FramingModel, Item } from '../model';
+import { materialName } from '../materials/materials';
+import type { FramingModel, Item } from '../model/model';
 import { countFixings, jointRows, jointsUnder } from '../joints';
-import { guideOf } from '../guide';
-import { offered } from '../swap';
+import { guideOf } from '../assembly/guide';
+import { offered } from '../model/swap';
 import { judge } from '../strength';
-import { regulated } from '../regulated';
-import { takeoff, withFixings } from '../takeoff';
-import { orderLines } from '../order';
-import { presetOf } from '../presets';
-import { at, thingOf, worldOf } from '../world';
+import { regulated } from '../strength/regulated';
+import { takeoff, withFixings } from '../order/takeoff';
+import { orderLines } from '../order/order';
+import { presetOf } from '../materials/presets';
+import { at, thingOf, worldOf } from '../file/world';
 import { finder, idsOf, some, things } from './read';
 import type { Project } from './state';
 

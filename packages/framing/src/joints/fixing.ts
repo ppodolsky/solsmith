@@ -1,8 +1,8 @@
 import { boltPasses, boardNails, nailsFor, screwHolds, DCA6, type CodeId, type NailedPlace, type Ref } from '@buildkit/norms';
-import type { Material } from '../materials';
-import type { Member } from '../model';
-import { feetInches, type LengthUnits } from '../units';
 import { dot, sub, unit } from '@buildkit/geometry/vec3';
+import type { Material } from '../materials/materials';
+import type { Member } from '../model/model';
+import { feetInches, type LengthUnits } from '../materials/units';
 import { blockOf, reach, thickness, type Block, type Joint, type JointKind } from './touch';
 
 /** `straps`: two steel plates at the sides of a post and its beam, with bolts through both. */

@@ -1,6 +1,6 @@
 # Solsmith
 
-A simulator of a building site by **Martian Forge Company**: draw what is to be built, stand it on the real land,
+CAD and simulation for building, by **Martian Forge Company**: draw what is to be built, stand it on the real land,
 and see beforehand what the builders would meet — whether it holds, how deep the piles go, how much soil is moved,
 what to order, and how to put it together step by step. It runs in the browser. **2D drawing** makes dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
@@ -29,28 +29,44 @@ pnpm build && pnpm e2e   # production build + browser tests (desktop + phone)
 Local browser tests can use an installed Google Chrome: `PW_CHANNEL=chrome pnpm e2e`
 (otherwise `pnpm --filter @buildkit/web exec playwright install chromium` once).
 
-- **Loads** — `packages/norms`: a surface is a roof, a canopy, a wall, a floor or a fence, and a code turns that and
-  the site into loads. Built in: SP 20.13330 (Russia), Eurocode (recommended values), IBC with ASCE 7 (USA) and NBC
-  (Canada). Every load carries its formula and its table or clause; `docs.ts` is the library of the documents, with
-  the edition used and what was read first-hand. `framing/src/regulated.ts` finds the surfaces in the model, weighs
-  them and shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
+## How it is layered
+
+Each layer knows only those above it in this list; ESLint keeps it so (`LAYERS` in `eslint.config.js`).
+
+| Layer      | Knows                                                                                                                                    | Does not know                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `geometry` | points, rings, rigid transforms                                                                                                          | what anything is made of     |
+| `physics`  | matter (densities, stiffness, soils), mechanics (beams, sections, blades in soil), statics (how a load goes down through bodies)         | roofs, building codes, shops |
+| `norms`    | what a code asks for: loads, strengths that may be used, frost depths, nailing tables, and the documents behind them                     | what is being built          |
+| `framing`  | the building: materials to buy, the model, joints, guide, order; turns itself into bodies for `physics` and judges the forces by `norms` | screens                      |
+| `apps/web` | screens, projects, accounts                                                                                                              | how anything is calculated   |
+
+Numbers live in dictionaries, not in formulas: a law of nature or a property of matter in `physics/src/matter`, a clause of
+a document in `norms/src/library` (each entry with its source), a size from a shop in `framing/src/materials`.
+
+- **Loads** — `norms`: a surface is a roof, a canopy, a wall, a floor or a fence, and a code turns that and the site
+  into loads. Built in: SP 20.13330 (Russia), Eurocode (recommended values), IBC with ASCE 7 (USA) and NBC (Canada).
+  Every load carries its formula and its table or clause; `library/docs.ts` lists the documents, with the edition used
+  and what was read first-hand. `framing/src/strength/regulated.ts` finds the surfaces in the model, weighs them and
+  shares roofs out between posts; what a surface is can be set by hand (`Panel.is`).
   To add a code: write `codes/<id>.ts` with a `Code`, list its documents, add its texts under `loads.site`, and write
   `timber/<id>.ts` with its grades, strengths and limits of sagging.
-- **Land** — `packages/terrain` turns a survey (points, grids, LandXML, DXF, scans) into a grid of levels;
+- **Land** — `terrain` turns a survey (points, grids, LandXML, DXF, scans) into a grid of levels;
   `Land.at/turn/zero` say which spot of it is 0, 0, 0 of the project. Without one the ground is level 0. Everything
   asks `groundOf(model)` (or `firmGroundOf`, which leaves out fresh fill) for the ground: loads, piles, posts. A level
-  place (`Land.pad`) is dug and filled with banks; `earthworkOf` counts the soil. `stands.ts` fits piles and posts.
-- **Verdict** — `framing/src/verdict.ts` follows the load of a roof from battens to rafters, beams, posts, walls, a
-  container and piles (`bearing.ts` finds what rests on what), checks timber and steel, screw piles in the soil and
-  against frost (`pile-check.ts`), and says go, no-go or, when a part could not be checked, neither. `margin` of the site
-  asks for strength on top of the code. Joints and footings are not in the model, so it works out what they have to be
-  (`needs`); the little that is left it lists with the forces (`asks`).
+  place (`Land.pad`) is dug and filled with banks; `earthworkOf` counts the soil. `model/stands.ts` fits piles and posts.
+- **Verdict** — `framing/src/strength`: `bodies.ts` turns the model into bars, posts and blocks; `physics/src/statics`
+  finds what rests on what (`Contacts`) and follows the load from battens to the ground (`follow`); `judge.ts` checks
+  timber, steel, walls and screw piles against the code and frost, and says go, no-go or, when a part could not be
+  checked, neither. `margin` of the site asks for strength on top of the code. What joints and footings have to be it
+  works out (`needs`); the little that is left it lists with the forces (`asks`).
 
 ## Repository layout
 
 ```
 packages/                     framework-free TypeScript, unit-tested (Vitest)
-  geometry/                   vectors, rigid transforms, small dense linear algebra
+  geometry/                   vectors (2D and `vec3`), rings, rigid transforms, small dense linear algebra
+  physics/                    matter, mechanics and statics: how things behave, whatever a code says about them
   sketch/                     2D geometric constraint solver (CAD sketch): fix, distance, ΔX/ΔY,
                               horizontal/vertical, angle, ratio, on-line; DOF + conflicts
   survey/                     distance networks: least-squares adjustment, rigidity,
@@ -62,9 +78,14 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
   pile-field/                 the pile-field domain: container catalog (ISO 668), pile sketches and
                               the container and grid presets, measurements, minimal-moves placement
                               search, plan pipeline, ordered set-out instructions
-  framing/                    timber frames and roofs: sticks, surfaces and boxes made of catalogue
-                              materials, standard sizes by country, roof and house generators,
-                              quantities, cutting plan, order list
+  framing/                    the building
+    materials/                standard sizes by country, sheets, piles, hardware, containers
+    model/                    the document, its geometry, the ground under it, ways to change it
+    generate/                 roofs, houses, containers, piles
+    strength/                 loads on it and whether it stands
+    joints/  assembly/        what holds the parts together; the step-by-step guide
+    order/                    cutting plan, order list
+    script/  file/            the verbs that build; the project as a file and as text
   script/                     commands, their history, and scripts that give them
   terrain/                    the surface of the land from a survey: levels, contours, cut and fill
   norms/                      building codes: loads of snow, wind, people and own weight on a surface, the
@@ -98,9 +119,10 @@ apps/web/                     the React app
 - `packages/*` never import React, Zustand or app code (enforced by ESLint). Everything that
   computes is a pure function over plain data — easy to test, and ready to move into a Web Worker
   if it ever gets heavy.
+- `geometry` ← `physics` ← `norms` ← `framing`, see above.
 - `geometry` ← `sketch`, `survey` ← `cad`, `interop` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
   and `survey` and add their own domain package.
-- `framing` stands on `norms`, `terrain`, `script` and the container catalog of `pile-field`; `mesh` stands alone.
+- `framing` also stands on `terrain`, `script` and the container catalog of `pile-field`; `mesh` stands alone.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
 ## Conventions
@@ -190,16 +212,16 @@ as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 Soil goes by its kind, not by a survey. Floors, notches and holes, tested loads of clamps, earthquakes and ice are not
 covered, and the pages say so: an engineer has to check the design before anybody builds it.
 
-- **Model** — `packages/framing/src/model.ts`: members (a line with a section), panels (a polygon with a
+- **Model** — `packages/framing/src/model/model.ts`: members (a line with a section), panels (a polygon with a
   sheet or covering) and boxes (containers). Millimetres, X along the building, Y across, **Z up**. The
   generators (`generateRoof`, `generateHouse`) make the same ordinary parts that are drawn by hand.
-- **Steel, piles and hardware** — steel sections by EN, GOST, AISC and AS/NZS (`presets/steel.ts`), screw, tube and
-  concrete piles by Russian and US standards (`presets/piles.ts`), clamps for container corner fittings, rail
-  brackets and bolts (`parts.ts`). A roof over a container lies on it, tied down
+- **Steel, piles and hardware** — steel sections by EN, GOST, AISC and AS/NZS (`materials/presets/steel.ts`), screw, tube and
+  concrete piles by Russian and US standards (`materials/presets/piles.ts`), clamps for container corner fittings, rail
+  brackets and bolts (`materials/parts.ts`). A roof over a container lies on it, tied down
   to those clamps, or stands beside it on long posts; canopy posts stand on piles.
-- **2D ⇄ 3D** — one project seen two ways, see "State". `plan.ts` keeps what only one side knows (levels and pile
+- **2D ⇄ 3D** — one project seen two ways, see "State". `model/plan.ts` keeps what only one side knows (levels and pile
   lengths in 3D, relations in 2D).
-- **Standard sizes** — `packages/framing/src/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
+- **Standard sizes** — `packages/framing/src/materials/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
   material names its source, or is marked as typical. No prices are built in. A size that people add,
   or a whole preset of their own, travels inside the project file. Material ids are saved in projects:
   never rename or reuse one.
@@ -210,7 +232,7 @@ covered, and the pages say so: an engineer has to check the design before anybod
 - three.js, the solid kernel and the tool's texts load with the tool, so the other tools stay small.
   The service worker keeps them for offline use.
 
-To add a country: a file in `presets/`, an entry in `presets/index.ts` and its name in
+To add a country: a file in `materials/presets/`, an entry in its `index.ts` and its name in
 `locales/*/framing.ts`. Tests check ids, sizes and sources.
 
 ### Joints and the assembly guide
@@ -220,7 +242,7 @@ nails by the tables of the code for houses, screws and bolts as many as the wind
 one of them in space, for the 3D view, the drawings and the order list. The user changes a kind of joint, not one of them; only what
 was changed is saved (`joints` of the model, `joint("rafter", { by: "screws", d: 8, count: 3 })` in scripts).
 
-`guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
+`assembly/guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
 `packages/norms/src/library`. The words are in `i18n/locales/*/assembly.ts`, one line to an instruction, and `assembly/words.ts` says
 which sizes a line needs: without them it is left out. A new step is a kind in `STEP_KINDS`, its lines in `LINES` and their texts.
 

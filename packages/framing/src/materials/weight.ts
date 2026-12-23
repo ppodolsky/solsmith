@@ -1,8 +1,8 @@
 import type { OwnWeight } from '@buildkit/norms';
-import { memberLength, panelArea } from './geometry';
 import { DENSITY, LOADING, sectionArea } from '@buildkit/physics';
+import { memberLength, panelArea } from '../model/geometry';
 import { massPerMetre, substanceOf, type Material, type PanelMaterial } from './materials';
-import type { Item } from './model';
+import type { Item } from '../model/model';
 
 const { timber, boards, wool } = LOADING.byVolume.value;
 const { roofSheet, shingles, membrane } = LOADING.byArea.value;

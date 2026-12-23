@@ -1,7 +1,7 @@
 import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type CodeId, type Entry } from '@buildkit/norms';
 import { G, type KnownSoil } from '@buildkit/physics';
-import type { Box, FramingModel } from '../model';
 import type { Vec3 } from '@buildkit/geometry/vec3';
+import type { Box, FramingModel } from '../model/model';
 import { UNEVEN, WALL_WEIGHT } from './assumed';
 import { most, worstOf, type Check, type Force, type Need, type PartVerdict } from './types';
 

@@ -1,6 +1,5 @@
 import { checkDocument, pilesByPoint, pointText, shapeWarnings } from './doc';
-import type { ExportResult, ImportResult, InteropPoint } from './model';
-import type { InteropDocument } from './model';
+import type { ExportResult, ImportResult, InteropDocument, InteropPoint } from './model';
 
 /**
  * Survey point list (CSV) — the format total stations and GNSS rovers (Leica, Trimble, Topcon,

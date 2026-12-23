@@ -1,10 +1,10 @@
 import { bladeStrength, heave, leastDepth, screwPile, steel, type CodeId } from '@buildkit/norms';
 import { G, rusted, shapeOf, sidePush, type KnownSoil } from '@buildkit/physics';
-import { bladeBelow, memberLength } from '../geometry';
-import { substanceOf, type Material, type StickMaterial } from '../materials';
-import type { Member } from '../model';
+import { bladeBelow, memberLength } from '../model/geometry';
+import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import type { Member } from '../model/model';
 import { worstOf, type Check, type CheckKind, type PartVerdict } from './types';
-import { itemMass } from '../weight';
+import { itemMass } from '../materials/weight';
 
 /** A pile and what stands on it, kN: design loads, the posts, and the part of the roof that never leaves. */
 export interface PileLoad {

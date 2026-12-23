@@ -1,9 +1,9 @@
 import { CONTAINER_WIDTH, CONTAINERS } from '@buildkit/pile-field';
-import { containerKind, FITTING, ROOF_DROP } from '../iso-container';
-import { isPileMaterial, type Material, type StickMaterial } from '../materials';
-import type { Box, Item, Turn } from '../model';
-import { BRACKET, CLAMP, quarter, screwLength, turnBy } from '../parts';
 import { add, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { containerKind, FITTING, ROOF_DROP } from '../materials/iso-container';
+import { isPileMaterial, type Material, type StickMaterial } from '../materials/materials';
+import type { Box, Item, Turn } from '../model/model';
+import { BRACKET, CLAMP, quarter, screwLength, turnBy } from '../materials/parts';
 import { Builder, SpecError, type Generated } from './builder';
 
 /** A clamp's plate is this wide, and a post has to cover it. */

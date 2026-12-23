@@ -20,7 +20,7 @@ import {
   type Panel,
   type PanelMaterial,
   type RoofSpec,
-} from './index';
+} from '../index';
 
 const find = (id: string) => findMaterial(id);
 const box = containerBox('c', '20', 'standard', vec(0, 0, 300));
