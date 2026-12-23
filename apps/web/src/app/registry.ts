@@ -20,4 +20,6 @@ export interface ToolDescriptor {
   readonly modes: readonly ToolMode[];
   /** Project-level actions shown in the top bar menu (e.g. "New project"). */
   readonly ProjectMenu?: ComponentType;
+  /** false: visiting it does not change where the app opens next time (default true). */
+  readonly reopen?: boolean;
 }

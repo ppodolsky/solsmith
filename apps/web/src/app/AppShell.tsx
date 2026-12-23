@@ -1,13 +1,15 @@
 import { Languages, Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
@@ -29,6 +31,14 @@ export function AppShell() {
     document.title = `${toolName} — ${t('app')}`;
   }, [toolName, t]);
 
+  const themeChoices = (
+    <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePref)}>
+      <DropdownMenuRadioItem value="light">{t('theme.light')}</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">{t('theme.dark')}</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="system">{t('theme.system')}</DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
+  );
+
   return (
     <div className="flex h-full flex-col">
       <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
@@ -41,25 +51,44 @@ export function AppShell() {
             </div>
           </div>
 
-          <nav className="mx-auto flex rounded-lg bg-muted p-1" aria-label={t('nav.mode')}>
-            {tool.modes.map((m) => (
-              <NavLink
-                key={m.id}
-                to={`/${tool.id}/${m.id}`}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
-                    isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
-                  )
-                }
-              >
-                <m.icon className="size-4" />
-                {t(`modes.${m.id}` as 'modes.design', { defaultValue: m.name })}
-              </NavLink>
-            ))}
-          </nav>
+          {tool.modes.length > 1 && (
+            <nav className="mx-auto flex rounded-lg bg-muted p-1" aria-label={t('nav.mode')}>
+              {tool.modes.map((m) => (
+                <NavLink
+                  key={m.id}
+                  to={`/${tool.id}/${m.id}`}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors sm:px-3.5',
+                      isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <m.icon className="size-4" />
+                      {/* phones: only the current mode is spelled out, so the bar fits */}
+                      <span className={cn(!isActive && 'max-sm:sr-only')}>
+                        {t(`modes.${m.id}` as 'modes.design', { defaultValue: m.name })}
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+          )}
 
-          <div className="flex items-center gap-1">
+          <div className={cn('flex items-center gap-1', tool.modes.length < 2 && 'ml-auto')}>
+            <nav className="flex" aria-label={t('nav.sections')}>
+              {TOOLS.filter((o) => o.id !== tool.id).map((o) => (
+                <Button key={o.id} asChild variant="ghost" className="max-lg:size-9 max-lg:px-0">
+                  <Link to={`/${o.id}`}>
+                    <o.icon />
+                    <span className="max-lg:sr-only">{t(`tools.${o.id}.name` as 'tools.piles.name', { defaultValue: o.name })}</span>
+                  </Link>
+                </Button>
+              ))}
+            </nav>
             {ProjectMenu && <ProjectMenu />}
             <AccountMenu />
             <DropdownMenu>
@@ -76,21 +105,21 @@ export function AppShell() {
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
+                {/* phones: the theme lives here too, so the bar has room */}
+                <div className="sm:hidden">
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{t('theme.label')}</DropdownMenuLabel>
+                  {themeChoices}
+                </div>
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t('theme.label')}>
+                <Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('theme.label')}>
                   <ThemeIcon />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePref)}>
-                  <DropdownMenuRadioItem value="light">{t('theme.light')}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="dark">{t('theme.dark')}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="system">{t('theme.system')}</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
+              <DropdownMenuContent align="end">{themeChoices}</DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>

@@ -312,3 +312,39 @@ test('reopens in the mode used last', async ({ page }) => {
   await page.goto('./');
   await expect(page).toHaveURL(/#\/piles\/fieldwork$/);
 });
+
+test.describe('shop', () => {
+  test('opens from the top bar, shows a product and does not change where the app reopens', async ({ page }) => {
+    await fresh(page, '/piles/fieldwork');
+    await expect(page.getByText('Next to measure')).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.getByRole('link', { name: 'Shop' }).click();
+    await expect(page.getByRole('heading', { name: 'Shop', level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: /No-weld mount/ }).click();
+    await expect(page).toHaveURL(/#\/shop\/catalog\/dc20$/);
+    await expect(page.getByText('8,900 ₽').first()).toBeVisible();
+    await expect(page.getByText(/This is a prototype/)).toBeVisible();
+    await page.getByRole('button', { name: 'Outer plate dimensions' }).click();
+    const image = page.getByRole('img', { name: 'Outer plate dimensions' });
+    await expect(image).toHaveAttribute('src', /dimensions-en\.jpg$/);
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await noHorizontalOverflow(page);
+    await page.goto('./');
+    await expect(page).toHaveURL(/#\/piles\/fieldwork$/);
+  });
+
+  test('writes the request for the visitor to send', async ({ page }) => {
+    await fresh(page, '/shop/catalog/dc20');
+    await expect(page.getByRole('button', { name: 'Telegram' })).toBeDisabled();
+    await page.getByLabel(/What will you mount/).fill('Camera & light, 5 kg');
+    await page.getByLabel('Sets').fill('3');
+    await expect(page.getByText('26,700 ₽')).toBeVisible();
+    const href = await page.getByRole('link', { name: 'Telegram' }).getAttribute('href');
+    expect(href).toContain('https://t.me/pashapodolsky?');
+    const text = new URL(href!).searchParams.get('text');
+    expect(text).toContain('Camera & light, 5 kg');
+    expect(text).toContain('Sets: 3');
+    await page.getByLabel('Sets').fill('0');
+    await expect(page.getByRole('button', { name: 'Telegram' })).toBeDisabled();
+  });
+});

@@ -101,6 +101,21 @@ translates their output by id (selection actions, constraint kinds, snap labels)
 To add a language: add it to `LANGUAGES` in `i18n/index.ts`, copy `locales/en` to `locales/<code>`
 as `Translation<…>` files, translate, and register it in `i18n/index.ts`.
 
+## Shop
+
+`tools/shop` is a small catalog. It has no cart, payments or database: the request form writes a
+message that the visitor sends from their own Telegram or mail, so the site stores no personal data.
+
+- **Contact:** `VITE_SHOP_TELEGRAM` (username) and / or `VITE_SHOP_EMAIL` in `apps/web/.env`. They are
+  public. With neither set, the page says requests are not open yet.
+- **Bot (optional):** `supabase/functions/shop-bot` is a Telegram bot connected to the owner's Business
+  account. It confirms requests on the owner's behalf, ignores every other chat message and stores
+  nothing. Create it in @BotFather with Secretary Mode on, then run
+  `supabase/functions/shop-bot/setup.sh <project-ref>`. It recognises a request by the first words of
+  `request.message` in `locales/*/shop.ts`; a unit test keeps the two in step.
+- **A new product:** add it to `catalog.ts`, its texts to `locales/*/shop.ts` under `products.<id>`, and
+  its images as `public/shop/<id>/<image>-<language>.jpg` (4:3). A unit test checks the images exist.
+
 ## Adding things
 
 - **A new constraint type:** add it to `packages/sketch/src/constraints.ts` (residuals + points), a

@@ -30,7 +30,7 @@ function ModeRoute() {
   const tool = TOOLS.find((t) => t.id === toolId);
   const mode = tool?.modes.find((m) => m.id === modeId);
   useEffect(() => {
-    if (tool && mode) localStorage.setItem(LAST_ROUTE, `${tool.id}/${mode.id}`);
+    if (tool && mode && tool.reopen !== false) localStorage.setItem(LAST_ROUTE, `${tool.id}/${mode.id}`);
   }, [tool, mode]);
   if (!tool) return <Navigate to={`/${TOOLS[0]!.id}/${TOOLS[0]!.modes[0]!.id}`} replace />;
   if (!mode) return <Navigate to={`/${tool.id}/${tool.modes[0]!.id}`} replace />;
@@ -51,6 +51,7 @@ const router = createHashRouter([
       { index: true, element: <StartRedirect /> },
       { path: ':toolId', element: <ModeRoute /> },
       { path: ':toolId/:modeId', element: <ModeRoute /> },
+      { path: ':toolId/:modeId/:itemId', element: <ModeRoute /> },
     ],
   },
 ]);
