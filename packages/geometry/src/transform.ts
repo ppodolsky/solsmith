@@ -19,12 +19,3 @@ export function applyRigid(T: RigidTransform, p: Vec2): Vec2 {
   const dy = p.y - T.pivot.y;
   return { x: T.pivot.x + c * dx - s * dy + T.t.x, y: T.pivot.y + s * dx + c * dy + T.t.y };
 }
-
-/** The same motion as an affine matrix [a b c d e f] (SVG `matrix()` order). */
-export function rigidMatrix(T: RigidTransform): [number, number, number, number, number, number] {
-  const a = Math.cos(T.angle);
-  const b = Math.sin(T.angle);
-  const e = T.pivot.x - a * T.pivot.x + b * T.pivot.y + T.t.x;
-  const f = T.pivot.y - b * T.pivot.x - a * T.pivot.y + T.t.y;
-  return [a, b, -b, a, e, f];
-}

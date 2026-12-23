@@ -53,13 +53,6 @@ export function Seg({ a, b, ...rest }: { a: Vec2; b: Vec2 } & SVGProps<SVGLineEl
   return <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} {...rest} />;
 }
 
-/** Circle at a world point; radius in screen pixels. */
-export function Dot({ at, r, ...rest }: { at: Vec2; r: number } & SVGProps<SVGCircleElement>) {
-  const v = useView();
-  const p = toScreen(v, at);
-  return <circle cx={p.x} cy={p.y} r={r} {...rest} />;
-}
-
 /** Text at a world point with a screen-pixel offset; always upright and the same size. */
 export function Label({
   at,

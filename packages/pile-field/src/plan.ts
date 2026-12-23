@@ -60,8 +60,6 @@ export type Plan =
       readonly extraMovesFromPins: number;
     });
 
-export type PlanStatus = Plan['status'];
-
 /** Measurements usable for the adjustment, as distance observations. */
 export function observations(measurements: readonly Measurement[]): DistanceObservation[] {
   const out: DistanceObservation[] = [];

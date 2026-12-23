@@ -56,8 +56,6 @@ export function bounds(points: readonly Vec2[]): Box {
   return { minX, minY, maxX, maxY };
 }
 
-export const boxWidth = (b: Box): number => b.maxX - b.minX;
-export const boxHeight = (b: Box): number => b.maxY - b.minY;
 export const expandBox = (b: Box, d: number): Box => ({
   minX: b.minX - d,
   minY: b.minY - d,

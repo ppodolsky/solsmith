@@ -97,7 +97,6 @@ export const DEFAULT_PARTS = Object.keys(KIND_OF) as DefaultPart[];
 /** Whether a material can stand in for a part: a pile only for piles, and only a pile for them. */
 export const suits = (part: DefaultPart, m: Material | undefined): boolean =>
   !!m && KIND_OF[part].includes(m.kind) && isPileMaterial(m) === (part === 'pile');
-export const kindsFor = (part: DefaultPart): readonly Material['kind'][] => KIND_OF[part];
 export const DEFAULT_SPACINGS = ['rafterSpacing', 'battenSpacing', 'studSpacing', 'joistSpacing'] as const;
 
 /** Parts whose default is missing from the preset's own list or is the wrong kind of thing. */

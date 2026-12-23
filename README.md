@@ -2,7 +2,7 @@
 
 A simulator of a building site by **Martian Forge Company**: draw what is to be built, stand it on the real land,
 and see beforehand what the builders would meet — whether it holds, how deep the piles go, how much soil is moved,
-what to order. It runs in the browser. **2D drawing** makes dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
+what to order, and how to put it together step by step. It runs in the browser. **2D drawing** makes dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 **3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
@@ -100,7 +100,7 @@ apps/web/                     the React app
   if it ever gets heavy.
 - `geometry` ← `sketch`, `survey` ← `cad`, `interop` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
   and `survey` and add their own domain package.
-- `framing` uses only the container catalog of `pile-field`; `mesh` stands alone.
+- `framing` stands on `norms`, `terrain`, `script` and the container catalog of `pile-field`; `mesh` stands alone.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
 ## Conventions

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRigid, inverse, projectT, rank, rigidMatrix, solve, vec } from './index';
+import { applyRigid, inverse, projectT, rank, solve, vec } from './index';
 
 describe('linalg', () => {
   it('solves a linear system', () => {
@@ -43,13 +43,9 @@ describe('linalg', () => {
 });
 
 describe('rigid transforms', () => {
-  it('matrix form agrees with point form', () => {
-    const T = { angle: 0.3, pivot: vec(10, 20), t: vec(5, -7) };
-    const p = vec(123, -45);
-    const q = applyRigid(T, p);
-    const [a, b, c, d, e, f] = rigidMatrix(T);
-    expect(a * p.x + c * p.y + e).toBeCloseTo(q.x, 9);
-    expect(b * p.x + d * p.y + f).toBeCloseTo(q.y, 9);
+  it('turn about the pivot, then move', () => {
+    const p = applyRigid({ angle: Math.PI / 2, pivot: vec(10, 20), t: vec(5, -7) }, vec(13, 20));
+    expect([p.x, p.y]).toEqual([expect.closeTo(15), expect.closeTo(16)]);
   });
 
   it('projects onto a segment', () => {
