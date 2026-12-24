@@ -28,22 +28,28 @@ interface Bearing {
 }
 
 const UNDER_WATER = SOIL.underWater.value;
-const isSandy = (soil: KnownSoil) => SP22.strength.value[soil].sandy;
+const isSandy = (soil: KnownSoil) => soil === 'gravel' || soil === 'sand';
+/** What the soil over a blade weighs in the winter: water carries it only where the ground is wet. */
+const weighs = (water: GroundWater = 'usual') => (water === 'wet' ? UNDER_WATER : SOIL.moist.value);
+
+/** What part of the layer over the blade that holds it, as thick as the blade is wide (SP 24, 7.2.10), is not frozen. */
+const thawedOver = (p: ScrewPile) => Math.min(1, Math.max(0, (p.depth - (p.frozen ?? 0)) / p.blade));
 
 /** How deep a blade has to be, in the unit of its diameter. */
-export const leastDepth = (soil: KnownSoil, blade: number): number =>
-  SP24.leastDepth.value[soil === 'gravel' || soil === 'sand' ? 'sandy' : 'other'] * blade;
+export const leastDepth = (soil: KnownSoil, blade: number): number => SP24.leastDepth.value[isSandy(soil) ? 'sandy' : 'other'] * blade;
 
 // ---- Russia
 
 function russian(soil: KnownSoil, p: ScrewPile): Bearing {
-  const s = SP22.strength.value[soil];
+  const water = p.water ?? 'usual';
+  const s = SP22.strength.value[soil][water];
   const less = SP22.strengthFactor.value;
   const c = s.c / less.c;
-  const [a1, a2] = rowAt(SP24.bearing.value, s.phi / (s.sandy ? less.sand : less.other)) as [number, number];
+  const [a1, a2] = rowAt(SP24.bearing.value, s.phi / (isSandy(soil) ? less.sand : less.other)) as [number, number];
+  // when the snow melts there may be water up to the surface
   const pressure = a1 * c + a2 * UNDER_WATER * p.depth;
   const long = Math.max(0, p.depth - p.blade);
-  const column = SP24.shaftColumn.value[soil][p.water ?? 'usual'];
+  const column = SP24.shaftColumn.value[soil][water];
   // the middle of each of ten layers
   const rubFrom = (top: number) => {
     const part = Math.max(0, long - top);
@@ -59,17 +65,21 @@ function russian(soil: KnownSoil, p: ScrewPile): Bearing {
     ref: { doc: 'sp24', clause: '7.2.10, T 7.9, T 7.10' },
   });
   const ring = all - (Math.PI * p.shaft ** 2) / 4;
+  // in the winter: the same soil as the one that lifts, with its strength against movements
+  const slow = SP22.heaveStrength.value;
+  const [b1, b2] = rowAt(SP24.bearing.value, s.phi / slow) as [number, number];
+  const over = (b1 * s.c) / slow + b2 * weighs(water) * p.depth;
   // annex Ж counts on the whole grip of the shaft below the frost; what the blade adds is that of a pulled pile
   const held = (blade: number, rub: number): Allowed => ({
     value: (blade + rub) / SP22.heaveHolds.value,
     how: `(${n(blade)} + ${n(rub)}) / ${SP22.heaveHolds.value}`,
-    ref: { doc: 'sp24', clause: 'Ж.2, Ж.4, 7.2.10' },
+    ref: { doc: 'sp24', clause: 'Ж.2, Ж.4, 7.2.10, T 7.9' },
   });
   const pulledFactor = SP24.pulledFactor.value.find(([more]) => p.count > more)![1];
   return {
     down: bears(p.pulled ? work.both : work.pressed, all, SP24.pressedFactor.value),
     up: bears(work.both, ring, pulledFactor),
-    grip: held(work.pulled * pressure * ring, rubFrom(p.frozen ?? 0)),
+    grip: held(SP24.workPulled.value[soil][water] * over * ring * thawedOver(p), rubFrom(p.frozen ?? 0)),
   };
 }
 
@@ -94,7 +104,13 @@ function blade(code: Other, soil: KnownSoil, p: ScrewPile): Bearing {
   const thawed = Math.max(0, p.depth - p.blade - (p.frozen ?? 0));
   const rub = 'cu' in strength ? SOIL.adhesion.value * strength.cu * Math.PI * p.shaft * thawed : 0;
   const half = PRACTICE.frostGrip.value;
-  const grip: Allowed = { value: half * (kPa * ring + rub), how: `${half} × (${what} × ${n(ring, 4)} + ${n(rub)})`, ref };
+  const over = underBlade(soil, p.depth, weighs(p.water));
+  const part = ring * thawedOver(p);
+  const grip: Allowed = {
+    value: half * (over.kPa * part + rub),
+    how: `${half} × (${over.factors.map((f) => n(f)).join(' × ')} × ${n(part, 4)} + ${n(rub)})`,
+    ref,
+  };
   return { down: bears(down, all), up: bears(up, ring), grip };
 }
 
@@ -122,11 +138,12 @@ export function underFooting(code: CodeId, soil: SoilId): { kPa: number; ref: Re
 
 // ---- frost
 
-/** Frost lifting a steel pile by its shaft, kN; none in gravel. */
+/** Frost lifting a steel pile by its shaft, kN; none in gravel, nor in sand high above the water. */
 export function heave(soil: KnownSoil, shaft: number, frozen: number, water: GroundWater = 'usual'): Allowed {
   const table = SP22.heave.value[SP22.heaveLine.value[soil][water]];
   const { steel, simple } = SP22.heaveFactor.value;
-  const k = soil === 'gravel' || frozen <= 0 ? 0 : interpolate(table, frozen);
+  const isCalm = soil === 'gravel' || (water === 'dry' && SP22.heaveNever.value.includes(soil));
+  const k = isCalm || frozen <= 0 ? 0 : interpolate(table, frozen);
   return {
     value: k * steel * simple * Math.PI * shaft * frozen,
     how: `${n(k)} × ${steel} × ${simple} × π × ${n(shaft, 3)} × ${n(frozen)}`,

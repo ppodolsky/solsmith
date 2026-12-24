@@ -154,7 +154,8 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
     expect(state.model.items).toEqual(run('remake("Roof", { safety: 1 }); remake("Piles", { safety: 1 })', weak, 9).state.model.items);
   });
 
-  describe('of more than the code asks', () => {
+  // many whole roofs are worked out in each
+  describe('of more than the code asks', { timeout: 60_000 }, () => {
     type Safe = { readonly design: { readonly holds: boolean; readonly cost: number; readonly safety: number } };
     const roof = (safety: string, site = '') => run(`${SITE}${site}${BOX}roof({ name: "Roof", ${safety} })`);
     /** The largest share of what the code allows that any part of the roof uses. */

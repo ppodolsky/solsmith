@@ -73,10 +73,10 @@ describe('the cheapest roof', () => {
     };
     const [dry, usual, sand] = [pilesIn({ water: 'dry' }), pilesIn({}), pilesIn({ soil: 'sand' })];
     expect([dry, usual, sand].flatMap((d) => d.problems)).toEqual([]);
-    expect(dry.length).toBeLessThan(usual.length);
-    expect(usual.length).toBeLessThanOrEqual(4500);
-    // soft clay full of water does lift it, whatever it stands on
-    expect(pilesIn({ soil: 'soft' }).problems[0]).toMatchObject({ kind: 'pile', check: 'heave' });
+    expect(dry.length).toBeLessThanOrEqual(usual.length);
+    // the pile everybody drives there holds, and soft clay full of water takes far longer ones
+    expect(usual.length).toBeLessThanOrEqual(2500);
+    expect(pilesIn({ soil: 'soft' }).length).toBeGreaterThan(4500);
   });
 
   it('gives up usual sizes only for cheaper ones, also where the search by itself stops a little short', () => {

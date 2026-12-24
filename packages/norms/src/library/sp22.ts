@@ -3,18 +3,18 @@ import { entry, type Line } from './entry';
 
 /** SP 22.13330.2016 with amendments 1–5. Soils are matched to the kinds of `SOILS`, by the weaker half of each. */
 export const SP22 = {
-  strength: entry<Record<KnownSoil, { c: number; phi: number; sandy: boolean }>>(
+  strength: entry<Record<KnownSoil, Readonly<Record<GroundWater, { c: number; phi: number }>>>>(
     'T А.1, T А.2',
-    'cohesion, kPa, and friction, °, as in nature: gravel and coarse sand e 0.65; fine sand e 0.75; sandy loam plastic, e 0.75; loam I_L up to 0.5, e 0.75; soft loam I_L up to 0.75, e 0.85',
+    'cohesion, kPa, and friction, °, as in nature: gravel and coarse sand e 0.65; fine sand e 0.75; sandy loam and loam e 0.75, soft loam e 0.85. Clays by I_L: up to 0.25 dry, 0.5 as usual, 0.75 wet, the same steps as in table 6.12',
     {
-      gravel: { c: 0, phi: 38, sandy: true },
-      sand: { c: 0, phi: 28, sandy: true },
-      sandyLoam: { c: 11, phi: 21, sandy: false },
-      firm: { c: 23, phi: 21, sandy: false },
-      soft: { c: 16, phi: 16, sandy: false },
+      gravel: { dry: { c: 0, phi: 38 }, usual: { c: 0, phi: 38 }, wet: { c: 0, phi: 38 } },
+      sand: { dry: { c: 0, phi: 28 }, usual: { c: 0, phi: 28 }, wet: { c: 0, phi: 28 } },
+      sandyLoam: { dry: { c: 13, phi: 24 }, usual: { c: 11, phi: 21 }, wet: { c: 11, phi: 21 } },
+      firm: { dry: { c: 25, phi: 23 }, usual: { c: 23, phi: 21 }, wet: { c: 20, phi: 18 } },
+      soft: { dry: { c: 16, phi: 16 }, usual: { c: 16, phi: 16 }, wet: { c: 16, phi: 16 } },
     },
   ),
-  strengthFactor: entry('5.3.20', 'what the strength is divided by: cohesion, friction of sand, friction of the rest', {
+  strengthFactor: entry('5.3.20', 'what the strength is divided by against giving way: cohesion, friction of sand, friction of the rest', {
     c: 1.5,
     sand: 1.1,
     other: 1.15,
@@ -65,6 +65,15 @@ export const SP22 = {
       soft: { dry: 'wet', usual: 'wet', wet: 'wet' },
     },
   ),
+  heaveStrength: entry(
+    'own estimate, after 5.3.20',
+    'what the strength is divided by against frost: 1, as for movements. Frost lifts a pile by millimetres a winter, nothing gives way at once; screw piles left without a load for a winter hardly moved (Noskov 2011, Chance)',
+    1,
+  ),
+  heaveNever: entry<readonly KnownSoil[]>('T 5.3', 'soils that do not mind the frost where the water is more than 2 m below it', [
+    'gravel',
+    'sand',
+  ]),
   heaveFactor: entry('6.8.6', 'of that: on a steel shaft, and for simple buildings', { steel: 0.8, simple: 0.9 }),
   heaveHolds: entry('(6.35)', 'what the grip of the soil is divided by against it', 1.1),
 };

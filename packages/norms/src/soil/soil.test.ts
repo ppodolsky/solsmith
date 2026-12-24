@@ -65,22 +65,40 @@ describe('frost', () => {
 
   it('lifts less on dry ground and more in a hollow; soft clay is always wet', () => {
     const at = (soil: 'sand' | 'sandyLoam' | 'firm' | 'soft', water: 'dry' | 'usual' | 'wet') => heave(soil, 0.108, 1.5, water).value;
-    for (const soil of ['sand', 'firm'] as const) {
-      expect(at(soil, 'dry') / at(soil, 'usual')).toBeCloseTo(70 / 90, 5);
-      expect(at(soil, 'wet') / at(soil, 'usual')).toBeCloseTo(110 / 90, 5);
-    }
+    expect(at('firm', 'dry') / at('firm', 'usual')).toBeCloseTo(70 / 90, 5);
+    for (const soil of ['sand', 'firm'] as const) expect(at(soil, 'wet') / at(soil, 'usual')).toBeCloseTo(110 / 90, 5);
+    // SP 22, table 5.3: sand far above the water does not mind
+    expect(at('sand', 'dry')).toBe(0);
     expect(at('sandyLoam', 'dry')).toBeLessThan(at('sandyLoam', 'usual'));
     expect(at('soft', 'dry')).toBe(at('soft', 'wet'));
   });
 
   it('is held by the shaft below it as SP 24, Ж.2 has it: all of its grip, and that of a pulled blade', () => {
     const p = { ...pile, depth: 4, frozen: 1.2 };
-    const pressure = 10.36 * 15.333 + 4.63 * 10 * 4;
+    // as in nature, φ 21°, c 23, and not under water: α1 = 13.55, α2 = 6.25
+    const pressure = 13.55 * 23 + 6.25 * 17 * 4;
     const blade = 0.7 * pressure * (0.070686 - 0.009161);
     // table 7.3 for I_L 0.5: 12 kPa at 1 m, 17 at 2, 20 at 3, 22 at 4; 2.5 m of the shaft from 1.2 m down
     const shaft = Math.PI * 0.108 * 2.5 * 18;
     expect(screwPile('ru', 'firm', p)!.grip.value).toBeGreaterThan((0.95 * (blade + shaft)) / 1.1);
     expect(screwPile('ru', 'firm', p)!.grip.value).toBeLessThan((1.05 * (blade + shaft)) / 1.1);
+  });
+
+  it('leaves the usual pile of 2.5 m near Moscow where it is in loam, on the level or higher, but not in a hollow', () => {
+    const holds = (water: 'dry' | 'usual' | 'wet', depth = 2.3) => {
+      const p = { ...pile, depth, frozen: 1.19, water };
+      return heave('firm', p.shaft, p.frozen, water).value / (screwPile('ru', 'firm', p)!.grip.value + 1);
+    };
+    expect(holds('dry')).toBeLessThan(0.7);
+    expect(holds('usual')).toBeLessThan(1);
+    expect(holds('wet')).toBeGreaterThan(1.5);
+    // nor with its blade just under the frost
+    expect(holds('dry', 1.3)).toBeGreaterThan(1);
+  });
+
+  it('agrees with what was measured: a pile with no load, 5 ft deep in stiff clay that froze to 3 ft, stayed', () => {
+    const p = { ...pile, blade: 0.254, shaft: 0.073, depth: 1.45, frozen: 0.91 };
+    expect(heave('firm', p.shaft, p.frozen).value).toBeLessThan(screwPile('ru', 'firm', p)!.grip.value);
   });
 
   it('is held better by a longer pile under every code, in clay too', () => {

@@ -27,6 +27,7 @@ export const SOIL = {
     },
   ),
   underWater: entry('buoyant weight', 'what a soil weighs in water, kN/m³', 10),
+  moist: entry('usual values', 'what it weighs above the water, kN/m³: the lower end', 17),
   blade: entry('Terzaghi', 'of his Nq under the blade of a helical pile, as its makers do; Nc in clay', { nq: 0.6, nc: 9 }),
   adhesion: entry('Chance, helical piles against frost heave', 'part of the strength of clay that holds on to a steel shaft', 0.8),
 };

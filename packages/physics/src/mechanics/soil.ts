@@ -13,10 +13,14 @@ export function bladeFactor(phi: number): number {
   return (SOIL.blade.value.nq * a ** 2) / (2 * Math.cos(Math.PI / 4 + p / 2) ** 2);
 }
 
-/** What the soil presses back with on a blade so deep before it gives way, kPa, and what that is made of. */
-export function underBlade(soil: KnownSoil, depth: number): { readonly kPa: number; readonly factors: readonly number[] } {
+/** What the soil presses back with on a blade so deep before it gives way, kPa, and what that is made of; `weighs`: what is above it, kN/m³. */
+export function underBlade(
+  soil: KnownSoil,
+  depth: number,
+  weighs: number = UNDER_WATER,
+): { readonly kPa: number; readonly factors: readonly number[] } {
   const s = SOIL.strength.value[soil];
-  const factors = 'cu' in s ? [SOIL.blade.value.nc, s.cu] : [bladeFactor(s.phi), UNDER_WATER, depth];
+  const factors = 'cu' in s ? [SOIL.blade.value.nc, s.cu] : [bladeFactor(s.phi), weighs, depth];
   return { kPa: factors.reduce((a, b) => a * b), factors };
 }
 

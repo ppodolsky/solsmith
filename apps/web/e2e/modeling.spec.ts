@@ -902,7 +902,9 @@ test.describe('loads by building codes', () => {
     await expect(page.getByText(/^Under each corner of the container: a footing/)).toBeVisible();
     await page.getByLabel('Soil', { exact: true }).selectOption('firm');
     await expect(page.getByRole('status').filter({ hasText: 'NO-GO: it does not hold' })).toBeVisible();
-    await expect(page.getByText('Frost would lift them out of the soil.')).toBeVisible();
+    await expect(
+      page.getByText(/^The frozen soil pulls the shaft up harder than the blades hold, though they are below the frost\./),
+    ).toBeVisible();
     await page.getByLabel('Soil', { exact: true }).selectOption('bad');
     await expect(page.getByText(/need a soil survey or a test load/)).toBeVisible();
     await page.getByLabel('Soil', { exact: true }).selectOption('gravel');
@@ -985,7 +987,7 @@ test.describe('loads by building codes', () => {
     await expect(answer).toContainText('Cheapest that holds: about', WORKED);
     await expect(dialog.getByText(/freezes/)).toBeVisible();
     await dialog.getByLabel('How the land lies').selectOption('dry');
-    await expect(answer).toContainText('3,000 mm long', WORKED);
+    await expect(answer).toContainText('2,000 mm long', WORKED);
     // what was typed before is still there
     await expect(dialog.getByLabel('Pitch, °')).toHaveValue('12');
     await noHorizontalOverflow(page);

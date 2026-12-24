@@ -175,7 +175,7 @@ export const loads = {
       depth: 'The blades are too close to the surface.',
       crushing: 'It would be crushed where it lies on its support.',
       frost: 'Frost would reach the blades.',
-      heave: 'Frost would lift them out of the soil.',
+      heave: 'The frozen soil pulls the shaft up harder than the blades hold, though they are below the frost.',
       shaft: 'The shaft would buckle.',
       blade: 'The blade would bend.',
       side: 'Wind from the side would push them over.',

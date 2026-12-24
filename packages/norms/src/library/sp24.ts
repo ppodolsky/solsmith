@@ -17,17 +17,24 @@ export const SP24 = {
     [32, 48.4, 31],
     [34, 64.9, 44.4],
   ]),
-  work: entry<Record<KnownSoil, { pressed: number; both: number; pulled: number }>>(
+  work: entry<Record<KnownSoil, { pressed: number; both: number }>>(
     'T 7.9',
-    'γc of a pile that is pressed; now pressed, now pulled; pulled all the time. Sands under water, sandy loam plastic',
+    'γc of a pile that is pressed; now pressed, now pulled. Sands under water, sandy loam plastic',
     {
-      gravel: { pressed: 0.6, both: 0.3, pulled: 0.5 },
-      sand: { pressed: 0.6, both: 0.3, pulled: 0.5 },
-      sandyLoam: { pressed: 0.7, both: 0.4, pulled: 0.6 },
-      firm: { pressed: 0.8, both: 0.7, pulled: 0.7 },
-      soft: { pressed: 0.8, both: 0.6, pulled: 0.7 },
+      gravel: { pressed: 0.6, both: 0.3 },
+      sand: { pressed: 0.6, both: 0.3 },
+      sandyLoam: { pressed: 0.7, both: 0.4 },
+      firm: { pressed: 0.8, both: 0.7 },
+      soft: { pressed: 0.8, both: 0.6 },
     },
   ),
+  workPulled: entry<Record<KnownSoil, Readonly<Record<GroundWater, number>>>>('T 7.9', 'γc of a pile that is pulled all the time', {
+    gravel: { dry: 0.7, usual: 0.6, wet: 0.5 },
+    sand: { dry: 0.7, usual: 0.6, wet: 0.5 },
+    sandyLoam: { dry: 0.6, usual: 0.6, wet: 0.6 },
+    firm: { dry: 0.7, usual: 0.7, wet: 0.7 },
+    soft: { dry: 0.7, usual: 0.7, wet: 0.7 },
+  }),
   shaft: entry('T 7.3', 'on the shaft, kPa: depth in m, coarse sand (I_L 0.2), fine sand (0.3), I_L 0.5, I_L 0.7', [
     [0, 0, 0, 0, 0],
     [1, 35, 23, 12, 4],
