@@ -5,12 +5,12 @@ import { entry, type Line } from './entry';
 export const SP22 = {
   strength: entry<Record<KnownSoil, Readonly<Record<GroundWater, { c: number; phi: number }>>>>(
     'T А.1, T А.2',
-    'cohesion, kPa, and friction, °, as in nature: gravel and coarse sand e 0.65; fine sand e 0.75; sandy loam and loam e 0.75, soft loam e 0.85. Clays by I_L: up to 0.25 dry, 0.5 as usual, 0.75 wet, the same steps as in table 6.12',
+    'cohesion, kPa, and friction, °, as in nature: gravel and coarse sand e 0.65; fine sand e 0.75; sandy loam and loam e 0.75, soft loam e 0.85. Clays by I_L: up to 0.25 dry, 0.5 otherwise, 0.75 soft. Water near by does not soften a loam that a thumb barely dents: being full of water it is the denser for it (e up to 0.65, which the table gives more)',
     {
       gravel: { dry: { c: 0, phi: 38 }, usual: { c: 0, phi: 38 }, wet: { c: 0, phi: 38 } },
       sand: { dry: { c: 0, phi: 28 }, usual: { c: 0, phi: 28 }, wet: { c: 0, phi: 28 } },
       sandyLoam: { dry: { c: 13, phi: 24 }, usual: { c: 11, phi: 21 }, wet: { c: 11, phi: 21 } },
-      firm: { dry: { c: 25, phi: 23 }, usual: { c: 23, phi: 21 }, wet: { c: 20, phi: 18 } },
+      firm: { dry: { c: 25, phi: 23 }, usual: { c: 23, phi: 21 }, wet: { c: 23, phi: 21 } },
       soft: { dry: { c: 16, phi: 16 }, usual: { c: 16, phi: 16 }, wet: { c: 16, phi: 16 } },
     },
   ),

@@ -91,7 +91,8 @@ describe('frost', () => {
     };
     expect(holds('dry')).toBeLessThan(0.7);
     expect(holds('usual')).toBeLessThan(1);
-    expect(holds('wet')).toBeGreaterThan(1.5);
+    expect(holds('wet')).toBeGreaterThan(1.2);
+    expect(holds('wet', 3.8)).toBeLessThan(1);
     // nor with its blade just under the frost
     expect(holds('dry', 1.3)).toBeGreaterThan(1);
   });
@@ -99,6 +100,17 @@ describe('frost', () => {
   it('agrees with what was measured: a pile with no load, 5 ft deep in stiff clay that froze to 3 ft, stayed', () => {
     const p = { ...pile, blade: 0.254, shaft: 0.073, depth: 1.45, frozen: 0.91 };
     expect(heave('firm', p.shaft, p.frozen).value).toBeLessThan(screwPile('ru', 'firm', p)!.grip.value);
+  });
+
+  it('agrees with what was measured in wet ground: the pull on a bare pipe, and what firm clay under water holds', () => {
+    // NIIOSP, 1976 to 1980: 125 to 187 kPa on a pipe of 100 mm in wet silty loam
+    const lifts = heave('firm', 0.1, 1.2, 'wet').value / (Math.PI * 0.1 * 1.2);
+    expect(lifts).toBeGreaterThan(65);
+    expect(lifts).toBeLessThan(125);
+    // Sakr 2011, pile T1: a blade of 304 mm on 89 mm, 5.2 m deep, water at 0.6 to 1.4 m, came out at 70 kN
+    const grip = screwPile('ru', 'firm', { ...pile, blade: 0.304, shaft: 0.089, depth: 5.2, frozen: 0, water: 'wet' })!.grip.value;
+    expect(grip).toBeGreaterThan(0.5 * 70);
+    expect(grip).toBeLessThan(0.8 * 70);
   });
 
   it('is held better by a longer pile under every code, in clay too', () => {

@@ -48,12 +48,12 @@ export const SP24 = {
   ]),
   shaftColumn: entry<Record<KnownSoil, Readonly<Record<GroundWater, number>>>>(
     'T 7.3',
-    'which of those columns a soil takes: clays soften as they get wetter, by the same steps as in table 6.12 of SP 22',
+    'which of those columns a soil takes, by the same I_L as its strength in SP 22; wet sandy loam runs',
     {
       gravel: { dry: 0, usual: 0, wet: 0 },
       sand: { dry: 1, usual: 1, wet: 1 },
       sandyLoam: { dry: 1, usual: 2, wet: 3 },
-      firm: { dry: 1, usual: 2, wet: 3 },
+      firm: { dry: 1, usual: 2, wet: 2 },
       soft: { dry: 3, usual: 3, wet: 3 },
     },
   ),
