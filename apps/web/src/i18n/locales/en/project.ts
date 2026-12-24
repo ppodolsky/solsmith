@@ -111,6 +111,7 @@ export const project = {
       warmth: 'Heating and air',
       make: 'Made',
       remake: 'Made again',
+      cheapen: 'Made cheaper',
       move: 'Moved',
       copy: 'Copied',
       spread: 'Respaced',

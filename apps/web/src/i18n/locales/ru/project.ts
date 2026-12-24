@@ -126,6 +126,7 @@ export const project: Translation<typeof en> = {
       warmth: 'Тепло и воздух',
       make: 'Собрано',
       remake: 'Собрано заново',
+      cheapen: 'Удешевлено',
       move: 'Перемещено',
       copy: 'Скопировано',
       spread: 'Новый шаг',

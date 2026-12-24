@@ -19,19 +19,7 @@ export const HABITS = {
       [40, 1000],
     ],
   ),
-  post: entry('IRC, R407.3', 'mm of a side of a wooden post at least: 4×4 nominal', 88.9),
-  stud: entry('IRC, R602.3.1', 'mm of a stud at least: 2×4 nominal', { width: 38, height: 88.9 }),
   studs: entry('IRC, T R602.3(5)', 'mm between studs at most', 610),
-  rafter: entry('own estimate', 'mm of a rafter at least: thick to be nailed, high to bear a person', { width: 38, height: 88.9 }),
-  beam: entry('own estimate', 'mm of a beam at least, for rafters to meet on it with a seat of 38 or of a piece each', {
-    width: 44.9,
-    height: 88.9,
-  }),
-  tall: entry(
-    'NDS 2018, 4.4.1.2 (c); CSA O86, KL = 1',
-    'height of a beam by its width at most, when its ends are held and rafters lie across it: a taller one falls over',
-    5,
-  ),
   fixings: entry('own estimate', 'mm between brackets on a container at most: nobody has tested them for the loads of a roof', 3000),
   posts: entry('own estimate', 'mm between posts, at least and at most', [900, 6000]),
   pile: entry('own estimate', 'mm of a pile at most: longer ones need a bigger machine', 6100),
@@ -40,6 +28,56 @@ export const HABITS = {
     helical: 90,
   }),
 } as const;
+
+/** What a stick is there to do, as far as its size goes. */
+export type Duty = 'rafter' | 'beam' | 'girder' | 'post' | 'stud' | 'joist' | 'header' | 'batten';
+
+/** Sizes of wood that somebody would build with, beside what its strength asks. */
+interface SizeRule {
+  /** mm of its smaller and its larger side at least. */
+  readonly width: number;
+  readonly height: number;
+  /** mm of its larger side at most. */
+  readonly most?: number;
+  /** Its height by its width, at least and at most. */
+  readonly tall?: readonly [least: number, most: number];
+}
+/** Higher than wide, whatever the makers cut off. */
+const ON_EDGE = 1.001;
+/** One table for everything that chooses sizes: generators and what is drawn by hand. */
+export const SIZE_RULES = {
+  rafter: entry('own estimate', 'a rafter: thick to be nailed, high to bear a person, on edge', {
+    ...{ width: 38, height: 88.9, tall: [ON_EDGE, Infinity] },
+  }),
+  beam: entry(
+    'own estimate for the sides, for rafters to meet on it with a seat of 38 or of a piece each; NDS 2018, 4.4.1.2 (c) and CSA O86, KL = 1, for 5',
+    'a beam whose ends are held and rafters lie across it: a taller one falls over',
+    { width: 44.9, height: 88.9, tall: [0, 5] },
+  ),
+  girder: entry('own estimate', 'boards on edge under a ceiling or a floor, which holds them from the side', {
+    ...{ width: 38, height: 0, tall: [ON_EDGE, Infinity] },
+  }),
+  post: entry('IRC, R407.3, for the sides: 4×4 nominal; own estimate for 2', 'a post, which bends about its thin side', {
+    ...{ width: 88.9, height: 88.9, tall: [0, 2] },
+  }),
+  stud: entry('IRC, R602.3.1', 'a stud: 2×4 nominal', { width: 38, height: 88.9, tall: [ON_EDGE, Infinity] }),
+  joist: entry('own estimate', 'a joist: thick to be nailed, on edge', { width: 38, height: 0, tall: [ON_EDGE, Infinity] }),
+  header: entry('own estimate', 'a board on edge over an opening', { width: 38, height: 0, tall: [ON_EDGE, Infinity] }),
+  batten: entry('own estimate', 'a batten: a nail or a screw goes through it into the rafter', {
+    width: 0,
+    height: 0,
+    most: 100,
+    tall: [1, Infinity],
+  }),
+} as const satisfies Readonly<Record<Duty, { readonly value: SizeRule }>>;
+
+/** Whether somebody would take such a stick for that; steel comes in the shapes it is rolled in. */
+export function isSizeFor(duty: Duty, m: StickMaterial): boolean {
+  const { width, height, most = Infinity, tall }: SizeRule = SIZE_RULES[duty].value;
+  if (!isWood(m) && most === Infinity) return true;
+  const ratio = m.height / m.width;
+  return m.width >= width && m.height >= height && m.height <= most && m.width <= most && (!tall || (ratio >= tall[0] && ratio <= tall[1]));
+}
 
 /** mm between rafters or studs that are usual in a country: sheets and insulation are made for them. */
 export const STEPS: Readonly<Record<BuiltInId, readonly number[]>> = {
@@ -84,6 +122,3 @@ export const isForFrames = (m: StickMaterial): boolean => !WEAKER.includes(m.id)
 /** Whether a pile of its Ø is made so long: a thin shaft twists on its way down. */
 export const isPileSoLong = (m: StickMaterial, length: number): boolean =>
   length <= HABITS.pile.value && length <= m.width * HABITS.slender.value[m.source?.startsWith('ICC') ? 'helical' : 'welded'];
-
-/** A tall thin beam falls over; rafters and studs are held by what lies on them. */
-export const standsUp = (m: StickMaterial): boolean => !isWood(m) || m.height <= HABITS.tall.value * m.width;

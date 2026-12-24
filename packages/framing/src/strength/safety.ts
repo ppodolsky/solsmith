@@ -21,7 +21,8 @@ export const safetyAsked = (site: LoadSite | null | undefined, own: unknown): nu
 /**
  * The verdicts with everything held to its own margin of safety: a roof that was asked to be stronger
  * is judged under higher loads than the house below it. `isRough`: how far others are from their
- * limits does not matter as long as they are within them.
+ * limits does not matter as long as they are within them. `held`: what single things are held to
+ * beside that, by ids.
  */
 export function triedSafely(
   model: Model,
@@ -30,10 +31,11 @@ export function triedSafely(
   catalogue: readonly Material[],
   surfaces: readonly Regulated[] = regulated(model, find),
   isRough = false,
+  held: ReadonlyMap<string, number> = new Map(),
 ): Trial {
   const usual = safetyOf(site);
   const asked = new Map((model.groups ?? []).map((g) => [g.id, safetyAsked(site, g.made?.with.safety)]));
-  const of = new Map(model.items.map((i) => [i.id, (i.group && asked.get(i.group)) || usual]));
+  const of = new Map(model.items.map((i) => [i.id, Math.max(held.get(i.id) ?? 0, (i.group && asked.get(i.group)) || usual)]));
   const levels = [...new Set([usual, ...of.values()])].sort((a, b) => a - b);
   const at = (safety: number) => tried(model, { ...site, margin: safety - 1 }, find, catalogue, surfaces);
   const heldTo =

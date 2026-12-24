@@ -8,12 +8,12 @@ import { fixingPlaces, MIN_POST_WIDTH } from '../generate/fixings';
 import { generateRoof } from '../generate/roof';
 import { standingOn } from '../generate/place';
 import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofBase, type RoofChoice } from '../generate/start';
-import { isWood, substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf } from '../materials/presets';
 import { regionOf } from '../prices';
 import { frostAt } from '../strength';
 import { distinct } from './distinct';
-import { isForFrames, isPileSoLong, HABITS, POST_STEPS, spansRafters, standsUp, STEPS } from './limits';
+import { isForFrames, isPileSoLong, HABITS, POST_STEPS, spansRafters, STEPS, isSizeFor } from './limits';
 import type { Find } from './measure';
 import type { OpenPart, OpenStep, Option, Plan } from './plan';
 
@@ -158,17 +158,12 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
     const b = find(other);
     return !isMountedOnTop || a.height >= MIN_POST_WIDTH || (b?.kind === 'stick' && b.height >= MIN_POST_WIDTH);
   };
-  const posts = alike(start[post]).filter(
-    (m) =>
-      (!isWood(m) || (Math.min(m.width, m.height) >= HABITS.post.value && m.height <= 2 * m.width)) &&
-      (!isBeside || m.width >= MIN_POST_WIDTH),
-  );
+  const posts = alike(start[post]).filter((m) => isSizeFor('post', m) && (!isBeside || m.width >= MIN_POST_WIDTH));
   const mayBePosts = open(post) ? posts.map((m) => m.id) : [start[post]];
   const height = (id: string | null) => {
     const m = id ? find(id) : undefined;
     return m?.kind === 'stick' ? m.height : 0;
   };
-  const wood = (m: StickMaterial, width: number, high: number) => !isWood(m) || (m.width >= width && m.height >= high);
 
   const parts: OpenPart<RoofWish>[] = [
     {
@@ -178,11 +173,7 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
         sizes<RoofWish>(
           'rafter',
           alike(start.rafter).filter(
-            (m) =>
-              wood(m, HABITS.rafter.value.width, HABITS.rafter.value.height) &&
-              m.height >= height(insulationIn(c)) &&
-              (!isWood(m) || m.height > m.width) &&
-              mayBePosts.some((p) => canClamp(m, p)),
+            (m) => isSizeFor('rafter', m) && m.height >= height(insulationIn(c)) && mayBePosts.some((p) => canClamp(m, p)),
           ),
           { ridge: null, tie: null },
         ),
@@ -195,7 +186,7 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
         c.beam
           ? sizes<RoofWish>(
               'beam',
-              alike(c.beam).filter((m) => standsUp(m) && wood(m, HABITS.beam.value.width, HABITS.beam.value.height)),
+              alike(c.beam).filter((m) => isSizeFor('beam', m)),
             )
           : [],
     },
@@ -217,7 +208,7 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
         c.batten
           ? sizes<RoofWish>(
               'batten',
-              alike(c.batten).filter((m) => m.width <= 100 && m.height <= 100 && m.height >= m.width && spansRafters(m, c.rafterSpacing)),
+              alike(c.batten).filter((m) => isSizeFor('batten', m) && spansRafters(m, c.rafterSpacing)),
             )
           : [],
     },

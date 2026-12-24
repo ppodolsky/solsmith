@@ -92,12 +92,14 @@ export class Measure {
     private readonly around: FramingModel,
     private readonly find: Find,
     private readonly catalogue: readonly Material[],
+    /** Margins of safety asked of single things, by ids. */
+    private readonly held: ReadonlyMap<string, number> = new Map(),
   ) {}
 
   /** The verdicts with it in its place, and what other sizes would do there. */
   tried(items: readonly Item[], along: readonly Item[] = []): Trial {
     const model = { ...this.around, items: [...this.around.items, ...items, ...along] };
-    return triedSafely(model, this.around.site!, this.find, this.catalogue, regulated(model, this.find), true);
+    return triedSafely(model, this.around.site!, this.find, this.catalogue, regulated(model, this.find), true, this.held);
   }
 
   /** What some items cost without what the joints between them take. */

@@ -13,7 +13,7 @@ import { posedPlan } from '../model/pose';
 import { regionOf } from '../prices';
 import { distinct } from './distinct';
 import { family, nearby, sizes, type OnSite } from './roof';
-import { HABITS, JOIST_STEPS, POST_STEPS, STEPS } from './limits';
+import { HABITS, JOIST_STEPS, POST_STEPS, SIZE_RULES, STEPS, isSizeFor } from './limits';
 import type { OpenPart, OpenStep, Option, Plan } from './plan';
 
 /** What a search may decide about a house: its frame, its floor on joists, and what bears it along its middle. */
@@ -86,14 +86,12 @@ export function housePlan(on: OnSite, first: HouseSpec, instead: string | null, 
   const studs = family(model, find, start.stud).filter(
     (m) =>
       !isWood(m) ||
-      (m.width >= HABITS.stud.value.width &&
-        m.height >= HABITS.stud.value.height &&
-        m.height > m.width &&
+      (isSizeFor('stud', m) &&
         (follows || Math.abs(m.height - depth(start.plate)) < 1) &&
         // the insulation between them is as thick as they are deep
         (!start.insulation || Math.abs(m.height - depth(start.stud)) < 1)),
   );
-  const headers = family(model, find, start.header).filter((m) => !isWood(m) || (m.width >= HABITS.stud.value.width && m.height > m.width));
+  const headers = family(model, find, start.header).filter((m) => isSizeFor('header', m));
   const floor = isOnJoists ? floorOf(on, start, piles !== null) : null;
   const line = start.middle ? lineOf(on, start) : [];
   const steps = [
@@ -170,9 +168,7 @@ function floorOf({ model, find, fixed }: OnSite, start: HouseSpec, isOnPiles: bo
   const isRim = (i: Member) => Math.abs(i.end.y - i.start.y) < 1;
   const step = <K extends keyof HouseSpec & string>(field: K, values: readonly HouseSpec[K][]): OpenStep<HouseSpec>[] =>
     fixed.has(field) || !values.length ? [] : [{ field, values }];
-  const boards = family(model, find, start.joist!).filter(
-    (m) => !isWood(m) || (m.width >= HABITS.stud.value.width && m.height > m.width && m.height >= wool),
-  );
+  const boards = family(model, find, start.joist!).filter((m) => isSizeFor('joist', m) && (!isWood(m) || m.height >= wool));
   const own = find(start.joist!);
   const parts: OpenPart<HouseSpec>[] = [
     {
@@ -212,7 +208,7 @@ function lineOf({ model, find }: OnSite, start: HouseSpec): OpenPart<HouseSpec>[
     const m = find(id ?? '');
     return m?.kind === 'stick' ? m : null;
   };
-  const least = stick(start.ceiling?.joist)?.height ?? HABITS.beam.value.height;
+  const least = stick(start.ceiling?.joist)?.height ?? SIZE_RULES.beam.value.height;
   const isAbove = (i: Member) => i.start.z > middleOf(start);
   const beam = (items: readonly Item[], c: HouseSpec) => named(items, ['beam'], c.beam).filter(isAbove);
   const wide = (c: HouseSpec) => (c.beams ?? 1) * (stick(c.beam)?.width ?? 0);
@@ -224,11 +220,7 @@ function lineOf({ model, find }: OnSite, start: HouseSpec): OpenPart<HouseSpec>[
         sizes<HouseSpec>(
           'beam',
           family(model, find, start.beam ?? '').filter(
-            (m) =>
-              m.height > m.width &&
-              m.width >= HABITS.stud.value.width &&
-              m.height >= least - 1 &&
-              m.width * (c.beams ?? 1) <= (stick(c.post)?.width ?? 0) + 1,
+            (m) => isSizeFor('girder', m) && m.height >= least - 1 && m.width * (c.beams ?? 1) <= (stick(c.post)?.width ?? 0) + 1,
           ),
         ),
     },
@@ -247,9 +239,7 @@ function lineOf({ model, find }: OnSite, start: HouseSpec): OpenPart<HouseSpec>[
       options: (c) =>
         sizes<HouseSpec>(
           'post',
-          family(model, find, start.post ?? '').filter(
-            (m) => m.width >= HABITS.post.value && m.height >= m.width - 1 && m.height <= 2 * m.width && m.width + 1 >= wide(c),
-          ),
+          family(model, find, start.post ?? '').filter((m) => isSizeFor('post', m) && m.width + 1 >= wide(c)),
         ),
     },
   ];

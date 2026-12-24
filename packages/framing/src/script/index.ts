@@ -11,6 +11,7 @@ import { WARMTH_QUERIES } from './warmth';
 import { VERBS, type VerbName } from './verbs';
 
 export { changedByHand, difference, layersFrom, warmed } from './build';
+export { cheaper, wholeOf, type Cheaper, type Swap, type SwapSize } from './cheapen';
 export { known, placeFor } from './objects';
 export { pullsOf, type Pull, type Pulled } from './pull';
 export { player, type Player, type Source } from './play';
@@ -34,4 +35,4 @@ Everything is in SI units, also for the USA: lengths in mm, angles in degrees, f
 The ground is level at z 0 until a survey gives it a land; then z 0 is where that says, and fitToGround() brings piles and posts to it.
 Look before you change: project() tells what there is, find() and box() where it is, check() whether it holds, heat() whether it is warm and dry once site() has a place, protection() whether its wood is. After a change, check() again and mend what fails. Say where it stands first, site({ code, snow, wind, soil }), and for piles under a container what it weighs (cargo): then a roof, the frame of a house and such piles come out in the cheapest sizes that hold there, all but those you say yourself. Until then they are the usual ones, and design.wants in the answer of the verb tells what is missing.
 Their margin of safety says how strong they are to be: 1 is what the code asks and what you get, 1.25 a quarter stronger. site({ safety }) asks it of the whole project; roof({ safety: 1.5 }) of one thing, and the higher of the two counts. remake("Roof", { safety: 1.5 }) works it out again, safety: null gives the usual sizes whatever they bear. A generator, a script with questions that somebody saved, makes its things by name: make("Workbench", { Length: 2000 }), and remake("Workbench", { Length: 2400 }) makes them again; presets() tells which there are.
-The design in the answer says what came out: { holds, safety, cost, … }, and problems when nothing on offer holds; designs() compares a few.`;
+The design in the answer says what came out: { holds, safety, cost, … }, and problems when nothing on offer holds; designs() compares a few. cheapen("all") does the same for whatever is there already, drawn by hand or made, and says what it changed.`;

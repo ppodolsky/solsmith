@@ -122,7 +122,7 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
     protect/                  where wood gets wet, and what is put on it against that
     order/                    cutting plan, order list
     prices/                   what things usually cost in each country, and the work
-    design/                   the cheapest sizes that hold
+    design/                   the cheapest sizes that hold: for what is made, and for anything drawn (`drawn.ts`)
     script/  file/            the verbs that build; the project as a file and as text
     presets/                  objects that are kept, and scripts that ask for sizes and make them
   script/                     commands, their history, and scripts that give them
