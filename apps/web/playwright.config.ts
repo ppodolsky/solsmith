@@ -5,7 +5,9 @@ const channel = process.env.PW_CHANNEL;
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 30_000,
+  // without a graphics card a page stands still for seconds when it leaves a 3D view
+  timeout: process.env.CI ? 60_000 : 30_000,
+  expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
