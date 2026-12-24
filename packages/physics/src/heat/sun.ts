@@ -36,30 +36,44 @@ const facing = (s: SunAt, tilt: number, azimuth: number): number =>
 
 /**
  * Sun on a tilted surface over a month, in the unit of `flat`, which is what level ground gets. What
- * of it comes straight from the sun is told by how clear the sky must have been (Erbs); the rest comes
- * evenly from the sky and, a fifth of it, from the ground (Liu and Jordan). `open`: how much of the
- * direct light nothing stands in the way of.
+ * of it comes straight from the sun is told by how clear the sky must have been (Erbs), and at what hours
+ * by how much air is in its way (Collares-Pereira and Rabl); the rest comes evenly from the sky and, a
+ * fifth of it, from the ground (Liu and Jordan). `open`: how much of the direct light nothing stands in the way of.
  */
 export function sunOn(lat: number, month: number, flat: number, days: number, tilt: number, azimuth: number, open = 1): number {
   const day = middleDay(month);
-  const STEP = 0.1; // h
-  let [above, level, beam] = [0, 0, 0];
+  const sets = sunset(lat, day);
+  if (sets <= 0 || flat <= 0) return 0;
+  const isShort = sets / RAD <= SUN.diffuse.value.short;
+  const [a, b, c, d] = isShort ? SUN.diffuse.value.winter : SUN.diffuse.value.rest;
+  const clear = Math.min(0.8, Math.max(0.1, flat / overAir(lat, day, days)));
+  const share = Math.min(1, a + b * clear + c * clear ** 2 + d * clear ** 3);
+  const { base, noon } = SUN.hours.value;
+  const late = Math.sin(sets - Math.PI / 3);
+  // light of every hour, all of it and what is diffuse, in proportion; what is left is direct
+  let [all, direct, beam] = [0, 0, 0];
   for (let h = STEP / 2; h < 24; h += STEP) {
     const s = sunAt(lat, day, h);
     if (s.altitude <= 0) continue;
     const up = Math.sin(s.altitude * RAD);
-    above += up;
-    level += up;
-    beam += Math.max(0, facing(s, tilt, azimuth));
+    const whole = up * (base[0] + base[1] * late + (noon[0] + noon[1] * late) * Math.cos((h - 12) * 15 * RAD));
+    all += whole;
+    const straight = Math.max(0, whole - share * up);
+    direct += straight;
+    beam += straight * Math.min(SUN.steepest.value, Math.max(0, facing(s, tilt, azimuth)) / up);
   }
-  if (!level || flat <= 0) return 0;
-  const full = (SUN.constant.value * (1 + 0.033 * Math.cos((2 * Math.PI * day) / 365)) * above * STEP * days) / 1000; // kWh/m²
-  const clear = Math.min(0.8, Math.max(0.1, flat / full));
-  const isShort = (daylight(lat, day)?.[1] ?? 18) - 12 <= SUN.diffuse.value.short / 15;
-  const [a, b, c, d] = isShort ? SUN.diffuse.value.winter : SUN.diffuse.value.rest;
-  const diffuse = flat * Math.min(1, a + b * clear + c * clear ** 2 + d * clear ** 3);
-  // a sun that barely rises would seem to pour down on a wall
-  const ratio = Math.min(SUN.steepest.value, beam / level);
   const cos = Math.cos(tilt * RAD);
-  return (flat - diffuse) * ratio * open + (diffuse * (1 + cos)) / 2 + (flat * SUN.albedo.value * (1 - cos)) / 2;
+  const sky = flat * share;
+  return (all && direct ? ((flat - sky) * beam) / direct : 0) * open + (sky * (1 + cos)) / 2 + (flat * SUN.albedo.value * (1 - cos)) / 2;
+}
+
+const STEP = 0.1; // h
+/** Half of the day as an angle: 0 where the sun does not rise, π where it does not set. */
+const sunset = (lat: number, day: number): number =>
+  Math.acos(Math.min(1, Math.max(-1, -Math.tan(lat * RAD) * Math.tan(declination(day) * RAD))));
+/** kWh/m² that level ground would have if there were no air. */
+function overAir(lat: number, day: number, days: number): number {
+  let above = 0;
+  for (let h = STEP / 2; h < 24; h += STEP) above += Math.max(0, Math.sin(sunAt(lat, day, h).altitude * RAD));
+  return (SUN.constant.value * (1 + 0.033 * Math.cos((2 * Math.PI * day) / 365)) * above * STEP * days) / 1000;
 }

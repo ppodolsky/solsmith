@@ -64,7 +64,7 @@ export function AnswerCard({ r }: { r: HeatReport }) {
         {ground ? (
           <Figure
             name={t('answer.power')}
-            value={units.energy(ground.last.electricity.reduce((s, e) => s + e, 0))}
+            value={units.energy(r.electricity.air + (r.electricity.pump ?? 0))}
             more={t('answer.powerMore')}
           />
         ) : (
@@ -94,8 +94,9 @@ function useProblems(r: HeatReport): string[] {
     if (p.faces.some((x) => x.wrongFilm)) out.push(t('answer.film', { name }));
   }
   for (const kind of ['window', 'door'] as const) {
-    const bad = r.units.filter((x) => x.unit.kind === kind && !x.holds).sort((a, b) => b.u - a.u)[0];
-    if (bad?.want) out.push(t('answer.coldU', { name: t(`part.${kind}`), is: units.u(bad.u), want: units.u(1 / bad.want.r) }));
+    const bad = r.units.filter((x) => x.unit.kind === kind && !x.holds).sort((a, b) => b.unit.material.u - a.unit.material.u)[0];
+    if (bad?.want)
+      out.push(t('answer.coldU', { name: t(`part.${kind}`), is: units.u(bad.unit.material.u), want: units.u(1 / bad.want.r) }));
   }
   const g = r.ground;
   if (g && !g.ok) out.push(t('answer.loop', { years: String(g.years), is: units.temp(g.coldest), least: units.temp(g.least) }));

@@ -48,17 +48,14 @@ export function LossesCard({ r }: { r: HeatReport }) {
           );
         })}
         {openings.map(({ kind, all, loss }) => {
-          const worst = all.reduce((a, b) => (b.u > a.u ? b : a));
+          const worst = all.reduce((a, b) => (b.unit.material.u > a.unit.material.u ? b : a));
+          const is = units.u(worst.unit.material.u);
           return (
             <Row
               key={kind}
               name={t(`part.${kind}`)}
               size={u.area(all.reduce((s, x) => s + x.unit.area, 0))}
-              held={
-                worst.want
-                  ? t('losses.most', { is: units.u(worst.u), want: units.u(1 / worst.want.r).replace(/^U[ -]/, '') })
-                  : units.u(worst.u)
-              }
+              held={worst.want ? t('losses.most', { is, want: units.u(1 / worst.want.r).replace(/^U[ -]/, '') }) : is}
               fine={all.every((x) => x.holds)}
               watts={units.power(loss)}
               share={loss / most}
@@ -140,22 +137,40 @@ export function Asked({ by }: { by: Ref }) {
   return <>{t('losses.source', { doc: `${DOCS[by.doc].number}, ${clause(by.clause)}` })}.</>;
 }
 
+/** Of several windows together: the small ones let more through than the large. */
+const sumOf = (all: readonly WarmUnit[]) => all.reduce((s, x) => s + x.u * x.unit.area, 0) / all.reduce((s, x) => s + x.unit.area, 0);
+
 function Openings({ all }: { all: readonly WarmUnit[] }) {
   const { t } = useTranslation('heat');
   const u = useUnits();
   const units = useHeatUnits(null);
   const kinds = new Map<string, WarmUnit[]>();
   for (const x of all) kinds.set(x.unit.material.id, [...(kinds.get(x.unit.material.id) ?? []), x]);
+  const sum = (of: (x: WarmUnit) => number) => all.reduce((s, x) => s + of(x), 0);
+  const panes = all.flatMap((x) => x.glass ?? []);
+  const coldest = panes.length ? panes.reduce((a, b) => (b.inside < a.inside ? b : a)) : null;
   return (
     <>
       <ul className="space-y-1">
         {[...kinds.values()].map((k) => (
           <li key={k[0]!.unit.material.id} className="flex justify-between gap-3">
             <span>{t('losses.count', { n: String(k.length), name: u.name(k[0]!.unit.material) })}</span>
-            <span className="font-mono text-xs">{units.u(k[0]!.u)}</span>
+            <span className="shrink-0 font-mono text-xs">
+              {k[0]!.glass
+                ? t('losses.glass', { all: units.u(sumOf(k)), glass: units.u(k[0]!.glass.u).replace(/^U[ -]/, '') })
+                : units.u(sumOf(k))}
+            </span>
           </li>
         ))}
       </ul>
+      {coldest && (
+        <p className={cn(coldest.mists && 'font-medium text-err')}>
+          {t(coldest.mists ? 'losses.mists' : 'losses.clear', { value: units.temp(coldest.inside) })}
+        </p>
+      )}
+      {coldest && (
+        <p>{t('losses.winter', { sun: units.energy(sum((x) => x.winter.sun)), lost: units.energy(sum((x) => x.winter.lost)) })}</p>
+      )}
       <Source want={all[0]!.want} />
     </>
   );

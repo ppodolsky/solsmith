@@ -296,9 +296,22 @@ export function recoveryWant(code: CodeId, w: Weather): { readonly isDue: boolea
     return { isDue: false, least: FI1010.recovery.value, ref: at('fi1010', FI1010.recovery) };
   return null;
 }
-/** °C outside under which ice begins in a recuperator. */
-export const iceBelow = (passesMoisture: boolean): number => RECUPERATOR.frost.value[passesMoisture ? 'moisture' : 'heat'];
-export const RECOVERY = { good: RECUPERATOR.good.value, power: RECUPERATOR.power.value, mild: RECUPERATOR.mild.value };
+export const RECUPERATORS = ['cross', 'counter', 'membrane', 'wheel'] as const;
+export type RecuperatorKind = (typeof RECUPERATORS)[number];
+export interface Recuperator {
+  /** Share of heat and of moisture it gives back. */
+  readonly back: number;
+  readonly moisture: number;
+  /** °C outside under which it needs a heater before it, or ice stops it. */
+  readonly ice: number;
+  /** Wh of electricity for a m³ of air in and out. */
+  readonly power: number;
+}
+/** What a recuperator of a kind usually does, until its data sheet says better. */
+export function usualRecuperator(kind: RecuperatorKind): Recuperator {
+  const own = RECUPERATOR.kinds.value[kind];
+  return { ...own, ice: RECUPERATOR.frost.value[own.moisture ? 'moisture' : 'heat'], power: RECUPERATOR.power.value };
+}
 
 // ---- frost under a warm house
 

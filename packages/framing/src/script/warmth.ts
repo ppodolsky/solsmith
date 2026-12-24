@@ -1,5 +1,6 @@
 import { ScriptError, type Json, type Query } from '@buildkit/script';
-import { fitLoop, groundOfSoil, heatOf, heatPlanOf, loopOf, plainLayers, pumpHouse, type HeatReport } from '../heat';
+import { fitLoop, groundOfSoil, heatOf, heatPlanOf, loopOf, plainLayers, pumpHouse, SKY_FACES, type HeatReport } from '../heat';
+import { RECUPERATORS } from '@buildkit/norms';
 import { usualLoop } from '../generate/pies';
 import { LOOP_KINDS } from '../generate/loop';
 import { readHeat } from '../file/file';
@@ -9,17 +10,34 @@ import { change, type Project, type Verbs } from './state';
 
 /** What is said and asked about warmth. */
 
-const PLAN = ['inside', 'humidity', 'people', 'bedrooms', 'baths', 'toilets', 'air', 'back', 'moist', 'leak', 'north', 'flow'] as const;
+const PLAN = [
+  'inside',
+  'humidity',
+  'people',
+  'bedrooms',
+  'baths',
+  'toilets',
+  'air',
+  'recuperator',
+  'back',
+  'power',
+  'leak',
+  'north',
+  'flow',
+] as const;
 
 export const WARMTH = {
   warmth: {
-    says: 'who lives in the house and how it is aired and heated: `inside` °C, `humidity` 0–1, `back` the share of heat a recuperator gives back, `moist` whether it passes moisture on, `leak` changes of air an hour at 50 Pa, `north` ° clockwise from the far side, `flow` °C of the heating water on the coldest day. null for `inside` or `humidity`: as the code has it',
-    takes: `{ inside?, humidity?, people?, bedrooms?, baths?, toilets?, air?: ${AIR_WAYS.map((a) => `"${a}"`).join(' | ')}, back?, moist?, leak?, north?, flow? }`,
-    example: 'warmth({ people: 4, air: "recuperator", back: 0.85, north: 30 })',
+    says: 'who lives in the house and how it is aired and heated: `inside` °C, `humidity` 0–1, `recuperator` its kind (membrane and wheel give moisture back too), `back` the share of heat it gives back and `power` Wh of electricity for a m³ of air when its data sheet says them, `leak` changes of air an hour at 50 Pa, `north` ° clockwise from the far side, `flow` °C of the heating water on the coldest day. null for `inside`, `humidity`, `back` or `power`: as is usual',
+    takes: `{ inside?, humidity?, people?, bedrooms?, baths?, toilets?, air?: ${AIR_WAYS.map((a) => `"${a}"`).join(' | ')}, recuperator?: ${RECUPERATORS.map((k) => `"${k}"`).join(' | ')}, back?, power?, leak?, north?, flow? }`,
+    example: 'warmth({ people: 4, air: "recuperator", recuperator: "counter", north: 30 })',
     run: (p, [given]) => {
       const o = optionsOf(given, PLAN);
       if (o.air !== undefined) oneOf(o.air, AIR_WAYS, 'air');
-      const next = Object.fromEntries(Object.entries({ ...heatPlanOf(p.model), ...o }).filter(([, v]) => v !== null));
+      if (o.recuperator !== undefined) oneOf(o.recuperator, RECUPERATORS, 'recuperator');
+      // what one data sheet says is not true of another machine
+      const sheet = o.recuperator === undefined ? {} : { back: null, power: null };
+      const next = Object.fromEntries(Object.entries({ ...heatPlanOf(p.model), ...sheet, ...o }).filter(([, v]) => v !== null));
       return change(p, { heat: checked(() => readHeat(next)) });
     },
   },
@@ -56,7 +74,10 @@ const said = (r: HeatReport) => ({
     id: x.unit.id,
     kind: x.unit.kind,
     wall: x.unit.side,
-    u: x.u,
+    u: round(x.u),
+    declared: x.unit.material.u,
+    glassInside: x.glass && round(x.glass.inside, 1),
+    winter: { sun: Math.round(x.winter.sun), lost: Math.round(x.winter.lost) },
     holds: x.holds,
     sunHours: x.sun && round(x.sun.hours, 1),
   })),
@@ -68,8 +89,20 @@ const said = (r: HeatReport) => ({
     trunk: r.air.trunk,
     preheat: Math.round(r.air.preheat),
     fans: Math.round(r.air.fans),
+    humidity: round(r.air.humidity),
+    winter: r.air.winter && {
+      givesBack: Math.round(r.air.winter.gives),
+      electricity: Math.round(r.air.winter.fans + r.air.winter.heater),
+      efficiency: round(r.air.winter.net),
+    },
+    electricity: Math.round(r.air.electricity.reduce((s, e) => s + e, 0)),
   },
-  sun: { needs: r.sun.want?.hours ?? null, holds: r.sun.ok },
+  sun: {
+    needs: r.sun.want?.hours ?? null,
+    holds: r.sun.ok,
+    latitude: r.weather.lat,
+    perMetre: Object.fromEntries(SKY_FACES.map((k) => [k, r.sun.sky.months.map((m) => Math.round(m[k]))])),
+  },
   ground: r.ground && {
     holds: r.ground.ok,
     metres: Math.round(r.ground.metres),

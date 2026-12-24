@@ -1,5 +1,5 @@
-import { PROFILE_SHAPES, SOILS, STUFFS, type Profile, type SoilId } from '@buildkit/physics';
-import { CODES, FLOOR_USES, SUBJECTS, TIMBER } from '@buildkit/norms';
+import { FRAMES, GLAZING, PROFILE_SHAPES, SOILS, SPACERS, STUFFS, type Profile, type SoilId, type WindowBuild } from '@buildkit/physics';
+import { CODES, FLOOR_USES, RECUPERATORS, SUBJECTS, TIMBER } from '@buildkit/norms';
 import type { Land, Pad } from '@buildkit/terrain';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { invalidFields, type Material, type PileSpec } from '../materials/materials';
@@ -302,12 +302,19 @@ export function readMaterial(v: unknown): Material {
         thickness: side('thickness'),
         u: side('u'),
         g: side('g'),
+        ...(o.build == null ? {} : { build: readBuild(o.build) }),
       };
       break;
     default:
       return fail();
   }
   return invalidFields(m).length ? fail() : m;
+}
+
+function readBuild(v: unknown): WindowBuild {
+  const o = object(v);
+  const known = <K extends string>(all: Readonly<Record<K, unknown>>, k: unknown): K => (Object.hasOwn(all, String(k)) ? (k as K) : fail());
+  return { glass: known(GLAZING, o.glass), frame: known(FRAMES, o.frame), spacer: known(SPACERS, o.spacer) };
 }
 
 export function readSite(v: unknown): LoadSite {
@@ -345,8 +352,9 @@ export function readHeat(v: unknown): HeatPlan {
     baths: whole(o.baths, 10, d.baths),
     toilets: whole(o.toilets, 10, d.toilets),
     air: o.air == null ? d.air : (AIR_WAYS.find((a) => a === o.air) ?? fail()),
-    back: within(o.back, 0, 0.98, d.back),
-    moist: o.moist === true,
+    recuperator: o.recuperator == null ? d.recuperator : (RECUPERATORS.find((k) => k === o.recuperator) ?? fail()),
+    ...(o.back == null ? {} : { back: within(o.back, 0.2, 0.98, 0.8) }),
+    ...(o.power == null ? {} : { power: within(o.power, 0.05, 2, 0.45) }),
     leak: within(o.leak, 0, 20, d.leak),
     north: within(o.north, -360, 360, d.north),
     flow: within(o.flow, 25, 80, d.flow),

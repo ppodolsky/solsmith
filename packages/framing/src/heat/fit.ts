@@ -1,3 +1,4 @@
+import { FRAMES } from '@buildkit/physics';
 import { lambdaOf } from './layers';
 import type { HeatReport, WarmFace } from './report';
 import { boardsFor, ventedFace } from '../generate/pies';
@@ -27,6 +28,8 @@ export interface Boards {
 const POUR = 10;
 /** Of masonry that holds by itself. */
 const SPARE = 1.002;
+/** What is left of it after boards are taken away. */
+const CLEAR = 1.02;
 
 const isBoard = (find: Find) => (c: Coat) => c.material !== null && find(c.material)?.kind === 'slab' && !c.batten;
 
@@ -56,6 +59,9 @@ export function fit(
     const need = Math.max(0, (f.want.r * SPARE - without) * lambda(like) * 1000);
     const next = boardsFor(materials, find(like), need);
     if (same(next, mine)) return null;
+    // a board less only when that surely holds, or it would come and go for ever
+    const sum = next.reduce((s, c) => s + thick(find(c.material!)), 0);
+    if (sum < have && without + sum / 1000 / lambda(like) < f.want.r * CLEAR) return null;
     const rest = coats.filter((c) => !isBoard(find)(c));
     const i = mine.length ? coats.findIndex(isBoard(find)) : at(rest);
     return [...rest.slice(0, i), ...next, ...rest.slice(i)];
@@ -112,9 +118,12 @@ export function fit(
     const mine = r.units.filter((x) => x.unit.kind === kind);
     const want = mine[0]?.want;
     if (!want || mine.every((x) => x.holds)) continue;
+    // of the same frame when there is one: wood stays wood
+    const frame = (m: UnitMaterial) => m.build && FRAMES[m.build.frame].value.of;
+    const now = frame(mine[0]!.unit.material);
     const better = materials
       .filter((m): m is UnitMaterial => m.kind === 'unit' && m.opening === kind && 1 / m.u >= want.r * 0.995)
-      .sort((a, b) => b.u - a.u)[0];
+      .sort((a, b) => Number(frame(b) === now) - Number(frame(a) === now) || b.u - a.u)[0];
     if (better && better.id !== spec[kind]) house[kind] = better.id;
   }
   return Object.keys(house).length || under ? { house, roof: under && { inside: under } } : null;

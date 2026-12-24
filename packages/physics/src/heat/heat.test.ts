@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  below,
+  glassInside,
+  glassU,
+  spreadOf,
+  triedWindow,
+  windowHeat,
   airHeat,
   carbonDioxide,
   ductLoss,
@@ -318,5 +324,106 @@ describe('against published numbers', () => {
       expect(1 / metres / watts, `${lambda} ${hours} ${t}`).toBeGreaterThan(0.88);
       expect(1 / metres / watts, `${lambda} ${hours} ${t}`).toBeLessThan(1.03);
     }
+  });
+});
+
+describe('sun by latitude', () => {
+  // kWh/m² a day on level ground and on a south wall, from January: NASA POWER, 2001 to 2025
+  const PLACES: readonly (readonly [number, readonly number[], readonly number[]])[] = [
+    [
+      36.7,
+      [2.8, 3.59, 4.72, 5.89, 6.98, 7.75, 7.62, 6.74, 5.27, 3.95, 2.88, 2.44],
+      [3.96, 3.83, 3.5, 3.0, 2.55, 2.34, 2.46, 2.99, 3.43, 3.72, 3.7, 3.68],
+    ], // Malaga
+    [
+      39.74,
+      [2.67, 3.62, 4.85, 5.85, 6.52, 7.27, 7.04, 6.38, 5.46, 4.08, 2.94, 2.35],
+      [4.34, 4.53, 4.16, 3.4, 2.83, 2.67, 2.8, 3.3, 4.13, 4.6, 4.52, 4.21],
+    ], // Denver
+    [
+      45.04,
+      [1.24, 2.09, 3.12, 4.77, 5.92, 6.51, 6.52, 5.88, 4.36, 2.76, 1.55, 1.05],
+      [1.88, 2.55, 2.66, 3.02, 2.93, 2.87, 3.0, 3.38, 3.56, 3.21, 2.36, 1.8],
+    ], // Krasnodar
+    [
+      52.52,
+      [0.65, 1.35, 2.43, 4.01, 4.84, 5.2, 4.85, 4.18, 3.14, 1.72, 0.79, 0.49],
+      [1.14, 1.84, 2.39, 2.94, 2.82, 2.75, 2.65, 2.73, 2.8, 2.13, 1.24, 0.95],
+    ], // Berlin
+    [
+      55.76,
+      [0.6, 1.42, 2.93, 4.12, 5.32, 5.7, 5.43, 4.46, 2.91, 1.33, 0.55, 0.37],
+      [1.36, 2.29, 3.43, 3.24, 3.16, 3.05, 3.07, 3.13, 2.84, 1.76, 1.08, 0.92],
+    ], // Moscow
+    [
+      60.17,
+      [0.27, 0.84, 2.26, 3.88, 5.29, 5.47, 5.3, 4.15, 2.51, 1.11, 0.35, 0.15],
+      [0.73, 1.54, 2.93, 3.24, 3.26, 3.0, 3.06, 3.0, 2.56, 1.7, 0.79, 0.44],
+    ], // Helsinki
+  ];
+  const sum = (v: readonly number[]) => v.reduce((a, b) => a + b, 0);
+
+  it.each(PLACES)('is on a south wall at %s° what satellites say', (lat, flat, south) => {
+    const mine = flat.map((q, m) => sunOn(lat, m, q, 1, 90, 180));
+    expect(sum(mine) / sum(south)).toBeGreaterThan(0.95);
+    expect(sum(mine) / sum(south)).toBeLessThan(1.12);
+    mine.forEach((q, m) => expect(Math.abs(q - south[m]!)).toBeLessThan(0.6));
+  });
+
+  it('is least on the north, alike on the east and the west, and none where the sun does not rise', () => {
+    const at = (looks: number, m = 2) => sunOn(55.8, m, 90, 31, 90, looks);
+    expect(at(0)).toBeLessThan(at(90));
+    expect(at(90)).toBeLessThan(at(180));
+    expect(at(90)).toBeCloseTo(at(270), 6);
+    expect(sunOn(75, 0, 5, 31, 90, 180)).toBe(0);
+  });
+});
+
+describe('windows', () => {
+  const glass = (gap: number, coats: 0 | 1) => glassU({ panes: 2, gap, gas: 'air', coats, g: 0.7 });
+
+  it('have glass as good as the tables of EN 673 say', () => {
+    const plain = [[6, 3.3], [9, 3], [12, 2.8], [15, 2.7], [20, 2.7]] as const; // prettier-ignore
+    const coated = [[6, 2.4], [9, 1.9], [12, 1.6], [15, 1.4], [20, 1.4]] as const; // prettier-ignore
+    for (const [gap, u] of plain) expect(glass(gap, 0)).toBeCloseTo(u, 0.8);
+    for (const [gap, u] of coated) expect(glass(gap, 1)).toBeCloseTo(u, 0.8);
+    expect(glassU('doubleWarm')).toBeCloseTo(1.1, 1);
+    expect(glassU('tripleBest')).toBeCloseTo(0.6, 1);
+  });
+
+  it('lose more through frame and edges the smaller they are, when the glass is good', () => {
+    const b = { glass: 'tripleBest', frame: 'plasticWarm', spacer: 'warm' } as const;
+    const [small, usual] = [windowHeat(b, 500, 500), triedWindow(b)];
+    expect(small.u).toBeGreaterThan(usual.u + 0.1);
+    expect(small.g).toBeLessThan(usual.g);
+    expect(usual.u).toBeLessThan(0.9);
+    // ISO 10077-1 by hand for the usual one, in one sash
+    const [w, h] = [1.23 - 0.23, 1.48 - 0.23];
+    const whole = 1.23 * 1.48;
+    expect(usual.u).toBeCloseTo((w * h * usual.glassU + (whole - w * h) * 0.95 + 2 * (w + h) * 0.06) / whole, 6);
+  });
+
+  it('are colder inside than the room, plain glass the most', () => {
+    expect(glassInside(glassU('double'), 20, -25)).toBeCloseTo(4, 0);
+    expect(glassInside(glassU('tripleBest'), 20, -25)).toBeGreaterThan(16);
+  });
+});
+
+describe('hours of frost', () => {
+  const HOURS = 730.5;
+  const kelvinHours = (monthly: readonly number[], design: number) => {
+    const spread = spreadOf(Math.min(...monthly), design);
+    return monthly.reduce((s, t) => s + below(-4, t, spread) * HOURS, 0);
+  };
+  it('are about those of EU 1254/2014: 1003 h by 5.2 K in Helsinki', () => {
+    const helsinki = kelvinHours([-4.6, -3.2, -0.3, 4.8, 11.1, 14.9, 18.4, 17, 12.7, 6.6, 3.2, -0.2], -26);
+    expect(helsinki / (1003 * 5.2)).toBeGreaterThan(0.9);
+    expect(helsinki / (1003 * 5.2)).toBeLessThan(1.4);
+  });
+  it('are exact without a spread, and more with one', () => {
+    expect(below(0, -10, 0)).toBe(10);
+    expect(below(0, 10, 0)).toBe(0);
+    expect(below(0, 0, 5)).toBeCloseTo(5 / Math.sqrt(2 * Math.PI), 6);
+    expect(below(0, -30, 5)).toBeCloseTo(30, 3);
   });
 });

@@ -6,3 +6,4 @@ export * from './sun';
 export * from './year';
 export * from './borehole';
 export * from './pump';
+export * from './window';

@@ -65,7 +65,8 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   Swedish slab, a Finnish foundation or joists) and `heat/fit.ts` makes the insulation as thick as the code of the place
   asks, and dry. `heat/envelope.ts` and `stack.ts` read the layers back from the 3D model, so what is changed by hand
   counts; `report.ts` puts together heat loss (ISO 6946, ISO 13370, SP 50), water inside the layers month by month
-  (ISO 13788), air with or without a recuperator (`airing.ts`), sun in the rooms (`sunlight.ts`), and a heat pump on
+  (ISO 13788), windows by their glass, frame and size (EN 673, ISO 10077-1), air with or
+  without a recuperator, its ice and fans counted (`airing.ts`), sun by latitude and in the rooms (`sunlight.ts`), and a heat pump on
   pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
   `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
 

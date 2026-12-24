@@ -3,3 +3,4 @@ export * from './substances';
 export * from './soils';
 export * from './heat';
 export * from './thermal';
+export * from './glazing';

@@ -1,4 +1,4 @@
-import type { StuffId } from '@buildkit/physics';
+import { triedWindow, type FrameId, type GlazingId, type SpacerId, type StuffId } from '@buildkit/physics';
 import type {
   BlockMaterial,
   BulkMaterial,
@@ -81,6 +81,11 @@ const unit = (id: string, opening: 'window' | 'door', en: string, ru: string, u:
   g,
   ...typical,
 });
+const window = (id: string, en: string, ru: string, glass: GlazingId, frame: FrameId, spacer: SpacerId): UnitMaterial => {
+  const build = { glass, frame, spacer };
+  const { u, g } = triedWindow(build);
+  return { ...unit(id, 'window', en, ru, Math.round(u * 100) / 100, Math.round(g * 100) / 100), build };
+};
 const round = (id: string, en: string, ru: string, d: number, stock: readonly number[], more: Partial<StickMaterial>): StickMaterial => ({
   id,
   kind: 'stick',
@@ -109,9 +114,19 @@ const EVERYWHERE: readonly Material[] = [
   bulk('x-screed', 'Cement screed', 'Стяжка цементная', 'mortar', [50, 70]),
   bulk('x-render', 'Cement render', 'Штукатурка цементная', 'mortar', [10, 20]),
   bulk('x-plaster', 'Lime plaster', 'Штукатурка известковая', 'lime', [10, 15, 20]),
-  unit('x-window-2', 'window', 'Window, double glazing', 'Окно, однокамерный стеклопакет', 1.7, 0.44),
-  unit('x-window-3', 'window', 'Window, triple glazing', 'Окно, двухкамерный стеклопакет', 1.3, 0.4),
-  unit('x-window-best', 'window', 'Window, triple, warm frame', 'Окно, двухкамерный, тёплая рама', 0.85, 0.37),
+  window('x-window-plain', 'Window, 2 panes, plain glass', 'Окно, 2 стекла, обычные', 'double', 'plastic', 'aluminium'),
+  window('x-window-2', 'Window, 2 panes, warm glass', 'Окно, 2 стекла, тёплое', 'doubleWarm', 'plastic', 'aluminium'),
+  window('x-window-3', 'Window, 3 panes, warm glass', 'Окно, 3 стекла, тёплое', 'tripleWarm', 'plastic', 'warm'),
+  window('x-window-best', 'Window, 3 panes, warmest frame', 'Окно, 3 стекла, самая тёплая рама', 'tripleBest', 'plasticWarm', 'warm'),
+  window('x-window-wood', 'Wooden window, 3 panes, warm glass', 'Окно деревянное, 3 стекла, тёплое', 'tripleBest', 'wood', 'warm'),
+  window(
+    'x-window-alu',
+    'Aluminium window, 2 panes, warm glass',
+    'Окно алюминиевое, 2 стекла, тёплое',
+    'doubleWarm',
+    'aluminium',
+    'aluminium',
+  ),
   unit('x-door', 'door', 'Insulated entrance door', 'Дверь входная утеплённая', 1.3, 0),
   unit('x-door-best', 'door', 'Entrance door for warm houses', 'Дверь входная, тёплая', 0.9, 0),
   pipe('x-pex-16', 'Floor heating pipe PEX', 'Труба тёплого пола PEX', 16, 2, [100, 200, 600]),

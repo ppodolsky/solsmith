@@ -1,4 +1,15 @@
-import { DENSITY, FILMS, isFilm, sectionArea, SOLIDS, type Profile, type Section, type StuffId, type Substance } from '@buildkit/physics';
+import {
+  DENSITY,
+  FILMS,
+  isFilm,
+  sectionArea,
+  SOLIDS,
+  type Profile,
+  type Section,
+  type StuffId,
+  type Substance,
+  type WindowBuild,
+} from '@buildkit/physics';
 import { BOARD_FOOT, feetInches, FT2, type LengthUnits } from './units';
 
 /**
@@ -120,9 +131,11 @@ export interface UnitMaterial extends MaterialBase {
   readonly kind: 'unit';
   readonly opening: 'window' | 'door';
   readonly thickness: number;
-  /** W/(m²·K) with its frame, and the share of the sun's heat that gets through all of it. */
+  /** W/(m²·K) with its frame, and the share of the sun's heat that gets through all of it, as declared for the usual size. */
   readonly u: number;
   readonly g: number;
+  /** Glass, frame and spacer; when they are said, the heat goes by the size of each window. */
+  readonly build?: WindowBuild;
 }
 
 export type PanelMaterial = SheetMaterial | CoverMaterial | RollMaterial | SlabMaterial | BlockMaterial | BulkMaterial | UnitMaterial;

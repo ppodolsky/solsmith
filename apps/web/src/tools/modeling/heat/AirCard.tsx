@@ -1,16 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import type { HeatReport } from '@buildkit/framing';
-import { airHeat } from '@buildkit/physics';
 import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { useUnits } from '../model/derived';
 import { Section } from '../ui';
 import { Figure } from './AnswerCard';
 import { Asked } from './LossesCard';
+import { NumberTable } from './NumberTable';
 import { useHeatUnits } from './report';
-
-const DAYS = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const HOURS = 8766; // in a year
 
 /** Fresh air: how much, what the recuperator gives back, and the ducts for it. */
 export function AirCard({ r }: { r: HeatReport }) {
@@ -18,25 +15,21 @@ export function AirCard({ r }: { r: HeatReport }) {
   const u = useUnits();
   const units = useHeatUnits(r.code);
   const { air } = r;
-  // what would have to be heated again without it, in the months there is heating
-  const saved = r.weather.monthly.reduce(
-    (s, out, m) => s + (r.months[m]!.heating > 1 ? (airHeat(air.always) - airHeat(air.always, air.back)) * (r.inside - out) * DAYS[m]! * 0.024 : 0), // prettier-ignore
-    0,
-  );
-  const { recovery, stack } = air;
+  const { recovery, stack, winter } = air;
+  const share = (v: number) => `${fmt(v * 100, 0)} %`;
   return (
     <Section title={t('air.title')}>
       <dl className="grid gap-3 sm:grid-cols-3">
         <Figure name={t('air.always')} value={units.flow(air.always)} />
         <Figure name={t('air.boost')} value={units.flow(air.boost)} />
-        {air.back > 0 && (
-          <Figure
-            name={t('air.back')}
-            value={units.energy(saved)}
-            {...(air.supply !== null && { more: t('air.supply', { value: units.temp(air.supply) }) })}
-          />
-        )}
+        {winter && <Figure name={t('air.net')} value={share(winter.net)} more={t('air.netMore', { value: units.energy(winter.gives) })} />}
       </dl>
+      {winter && (
+        <p className="text-sm">
+          {t('air.factor', { value: fmt(winter.factor, 1) })}
+          {air.supply !== null && ` ${t('air.supply', { value: units.temp(air.supply) })}`}
+        </p>
+      )}
       {recovery && !recovery.ok && (
         <p className="text-sm font-medium text-err">
           {t(air.back ? 'air.weak' : 'air.due', { value: fmt(recovery.least * 100, 0) })}{' '}
@@ -55,6 +48,19 @@ export function AirCard({ r }: { r: HeatReport }) {
             mild: units.flow(stack.mild),
           })}
         </p>
+      )}
+      {winter && (
+        <Fold title={t('air.compare')} note={t(`air.kinds.${winter.kind}`)}>
+          <NumberTable
+            head={[t('air.col.kind'), t('air.col.back'), t('air.col.net'), t('air.col.power'), t('air.col.damp')]}
+            rows={air.kinds.map((k) => ({
+              name: t(`air.kinds.${k.kind}`),
+              cells: [share(k.back), share(k.net), fmt(k.fans + k.heater, 0), share(k.humidity)],
+              isMine: k === winter,
+            }))}
+          />
+          <p className="text-xs text-muted-foreground">{t('air.compareHint')}</p>
+        </Fold>
       )}
       <Fold title={t('air.ducts')} note={`Ø${u.len(air.trunk)}`}>
         <ul className="divide-y">
@@ -77,7 +83,8 @@ export function AirCard({ r }: { r: HeatReport }) {
           )}
         </ul>
         {air.ice !== null && air.preheat > 0 && <p>{t('air.preheat', { at: units.temp(air.ice), power: units.power(air.preheat) })}</p>}
-        {air.fans > 0 && <p>{t('air.fans', { power: units.power(air.fans), year: units.energy((air.fans * HOURS) / 1000) })}</p>}
+        {air.fans > 0 && <p>{t('air.fans', { power: units.power(air.fans), year: units.energy(r.electricity.air) })}</p>}
+        <p>{t('air.damp', { value: share(air.humidity) })}</p>
         <p>{t('air.carbon', { value: fmt(Math.round(air.carbon / 10) * 10, 0) })}</p>
         <p className="text-xs text-muted-foreground">
           <Asked by={air.want.refs[0]!} />

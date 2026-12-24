@@ -130,6 +130,16 @@ describe('a warm house', () => {
     expect(layers(r, 'roof')).toEqual(['x-gypsum-12.5', 'air', 'x-vapour', 'x-pir-50', 'ru-wool-150']);
   });
 
+  it.each([
+    ['Бердск', 'masonry'], // half a board too few, and wet under its render
+    ['Томск', 'frame'], // a board under the slab too few or too many
+    ['Петрозаводск', 'frame'],
+  ])('comes to rest where every surface holds: %s, %s', (place, wall) => {
+    const source = `site({ code: "ru", place: "${place}" }); house({ warm: true, wall: "${wall}", name: "H" })`;
+    const r = report(runScript(source, { name: '', model: emptyModel('ru') }, BUILDING, { step: 1 }).state.model);
+    expect(r.verdict).toBe('ok');
+  });
+
   it('says what is missing instead of a number that is not true', () => {
     expect(heatOf(emptyModel('ru'), find)).toBe('noHouse');
     const m = make('ru', 'house({ length: 6000, width: 4000, name: "H" })');
@@ -151,9 +161,31 @@ describe('air', () => {
   });
 
   it('needs its heater against ice later when it gives moisture back too', () => {
-    const [dry, moist] = [at('{ air: "recuperator", moist: false }'), at('{ air: "recuperator", moist: true }')];
+    const [dry, moist] = [at('{ recuperator: "counter" }'), at('{ recuperator: "membrane" }')];
     expect(moist.ice!).toBeLessThan(dry.ice!);
     expect(moist.preheat).toBeLessThan(dry.preheat);
+  });
+
+  it('pays for its ice and its fans before it saves anything', () => {
+    const { kinds, winter, back, electricity } = at('{ recuperator: "counter" }');
+    expect(kinds.map((k) => k.kind)).toEqual(['cross', 'counter', 'membrane', 'wheel']);
+    expect(winter!.net).toBeLessThan(back - 0.05);
+    expect(winter!.net).toBeGreaterThan(back - 0.25);
+    expect(winter!.factor).toBeGreaterThan(3);
+    // what passes moisture freezes later, and keeps the rooms from getting dry
+    const [counter, wheel] = [kinds[1]!, kinds[3]!];
+    expect(wheel.heater).toBeLessThan(counter.heater / 5);
+    expect(wheel.humidity).toBeGreaterThan(counter.humidity + 0.05);
+    expect(electricity[0]!).toBeGreaterThan(electricity[6]! * 1.5);
+  });
+
+  it('goes by the data sheet of a recuperator until another kind is taken', () => {
+    const plan = (script: string) => make('ru', script).heat!;
+    expect(at('{ back: 0.9, power: 0.3 }').winter).toMatchObject({ kind: 'counter', back: 0.9 });
+    const other = plan('warmth({ back: 0.9, power: 0.3 }); warmth({ recuperator: "wheel" })');
+    expect(other.recuperator).toBe('wheel');
+    expect(other.back).toBeUndefined();
+    expect(at('{ air: "fans" }').winter).toBeNull();
   });
 
   it('comes in where people sleep and goes out where it is damp, as much one way as the other', () => {
@@ -174,6 +206,34 @@ describe('sun', () => {
     const turned = (((b.looks - a.looks) % 360) + 360) % 360;
     expect([90, 270]).toContain(Math.round(turned));
     expect(a.gains.reduce((s, g) => s + g, 0)).not.toBeCloseTo(b.gains.reduce((s, g) => s + g, 0), 0); // prettier-ignore
+  });
+});
+
+describe('windows', () => {
+  const at = (window: string) => report(make('ru', `${HOUSE(`, window: "${window}", fit: false`)} ${ROOF}`));
+  const first = (window: string) => at(window).units.find((x) => x.unit.kind === 'window')!;
+
+  it('are judged by what is declared, and lose heat by their size', () => {
+    const x = first('x-window-3');
+    expect(x.holds).toBe(1 / x.unit.material.u >= x.want!.r * 0.995);
+    expect(x.u).not.toBe(x.unit.material.u);
+    expect(x.loss).toBeGreaterThan(x.u * x.unit.area * 40);
+  });
+
+  it('mist over with plain glass, and stay clear with warm glass', () => {
+    const [plain, best] = [first('x-window-plain'), first('x-window-best')];
+    expect(plain.glass!.mists).toBe(true);
+    expect(best.glass!.mists).toBe(false);
+    expect(best.glass!.inside).toBeGreaterThan(plain.glass!.inside + 8);
+    expect(plain.winter.lost).toBeGreaterThan(2 * best.winter.lost);
+    expect(plain.winter.sun).toBeGreaterThan(best.winter.sun);
+  });
+
+  it('are swapped for better ones of the same frame when the house is fitted', () => {
+    const r = report(make('ru', `${HOUSE(', window: "x-window-alu", fit: true')} ${ROOF}`));
+    const { unit, holds } = r.units.find((x) => x.unit.kind === 'window')!;
+    expect(holds).toBe(true);
+    expect(unit.material.u).toBeLessThan(1.6);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { SoilId } from '@buildkit/physics';
-import type { CodeId, FloorUse, Site, Subject } from '@buildkit/norms';
+import type { CodeId, FloorUse, RecuperatorKind, Site, Subject } from '@buildkit/norms';
 import type { Land } from '@buildkit/terrain';
 import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { JointSpecs } from '../joints';
@@ -192,9 +192,10 @@ export interface HeatPlan {
   readonly baths: number;
   readonly toilets: number;
   readonly air: AirWay;
-  /** Share of its heat that a recuperator gives back, and whether it passes moisture on as well. */
-  readonly back: number;
-  readonly moist: boolean;
+  readonly recuperator: RecuperatorKind;
+  /** From its data sheet, when it is known: the share of heat it gives back, and Wh of electricity for a m³ of air. */
+  readonly back?: number;
+  readonly power?: number;
   /** How often an hour the air changes at 50 Pa, when it is blown through the leaks to try them. */
   readonly leak: number;
   /** Where north is, ° clockwise from the far side of the drawing. */
@@ -208,8 +209,7 @@ export const DEFAULT_HEAT: HeatPlan = {
   baths: 1,
   toilets: 1,
   air: 'recuperator',
-  back: 0.8,
-  moist: false,
+  recuperator: 'counter',
   leak: 2,
   north: 0,
   flow: 35,

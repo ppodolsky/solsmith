@@ -4,6 +4,8 @@ import { daylight, middleDay, sunAt, sunOn, type SunAt } from '@buildkit/physics
 import { areaVector } from '../model/geometry';
 import type { FramingModel, Item, Panel } from '../model/model';
 import type { Unit } from './envelope';
+import { DAYS } from './months';
+import { unitHeat } from './units';
 
 /** Direct sun through a window, with what stands in its way: eaves, walls, neighbours that are in the model. */
 export interface Sunlight {
@@ -126,7 +128,7 @@ export function sunlight(
           whole += straight;
           if (straight) open += shines(d, h, 0) ? straight : 0;
         }
-        return sunOn(w.lat, m, flat, DAYS[m]!, 90, looks, whole ? open / whole : 1) * u.material.g * u.area;
+        return sunOn(w.lat, m, flat, DAYS[m]!, 90, looks, whole ? open / whole : 1) * unitHeat(u).g * u.area;
       });
       const spells = spellsOf(day, want, w.lat, (h) => shines(day, h, want?.low ?? 0) > 0);
       return {
@@ -155,10 +157,26 @@ function spellsOf(day: number, want: SunWant | null, lat: number, shines: (hour:
   return out;
 }
 
+/** kWh/m² that level ground and upright walls get, nothing in the way: `side` looks east or west. */
+export const SKY_FACES = ['flat', 'south', 'side', 'north'] as const;
+export type SkyFace = (typeof SKY_FACES)[number];
+export interface Sky {
+  /** ° the sun stands over the horizon at noon on the longest and on the shortest day. */
+  readonly noon: { readonly summer: number; readonly winter: number };
+  readonly months: readonly Readonly<Record<SkyFace, number>>[];
+}
+const [LONGEST, SHORTEST] = [172, 355];
+/** What the sun gives at the latitude of a place, under its own clouds. */
+export function skyOf(w: Pick<Weather, 'lat' | 'sun'>): Sky {
+  const wall = (m: number, looks: number) => sunOn(w.lat, m, w.sun[m]!, DAYS[m]!, 90, looks);
+  return {
+    noon: { summer: sunAt(w.lat, LONGEST, 12).altitude, winter: sunAt(w.lat, SHORTEST, 12).altitude },
+    months: w.sun.map((flat, m) => ({ flat, south: wall(m, 180), side: wall(m, 90), north: wall(m, 0) })),
+  };
+}
+
 /** Whether one window at least has the sun the code asks for. */
 export function hasSun(w: Sunlight, want: SunWant): boolean {
   if (w.longest >= want.hours - 1e-6) return true;
   return !!want.broken && w.hours >= want.hours + want.broken.more - 1e-6 && w.longest >= want.broken.piece - 1e-6;
 }
-
-export const DAYS = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;

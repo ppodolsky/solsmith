@@ -4,5 +4,6 @@ export { housesOf, FACE_KINDS, type Envelope, type Face, type FaceKind, type Hou
 export * from './ground';
 export { airOf, lambdaOf, pieOf, plainLayers, type Pie, type WarmLayer } from './layers';
 export * from './report';
-export { hasSun, sunlight, wayTo, type Sunlight } from './sunlight';
+export { DAYS, HEATED } from './months';
+export { hasSun, SKY_FACES, skyOf, sunlight, wayTo, type Sky, type SkyFace, type Sunlight } from './sunlight';
 export type { Slice } from './stack';

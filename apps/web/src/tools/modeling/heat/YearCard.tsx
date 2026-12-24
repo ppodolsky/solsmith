@@ -5,6 +5,7 @@ import { fmt } from '@/lib/format';
 import { Section } from '../ui';
 import { months } from './axis';
 import { MonthBars } from './charts';
+import { NumberTable } from './NumberTable';
 import { useHeatUnits } from './report';
 
 /** What the heating gives every month, and all the numbers behind it. */
@@ -15,9 +16,16 @@ export function YearCard({ r }: { r: HeatReport }) {
   const short = months('short');
   const pump = r.ground?.last;
   const n = (v: number) => fmt(v, 0);
-  const cols = ['lost', 'sun', 'own', 'heating', ...(pump ? (['electricity', 'factor', 'liquid'] as const) : [])] as const;
+  const cols = [
+    'lost',
+    'sun',
+    'own',
+    'heating',
+    ...(r.electricity.air || pump ? (['electricity'] as const) : []),
+    ...(pump ? (['factor', 'liquid'] as const) : []),
+  ] as const;
   const cell = (c: (typeof cols)[number], m: number): string => {
-    if (c === 'electricity') return n(pump!.electricity[m]!);
+    if (c === 'electricity') return n((pump?.electricity[m] ?? 0) + r.air.electricity[m]!);
     if (c === 'factor') return fmt(pump!.factor[m]!, 1);
     if (c === 'liquid') return units.temp(pump!.liquid[m]!);
     return n(r.months[m]![c]);
@@ -34,34 +42,10 @@ export function YearCard({ r }: { r: HeatReport }) {
         }}
       />
       <Fold title={t('year.table')}>
-        <div className="-mx-4 overflow-x-auto px-4">
-          <table className="w-full text-right text-xs">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="py-1.5 text-left font-medium">{t('year.col.month')}</th>
-                {cols.map((c) => (
-                  <th key={c} className="py-1.5 pl-3 font-medium">
-                    {t(`year.col.${c}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {short.map((name, m) => (
-                <tr key={name} className="border-b last:border-0">
-                  <th scope="row" className="py-1 text-left font-sans font-normal">
-                    {name}
-                  </th>
-                  {cols.map((c) => (
-                    <td key={c} className="py-1 pl-3 whitespace-nowrap">
-                      {cell(c, m)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <NumberTable
+          head={[t('year.col.month'), ...cols.map((c) => t(`year.col.${c}`))]}
+          rows={short.map((name, m) => ({ name, cells: cols.map((c) => cell(c, m)) }))}
+        />
       </Fold>
     </Section>
   );

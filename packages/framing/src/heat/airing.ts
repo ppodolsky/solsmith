@@ -1,16 +1,31 @@
 import {
   airWants,
   ductSpeed,
-  iceBelow,
   PRACTICE,
-  RECOVERY,
+  RECUPERATORS,
+  usualRecuperator,
+  type Recuperator,
+  type RecuperatorKind,
   recoveryWant,
   type AirWant,
   type CodeId,
   type Ref,
   type Weather,
 } from '@buildkit/norms';
-import { airHeat, carbonDioxide, ductFor, ductLoss, exchange, fanPower, stackFlow } from '@buildkit/physics';
+import {
+  airHeat,
+  below,
+  carbonDioxide,
+  ductFor,
+  ductLoss,
+  exchange,
+  fanPower,
+  insideVapour,
+  saturation,
+  spreadOf,
+  stackFlow,
+} from '@buildkit/physics';
+import { DAYS, HEATED } from './months';
 import type { HeatPlan } from '../model/model';
 
 /** Air of a house: how much, through what, and what it costs. m³/h, W, mm. */
@@ -44,6 +59,15 @@ export interface Airing {
   /** Under this outside it needs the heater before it. */
   readonly ice: number | null;
   readonly fans: number;
+  /** Relative humidity the rooms come to in the coldest month, 0–1, by who lives in them. */
+  readonly humidity: number;
+  /** The recuperator that is there, by its own numbers; null where no month is cold. And every kind beside it. */
+  readonly winter: Winter | null;
+  readonly kinds: readonly Winter[];
+  /** kWh for fans and the heater against ice, month by month. */
+  readonly electricity: readonly number[];
+  /** K by which the air is warmed by that heater, on average over a month. */
+  readonly warmed: readonly number[];
   /** ppm with everybody at home. */
   readonly carbon: number;
   readonly outlets: readonly Outlet[];
@@ -52,6 +76,20 @@ export interface Airing {
   readonly stack: { readonly height: number; readonly duct: number; readonly count: number; readonly cool: number; readonly mild: number } | null; // prettier-ignore
   /** What the code asks of the recuperator here. */
   readonly recovery: { readonly least: number; readonly isDue: boolean; readonly ok: boolean; readonly ref: Ref } | null;
+}
+
+/** What a recuperator does over the months with heating, kWh. */
+export interface Winter {
+  readonly kind: RecuperatorKind;
+  readonly back: number;
+  readonly gives: number;
+  readonly heater: number;
+  readonly fans: number;
+  /** Share of the heat of the air that is saved, after what ice takes away and with the fans paid for. */
+  readonly net: number;
+  /** kWh of heat for each of electricity. */
+  readonly factor: number;
+  readonly humidity: number;
 }
 
 /** Sizes round ducts are made in. */
@@ -83,9 +121,10 @@ export function airingOf(
   const wet = want.kitchen + plan.baths * want.bath + plan.toilets * want.toilet;
   const { always } = want;
   const boost = Math.max(always, wet);
-  const back = plan.air === 'recuperator' ? plan.back : 0;
+  const unit = plan.air === 'recuperator' ? recuperatorOf(plan) : null;
+  const back = unit?.back ?? 0;
   const leaks = plan.leak * house.volume * PRACTICE.leak.value;
-  const ice = back ? iceBelow(plan.moist) : null;
+  const ice = unit?.ice ?? null;
   const cold = exchange(always, back, house.inside, w.design, ice ?? -100);
   const need = recoveryWant(code, w);
 
@@ -101,8 +140,38 @@ export function airingOf(
   ] as const;
   const row = (way: 'in' | 'out') => (o: { room: Outlet['room']; count: number; flow: number }) =>
     o.count ? [{ ...o, way, duct: size(o.flow, ductSpeed.branch) }] : [];
+  const months = w.monthly.map((t, m) => ({ t, hours: DAYS[m]! * 24 }));
+  const coldest = w.monthly.indexOf(Math.min(...w.monthly));
+  const spread = spreadOf(w.monthly[coldest]!, w.design);
+  const warmed = months.map(({ t }) => (ice === null ? 0 : below(ice, t, spread)));
+  const humidity = (moisture: number) =>
+    Math.min(
+      1,
+      insideVapour(w.vapour[coldest]!, plan.people * PRACTICE.vapour.value, always * (1 - moisture) + leaks, house.inside) /
+        saturation(house.inside),
+    );
+  const winterOf = (kind: RecuperatorKind, r: Recuperator): Winter => {
+    const cold = months.filter(({ t }) => t < HEATED);
+    const sum = (of: (x: { t: number; hours: number }) => number) => cold.reduce((s, x) => s + (of(x) * x.hours) / 1000, 0);
+    const heater = sum(({ t }) => airHeat(always) * below(r.ice, t, spread));
+    const gives = r.back * (sum(({ t }) => airHeat(always) * (house.inside - t)) - heater);
+    const fans = sum(() => always * r.power);
+    const need = sum(({ t }) => airHeat(always) * (house.inside - t));
+    return {
+      kind,
+      back: r.back,
+      gives,
+      heater,
+      fans,
+      net: need ? (gives - fans) / need : 0,
+      factor: fans + heater ? (gives + heater) / (fans + heater) : 0,
+      humidity: humidity(r.moisture),
+    };
+  };
   const trunk = size(boost, ductSpeed.trunk);
   const natural = isDucted ? null : stackOf(wet, plan, house);
+  const fans = !isDucted ? 0 : unit ? always * unit.power : fanPower(always, ductLoss(always, trunk, RUN) + 50);
+  const kinds = RECUPERATORS.map((k) => winterOf(k, unit && k === plan.recuperator ? unit : usualRecuperator(k)));
   return {
     want,
     always,
@@ -116,13 +185,24 @@ export function airingOf(
     back,
     supply: back ? cold.supply : null,
     ice,
-    fans: !isDucted ? 0 : back ? always * RECOVERY.power : fanPower(always, ductLoss(always, trunk, RUN) + 50),
+    fans,
+    humidity: humidity(unit?.moisture ?? 0),
+    winter: unit && w.monthly.some((t) => t < HEATED) ? kinds.find((k) => k.kind === plan.recuperator)! : null,
+    kinds,
+    electricity: months.map(({ hours }, m) => ((fans + airHeat(always) * warmed[m]!) * hours) / 1000),
+    warmed,
     carbon: carbonDioxide(plan.people, always),
     outlets: [...(plan.air === 'recuperator' ? ins.flatMap(row('in')) : []), ...outs.flatMap(row('out'))],
     trunk,
     stack: natural,
-    recovery: need && plan.air === 'recuperator' ? { ...need, ok: plan.back >= need.least } : need && { ...need, ok: !need.isDue },
+    recovery: need && plan.air === 'recuperator' ? { ...need, ok: back >= need.least } : need && { ...need, ok: !need.isDue },
   };
+}
+
+/** Of the kind that is chosen, with what its data sheet says. */
+export function recuperatorOf(plan: Pick<HeatPlan, 'recuperator' | 'back' | 'power'>): Recuperator {
+  const usual = usualRecuperator(plan.recuperator);
+  return { ...usual, back: plan.back ?? usual.back, power: plan.power ?? usual.power };
 }
 
 /** Ducts that need no fan: one for the kitchen and one for each bath and toilet, wide enough together at 5 °C. */

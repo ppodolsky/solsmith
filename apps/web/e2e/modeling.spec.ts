@@ -761,9 +761,21 @@ test.describe('heat', () => {
       return Number(value!.replace(',', '')) * (kilo ? 1000 : 1);
     };
     const before = await watts();
-    await page.getByLabel('Gives moisture back too').click();
+    await page.getByLabel('Recuperator', { exact: true }).selectOption('wheel');
     await expect.poll(watts).toBeLessThan(before - 100);
     const least = await watts();
+    // what is chosen stands out among the others, and wheels need little heating against ice
+    await page.getByText('Compare recuperators').click();
+    await expect(page.locator('tr[aria-current]').first()).toContainText('Wheel');
+    // windows by their glass, and the sun at this latitude
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Windows/ })
+      .click();
+    await expect(page.getByText(/On the coldest day the glass is .* stays clear/)).toBeVisible();
+    await page.getByText('Sun at latitude 53.4°').click();
+    await expect(page.getByText(/At noon the sun stands 60° high in June and 13° in December/)).toBeVisible();
+    await noHorizontalOverflow(page);
     await page.getByLabel('Fresh air comes').selectOption('natural');
     await expect.poll(watts).toBeGreaterThan(least * 1.8);
     await page.getByLabel('Fresh air comes').selectOption('recuperator');

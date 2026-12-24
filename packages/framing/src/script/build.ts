@@ -23,7 +23,7 @@ import { fillFor, footOf, HOUSE_FEET, usualBase, usualLoop, warmHouse, warmRoof,
 import { generateHouse, WALL_KINDS, type HouseSpec, type WallKind } from '../generate/walls';
 import { fit, isRendered } from '../heat/fit';
 import { fitLoop, groundOfSoil } from '../heat/ground';
-import { heatOf, heatPlanOf, pumpHouse } from '../heat/report';
+import { heatOf, heatPlanOf, pumpHouse, type HeatReport } from '../heat/report';
 import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
 import type { FramingModel, Group, Made } from '../model/model';
@@ -186,18 +186,27 @@ const ROUNDS = 6;
 function fitted(built: Built, id: string): Built {
   const seen = new Set<string>();
   let now = built;
+  // a board more is too much and one less too little: then the one that holds stays
+  let best: { readonly built: Built; readonly wrong: number; readonly isVented: boolean } | null = null;
   let isVented = false;
-  for (let i = 0; i < ROUNDS; i++) {
+  for (let i = 0; i <= ROUNDS; i++) {
     const find = finder(now.model);
     const house = now.model.groups.find((g): g is MadeGroup => g.id === id && !!g.made);
     const report = heatOf(now.model, find, id);
     if (!house || typeof report === 'string') break;
+    const wrong = wrongIn(report);
+    if (!best || wrong < best.wrong) best = { built: now, wrong, isVented };
+    if (i === ROUNDS) break;
     const roof = roofOf(now.model, id);
     const layers = (roof?.made.with.inside as readonly Coat[] | undefined) ?? null;
     const { shell } = presetOf(now.model.preset);
     const next = fit(report, house.made.with as unknown as HouseSpec, layers, offered(now.model), find, shell);
-    // two ways that each want the other: the first of them stays
-    if (!next || seen.has(JSON.stringify(next))) break;
+    if (!next) {
+      // nothing more to change: this is as thin as it can be, unless something before held better
+      if (wrong <= best.wrong) best = { built: now, wrong, isVented };
+      break;
+    }
+    if (seen.has(JSON.stringify(next))) break;
     seen.add(JSON.stringify(next));
     isVented ||=
       !!next.house.outside && isRendered(find, house.made.with.outside as readonly Coat[]) && !isRendered(find, next.house.outside);
@@ -214,8 +223,12 @@ function fitted(built: Built, id: string): Built {
     }
     now = { model, notes: again.notes };
   }
-  return isVented ? { ...now, notes: [...now.notes, { code: 'vented' }] } : now;
+  const { built: last, isVented: gotVented } = best ?? { built: now, isVented };
+  return gotVented ? { ...last, notes: [...last.notes, { code: 'vented' }] } : last;
 }
+/** How many surfaces and openings of a house do not hold or do not dry. */
+const wrongIn = (r: HeatReport): number =>
+  r.faces.filter((f) => !f.holds || f.damp?.state === 'wet' || (f.skin?.spare ?? 0) < 0).length + r.units.filter((x) => !x.holds).length;
 const wantsFit = (g: Group | undefined): boolean => g?.made?.by === 'house' && g.made.with.fit === true;
 function buildPiles(model: FramingModel, choice: Choice, { id, name }: Place): Built {
   const g = checked(() => generatePiles(choice as unknown as PileFieldSpec, finder(model), id, name));

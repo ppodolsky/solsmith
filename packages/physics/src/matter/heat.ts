@@ -41,6 +41,11 @@ export const AIR = {
   breath: entry('EN 16798-1', 'carbon dioxide outside, ppm, and what somebody at rest breathes out, l/h', { outside: 420, litres: 18 }),
 };
 
+export const COLD = {
+  rare: entry('own estimate, tried on the frost hours of EU 1254/2014', 'spreads the coldest days are away from their month', 2.4),
+  spread: entry('own estimate', 'K the hours of a month scatter at least and at most', { least: 2, most: 7 }),
+};
+
 export const SUN = {
   constant: entry('Duffie and Beckman, 1.2', 'W/m² above the air', 1367),
   tilt: entry('Cooper 1969', '° between the equator and the path of the earth', 23.45),
@@ -49,6 +54,10 @@ export const SUN = {
     short: 81.4,
     winter: [1.391, -3.56, 4.189, -2.137],
     rest: [1.311, -3.022, 3.427, -1.821],
+  }),
+  hours: entry('Collares-Pereira and Rabl 1979', 'how much more of the light comes at noon, by the length of the day', {
+    base: [0.409, 0.5016],
+    noon: [0.6609, -0.4767],
   }),
   albedo: entry('Liu and Jordan 1963', 'share of light that ordinary ground gives back', 0.2),
   steepest: entry('own estimate', 'most by which a wall may outdo level ground in direct sun', 6),

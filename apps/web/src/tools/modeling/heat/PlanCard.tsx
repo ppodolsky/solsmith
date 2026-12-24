@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
+import { RECUPERATORS, usualRecuperator, type RecuperatorKind } from '@buildkit/norms';
 import { AIR_WAYS, type AirWay, type HeatPlan, type HeatReport } from '@buildkit/framing';
 import { Field, FieldRow } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
-import { Switch } from '@/components/ui/switch';
+import { fmt } from '@/lib/format';
 import { doing } from '@/project/store';
 import { usePreset } from '../model/derived';
 import { Section } from '../ui';
@@ -26,6 +27,7 @@ export function PlanCard({ r }: { r: HeatReport }) {
       <NumberInput id={`w-${k}`} value={plan[k]} min={min} max={20} digits={0} onValue={(v) => v != null && set({ [k]: Math.round(v) })} />
     </Field>
   );
+  const usual = usualRecuperator(plan.recuperator);
   const flow = FLOWS.find((f) => f === plan.flow);
   return (
     <Section title={t('plan.title')}>
@@ -53,19 +55,46 @@ export function PlanCard({ r }: { r: HeatReport }) {
       </Field>
       {plan.air === 'recuperator' && (
         <>
-          <Field label={t('plan.back')} htmlFor="w-back">
-            <NumberInput
-              id="w-back"
-              value={plan.back * 100}
-              min={30}
-              max={95}
-              digits={0}
-              onValue={(v) => v != null && set({ back: v / 100 })}
-            />
+          <Field label={t('plan.kind')} htmlFor="w-kind">
+            <NativeSelect
+              id="w-kind"
+              className="[&>select]:font-sans"
+              value={plan.recuperator}
+              onChange={(e) => doing.now('warmth', { recuperator: e.target.value as RecuperatorKind })}
+            >
+              {RECUPERATORS.map((k) => (
+                <option key={k} value={k}>
+                  {t(`plan.kinds.${k}`)}
+                </option>
+              ))}
+            </NativeSelect>
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={plan.moist} onCheckedChange={(moist) => doing.now('warmth', { moist })} /> {t('plan.moist')}
-          </label>
+          <FieldRow cols={2}>
+            <Field label={t('plan.back')} htmlFor="w-back">
+              <NumberInput
+                id="w-back"
+                value={plan.back == null ? null : plan.back * 100}
+                min={20}
+                max={98}
+                digits={0}
+                allowEmpty
+                placeholder={String(Math.round(usual.back * 100))}
+                onValue={(v) => set({ back: v == null ? null : v / 100 })}
+              />
+            </Field>
+            <Field label={t('plan.power')} htmlFor="w-power">
+              <NumberInput
+                id="w-power"
+                value={plan.power ?? null}
+                min={0.05}
+                max={2}
+                digits={2}
+                allowEmpty
+                placeholder={fmt(usual.power, 2)}
+                onValue={(v) => set({ power: v })}
+              />
+            </Field>
+          </FieldRow>
         </>
       )}
       <Fold

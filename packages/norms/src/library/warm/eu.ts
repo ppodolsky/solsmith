@@ -81,6 +81,13 @@ export const RECUPERATOR = {
     heat: -5,
     moisture: -20,
   }),
+  /** Share of heat and of moisture given back by new ones of their kind. */
+  kinds: entry('ASHRAE HVAC S 26, T 3; DIN V 18599-6 for counterflow', 'usual share of heat, and of moisture, given back', {
+    cross: { back: 0.6, moisture: 0 },
+    counter: { back: 0.85, moisture: 0 },
+    membrane: { back: 0.7, moisture: 0.45 },
+    wheel: { back: 0.75, moisture: 0.65 },
+  }),
   mild: entry('PHI 2.5', '°C of the air it gives to the rooms at least', 16.5),
 } as const;
 

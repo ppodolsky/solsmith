@@ -18,7 +18,9 @@ import {
 } from '@buildkit/norms';
 import {
   dampness,
+  airHeat,
   dewPoint,
+  glassInside,
   GROUND_HEAT,
   heating,
   resistance,
@@ -41,7 +43,9 @@ import { airingOf, type Airing } from './airing';
 import { envelopeOf, housesOf, type Envelope, type Face, type HouseGroup, type Unit } from './envelope';
 import { groundHeat, groundOfSoil, type GroundHeat, type PumpHouse } from './ground';
 import { lambdaOf, pieOf, type Pie } from './layers';
-import { DAYS, hasSun, sunlight, type Sunlight } from './sunlight';
+import { DAYS, HEATED } from './months';
+import { hasSun, skyOf, sunlight, type Sky, type Sunlight } from './sunlight';
+import { seamOf, unitHeat } from './units';
 
 /** How a house keeps its heat: worked out from what is in the model, by the code of the place. */
 export type DampState = 'dry' | 'dries' | 'wet';
@@ -71,7 +75,12 @@ export interface WarmFace {
 }
 export interface WarmUnit {
   readonly unit: Unit;
+  /** Of this one, by its size; the code goes by what is declared for the usual size. */
   readonly u: number;
+  /** °C of the middle of the glass on the coldest day, and whether the air of the rooms mists it over. */
+  readonly glass: { readonly u: number; readonly inside: number; readonly mists: boolean } | null;
+  /** kWh over the months with heating. */
+  readonly winter: { readonly sun: number; readonly lost: number };
   readonly want: HeatWant | null;
   readonly holds: boolean;
   readonly loss: number;
@@ -95,7 +104,7 @@ export interface HeatReport {
   readonly faces: readonly WarmFace[];
   readonly units: readonly WarmUnit[];
   readonly air: Airing;
-  readonly sun: { readonly want: SunWant | null; readonly ok: boolean | null; readonly day: number };
+  readonly sun: { readonly want: SunWant | null; readonly ok: boolean | null; readonly day: number; readonly sky: Sky };
   /** W on the coldest day: all of it, through surfaces, windows and doors, and with air. */
   readonly peak: number;
   readonly peaks: { readonly surfaces: number; readonly units: number; readonly air: number };
@@ -107,6 +116,8 @@ export interface HeatReport {
   readonly perMetre: number;
   /** What the ground gives, when there are pipes in it. */
   readonly ground: GroundHeat | null;
+  /** kWh of electricity a year: for the air, and with the heat pump when there is one. */
+  readonly electricity: { readonly air: number; readonly pump: number | null };
   readonly verdict: 'ok' | 'bad' | 'open';
 }
 /** Why there is nothing to say. */
@@ -201,15 +212,24 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
 
   const light = sunlight(model, envelope.units, code, w, plan.north);
   const units = envelope.units.map((unit): WarmUnit => {
-    const { u } = unit.material;
+    const { u, glassU } = unitHeat(unit);
     const want = wants[unit.kind];
+    const sun = light.windows.find((x) => x.unit === unit.id) ?? null;
+    const through = u * unit.area + PRACTICE.seam.value * seamOf(unit);
+    const cold = w.monthly.flatMap((t, m) => (t < HEATED ? [{ lost: (through * (inside - t) * DAYS[m]! * 24) / 1000, sun: sun?.gains[m] ?? 0 }] : [])); // prettier-ignore
+    const pane = glassU === undefined ? null : glassInside(glassU, inside, w.design);
     return {
       unit,
       u,
+      glass:
+        pane === null
+          ? null
+          : { u: glassU!, inside: pane, mists: pane < dewPoint((plan.humidity ?? PRACTICE.steam.value) * saturation(inside)) },
       want,
-      holds: !want || 1 / u >= want.r * CLOSE,
-      loss: u * unit.area * (inside - w.design),
-      sun: light.windows.find((x) => x.unit === unit.id) ?? null,
+      holds: !want || 1 / unit.material.u >= want.r * CLOSE,
+      loss: through * (inside - w.design),
+      winter: { sun: cold.reduce((s, x) => s + x.sun, 0), lost: cold.reduce((s, x) => s + x.lost, 0) },
+      sun,
     };
   });
 
@@ -226,7 +246,7 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
   const swing = onGround ? slabSwing(slabOf(envelope, onGround.bare, code, find)) / slab : 0;
   const under = (m: number) => year.mean - swing * year.swing * Math.cos((2 * Math.PI * (m - coldest - 1)) / 12);
   const open = faces.filter((f) => f.face.kind !== 'slab').reduce((s, f) => s + f.u * f.face.area, 0)
-    + units.reduce((s, x) => s + x.u * x.unit.area, 0) + envelope.open * HOLE + air.perKelvin; // prettier-ignore
+    + units.reduce((s, x) => s + x.u * x.unit.area + PRACTICE.seam.value * seamOf(x.unit), 0) + envelope.open * HOLE + air.perKelvin; // prettier-ignore
   const loss = open + slab;
   const floorDrop = heatsFloor ? PRACTICE.warmFloor.value : 0;
   const own = PRACTICE.gains.value * envelope.floor * 24;
@@ -234,7 +254,12 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
     const sun = units.reduce((s, x) => s + (x.sun?.gains[m] ?? 0), 0);
     // heating in the floor works as hard as it is cold
     const drop = floorDrop * Math.min(1, Math.max(0, (inside - t) / (inside - year.mean + year.swing)));
-    return { outside: (open * t + slab * (under(m) - drop)) / loss, days: DAYS[m]!, sun, own: (own * DAYS[m]!) / 1000 };
+    return {
+      outside: (open * t + airHeat(air.always, air.back) * air.warmed[m]! + slab * (under(m) - drop)) / loss,
+      days: DAYS[m]!,
+      sun,
+      own: (own * DAYS[m]!) / 1000,
+    };
   });
   const capacity = PRACTICE.holds.value[holdsOf(spec)] * envelope.floor;
   const heat = heating({ loss, capacity, inside }, asked.map((m) => ({ outside: m.outside, days: m.days, gains: m.sun + m.own }))); // prettier-ignore
@@ -245,7 +270,7 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
     heating: heat[i]!,
   }));
   const total = heat.reduce((s, q) => s + q, 0);
-  const report: Omit<HeatReport, 'verdict' | 'ground'> = {
+  const report: Omit<HeatReport, 'verdict' | 'ground' | 'electricity'> = {
     house: group.id,
     name: group.name,
     code,
@@ -260,6 +285,7 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
       want: light.want,
       ok: light.want ? light.windows.some((x) => hasSun(x, light.want!)) : null,
       day: light.day,
+      sky: skyOf(w),
     },
     peak,
     peaks: { surfaces, units: openings, air: air.peak },
@@ -278,7 +304,9 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
     faces.every((f) => f.holds && f.damp?.state !== 'wet' && (f.skin?.spare ?? 0) >= 0 && !f.wrongFilm) &&
     units.every((x) => x.holds) &&
     (ground?.ok ?? true);
-  return { ...report, ground, verdict: envelope.missing.length ? 'open' : fine ? 'ok' : 'bad' };
+  const kWh = (all: readonly number[]) => all.reduce((s, e) => s + e, 0);
+  const electricity = { air: kWh(air.electricity), pump: ground && kWh(ground.last.electricity) };
+  return { ...report, ground, electricity, verdict: envelope.missing.length ? 'open' : fine ? 'ok' : 'bad' };
 }
 
 /** What rounding of boards to shop sizes may take away. */
