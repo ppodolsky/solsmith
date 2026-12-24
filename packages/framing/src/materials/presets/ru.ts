@@ -2,7 +2,7 @@ import type { Material, StickMaterial } from '../materials';
 import { RU_PILES } from './piles';
 import { RU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * Russia. Sections: GOST 24454-80, table (softwood sawn timber, sizes at 20 % moisture).
@@ -60,7 +60,7 @@ const wool = (t: number): Material => ({
   basis: 'typical',
 });
 
-export const ru: Preset = {
+export const ru: StandardSizes = {
   id: 'ru',
   name: { en: 'Russia (GOST)', ru: 'Россия (ГОСТ)' },
   grade: { en: '2', ru: '2' },

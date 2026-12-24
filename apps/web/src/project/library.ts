@@ -10,10 +10,10 @@ import { sameJson } from '@/lib/same';
 import { writing } from '@/lib/storage';
 import { blankProject } from '@/tools/drawing/model/project';
 import { parseProject } from '@/tools/drawing/model/parse';
-import { TEMPLATE_TOOL } from '@/tools/drawing/model/templates';
 import { drawWith, useEditor } from '@/tools/modeling/model/editor';
 import { startPreset } from '@/tools/modeling/model/presets';
 import { fromEntry, toEntry, type Whole } from './language';
+import { PRESET_TOOL } from './presets/collection';
 import { blank, earlierProjects, example, forgetEarlier, unsaved } from './sessions';
 import { PROJECT_KEY, useProject, type OpenProject } from './store';
 
@@ -206,7 +206,7 @@ export function startAutosave(): () => void {
   const stops = [
     sync(MODELS),
     sync(DRAWINGS),
-    registerSync({ tool: TEMPLATE_TOOL }), // the user's drawing presets travel too
+    registerSync({ tool: PRESET_TOOL }), // the user's presets travel too
     useProject.subscribe((s, prev) => {
       if (s.log === prev.log && s.view === prev.view && s.id === prev.id) return;
       clearTimeout(timer);

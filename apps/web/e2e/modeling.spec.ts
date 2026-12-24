@@ -248,15 +248,12 @@ test.describe('3D modeling', () => {
     // another device: nothing saved there
     await fresh(page, '/modeling/design');
     await expect(sizes).toHaveValue('ru');
-    await page
-      .locator('input[type=file][accept*=json]')
-      .setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
+    const projectFile = page.getByRole('banner').locator('input[type=file]');
+    await projectFile.setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
     await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
     await expect(page.getByText('In total')).toBeVisible();
 
-    await page
-      .locator('input[type=file][accept*=json]')
-      .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
+    await projectFile.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
     await expect(page.getByText('It belongs to another program.')).toBeVisible();
   });
 
@@ -842,6 +839,103 @@ test.describe('heat', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Тепло и сухо' })).toBeVisible();
     for (const row of await page.locator('li > details > summary').all()) await row.click();
     await noHorizontalOverflow(page);
+  });
+});
+
+test.describe('presets of the user', () => {
+  const presets = (page: Page) => page.getByRole('region', { name: 'Presets' });
+  const menu = async (page: Page, item: string) => {
+    await presets(page).getByRole('button', { name: 'New preset' }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  };
+  const count = async (page: Page) => ((await model(page)) as { items: unknown[] }).items.length;
+
+  test('what is selected is kept, goes in twice, and undo takes it back', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await presets(page).getByRole('button', { name: 'Workbench' }).click();
+    const form = page.getByRole('dialog', { name: 'Workbench' });
+    await expect(form.getByText('9 parts')).toBeVisible();
+    await form.getByLabel('Length, mm').fill('2000');
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => count(page)).toBe(9);
+    await menu(page, 'Save what is selected…');
+    const name = page.getByRole('dialog', { name: 'Save as preset' });
+    await expect(name.getByLabel('Name')).toHaveValue('Workbench');
+    await name.getByLabel('Name').fill('My bench');
+    await name.getByRole('button', { name: 'Save', exact: true }).click();
+    const mine = presets(page).getByRole('button', { name: 'Add My bench' });
+    await mine.click();
+    await mine.click();
+    await expect.poll(() => count(page)).toBe(27);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => count(page)).toBe(18);
+    await noHorizontalOverflow(page);
+
+    await presets(page).getByRole('button', { name: 'More about My bench' }).click();
+    await page.getByRole('menuitem', { name: 'Rename…' }).click();
+    const again = page.getByRole('dialog', { name: 'Rename the preset' });
+    await again.getByLabel('Name').fill('Long bench');
+    await again.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+    await expect(presets(page).getByRole('button', { name: 'Add Long bench' })).toBeVisible();
+    page.on('dialog', (d) => void d.accept());
+    await presets(page).getByRole('button', { name: 'More about Long bench' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(presets(page).getByRole('list', { name: 'Mine' })).toHaveCount(0);
+  });
+
+  test('a generator is written, asks its questions and goes in; it travels as a file', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await menu(page, 'New generator…');
+    const editor = page.getByRole('dialog', { name: 'New generator' });
+    await expect(editor.getByText('Makes 5 parts')).toBeVisible(); // the example works
+    const script = editor.getByLabel('Script');
+    await script.fill('const n = ask("Posts", 2, { whole: true, max: 9 });\nadd({ role: "past" });');
+    await expect(editor.getByRole('alert')).toContainText('Line 2');
+    await script.fill(
+      [
+        'const n = ask("Posts", 2, { whole: true, max: 9 });',
+        'const high = ask("High ones", false) ? ask("Height", 3000, { unit: "mm" }) : 1000;',
+        'for (let i = 0; i < n; i++) add({ role: "post", material: usual().post, from: [i * 500, 0, 0], to: [i * 500, 0, high] });',
+      ].join('\n'),
+    );
+    await expect(editor.getByText('Makes 2 parts')).toBeVisible();
+    await editor.getByLabel('Name').fill('Posts');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await presets(page).getByRole('button', { name: 'Add Posts' }).click();
+    const form = page.getByRole('dialog', { name: 'Posts' });
+    await form.getByLabel('Posts', { exact: true }).fill('4');
+    await expect(form.getByLabel(/^Height/)).toHaveCount(0);
+    await form.getByRole('switch', { name: 'High ones' }).click();
+    await form.getByLabel('Height, mm').fill('2500');
+    await expect(form.getByText('4 parts')).toBeVisible();
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => count(page)).toBe(4);
+    const { items } = (await model(page)) as { items: { end: { z: number } }[] };
+    expect(items.map((i) => i.end.z)).toEqual([2500, 2500, 2500, 2500]);
+
+    await presets(page).getByRole('button', { name: 'More about Posts' }).click();
+    const file = await saved(page, () => page.getByRole('menuitem', { name: 'Save as file' }).click());
+    expect(file.name).toBe('Posts.json');
+    await fresh(page, '/modeling/design');
+    const open = presets(page).getByLabel('Open a preset file…');
+    await open.setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+    await expect(presets(page).getByRole('alert')).toHaveText('notes.json is not a preset.');
+    await open.setInputFiles({ name: file.name, mimeType: 'application/json', buffer: file.data });
+    await expect(presets(page).getByRole('button', { name: 'Add Posts' })).toBeVisible();
+    await expect(presets(page).getByRole('alert')).toHaveCount(0);
+  });
+
+  test('the menu of a thing keeps it as a preset', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the menu is opened with the right button here');
+    await fresh(page, '/modeling/design');
+    await page.getByRole('button', { name: 'Container', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    const stage = (await page.getByRole('img', { name: '3D model' }).or(page.locator('canvas')).first().boundingBox())!;
+    await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Save as preset…' }).click();
+    await expect(page.getByRole('dialog', { name: 'Save as preset' }).getByText('1 container')).toBeVisible();
   });
 });
 

@@ -3,7 +3,7 @@ import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * Canada: the same lumber as the USA, metric sheets. OSB: Canadian Wood Council, "OSB Sizes",
@@ -23,7 +23,7 @@ const sheet = (id: string, en: string, ru: string, t: number, source: string): M
 const osb = (t: number) => sheet(`ca-osb-${t}`, 'OSB', 'ОСП (OSB)', t, 'CWC, OSB Sizes, table 1 (CSA O325)');
 const ply = (t: number): Material => ({ ...sheet(`ca-ply-${t}`, 'Plywood', 'Фанера', t, 'CWC, Plywood Sizes, table 2'), stuff: 'plywood' });
 
-export const ca: Preset = {
+export const ca: StandardSizes = {
   id: 'ca',
   name: { en: 'Canada', ru: 'Канада' },
   grade: { en: 'SPF No. 2', ru: 'SPF No. 2' },

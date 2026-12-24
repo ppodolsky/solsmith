@@ -2,6 +2,7 @@ import { FOOT, INCH, MPH, PSF } from '@buildkit/geometry/units';
 import type { Language, Verb } from '@buildkit/script';
 import { DESIGNS } from './build';
 import { GROUND_QUERIES } from './ground';
+import { OBJECT_QUERIES } from './objects';
 import { PROTECT_QUERIES } from './protect';
 import { QUERIES } from './queries';
 import type { Project } from './state';
@@ -9,7 +10,8 @@ import { WARMTH_QUERIES } from './warmth';
 import { VERBS, type VerbName } from './verbs';
 
 export { difference, layersFrom, warmed } from './build';
-export { things, whatOf } from './read';
+export { known, placeFor } from './objects';
+export { checked, things, whatOf } from './read';
 export { commandInSi } from './project';
 export { prune, type Project } from './state';
 export { act, type VerbName } from './verbs';
@@ -17,7 +19,7 @@ export { act, type VerbName } from './verbs';
 /** Everything that can be done to a building project, and asked about it. */
 export const BUILDING: Language<Project> & { readonly verbs: Readonly<Record<VerbName, Verb<Project>>> } = {
   verbs: VERBS,
-  queries: { ...QUERIES, ...GROUND_QUERIES, ...WARMTH_QUERIES, ...PROTECT_QUERIES, ...DESIGNS },
+  queries: { ...QUERIES, ...OBJECT_QUERIES, ...GROUND_QUERIES, ...WARMTH_QUERIES, ...PROTECT_QUERIES, ...DESIGNS },
 };
 
 /** What there is to know before writing scripts for a building project. */

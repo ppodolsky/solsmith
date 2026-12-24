@@ -409,7 +409,7 @@ export const BUILD = {
     },
   },
   piles: {
-    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out. `under`: a container or a house that stands on them; with `cheapest: true` under a container they are worked out for what it weighs (site cargo) and the roof on it',
+    says: 'drives piles in rows; `at` is the head of the first; or `under` a container or a house, at its corners and evenly between them. As deep as the frost and the soil of the site ask for when length is left out. With `cheapest: true` under a container they are worked out for what it weighs (`cargo` of the site) and the roof on it. Sizes in mm',
     takes: `{ under?, ${TAKES.piles}, name? }`,
     example: 'piles({ columns: 4, rows: 2, stepX: 2000, stepY: 2400, at: [0, 0, 300] })',
     run: (p, [given], id) => {
@@ -418,7 +418,7 @@ export const BUILD = {
       const { name, under, ...sizes } = options;
       const auto = autoIn('piles', sizes);
       const base = under === undefined ? null : baseNamed(model, under);
-      const usual = { ...usualPiles(model, finder(model), base), ...(base && { under: base.key }) };
+      const usual = { ...plainChoice(usualPiles(model, finder(model), base)), ...(base && { under: base.key }) };
       const group = `piles-${id()}`;
       const design = solved(model, 'piles', chosen(model, 'piles', usual, auto.said), auto, base ? { base } : {});
       const built = buildPiles(model, design.choice, { id: group, name: textOf(name, 'name', 'Piles') });

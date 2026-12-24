@@ -1,4 +1,5 @@
 import {
+  ABOUT_ASKING,
   ABOUT_BUILDING,
   BUILDING,
   commandInSi,
@@ -21,9 +22,15 @@ import {
   WORLD_VERSION,
   worldOf,
   writeWorld,
+  checked,
+  known,
+  placeFor,
+  putObjects,
+  readObjects,
   FileError,
   type FramingModel,
   type Project,
+  type Vec3,
 } from '@buildkit/framing';
 import {
   command,
@@ -41,7 +48,8 @@ import { sameJson } from '@/lib/same';
 import { parseProject } from '@/tools/drawing/model/parse';
 import { blankProject, type DesignState } from '@/tools/drawing/model/project';
 import { planSheetOf, REFERENCE_ID, withChanges } from './above';
-import { DRAWING, nextLabel, pruned, type Sheet } from './drawing';
+import { besides, DRAWING, nextLabel, pruned, type Sheet } from './drawing';
+import { drawingIn, putDrawing } from './presets/drawing';
 
 /**
  * A project: what stands on the site in 3D, and its drawing from above with the relations and
@@ -136,10 +144,35 @@ const load: Verb<Whole> = {
     }
   },
 };
+/** Where the next thing goes: clear of what stands and of what is only drawn. */
+function freeSpot(p: Whole): Vec3 {
+  const spot = placeFor(p.model);
+  const { x } = besides(p.design);
+  return x > spot.x ? placeFor(p.model, [Math.ceil(x), 0]) : spot;
+}
+
+/** Objects may bring a drawing: it goes to the same place, and what is drawn in it comes to stand in 3D too. */
+const put: Verb<Whole> = {
+  ...BUILDING.verbs.put,
+  run: (p, [given, at], id) => {
+    const kit = known(
+      p.model,
+      checked(() => readObjects(given)),
+    );
+    const drawing = checked(() => drawingIn(kit));
+    if (!kit.items.length && !drawing) throw new ScriptError('there is nothing in it');
+    const place = at === undefined ? freeSpot(p) : placeFor(p.model, at);
+    const { model, ids } = putObjects(p.model, kit, place, id);
+    const standing = flattened({ ...p, model }, id);
+    return new DoneWith(drawing ? raised({ ...standing, ...putDrawing(standing, drawing, place, id) }) : standing, ids);
+  },
+};
+
 const VERBS = {
   ...inStep<Project, typeof BUILDING.verbs>(BUILDING.verbs, flattened),
   ...inStep<Sheet, typeof DRAWING.verbs>(DRAWING.verbs, raised),
   load,
+  put,
 };
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Json;
 
@@ -148,6 +181,7 @@ export const LANGUAGE: Language<Whole> = {
   queries: {
     ...BUILDING.queries,
     ...DRAWING.queries,
+    freeSpot: { ...BUILDING.queries.freeSpot!, answer: (p) => Object.values(freeSpot(p)) },
     world: { ...BUILDING.queries.world!, answer: (p) => json(world(p)) },
   },
 };
@@ -168,7 +202,7 @@ const FROM_ABOVE = `The same project has a drawing from above, for setting out: 
 relations that hold them together, and what was measured between piles on site. There a place is [x, y] and piles are called by
 label or id; a pile also stands for the point under it.
 Piles and containers are in both: change them on either side.`;
-export const projectManual = (): string => manual(LANGUAGE, `${ABOUT_BUILDING}\n\n${FROM_ABOVE}`);
+export const projectManual = (): string => manual(LANGUAGE, `${ABOUT_BUILDING}\n\n${FROM_ABOVE}\n\n${ABOUT_ASKING}`);
 
 // ---- as text ----
 

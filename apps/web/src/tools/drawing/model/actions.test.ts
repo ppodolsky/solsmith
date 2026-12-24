@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyModel } from '@buildkit/framing';
 import { continueLabels } from '@/project/drawing';
 import { joined, type Whole } from '@/project/language';
+import { loadPreset } from '@/project/presets/collection';
+import { make } from '@/project/presets/open';
 import { unsaved } from '@/project/sessions';
 import { undo, useProject } from '@/project/store';
 import { drawing } from './actions';
 import { newProject } from './project';
-import { instantiate, builtInTemplates } from './templates';
 
 const s = () => useProject.getState();
 const open = (p: Whole) => s().load(unsaved('d', p));
@@ -52,12 +53,14 @@ describe('moving piles on site', () => {
 });
 
 describe('presets', () => {
-  const options = { piles: true, inset: 0, grid: { columns: 3, rows: 2, dx: 3000, dy: 2500, head: 200 } };
-
-  it('using one drops readings taken at other piles, and undo brings them back', () => {
+  it('one in place of the drawing drops readings taken at other piles, and undo brings them back', async () => {
+    vi.restoreAllMocks(); // a script has only so many seconds
     drawing.fillDesignReadings();
     const n = s().fieldwork.measurements.length;
-    drawing.startFrom(instantiate(builtInTemplates()[1]!, options)!, s().design.defaults);
+    const { makes } = loadPreset('container')!;
+    if (makes.kind !== 'script') throw new Error('a generator expected');
+    expect((await make(makes.source, {}, '2d', true)).error).toBeUndefined();
+    expect(s().design.backgrounds).toHaveLength(1);
     expect(s().fieldwork.measurements).toEqual([]);
     undo();
     expect(s().fieldwork.measurements).toHaveLength(n);
@@ -103,15 +106,5 @@ describe('drawing without piles', () => {
       ['text', 'Well'],
       ['pile', 'C1'],
     ]);
-  });
-
-  it('a container preset without piles is its outline only', () => {
-    const outline = instantiate(builtInTemplates()[0]!, {
-      piles: false,
-      inset: 0,
-      grid: { columns: 1, rows: 1, dx: 1000, dy: 1000, head: 200 },
-    })!;
-    expect(outline.backgrounds).toHaveLength(1);
-    expect(outline.doc.points).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * USA. Sheathing: the common Performance Categories named by APA (OSB Performance Rated Panels);
@@ -22,7 +22,7 @@ const osb = (id: string, name: string, inch: number): Material => ({
   source: 'APA, Performance Category',
 });
 
-export const us: Preset = {
+export const us: StandardSizes = {
   id: 'us',
   name: { en: 'USA', ru: 'США' },
   grade: { en: 'No. 2', ru: 'No. 2' },

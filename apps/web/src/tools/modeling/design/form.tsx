@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Material, MaterialKind } from '@buildkit/framing';
+import type { LengthUnits, Material, MaterialKind } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
@@ -19,6 +19,8 @@ export function FormDialog({
   submit,
   onSubmit,
   onClose,
+  other,
+  isReady = true,
   children,
 }: {
   title: string;
@@ -27,6 +29,10 @@ export function FormDialog({
   submit: string;
   onSubmit: () => void;
   onClose: () => void;
+  /** Another way to go on, next to the main one. */
+  other?: ReactNode;
+  /** Everything it needs is filled in. */
+  isReady?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation('common');
@@ -54,7 +60,8 @@ export function FormDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('cancel')}
             </Button>
-            <Button type="submit" disabled={!!error}>
+            {other}
+            <Button type="submit" disabled={!!error || !isReady}>
               {submit}
             </Button>
           </DialogFooter>
@@ -107,12 +114,21 @@ export function Num({
 }
 
 /** A length, named with its unit where the value itself does not say it. */
-export function Len({ label, value, onValue, min = 0, max = 50_000, id }: Omit<Parameters<typeof Num>[0], 'digits'>) {
+export function Len({
+  label,
+  value,
+  onValue,
+  min = 0,
+  max = 50_000,
+  id,
+  units: shown,
+}: Omit<Parameters<typeof Num>[0], 'digits'> & { units?: LengthUnits }) {
   const { t } = useTranslation('framing');
-  const { units } = usePreset();
+  const preset = usePreset();
+  const units = shown ?? preset.units;
   return (
     <Field label={units === 'mm' ? `${label}, ${t('mm')}` : label} htmlFor={id}>
-      <LengthInput id={id} value={value} min={min} max={max} digits={1} onValue={(v) => v != null && onValue(v)} />
+      <LengthInput id={id} units={units} value={value} min={min} max={max} digits={1} onValue={(v) => v != null && onValue(v)} />
     </Field>
   );
 }

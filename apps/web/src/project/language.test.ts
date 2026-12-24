@@ -96,7 +96,7 @@ describe('its language', () => {
     const drawn = run('readAsDrawn()').state;
     for (const [name, w] of Object.entries({ ...DRAWING.verbs, ...DRAWING.queries })) {
       expect(() => run(w.example, drawn, 9), `${name}: ${w.example}`).not.toThrow();
-      expect(projectManual()).toContain(w.example);
+      if (!('old' in w)) expect(projectManual()).toContain(w.example);
     }
   });
 

@@ -84,7 +84,7 @@ export const QUERIES = {
     answer: ({ name, model }) => json(worldOf(name, model)),
   },
   materials: {
-    says: 'materials on offer, or those with a word in their id or name: { id, name, kind, width, height }, in mm: the real size, not the one in the name',
+    says: 'materials on offer, or those with a word in their id or name: { id, name, kind, width, height, thickness }, in mm: the real size, not the one in the name',
     takes: 'word?',
     example: 'materials("50x")',
     answer: ({ model }, [word]) => {
@@ -94,6 +94,7 @@ export const QUERIES = {
         name: materialName(m, 'en'),
         kind: m.kind,
         ...(m.kind === 'stick' ? { width: m.width, height: m.height, lengths: m.stock } : {}),
+        ...('thickness' in m && { thickness: m.thickness }),
       }));
       return json(list.filter((m) => `${m.id} ${m.name}`.toLowerCase().includes(like)));
     },

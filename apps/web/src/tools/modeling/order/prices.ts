@@ -1,10 +1,10 @@
-import { PRICED_BY, type OrderLine, type Preset, type Price, type PriceUnit } from '@buildkit/framing';
+import { PRICED_BY, type OrderLine, type StandardSizes, type Price, type PriceUnit } from '@buildkit/framing';
 
 const IMPERIAL: readonly PriceUnit[] = ['ft', 'ft2', 'yd3', 'bf', 'lb', 'gal'];
 const METRIC: readonly PriceUnit[] = ['m', 'm2', 'm3', 'kg', 't', 'l'];
 
 /** Units a kind of material can be priced by, in the units of the preset; `now` is the one in use. */
-export function priceUnits(kind: OrderLine['kind'], preset: Preset, now?: PriceUnit): readonly PriceUnit[] {
+export function priceUnits(kind: OrderLine['kind'], preset: StandardSizes, now?: PriceUnit): readonly PriceUnit[] {
   const other = preset.units === 'mm' ? IMPERIAL : METRIC;
   const usual = kind === 'stick' ? preset.priceUnit : null;
   const list = PRICED_BY[kind].filter((u) => u === usual || u === now || !other.includes(u));

@@ -157,7 +157,14 @@ export const framing = {
     pipes: 'Pipes',
     land: 'Land',
   },
-  menu: { copy: 'Copy', only: 'Only this: {{name}}', roof: 'Roof over it…', piles: 'Piles under it…', delete: 'Delete' },
+  menu: {
+    copy: 'Copy',
+    only: 'Only this: {{name}}',
+    roof: 'Roof over it…',
+    piles: 'Piles under it…',
+    keep: 'Save as preset…',
+    delete: 'Delete',
+  },
   inspect: {
     many_one: '{{count}} part',
     many_other: '{{count}} parts',
@@ -182,12 +189,6 @@ export const framing = {
   },
   add: {
     to: { roof: 'over {{name}}', piles: 'under {{name}}' },
-    title: 'Presets',
-    roof: 'Roof',
-    house: 'House',
-    loop: 'Heat from the ground',
-    container: 'Container',
-    piles: 'Piles',
     submit: 'Add',
     position: 'Position',
     change: 'Change',

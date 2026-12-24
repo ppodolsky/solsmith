@@ -10,6 +10,7 @@
  * - `joints` and `assembly` what holds the parts together, and the order to put them up in
  * - `order` cutting plan and what to buy, `prices` what it usually costs, `design` the cheapest sizes that hold
  * - `script` the verbs that build, and `file` the model as a file and as text
+ * - `presets` groups of objects that are kept, and scripts that ask for sizes and make them
  */
 export * as v3 from '@buildkit/geometry/vec3';
 export { vec, type Vec3 } from '@buildkit/geometry/vec3';
@@ -54,5 +55,6 @@ export * from './order/order';
 export * from './prices';
 export * from './design';
 export * from './script';
+export * from './presets';
 export * from './file/file';
 export * from './file/world';

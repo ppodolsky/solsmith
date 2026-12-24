@@ -156,23 +156,6 @@ export function containerShapes(containers: readonly ContainerType[]): Shape[] {
   });
 }
 
-/** A container combination as background drawing (outlines) + its pile field. */
-export interface ContainerTemplate {
-  readonly id: string;
-  readonly containers: readonly ContainerType[];
-}
-
-/** Built-in templates: single containers and common pairs. */
-export const CONTAINER_TEMPLATES: readonly ContainerTemplate[] = [
-  { id: 'c10', containers: ['10'] },
-  { id: 'c20', containers: ['20'] },
-  { id: 'c40', containers: ['40'] },
-  { id: 'c10-20', containers: ['10', '20'] },
-  { id: 'c20-20', containers: ['20', '20'] },
-  { id: 'c20-40', containers: ['20', '40'] },
-  { id: 'c40-40', containers: ['40', '40'] },
-];
-
 export const containerTemplateName = (containers: readonly ContainerType[]): string =>
   containers.map((t) => CONTAINERS[t].label).join(' + ');
 

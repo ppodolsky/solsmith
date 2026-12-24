@@ -15,6 +15,8 @@ const inchesOf = (mm: number): number => {
   const step = mm < 2 * INCH ? INCH / 8 : INCH;
   return Math.round(mm / step) * step;
 };
+/** A length somebody is asked for, before they say it. */
+export const roundLength = (mm: number, units: LengthUnits): number => (units === 'mm' ? mm : inchesOf(mm));
 const up = (mm: number, step: number): number => Math.ceil(mm / step - 1e-6) * step;
 
 const OF_BASE = ['slab', 'ribWidth', 'cushionDepth', 'meshStep', 'pipeStep', 'footingWidth', 'footingHeight'] as const;

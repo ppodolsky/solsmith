@@ -86,7 +86,13 @@ class Run<S> {
   /** Answers are copies: sorting a list in a script must not sort the document. */
   private asks(name: string, answer: (state: S, args: readonly Json[]) => Json): void {
     this.calls.set(name, (...args) => {
-      const said = plain(answer(this.state, args.map(plain)));
+      // what is not there can be asked about as well: `ask("On", selected()[0], …)`
+      const said = plain(
+        answer(
+          this.state,
+          args.map((a) => (a === undefined ? null : plain(a))),
+        ),
+      );
       this.spend(ASKED);
       return said;
     });

@@ -10,8 +10,8 @@ import {
   type Language,
   type LengthUnits,
   type Material,
-  type Preset,
   type PriceUnit,
+  type StandardSizes,
   type Takeoff,
 } from '@buildkit/framing';
 import { findIn, useProject } from '@/project/store';
@@ -53,7 +53,7 @@ export function useMaterialLanguage(): Language {
 }
 
 /** The preset of the project, own changes applied. */
-export function usePreset(): Preset {
+export function usePreset(): StandardSizes {
   const preset = useProject((s) => s.model.preset);
   return useMemo(() => presetOf(preset), [preset]);
 }

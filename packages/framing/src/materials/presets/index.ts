@@ -4,14 +4,14 @@ import { au } from './au';
 import { ca } from './ca';
 import { eu } from './eu';
 import { ru } from './ru';
-import type { BuiltInId, OwnPreset, Preset, PresetDefaults } from './types';
+import type { BuiltInId, OwnPreset, StandardSizes, PresetDefaults } from './types';
 import { uk } from './uk';
 import { us } from './us';
 
 export * from './types';
 export type { ShellDefaults } from './shell';
 
-export const PRESETS: Readonly<Record<BuiltInId, Preset>> = { ru, eu, ca, us, uk, au };
+export const PRESETS: Readonly<Record<BuiltInId, StandardSizes>> = { ru, eu, ca, us, uk, au };
 
 const ALL = new Map(Object.values(PRESETS).flatMap((c) => c.materials.map((m) => [m.id, m] as const)));
 
@@ -40,7 +40,7 @@ export function guessPreset(languages: readonly string[]): BuiltInId {
 }
 
 /** A preset as it is used: a built-in one, or an own one's base with its changes applied. */
-export function presetOf(p: BuiltInId | OwnPreset): Preset {
+export function presetOf(p: BuiltInId | OwnPreset): StandardSizes {
   if (typeof p === 'string') return PRESETS[p];
   const base = PRESETS[p.base];
   const added = new Map(p.added.map((m) => [m.id, m]));
@@ -102,7 +102,7 @@ export const suits = (part: DefaultPart, m: Material | undefined): boolean =>
 export const DEFAULT_SPACINGS = ['rafterSpacing', 'battenSpacing', 'studSpacing', 'joistSpacing'] as const;
 
 /** Parts whose default is missing from the preset's own list or is the wrong kind of thing. */
-export function brokenDefaults(p: Preset): DefaultPart[] {
+export function brokenDefaults(p: StandardSizes): DefaultPart[] {
   const by = new Map(p.materials.map((m) => [m.id, m]));
   return DEFAULT_PARTS.filter((part) => {
     const id = p.defaults[part];
