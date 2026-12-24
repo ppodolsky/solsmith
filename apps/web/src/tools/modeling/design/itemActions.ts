@@ -1,4 +1,4 @@
-import { FlipHorizontal2, FlipVertical2, RotateCw, Scissors, SlidersHorizontal, Trash2, Ungroup } from 'lucide-react';
+import { BadgePercent, FlipHorizontal2, FlipVertical2, RotateCw, Scissors, SlidersHorizontal, Trash2, Ungroup } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isPileMaterial, MIRRORS } from '@buildkit/framing';
 import type { Action } from '@/components/actions';
@@ -13,7 +13,7 @@ const MIRROR_ICONS = { frontBack: FlipHorizontal2, leftRight: FlipVertical2 } as
 
 /**
  * What can be done with the selection, the same list in the same order wherever it is offered: change
- * it, turn it round, take it apart, take it away. What only makes sense for a whole roof goes to
+ * it, make it cheaper, turn it round, take it apart, take it away. What only makes sense for a whole roof goes to
  * the roof that the selected piece is of, and selects it, so that it is seen what it was done to.
  */
 export function useItemActions(): readonly Action[] {
@@ -33,6 +33,9 @@ export function useItemActions(): readonly Action[] {
   const ids = new Set(selection);
   const items = model.items.filter((i) => ids.has(i.id));
   const [one] = items.length === 1 ? items : [];
+  // the parts of a roof carry each other, so all of it is worked out at once
+  const toCheapen = group?.ids ?? selection;
+  const hasSticks = model.items.some((i) => i.kind === 'member' && toCheapen.includes(i.id));
   const canSplit = one?.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
   const change = () => {
     if (made?.recipe) show({ do: 'remake', recipe: made.recipe });
@@ -40,6 +43,13 @@ export function useItemActions(): readonly Action[] {
   };
   return [
     { id: 'change', icon: SlidersHorizontal, label: t('action.change'), isOff: !made, run: onWhole(made, change) },
+    {
+      id: 'cheaper',
+      icon: BadgePercent,
+      label: t('action.cheaper'),
+      isOff: !hasSticks,
+      run: onWhole(group, () => patch({ cheapening: toCheapen })),
+    },
     { id: 'turn', icon: RotateCw, label: t('action.turn'), run: turnSelection },
     {
       id: 'mirror',

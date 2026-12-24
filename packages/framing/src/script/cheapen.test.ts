@@ -68,7 +68,7 @@ describe('the cheapest sizes for what is drawn by hand', () => {
   it('leaves alone what nothing loads, and says so', () => {
     const p = run('add({ role: "beam", material: "200x200", from: [0, 9000, 100], to: [3000, 9000, 100], id: "loose" })', drawn, 9).state;
     const c = look(p);
-    expect(c.left).toEqual({ unloaded: ['loose'], long: [], pile: [] });
+    expect(c.left).toEqual({ unloaded: ['loose'], long: [], pile: [], slight: [] });
     expect(c.model.items.find((i) => i.id === 'loose')).toBe(p.model.items.find((i) => i.id === 'loose'));
     const only = look(p, ['loose']);
     expect([only.commands, only.swaps, only.model]).toEqual([[], [], p.model]);
@@ -127,6 +127,8 @@ describe('the cheapest sizes for what was made', () => {
 
   it('keeps what somebody has changed in it by hand where it is, but for the sizes', () => {
     const p = run(`${SITE}${ROOF.replace(', beam: "200x200"', '')}\nset({ group: "Roof", role: "beam" }, { material: "200x200" })`).state;
+    // nobody expects the battens and the fascia to be worked out
+    expect(look(p).left.unloaded).toEqual([]);
     const id = p.model.groups.find((g) => g.name === 'Roof')!.id;
     expect(changedByHand(p.model, id)).toBeGreaterThan(0);
     const c = look(p);

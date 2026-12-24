@@ -175,7 +175,15 @@ export const framing: Translation<typeof en> = {
     piles: 'Сваи под ним…',
     keep: 'Сохранить как заготовку…',
   },
-  action: { change: 'Изменить', turn: 'Повернуть', mirror: 'Отразить', split: 'Пополам', ungroup: 'Разбить', delete: 'Удалить' },
+  action: {
+    change: 'Изменить',
+    cheaper: 'Дешевле',
+    turn: 'Повернуть',
+    mirror: 'Отразить',
+    split: 'Пополам',
+    ungroup: 'Разбить',
+    delete: 'Удалить',
+  },
   inspect: {
     many_one: '{{count}} деталь',
     many_few: '{{count}} детали',

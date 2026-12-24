@@ -222,6 +222,38 @@ test.describe('3D modeling', () => {
     expect([preset, site.code, site.snow]).toEqual(['eu', 'eu', 2.4]);
   });
 
+  test('beams that are thicker than they have to be are made cheaper from any piece of the roof, and that can be undone', async ({
+    page,
+  }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    await page.evaluate(() =>
+      (window as unknown as { solsmith: { run(s: string): unknown } }).solsmith.run(
+        'site({ code: "ru", snow: 1.5, wind: 0.23 }); roof({ on: "new:20-standard", shape: "mono" }); set("beam", { material: "200x200" })',
+      ),
+    );
+    const beams = async () => [
+      ...new Set(
+        ((await model(page)).items as { role?: string; material: string }[]).filter((i) => i.role === 'beam').map((i) => i.material),
+      ),
+    ];
+    await expect.poll(beams).toEqual(['ru-200x200']);
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.4 } });
+    await page.getByRole('button', { name: 'Cheaper', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Make it cheaper' });
+    await expect(dialog.getByRole('status')).toContainText('It holds', { timeout: 20_000 });
+    await expect(dialog.getByRole('listitem')).toHaveText(/Beam.*200×200.*50×150/);
+    await noHorizontalOverflow(page);
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(beams).toEqual(['ru-50x150']);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(beams).toEqual(['ru-200x200']);
+  });
+
   test('from a piece to its roof and back the actions stay where they are, and nothing below moves', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);

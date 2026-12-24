@@ -35,7 +35,10 @@ function ActionButton({ icon: Icon, label, run, ways, isOff, isDestructive }: Ac
       size="sm"
       disabled={isOff}
       onClick={run}
-      className={cn('h-9 min-w-0 gap-1.5 px-1.5! text-xs', isDestructive && 'text-destructive hover:text-destructive')}
+      className={cn(
+        'h-9 min-w-0 gap-1.5 px-1.5! text-xs max-sm:gap-1 max-sm:px-1!',
+        isDestructive && 'text-destructive hover:text-destructive',
+      )}
     >
       <Icon /> <span className="truncate">{label}</span>
     </Button>

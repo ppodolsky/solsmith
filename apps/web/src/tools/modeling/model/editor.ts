@@ -87,6 +87,8 @@ interface EditorState {
   readonly message: string | null;
   /** The group whose choices are being changed. */
   readonly changing: string | null;
+  /** What cheaper sizes are looked for. */
+  readonly cheapening: readonly string[] | null;
   /** What there is to know about the last thing made from a preset. */
   readonly notes: readonly Note[];
   setTool(tool: FrameTool): void;
@@ -109,6 +111,7 @@ interface EditorState {
         | 'message'
         | 'notes'
         | 'changing'
+        | 'cheapening'
       >
     >,
   ): void;
@@ -137,6 +140,7 @@ export const useEditor = create<EditorState>()((set) => ({
   hidden: [],
   message: null,
   changing: null,
+  cheapening: null,
   notes: [],
   setTool: (tool) => set({ tool, picked: [], hover: null, lock: null, message: null }),
   select: (selection, origin = selection) => set({ selection, origin }),

@@ -18,6 +18,7 @@ import { PresetsCard } from './PresetsCard';
 import { GripLayer } from './Grips';
 import { useGrips } from './pulling';
 import { Inspector } from './Inspector';
+import { CheaperDialog } from './CheaperDialog';
 import { MadeDialog } from './MadeDialog';
 import { itemLayer, shapesOf } from './scene';
 import { SummaryCard } from './SummaryCard';
@@ -34,7 +35,7 @@ const selectedIds = () => useEditor.getState().selection;
 export default function DesignMode() {
   const { t } = useTranslation('framing');
   const model = useProject((s) => s.model);
-  const { tool, selection, origin, picked, hover, lock, level, hidden, message, changing, patch } = useEditor();
+  const { tool, selection, origin, picked, hover, lock, level, hidden, message, changing, cheapening, patch } = useEditor();
   const seen = useProject((s) => s.seen);
   const { preset, customMaterials } = model;
   const find = useMemo(() => findIn({ preset, customMaterials }), [preset, customMaterials]);
@@ -252,6 +253,7 @@ export default function DesignMode() {
         }
       />
       {changing && <MadeDialog id={changing} onClose={() => patch({ changing: null })} />}
+      {cheapening && <CheaperDialog ids={cheapening} onClose={() => patch({ cheapening: null })} />}
       {menu && <ItemMenu {...menu} onCarry={(tool) => carrying.hang(tool, menu.point, menu.sight)} onClose={() => setMenu(null)} />}
     </div>
   );

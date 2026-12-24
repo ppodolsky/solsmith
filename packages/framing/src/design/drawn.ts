@@ -1,5 +1,5 @@
 import { isPileMaterial, type StickMaterial } from '../materials/materials';
-import { cutLength, isUpright } from '../model/geometry';
+import { cutLength, isUpright, memberLength } from '../model/geometry';
 import type { FramingModel, Item, Member, Role } from '../model/model';
 import type { Trial } from '../strength';
 import { Frame } from './frame';
@@ -16,8 +16,17 @@ import { family } from './roof';
 /** The material of every kind of stick, by the name of the kind. */
 export type DrawnChoice = Readonly<Record<string, string>>;
 
-/** Why something is not looked at: nothing says what loads it, it is longer than anything that is sold, or it is a pile. */
-export type LeftWhy = 'unloaded' | 'long' | 'pile';
+/** Why something is not looked at: nothing says what loads it, it is longer than anything that is sold, it is a pile, or it is too slight for the codes to follow. */
+export type LeftWhy = 'unloaded' | 'long' | 'pile' | 'slight';
+export const nothingLeft = (): Record<LeftWhy, string[]> => ({ unloaded: [], long: [], pile: [], slight: [] });
+
+const SLIGHT: ReadonlySet<Role> = new Set(['batten', 'counterBatten', 'fascia']);
+const BLOCK = 500; // mm; what is shorter fills a gap
+/** Why a stick that no load was followed to stays as it is. */
+export function whyLeft({ role, start, end }: Member): LeftWhy {
+  if (role === 'pile') return 'pile';
+  return SLIGHT.has(role) || memberLength({ start, end }) < BLOCK ? 'slight' : 'unloaded';
+}
 
 export interface Drawn {
   /** Null when nothing of it can be of another size. */
@@ -83,14 +92,14 @@ function kindsOf(sticks: readonly Open[], frame: Frame): readonly Kind[] {
 /** What is open about some things in a model, by a trial of it as it is. */
 export function drawnPlan(model: FramingModel, find: Find, ids: ReadonlySet<string>, trial: Trial): Drawn {
   const frame = new Frame(model, find);
-  const left: Record<LeftWhy, string[]> = { unloaded: [], long: [], pile: [] };
+  const left = nothingLeft();
   const sticks: Open[] = [];
   for (const m of model.items) {
     if (m.kind !== 'member' || !ids.has(m.id)) continue;
     const material = find(m.material);
     if (!material || isPileMaterial(material) || m.role === 'pile') left.pile.push(m.id);
     else if (material.kind !== 'stick' || material.coil || trial.use(m.id, material) === undefined || !frame.stick(m.id))
-      left.unloaded.push(m.id);
+      left[whyLeft(m)].push(m.id);
     else if (cutLength(m, material) > Math.max(...material.stock) + 1) left.long.push(m.id);
     else sticks.push({ m, material, duty: dutyOf(m, frame) });
   }

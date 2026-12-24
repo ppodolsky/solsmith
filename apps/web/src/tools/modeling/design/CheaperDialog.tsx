@@ -112,15 +112,16 @@ function Answer({ found, count }: { found: Cheaper; count: number }) {
   const money = useMoney();
   const problem = useProblem();
   const { before, after, held, holds, swaps, left } = found;
-  const { unloaded, long, pile } = left;
+  const { unloaded, long, pile, slight } = left;
+  const isUnknown = unloaded.length + slight.length > 0;
   const others =
     <Left lines={[unloaded.length && t('cheaper.unloaded', { count: unloaded.length }), long.length && t('cheaper.long', { count: long.length }), pile.length && t('cheaper.piles', { count: pile.length })]} />; // prettier-ignore
   if (!found.commands.length) {
-    if (unloaded.length + long.length + pile.length >= count)
+    if (unloaded.length + long.length + pile.length + slight.length >= count)
       return (
         <Box tone="none">
-          <p className="font-semibold">{t(unloaded.length ? 'cheaper.nothing' : 'cheaper.onlyPiles')}</p>
-          {unloaded.length > 0 && <p>{t('cheaper.nothingHint')}</p>}
+          <p className="font-semibold">{t(isUnknown ? 'cheaper.nothing' : 'cheaper.onlyPiles')}</p>
+          {isUnknown && <p>{t('cheaper.nothingHint')}</p>}
         </Box>
       );
     return (

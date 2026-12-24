@@ -165,7 +165,15 @@ export const framing = {
     keep: 'Save as preset…',
   },
   /** What can be done with what is selected, in the panel and in the menu. */
-  action: { change: 'Change', turn: 'Turn 90°', mirror: 'Mirror', split: 'Cut in half', ungroup: 'Ungroup', delete: 'Delete' },
+  action: {
+    change: 'Change',
+    cheaper: 'Cheaper',
+    turn: 'Turn 90°',
+    mirror: 'Mirror',
+    split: 'Cut in half',
+    ungroup: 'Ungroup',
+    delete: 'Delete',
+  },
   inspect: {
     many_one: '{{count}} part',
     many_other: '{{count}} parts',

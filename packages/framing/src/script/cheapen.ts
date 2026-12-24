@@ -13,6 +13,8 @@ import {
   type Choice,
   type Design,
   type LeftWhy,
+  nothingLeft,
+  whyLeft,
   type Problem,
 } from '../design';
 import type { Find } from '../design/measure';
@@ -162,7 +164,7 @@ export function* cheaper(
   const find = finder(model);
   const whole = wholeOf(model, asked);
   const chosen = new Chosen(model, whole);
-  const left: Record<LeftWhy, string[]> = { unloaded: [], long: [], pile: [] };
+  const left = nothingLeft();
   const steps: Step[] = [];
   let now: Project = { name: '', model };
   let state = judged(model, find, chosen, safety);
@@ -204,7 +206,7 @@ export function* cheaper(
     const found = auto.length ? yield* worked({ ...again, choice, auto }, now.model, find) : null;
     if (!found) {
       const own = now.model.items.filter((i): i is Member => i.kind === 'member' && i.group === id);
-      for (const m of own) left[m.role === 'pile' ? 'pile' : 'unloaded'].push(m.id);
+      for (const m of own) left[whyLeft(m)].push(m.id);
       continue;
     }
     if (found.best) take([{ remake: id, with: { ...sayDesign(again.choice, found.best, auto), ...(safety !== undefined && { safety }) } }]);
@@ -214,9 +216,7 @@ export function* cheaper(
   if (drawn.size) {
     const { trial } = state;
     const open = drawnPlan(now.model, find, drawn, trial);
-    left.unloaded.push(...open.left.unloaded);
-    left.long.push(...open.left.long);
-    left.pile.push(...open.left.pile);
+    for (const why of Object.keys(left) as LeftWhy[]) left[why].push(...open.left[why]);
     if (open.plan) {
       const held = new Map(safety === undefined ? [] : [...drawn].map((id) => [id, safety]));
       const { best } = yield* search(open.plan, new Measure(open.plan.around, find, offered(model), held));
