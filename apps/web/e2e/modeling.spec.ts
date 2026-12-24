@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
-/** Sizes are worked out in turns with the drawing, which is slow without a graphics card. */
+/** Sizes are worked out in turns with the drawing, which is slow without a graphics card; so is leaving it. */
 const WORKED = { timeout: 20_000 };
 const KEY = 'buildkit/project/v1';
 
@@ -314,7 +314,8 @@ test.describe('3D modeling', () => {
 
     await page.goto('./#/modeling/order');
     const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
-    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
+    // without a graphics card the drawing that is left behind can hold the browser up for seconds
+    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs', WORKED);
     await expect(order.filter({ hasText: 'Screw pile' })).toContainText('6 pcs');
     await expect(order.filter({ hasText: 'My tube' })).toContainText('3 m × 1 pc');
     await expect(order.filter({ hasText: 'My tube' })).toContainText('kg');
