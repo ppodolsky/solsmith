@@ -30,7 +30,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { ShopLink } from '@/tools/shop/ShopLink';
 import { JointRows } from '../assembly/JointRows';
-import { useFixed } from '../assembly/joints';
+import { useFixed } from '../assembly/fixed';
 import { setItems } from '../model/actions';
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';

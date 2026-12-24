@@ -1,12 +1,13 @@
-import { askedByJoints, sawPlans, type FramingModel, type PieceKind, type SawnStick, type SawPlan } from '@buildkit/framing';
+import { sawPlans, type FramingModel, type PieceKind, type SawnStick, type SawPlan } from '@buildkit/framing';
 import { findIn, useProject } from '@/project/store';
+import { sawnOutOf } from '../assembly/fixed';
 import { perModel, takeoffOf } from '../model/derived';
 import { boughtOf } from '../model/protection';
 
 /** How to saw what is bought for a project; pieces are called the same wherever they are shown. */
 export const sawPlansOf = perModel((m: FramingModel): readonly SawPlan[] => {
   const { model, find } = m.protect ? boughtOf(m) : { model: m, find: findIn(m) };
-  return sawPlans(model, find, takeoffOf(m).sticks, askedByJoints(m, findIn(m)));
+  return sawPlans(model, find, takeoffOf(m).sticks, sawnOutOf(m));
 });
 export const useSawPlans = (): readonly SawPlan[] => sawPlansOf(useProject((s) => s.model));
 

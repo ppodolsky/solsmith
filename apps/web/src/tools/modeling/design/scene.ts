@@ -1,6 +1,7 @@
-import { askedByJoints, itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
+import { itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
 import { contourInterval, landMesh, type Land } from '@buildkit/terrain';
 import type { Shape } from '@/stage/Stage';
+import { sawnOutOf } from '../assembly/fixed';
 import { colourOf, COLOURS, finishOf } from '../model/colours';
 import { layerOf, type Layer } from '../model/editor';
 import { protectionFor } from '../model/protection';
@@ -27,7 +28,7 @@ export function landShape(land: Land): Shape {
 export function shapesOf(model: FramingModel, selection: readonly string[], hidden: readonly Layer[]): Shape[] {
   const find = findIn(model);
   const picked = new Set(selection);
-  const sawn = askedByJoints(model, find);
+  const sawn = sawnOutOf(model);
   const wood = model.protect && protectionFor(model);
   const out: Shape[] = model.land && !hidden.includes('land') ? [landShape(model.land)] : [];
   for (const i of model.items) {

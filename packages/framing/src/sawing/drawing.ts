@@ -1,7 +1,7 @@
 import type { Flat } from '@buildkit/geometry';
 import { RAD } from '@buildkit/geometry/vec3';
 import { endsAt } from './blank';
-import type { PieceKind, SawnOut, Way } from './kinds';
+import type { PieceKind, SawnOut, SawnWay } from './kinds';
 
 /** The numbers somebody needs to mark one piece, each from where a tape can be hooked or a square laid. */
 
@@ -11,7 +11,7 @@ export interface Side {
   readonly length: number;
   /** To the edge of the stick, 0–90°. */
   readonly angle: number;
-  readonly way: Way | null;
+  readonly way: SawnWay | null;
 }
 export interface CutoutFacts {
   readonly cutout: SawnOut;

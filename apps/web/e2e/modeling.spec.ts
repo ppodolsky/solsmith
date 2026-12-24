@@ -704,14 +704,61 @@ test.describe('Assembly', () => {
     await expect(page.getByText('Board 50×200').first()).toBeVisible();
     await page.getByRole('button', { name: /^Rafter on a beam/ }).click();
     await expect(page.getByRole('img', { name: 'Where they go: Rafter on a beam' })).toBeVisible();
+    await page.getByText('Number and size').click();
     await page.getByLabel('In each').fill('3');
     await expect(page.getByRole('button', { name: /^Rafter on a beam 3 screws 8×280/ })).toBeVisible();
-    await page.getByLabel('With', { exact: true }).selectOption('nails');
+    await page.getByRole('radio', { name: /nails 3×80/ }).check();
     await expect(page.getByRole('button', { name: /^Rafter on a beam 3 nails 3×80/ })).toBeVisible();
     expect((await model(page)).joints).toEqual({ rafter: { by: 'nails' } });
     await page.getByRole('button', { name: 'As usual' }).click();
     await expect(page.getByRole('button', { name: /^Rafter on a beam 2 screws 8×280/ })).toBeVisible();
     await noHorizontalOverflow(page);
+  });
+
+  test('stands a post in a bracket, buys it, and makes all joints the best way in one step', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.goto('./#/modeling/assembly');
+    const steps = page.getByRole('combobox', { name: 'Steps' });
+    await steps.selectOption({ label: (await steps.locator('option', { hasText: 'Posts' }).textContent())! });
+    await page.getByRole('button', { name: /^Pile/ }).click();
+    const shoe = page.getByRole('radio', { name: /^U bracket/ });
+    await shoe.check();
+    await expect(page.getByText(/^Fix the U bracket to the head of the pile/)).toBeVisible();
+    expect((await model(page)).joints).toEqual({ pile: { by: 'connector' } });
+    await noHorizontalOverflow(page);
+    await page.goto('./#/modeling/order');
+    const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
+    await expect(order.filter({ hasText: /^U bracket for a/ })).toContainText('4 pcs');
+
+    // nails hold a rafter against no wind that anybody could count: there is better
+    await page.goto('./#/modeling/assembly');
+    await steps.selectOption({ label: (await steps.locator('option', { hasText: 'Rafters' }).textContent())! });
+    await page.getByRole('button', { name: /^Rafter on a beam/ }).click();
+    await page.getByRole('radio', { name: /nails 3×80/ }).check();
+    await page.getByRole('button', { name: 'Make them best' }).click();
+    await expect(page.getByRole('button', { name: 'Make them best' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Rafter on a beam 2 screws 8×280/ })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByRole('radio', { name: /nails 3×80/ })).toBeChecked();
+  });
+
+  test('a rafter gets a level seat as deep as the code lets it, and can do without', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.goto('./#/modeling/assembly');
+    const steps = page.getByRole('combobox', { name: 'Steps' });
+    await steps.selectOption({ label: (await steps.locator('option', { hasText: 'Rafters' }).textContent())! });
+    const said = page.getByText(/^Saw a level seat in each rafter/);
+    await expect(said).toBeVisible();
+    await page.getByRole('button', { name: /^Rafter on a beam/ }).click();
+    await page.getByRole('switch', { name: /seat/i }).click();
+    await expect(said).toHaveCount(0);
+    expect((await model(page)).joints).toEqual({ rafter: { cut: false } });
+    await page.getByRole('switch', { name: /seat/i }).click();
+    await expect(said).toBeVisible();
+    expect((await model(page)).joints).toBeUndefined();
   });
 
   test('prints the whole guide with a picture to every step', async ({ page }) => {

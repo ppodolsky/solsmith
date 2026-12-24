@@ -41,5 +41,15 @@ export const EN1995 = {
     power: 0.8,
     thin: 8,
   }),
+  notch: entry('6.5.2', 'kn of solid wood; in the least of: how gently a notch begins; how far from the support, and how much is left', {
+    kn: 5,
+    slope: 1.1,
+    power: 1.5,
+    far: 0.8,
+  }),
+  boltSpacing: entry('T 8.4, 8.5', 'bolts, in their Ø: from each other across the grain, and from the edge they are pressed towards', {
+    across: 4,
+    loadedEdge: 4,
+  }),
   head: entry('8.7.2 (6)', 'a wide head pulled through, MPa, as makers of such screws declare', 10.5),
 };

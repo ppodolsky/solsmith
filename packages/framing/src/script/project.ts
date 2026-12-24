@@ -1,7 +1,6 @@
 import { GROUND_WATER, SOILS } from '@buildkit/physics';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
-import { JOINT_KINDS, WAYS } from '../joints';
 import {
   BY_HAND,
   ON_POSTS,
@@ -9,7 +8,6 @@ import {
   PLACED,
   sideAsPlace,
   WORKED_OUT,
-  readJoints,
   readMaterial,
   readPreset,
   readSettings,
@@ -125,20 +123,6 @@ export const PROJECT = {
     run: (p, [given]) => {
       const o = optionsOf(given, ['kerf', 'trim', 'sheetWaste', 'maxStock', 'fasteners', 'currency']);
       return change(p, { settings: checked(() => readSettings({ ...p.model.settings, ...o })) });
-    },
-  },
-  joint: {
-    says: 'how all joints of a kind are fastened: Ø and length in mm, `count` in each, `every` mm along; what is left out is worked out, null makes them as usual again',
-    takes: `"${JOINT_KINDS.join('" | "')}", { by?: "screws" | "nails" | "bolts" | "straps", d?, length?, count?, every? } | null`,
-    example: 'joint("rafter", { by: "screws", d: 8, count: 3 })',
-    run: (p, [kind, given]) => {
-      const k = oneOf(kind, JOINT_KINDS, 'the kind of joint');
-      const { [k]: _, ...others } = p.model.joints ?? {};
-      const o = given === null ? {} : optionsOf(given, ['by', 'd', 'length', 'count', 'every']);
-      if (o.by !== undefined) oneOf(o.by, WAYS[k], `a ${k} joint is made with, and that`);
-      const joints = checked(() => readJoints(Object.keys(o).length ? { ...others, [k]: o } : others));
-      const { joints: __, ...model } = p.model;
-      return { ...p, model: { ...model, ...(Object.keys(joints).length && { joints }) } };
     },
   },
   price: {

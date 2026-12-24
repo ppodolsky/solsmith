@@ -1,8 +1,8 @@
 import { INCH, LBF, PSI } from '@buildkit/geometry/units';
-import { EN1995, EN338, NDS2018, O86, SP64 } from '../library';
+import { DCA6, EN1995, EN338, NDS2018, O86, SP64 } from '../library';
 import { n } from '../math';
 import { dampFactor, lastingOf, saying, type Air } from '../timber/damp';
-import type { Allowed, CodeId } from '../types';
+import type { Allowed, CodeId, Ref } from '../types';
 
 /** What joints of softwood bear when wind or snow is on. Screws: with a wide head, thread in the lower stick. */
 
@@ -104,24 +104,40 @@ export function screwHolds(code: CodeId, grade: string, screw: Screw): Allowed {
     : out;
 }
 
+/** What a bolt is, mm, and whether it presses both sticks along their grain; else one of them across it. */
+export interface Bolted {
+  readonly d?: 10 | 12;
+  readonly isAlong?: boolean;
+}
 /**
- * kN an M12 bolt passes between two sticks side by side, across the grain of one of them. By SP 64,
- * table 18, for every code: it is on the low side of what the others give.
+ * kN a bolt, M12 when nothing is said, passes between two sticks side by side. By SP 64, table 18,
+ * for every code: it is on the low side of what the others give.
  */
-export function boltPasses(thinner: number, thicker: number): Allowed {
+export function boltPasses(thinner: number, thicker: number, { d: mm = 12, isAlong = false }: Bolted = {}): Allowed {
   const t = SP64.bolts.value;
   const m = SP64.lasting.value.snow;
   const [a, c] = [Math.min(thinner, thicker) / 10, Math.max(thinner, thicker) / 10];
-  const d = 1.2;
+  const [d, grain] = [mm / 10, isAlong ? 1 : t.acrossGrain];
   const bend = Math.min(t.bend * d ** 2 + t.wood * Math.min(a, t.ofThicker * c) ** 2, t.most * d ** 2);
   const crush = Math.min(t.crush * c * d, t.crush * a * d);
   const least = Math.min(bend, crush);
   return {
-    value: m * t.acrossGrain * least,
-    how: `${m} × ${t.acrossGrain} × ${n(least)}`,
+    value: m * grain * least,
+    how: [m, ...(isAlong ? [] : [grain]), n(least)].join(' × '),
     ref: { doc: 'sp64', clause: '8.13, 8.14, T 18' },
   };
 }
+
+/**
+ * mm that bolts keep, the stricter of SP 64 and EN 1995: from each other `along` the grain, and from the
+ * end of a stick; from each other `across` it; from an edge they are `pressed` towards, and from a `free` one.
+ */
+export function boltSpacing(d: number) {
+  const [{ along, edge }, { across, loadedEdge }] = [SP64.boltSpacing.value, EN1995.boltSpacing.value];
+  return { along: along * d, across: across * d, pressed: loadedEdge * d, free: edge * d };
+}
+/** Whether a code lets bolts alone carry a beam at the side of a post; where it does not, the clause. */
+export const besidePost = (code: CodeId): Ref | null => (code === 'us' ? { doc: 'dca6', clause: DCA6.besidePost.clause } : null);
 
 /** Ø of the oak dowels that hold timbers of a wall on each other, mm. */
 export const DOWEL = 25;
@@ -136,3 +152,5 @@ export function dowelHolds(thick: number): Allowed {
 }
 
 export * from './schedule';
+export * from './connectors';
+export * from './notch';

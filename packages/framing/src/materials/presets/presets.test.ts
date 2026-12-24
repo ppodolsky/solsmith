@@ -29,7 +29,19 @@ import {
 } from './index';
 
 const words: OrderWords = {
-  fastener: { roofScrews: 'a', sheetScrews: 'b', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', clip: 'Clip', staples: 'd' },
+  fastener: {
+    roofScrews: 'a',
+    sheetScrews: 'b',
+    screw: 'Screw',
+    nail: 'Nail',
+    bolt: 'Bolt',
+    strap: 'Strap',
+    block: 'Block',
+    clip: 'Clip',
+    ringNail: 'Ring nail',
+    plateScrew: 'Plate screw',
+    staples: 'd',
+  },
 };
 const find = (id: string) => findMaterial(id);
 const stick = (id: string, material: string, length = 3000): Member => ({

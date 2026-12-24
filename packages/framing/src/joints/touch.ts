@@ -1,4 +1,5 @@
 import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { besideOnes, hungIn, hungOnes, splicedOnes } from './ends';
 import { memberFrame, memberLength } from '../model/geometry';
 import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Member, Role } from '../model/model';
@@ -10,6 +11,7 @@ import type { FramingModel, Member, Role } from '../model/model';
 export const JOINT_KINDS = [
   'pile', // the plate on the head of a pile to the post or beam on it
   'joist', // joist on a beam or a plate
+  'hung', // joist at the side of what bears it, with nothing under it
   'rim', // joist across the ends of others
   'sole', // bottom plate of a wall to the floor
   'stud', // stud between plates, or on a header or a sill
@@ -18,6 +20,7 @@ export const JOINT_KINDS = [
   'plates', // one plate on another
   'cleat', // upright piece beside a beam, which ties it down
   'plies', // boards of one beam side by side
+  'side', // beam beside a post that goes on above it
   'beam', // beam on a post, or a post on a beam
   'rafter', // rafter on a beam or a plate
   'ridge', // rafter against the ridge board
@@ -49,8 +52,12 @@ export interface Joint {
   readonly run: number;
   /** What lies between them, mm: a sheet under counter-battens. */
   readonly gap: number;
-  /** Boards side by side that the post or the pile bears as one beam; `first` or `second` is one of them. */
+  /** Boards side by side that the post or the pile bears as one beam, or that hang in one place; `first` or `second` is one of them. */
   readonly plies?: number;
+  /** Of a beam beside a post: mm from the middle of the post to the nearest end of any of its boards, back and on along the beam. */
+  readonly ends?: readonly [back: number, on: number];
+  /** Of a beam that meets another one end to end over its post. */
+  readonly isSpliced?: boolean;
   /** Fastened through its side, slanted, because `first` is too thick to go through. */
   readonly slanted: boolean;
 }
@@ -170,6 +177,14 @@ const PLIED: readonly Role[] = ['joist', 'beam'];
 const RESTING: readonly Role[] = ['rafter', 'joist'];
 const BATTENS: readonly Role[] = ['batten', 'counterBatten'];
 
+/** Whether a beam goes past the side of a post that stands higher than it. */
+const goesPast = (beam: Block, post: Block, n: Vec3): boolean =>
+  beam.m.role === 'beam' &&
+  Math.abs(beam.axes[0].z) < 0.1 &&
+  Math.abs(post.axes[0].z) > 0.99 &&
+  Math.abs(dot(beam.axes[0], n)) < 0.3 &&
+  post.mid.z + post.half[0] > beam.mid.z + reach(beam, Z) + TOUCH;
+
 /** What two sticks make where they touch; null when nobody fastens them to each other. */
 function jointOf(a: Block, b: Block, sheet: number): Joint | null {
   const has = (roles: readonly Role[]) => roles.includes(a.m.role) || roles.includes(b.m.role);
@@ -232,8 +247,8 @@ function jointOf(a: Block, b: Block, sheet: number): Joint | null {
       return null; // at a corner of walls the plates above lap over it
     else if (kind === 'beam' && isLevel) {
       // at the side of a post, not on it
-      kind = 'other';
-      slanted = thickness(first, dir) > SCREWED;
+      kind = goesPast(first, second, dir) ? 'side' : 'other';
+      slanted = kind === 'other' && thickness(first, dir) > SCREWED;
     } else if (kind === 'beam') {
       const lying = Math.abs(first.axes[0].z) < 0.5 ? first : second;
       // no room for bolts in a plate that lies flat: the post is fastened to it through its sides
@@ -295,7 +310,7 @@ export function jointsOf(model: Pick<FramingModel, 'items'>, find: Find): Joint[
       if (joint) found.push(joint);
     }
   });
-  const all = asOne(found);
+  const all = splicedOnes(asOne(besideOnes(hungOnes(found))));
   return [...all, ...solesOf(blocks.map((x) => x.b), all)]; // prettier-ignore
 }
 const [X, Y, Z] = [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
@@ -308,9 +323,9 @@ function asOne(joints: readonly Joint[]): readonly Joint[] {
   if (!beside.size) return joints;
   // what bears in one place, and the boards there that belong together
   const places = new Map<string, Joint[][]>();
-  const boardIn = ({ kind, first, second }: Joint): Member => (kind === 'pile' || !isLying(first) ? second! : first);
+  const boardIn = (j: Joint): Member => (j.kind === 'hung' ? hungIn(j) : j.kind === 'pile' || !isLying(j.first) ? j.second! : j.first);
   const rest = joints.filter((j) => {
-    if ((j.kind !== 'beam' && j.kind !== 'pile') || !isLying(boardIn(j))) return true;
+    if (!TOGETHER.includes(j.kind) || !isLying(boardIn(j))) return true;
     const board = boardIn(j);
     const key = `${j.kind} ${board === j.first ? j.second!.id : j.first.id}`;
     const all = places.get(key) ?? [];
@@ -321,12 +336,14 @@ function asOne(joints: readonly Joint[]): readonly Joint[] {
   });
   return [...rest, ...[...places.values()].flat().map((one) => middleOf(one, boardIn))];
 }
+const TOGETHER: readonly JointKind[] = ['beam', 'pile', 'hung'];
 const isLying = ({ start, end }: Member) => Math.abs(end.z - start.z) < 1;
 /** The joint of boards side by side as that of one beam; those that meet end to end over it are one board. */
 function middleOf(one: readonly Joint[], boardIn: (j: Joint) => Member): Joint {
   const [j] = one as [Joint];
   const board = boardIn(j);
-  const across = unit(cross(sub(board.end, board.start), j.dir))!;
+  // a hung joist ends where the joint is, the rest lies over it
+  const across = unit(cross(sub(board.end, board.start), j.kind === 'hung' ? Z : j.dir))!;
   const lines = [...new Set(one.map((k) => Math.round(dot(boardIn(k).start, across))))];
   if (lines.length < 2) return j;
   const middle = (Math.min(...lines) + Math.max(...lines)) / 2;
@@ -354,4 +371,21 @@ function solesOf(blocks: readonly Block[], joints: readonly Joint[]): Joint[] {
       gap: 0,
       slanted: false,
     }));
+}
+
+/** A stick of a joint as a box; joists side by side in one hanger as one thick joist, boards of a beam beside a post as one beam. */
+export function blockIn(j: Joint, m: Member | null, find: Find): Block | null {
+  const mat = m ? find(m.material) : undefined;
+  if (!m || mat?.kind !== 'stick') return null;
+  const b = blockOf(m, mat);
+  if (j.kind === 'side' && j.plies && m === j.first) {
+    const out = Math.abs(dot(b.axes[1], j.dir)) > 0.7 ? 1 : 2;
+    const half = b.half.map((h, k) => (k === out ? h * j.plies! : h)) as [number, number, number];
+    return { ...b, half, mid: add(b.mid, scale(j.dir, b.half[out] - half[out])) };
+  }
+  if (j.kind !== 'hung' || !j.plies || m !== hungIn(j)) return b;
+  const i = Math.abs(b.axes[1].z) < Math.abs(b.axes[2].z) ? 1 : 2;
+  const side = b.axes[i];
+  const half = b.half.map((h, k) => (k === i ? h * j.plies! : h)) as [number, number, number];
+  return { ...b, half, mid: add(b.mid, scale(side, dot(sub(j.at, b.mid), side))) };
 }

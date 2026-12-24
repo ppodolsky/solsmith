@@ -15,11 +15,26 @@ import { VerdictLink } from '../loads/VerdictBlock';
 import { useEditor } from '../model/editor';
 import { NotStructural, Section } from '../ui';
 import { JointRows } from './JointRows';
-import { rowKey, useGuide, useHasSteelJoints } from './joints';
+import { betterIn, joinBest, rowKey, useGuide, useHasSteelJoints } from './joints';
 import { picturesOf } from './pictures';
 import { PrintedGuide } from './PrintedGuide';
 import { stepShapes } from './scene';
 import { StepLines, StepPieces, StepSources } from './StepText';
+
+/** One tap for all joints that something better is known for. */
+function Better() {
+  const { t } = useTranslation('assembly');
+  const count = betterIn(useProject((s) => s.model)).length;
+  if (!count) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+      <span>{t('joints.better', { count })}</span>
+      <Button size="sm" onClick={joinBest}>
+        {t('joints.best')}
+      </Button>
+    </div>
+  );
+}
 
 const selectedIds = () => useEditor.getState().selection;
 
@@ -121,6 +136,7 @@ export default function AssemblyMode() {
             </Section>
             {step.joints.length > 0 && (
               <Section title={t('joints.title')}>
+                <Better />
                 <JointRows fixed={step.joints} open={open} onOpen={setOpen} />
               </Section>
             )}

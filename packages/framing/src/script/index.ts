@@ -3,6 +3,7 @@ import type { Language, Verb } from '@buildkit/script';
 import { DESIGNS } from './build';
 import { reframed } from './made';
 import { GROUND_QUERIES } from './ground';
+import { JOINT_QUERIES } from './joints';
 import { OBJECT_QUERIES } from './objects';
 import { recipeVerbs } from './recipe';
 import { PROTECT_QUERIES } from './protect';
@@ -31,6 +32,7 @@ export const BUILDING: Language<Project> & { readonly verbs: Readonly<Record<Ver
   verbs: { ...VERBS, ...recipeVerbs<Project>(() => BUILDING, VERBS.remake) },
   queries: {
     ...QUERIES,
+    ...JOINT_QUERIES,
     ...OBJECT_QUERIES,
     ...GROUND_QUERIES,
     ...WARMTH_QUERIES,

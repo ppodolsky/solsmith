@@ -35,7 +35,10 @@ const words: OrderWords = {
     nail: 'Nail',
     bolt: 'Bolt',
     strap: 'Strap',
+    block: 'Block',
     clip: 'Clip',
+    ringNail: 'Ring nail',
+    plateScrew: 'Plate screw',
     staples: 'Staples',
   },
 };

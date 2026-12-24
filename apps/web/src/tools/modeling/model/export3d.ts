@@ -1,12 +1,13 @@
-import { askedByJoints, itemSolid, materialName, partName, presetOf, type FramingModel, type Item } from '@buildkit/framing';
+import { itemSolid, materialName, partName, presetOf, type FramingModel, type Item } from '@buildkit/framing';
 import { writeMeshFile, type Mesh, type MeshFormat, type NamedMesh } from '@buildkit/mesh';
 import i18n from '@/i18n';
 import { findIn } from '@/project/store';
+import { sawnOutOf } from '../assembly/fixed';
 
 /** Drawn items as closed meshes in millimetres, at real size; containers are not part of the frame. */
 export function drawingMeshes(model: FramingModel, items: readonly Item[] = model.items): NamedMesh[] {
   const find = findIn(model);
-  const sawn = askedByJoints(model, find);
+  const sawn = sawnOutOf(model);
   const { units } = presetOf(model.preset);
   const lang = i18n.language === 'ru' ? 'ru' : 'en';
   return items.flatMap((i, n) => {

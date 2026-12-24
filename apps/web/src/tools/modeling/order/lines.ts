@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { countFixings, orderLines, STRAP, sumOf, withFixings, withPrices, workLines, type Cost, type CostLine } from '@buildkit/framing';
 import { findIn, useProject } from '@/project/store';
-import { fixedOf } from '../assembly/joints';
+import { fixedOf } from '../assembly/fixed';
 import { takeoffOf, useMaterialLanguage, usePreset } from '../model/derived';
 
 /** What to buy with the screws, nails and bolts of every joint, the work of putting it up, and what it all comes to. */
@@ -17,7 +17,10 @@ export function useOrder(): { readonly goods: readonly CostLine[]; readonly work
     nail: t('fastener.nail'),
     bolt: t('fastener.bolt'),
     strap: t('fastener.strap', { size: STRAP.sold[units] }),
+    block: t('fastener.block'),
     clip: t('fastener.clip'),
+    ringNail: t('fastener.ringNail'),
+    plateScrew: t('fastener.plateScrew'),
     staples: t('fastener.staples'),
   };
   const all = withFixings(takeoffOf(model), model.settings.fasteners ? countFixings(fixedOf(model)) : []);

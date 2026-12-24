@@ -1,4 +1,5 @@
 import { DENSITY } from '@buildkit/physics';
+import { connectorOf } from '../materials/connectors';
 import { massPerMetre, stuffOf, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf, type BuiltInId } from '../materials/presets';
 import type { FramingModel, Price } from '../model/model';
@@ -20,7 +21,22 @@ export const WORK = {
   longer: guess('the same of the price of a pile', 0.3, 'm'),
   welded: guess('price of clamps and plates against that of the steel in them', 3, 'kg'),
   bracket: guess('kg of a rail bracket of 50 × 6 bar with its screws', 1, 'kg'),
+  ringed: guess('price of a ring nail or a screw for steel plates against a plain one of its size', 1.5, 'pcs'),
   cap: guess('mm of the plate on the head of a pile', 6, 'pcs'),
+} as const;
+
+/** Minutes of a carpenter for one fastener with the hole it needs, and for a seat or a notch. */
+export const MINUTES = {
+  screw: guess('a screw driven in, longer ones with a hole first', 0.5, 'pcs'),
+  nail: guess('a nail by hand', 0.25, 'pcs'),
+  ringNail: guess('a short nail through a steel plate', 0.2, 'pcs'),
+  plateScrew: guess('a short screw through a steel plate', 0.2, 'pcs'),
+  bolt: guess('a hole through both sticks, the bolt, washers and the nut', 4, 'pcs'),
+  strap: guess('a strap held in its place', 1, 'pcs'),
+  block: guess('a block sawn, treated and held in its place', 5, 'pcs'),
+  clip: guess('a clip with its screw', 0.3, 'pcs'),
+  connector: guess('a connector set to its line and held', 1.5, 'pcs'),
+  cut: guess('a seat or a notch marked, sawn and tried', 4, 'pcs'),
 } as const;
 
 /** The country whose prices a project goes by. */
@@ -157,9 +173,23 @@ export function stickWork(region: BuiltInId): Known {
   return as(hour, Math.round(hour.value.value * WORK.stick.value.value));
 }
 
+const CONNECTOR_GOODS = { hanger: 'hanger', angle: 'angle', tie: 'tie', cap: 'postCap', shoe: 'shoe' } as const;
+function connectorPrice(region: BuiltInId, id: string): Known | null {
+  const part = connectorOf(id);
+  const list = part && PRICES[region].goods[CONNECTOR_GOODS[part.family]];
+  return list ? sized(list, part.tall) : null;
+}
+
+/** Plain sawn timber of so many mm³. */
+function perPiece(region: BuiltInId, volume: number): Known {
+  const { wood } = PRICES[region];
+  return { price: { value: (wood.value.value * volume) / 1e9, per: 'pcs' }, from: wood };
+}
+
 /** Screws, bolts and the like by their size, mm, and hardware by the weight of its steel; null for what is not there. */
 export function usualPart(region: BuiltInId, id: string, length = 0, mass?: number): Known | null {
   const { goods } = PRICES[region];
+  if (id.startsWith('connector-')) return connectorPrice(region, id.slice('connector-'.length));
   const [what, size = ''] = id.split('-');
   const [d, long] = size.split('x').map(Number) as [number, number];
   const scaled = (name: Goods, kind: { d: number; length: number }): Known | null => {
@@ -169,12 +199,19 @@ export function usualPart(region: BuiltInId, id: string, length = 0, mass?: numb
   switch (what) {
     case 'screw':
       return d > 6 ? scaled('screw8', { d: 8, length: 160 }) : scaled('screw5', { d: 5, length: 80 });
+    case 'ringNail':
+    case 'plateScrew': {
+      const plain = scaled(what === 'ringNail' ? 'nail' : 'screw5', what === 'ringNail' ? { d: 3.5, length: 90 } : { d: 5, length: 80 });
+      return plain && times(plain, WORK.ringed.value.value);
+    }
     case 'nail':
       return scaled('nail', { d: 3.5, length: 90 });
     case 'bolt': {
       const [one] = goods.bolt ?? [];
       return one ? as(one, (one.value.value * ((long || length) + 100)) / 250) : null;
     }
+    case 'block': // about as wide as it is thick
+      return perPiece(region, d * d * long);
     case 'strap':
     case 'clip':
     case 'roofScrews':

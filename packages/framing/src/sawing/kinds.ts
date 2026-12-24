@@ -9,7 +9,7 @@ import { angleOf, blankOf, blankOutline, endsAt, markOf, type Blank } from './bl
 import type { Flip } from './flips';
 
 /** Which way a side of a cutout goes where the piece is put up. */
-export type Way = 'level' | 'plumb';
+export type SawnWay = 'level' | 'plumb';
 
 /** A piece sawn out, as it is drawn: along from the first tip of the piece, and up from the middle of the face. */
 export interface SawnOut {
@@ -18,7 +18,7 @@ export interface SawnOut {
   /** Anticlockwise, on marks, and no further than the piece goes. */
   readonly outline: readonly Flat[];
   /** Of the side that begins at each corner. */
-  readonly ways: readonly (Way | null)[];
+  readonly ways: readonly (SawnWay | null)[];
 }
 
 /** Pieces of one shape: it does not matter which of them goes where. */

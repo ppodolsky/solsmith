@@ -40,6 +40,7 @@ export const SP64 = {
   e: entry('appendix В', 'mean modulus of elasticity, MPa, and what is left of it', { mean: 10_000, left: 0.9 }),
   column: entry('7.3', 'φ = 1 − a (λ / 100)² up to λ 70, then A / λ²', { a: 0.8, limit: 70, A: 3000 }),
   screw: entry('8.31', 'thread pulled out of the wood, MPa', 1.5),
+  notch: entry('9.18', 'a notch at a support, in the pulled side: how deep, of the height of the stick', 0.25),
   bolts: entry('T 18', 'one bolt between two sticks, kN and cm: its bending, least of the two; crushing of the wood', {
     bend: 2.2,
     wood: 0.025,
@@ -48,6 +49,14 @@ export const SP64 = {
     ofThicker: 0.6,
     acrossGrain: 0.7,
   }),
+  boltSpacing: entry(
+    '8.20',
+    'bolts, in their Ø: from each other along the grain, which goes for the end of a stick too, and from its edge',
+    {
+      along: 7,
+      edge: 3,
+    },
+  ),
   dowel: entry('T 18', 'one oak dowel between two timbers, kN and cm: its bending, least of the two; crushing of the wood', {
     bend: 0.55,
     wood: 0.025,

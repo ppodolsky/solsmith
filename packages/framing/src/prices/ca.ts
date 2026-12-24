@@ -674,6 +674,20 @@ export const ca: RegionPrices = {
     nail: [guess('Nail 3 1/2 in; 3 in nails at Kent are 19.99 CAD per 1.5 kg = 13.3 per kg, about 110 per kg', 0.12, 'pcs')],
     bolt: [guess('Bolt 1/2 x 6 in galvanized with nut and washers', 4, 'pcs')],
     clip: [guess('Decking clip with its screw; US price 0.40 USD', 0.55, 'pcs')],
+    hanger: [guess('Joist hanger LUS28; American price 2.57 USD', 3.6, 'pcs', 168)],
+    tie: [guess('Hurricane tie H2.5A; American price 0.98 USD', 1.4, 'pcs')],
+    postCap: [
+      heard(
+        'Home Depot Canada',
+        '2026-12',
+        'Simpson AC6Z post cap, a pair',
+        13.63,
+        'pcs',
+        undefined,
+        'https://www.homedepot.ca/product/1000152344',
+      ),
+    ],
+    shoe: [guess('Post base for 6x6 on a pile; American listing 52 USD', 72, 'pcs')],
     strap: [guess('Steel strap tie about 12 in long', 4, 'pcs')],
     roofScrews: [
       seen(
