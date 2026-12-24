@@ -817,7 +817,8 @@ test.describe('Assembly', () => {
     // the same mark on what is selected in 3D, and in the guide
     await braces.getByRole('button', { name: 'B1: 1,540, 2 pcs' }).click();
     await page.getByRole('link', { name: 'Show in 3D' }).click();
-    await page.getByText('Piece B1').click();
+    // the map says so too, and stays until the other page is there
+    await page.locator('summary', { hasText: 'Piece B1' }).click();
     await expect(page.getByRole('img', { name: 'Piece B1' })).toBeVisible();
     await page.goto('./#/modeling/assembly');
     await page.getByRole('combobox', { name: 'Steps' }).selectOption('walls');
