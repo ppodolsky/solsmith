@@ -1,4 +1,4 @@
-import { itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
+import { isOnDucts, itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
 import { contourInterval, landMesh, type Land } from '@buildkit/terrain';
 import type { Shape } from '@/stage/Stage';
 import { sawnOutOf } from '../assembly/fixed';
@@ -7,7 +7,10 @@ import { layerOf, type Layer } from '../model/editor';
 import { protectionFor } from '../model/protection';
 import { findIn } from '@/project/store';
 
-export const itemLayer = (i: Item): Layer => layerOf(i.kind === 'box' || i.kind === 'part' ? i.kind : i.role);
+export function itemLayer(i: Item): Layer {
+  if (i.kind === 'part') return isOnDucts(i.part) ? 'ducts' : 'fixings';
+  return layerOf(i.kind === 'box' ? i.kind : i.role);
+}
 
 /** The surface of the land with lines of equal level; piles are seen through it. */
 export function landShape(land: Land): Shape {

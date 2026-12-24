@@ -7,6 +7,7 @@ import {
   type Group,
   type Item,
   type LoadSite,
+  type Part,
   type Recipe,
   type TakeoffSettings,
 } from '../model/model';
@@ -58,6 +59,12 @@ export interface Thing {
   /** Quarter turns, and the length of a bolt. */
   readonly turn?: number;
   readonly length?: number;
+  /** Ø of what goes on a duct, and the other one of it; or the width and the height of a grille. */
+  readonly d?: number;
+  readonly d2?: number;
+  /** m³/h a valve or a fan is set to; and whether it looks down from a ceiling. */
+  readonly flow?: number;
+  readonly down?: true;
 }
 
 const tidy = (n: number) => {
@@ -68,6 +75,13 @@ export const at = (p: Vec3): At => [tidy(p.x), tidy(p.y), tidy(p.z)];
 
 export const CONTAINER = 'container';
 
+const sizesOfPart = (p: Part): Partial<Thing> => ({
+  ...(p.length && { length: tidy(p.length) }),
+  ...(p.d && { d: tidy(p.d) }),
+  ...(p.d2 && { d2: tidy(p.d2) }),
+  ...(p.flow && { flow: tidy(p.flow) }),
+  ...(p.down && { down: true }),
+});
 /** An item in the words of the world. */
 export function thingOf(i: Item): Thing {
   const base = { id: i.id, ...(i.group === undefined ? {} : { group: i.group }) };
@@ -75,7 +89,13 @@ export function thingOf(i: Item): Thing {
     case 'box':
       return { role: CONTAINER, ...base, name: i.name, at: at(i.origin), size: at(i.size) };
     case 'part':
-      return { role: i.part, ...base, at: at(i.at), ...(i.turn && { turn: i.turn }), ...(i.length && { length: tidy(i.length) }) };
+      return {
+        role: i.part,
+        ...base,
+        at: at(i.at),
+        ...(i.turn && { turn: i.turn }),
+        ...sizesOfPart(i),
+      };
     case 'panel':
       return {
         role: i.role,
@@ -116,7 +136,18 @@ export function rawItem(t: Raw): Raw {
   const base = { id: t.id, group: t.group };
   if (t.role === CONTAINER) return { ...base, kind: 'box', name: t.name ?? CONTAINER, origin: point(t.at), size: point(t.size) };
   if (PART_IDS.includes(t.role as PartId))
-    return { ...base, kind: 'part', part: t.role, at: point(t.at), turn: t.turn ?? 0, length: t.length };
+    return {
+      ...base,
+      kind: 'part',
+      part: t.role,
+      at: point(t.at),
+      turn: t.turn ?? 0,
+      length: t.length,
+      d: t.d,
+      d2: t.d2,
+      flow: t.flow,
+      down: t.down,
+    };
   const what = { ...base, role: t.role, material: t.material };
   if (t.points !== undefined) {
     const ring = (r: unknown) => (Array.isArray(r) ? r.map(point) : r);

@@ -1,6 +1,7 @@
 import { boundsOf, itemPoints, panelFrame } from '../model/geometry';
 import { isPileMaterial, stuffOf, type Material } from '../materials/materials';
 import type { FramingModel, Item, Role } from '../model/model';
+import { isOnDucts } from '../materials/parts';
 import type { HouseSpec } from '../generate/walls';
 
 /** The steps in their order: from the ground up, then from the street into the rooms once it is dry inside. */
@@ -39,6 +40,8 @@ export const STEP_KINDS = [
   'decking',
   'stairs',
   'railing',
+  'vents',
+  'ducts',
   'insulation',
   'vapour',
   'lining',
@@ -76,7 +79,8 @@ export function sorter(model: Pick<FramingModel, 'items' | 'groups'>, find: Find
   );
   return (i) => {
     if (i.kind === 'box') return 'box';
-    if (i.kind === 'part') return 'mounts';
+    if (i.kind === 'part') return i.part === 'grille' || i.part === 'wall-vent' ? 'vents' : isOnDucts(i.part) ? 'ducts' : 'mounts';
+    if (i.role === 'duct') return 'ducts';
     const house = i.group === undefined ? undefined : houses.get(i.group);
     const layer = house ? inHouse(i, house, find) : loose(i);
     if (layer) return layer;

@@ -22,6 +22,7 @@ import {
   type LoadSite,
   type Made,
   type Notch,
+  type Part,
   type Price,
   type Recipe,
   type TakeoffSettings,
@@ -199,6 +200,13 @@ function readNotch(v: unknown): Notch {
   const [from, to, deep] = [number(o.from), number(o.to), number(o.deep)];
   return deep !== 0 && from >= 0 && to > from ? { from, to, deep } : fail();
 }
+const sizesOfPart = (o: Raw): Partial<Part> => ({
+  ...(o.length == null ? {} : { length: size(o.length) }),
+  ...(o.d == null ? {} : { d: size(o.d) }),
+  ...(o.d2 == null ? {} : { d2: size(o.d2) }),
+  ...(o.flow == null ? {} : { flow: size(o.flow) }),
+  ...(o.down === true ? { down: true } : {}),
+});
 /** Checks one item from outside. */
 export function readItem(v: unknown): Item {
   const o = object(v);
@@ -212,7 +220,7 @@ export function readItem(v: unknown): Item {
       part,
       at: point(o.at),
       turn: turnBy(0, Math.round(number(o.turn))),
-      ...(o.length == null ? {} : { length: size(o.length) }),
+      ...sizesOfPart(o),
     };
   }
   const role = ROLES.find((r) => r === o.role) ?? fail();

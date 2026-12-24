@@ -2,6 +2,7 @@ import { command, type Command } from '@buildkit/script';
 import { BUILD } from './build';
 import { CHANGE } from './change';
 import { CHEAPEN } from './cheapen';
+import { DUCTING } from './ducts';
 import { GROUND } from './ground';
 import { JOINT_VERBS } from './joints';
 import { OBJECTS } from './objects';
@@ -20,6 +21,7 @@ export const VERBS = {
   ...JOINT_VERBS,
   ...WARMTH,
   ...ENERGY,
+  ...DUCTING,
   ...PROTECT,
 } as const;
 

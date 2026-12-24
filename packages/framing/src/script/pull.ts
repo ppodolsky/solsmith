@@ -106,6 +106,7 @@ function sidesOf({ by, with: c }: Made): readonly Side[] {
         ...endsToPull(c),
       ];
     case 'loop':
+    case 'ducts':
       return [];
   }
 }

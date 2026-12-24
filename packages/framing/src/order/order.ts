@@ -16,7 +16,7 @@ import type { Price, PriceUnit } from '../model/model';
 import { fastenerSize } from '../joints';
 import { connectorOf } from '../materials/connectors';
 import { partName, PARTS } from '../materials/parts';
-import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
+import { partKey, type FastenerTakeoff, type PartTakeoff, type StickTakeoff, type Takeoff } from './takeoff';
 import { feetInches, type LengthUnits } from '../materials/units';
 
 export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3' | 'cans';
@@ -154,10 +154,10 @@ export function orderLines(
   for (const p of t.parts) {
     const mass = p.part === 'pile-cap' ? undefined : PARTS[p.part].mass;
     lines.push({
-      id: p.length ? `${p.part}@${p.length}` : p.part,
-      priceKey: p.part,
+      id: partKey(p),
+      priceKey: p.d ? partKey(p) : p.part,
       kind: 'part',
-      name: p.part === 'pile-cap' ? capName(p, lang, units) : partName(p.part, lang, p.length),
+      name: p.part === 'pile-cap' ? capName(p, lang, units) : partName({ ...p, part: p.part }, lang, units),
       count: p.count,
       unit: 'pcs',
       ...(mass ? { mass: mass * p.count } : {}),

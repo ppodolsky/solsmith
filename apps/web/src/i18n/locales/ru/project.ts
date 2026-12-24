@@ -126,6 +126,8 @@ export const project: Translation<typeof en> = {
       loop: 'Трубы в грунте',
       warmth: 'Тепло и воздух',
       energy: 'Отопление и цены энергии',
+      ducts: 'Воздуховоды',
+      crawlVents: 'Продухи под полом',
       make: 'Собрано',
       remake: 'Собрано заново',
       cheapen: 'Удешевлено',

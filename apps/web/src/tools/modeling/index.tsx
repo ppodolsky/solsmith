@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Box, ClipboardList, DraftingCompass, Hammer, Mountain, Printer, Thermometer, Wind } from 'lucide-react';
+import { Box, ClipboardList, DraftingCompass, Fan, Hammer, Mountain, Printer, Thermometer, Wind } from 'lucide-react';
 import type { ToolDescriptor } from '@/app/registry';
 import { ProjectMenu } from '@/project/menu';
 
@@ -18,6 +18,7 @@ export const modelingTool: ToolDescriptor = {
     { id: 'order', name: 'Order', icon: ClipboardList, element: lazy(() => import('./order/OrderMode')) },
     { id: 'loads', name: 'Loads', icon: Wind, element: lazy(() => import('./loads/LoadsMode')) },
     { id: 'heat', name: 'Heat', icon: Thermometer, element: lazy(() => import('./heat/HeatMode')) },
+    { id: 'air', name: 'Air', icon: Fan, element: lazy(() => import('./air/AirMode')) },
     { id: 'print', name: '3D print', icon: Printer, element: lazy(() => import('./print/PrintMode')) },
   ],
   ProjectMenu,

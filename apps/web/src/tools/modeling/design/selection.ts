@@ -1,29 +1,46 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { partName, piecesOf, recipeOf, type FramingModel, type Group, type Item, type Recipe, type Base } from '@buildkit/framing';
-import { useMaterialLanguage } from '../model/derived';
+import {
+  partName,
+  piecesOf,
+  recipeOf,
+  type FramingModel,
+  type Group,
+  type Item,
+  type LengthUnits,
+  type Recipe,
+  type Base,
+} from '@buildkit/framing';
+import { useMaterialLanguage, useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { useProject } from '@/project/store';
 
 /** What the picked things are called: "Rafter", or how many there are. */
-function titleOf(t: TFunction<'framing'>, lang: ReturnType<typeof useMaterialLanguage>, items: readonly Item[]): string {
+function titleOf(
+  t: TFunction<'framing'>,
+  { lang, units }: { readonly lang: ReturnType<typeof useMaterialLanguage>; readonly units: LengthUnits },
+  items: readonly Item[],
+): string {
   const [first] = items;
   if (!first) return '';
   if (items.length > 1) return t('inspect.many', { count: items.length });
   if (first.kind === 'box') return t('role.box', { name: first.name });
-  if (first.kind === 'part') return partName(first.part, lang, first.length);
+  if (first.kind === 'part') return partName(first, lang, units);
   return t(`role.${first.role}`);
 }
 
+/** How names of goods are written here. */
+const useWriting = () => ({ lang: useMaterialLanguage(), units: useUnits().units });
+
 export function useTitle(items: readonly Item[]): string {
   const { t } = useTranslation('framing');
-  return titleOf(t, useMaterialLanguage(), items);
+  return titleOf(t, useWriting(), items);
 }
 
 export function useTitleOf(): (items: readonly Item[]) => string {
   const { t } = useTranslation('framing');
-  const lang = useMaterialLanguage();
-  return (items) => titleOf(t, lang, items);
+  const writing = useWriting();
+  return (items) => titleOf(t, writing, items);
 }
 
 /** What a container or a house is called where one is chosen. */
@@ -47,7 +64,8 @@ export function wholeOf(picked: readonly Item[], model: FramingModel): (Group & 
 export function alikeIn(items: readonly Item[], one: Item): string[] {
   return items
     .filter((i) => {
-      if (one.kind === 'part') return i.kind === 'part' && i.part === one.part && i.length === one.length;
+      if (one.kind === 'part')
+        return i.kind === 'part' && i.part === one.part && i.length === one.length && i.d === one.d && i.d2 === one.d2;
       if (one.kind === 'box' || i.kind !== one.kind) return false;
       return i.role === one.role && i.material === one.material;
     })
@@ -115,14 +133,14 @@ export function useLevelName(): (l: Level) => string {
   const { t } = useTranslation('framing');
   const model = useProject((s) => s.model);
   const groupName = useGroupName();
-  const lang = useMaterialLanguage();
+  const writing = useWriting();
   return ({ kind, ids, group, recipe }) => {
     if (recipe) return recipe.name;
     if (group) return groupName(group);
     if (kind === 'alike') return t('inspect.alike', { count: ids.length });
     return titleOf(
       t,
-      lang,
+      writing,
       model.items.filter((i) => ids.includes(i.id)),
     );
   };

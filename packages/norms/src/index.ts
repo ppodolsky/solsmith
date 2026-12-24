@@ -20,6 +20,7 @@ export * from './frost';
 export * from './climate';
 export * from './warm';
 export * from './energy';
+export * from './vents';
 export * from './steel';
 export * from './joints';
 export * from './masonry';

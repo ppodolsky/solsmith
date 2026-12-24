@@ -5,6 +5,7 @@ import { emptyModel, type FramingModel } from '../model/model';
 import { takeoff } from '../order/takeoff';
 import { finder } from '../script/read';
 import type { OrderLine } from '../order/order';
+import { isOnDucts, PART_IDS } from '../materials/parts';
 import { costOf, PRICES, stickWork, usualPrice, withPrices, WORK } from './index';
 
 const stick = (id: string, material: string, length: number) =>
@@ -75,5 +76,20 @@ describe('usual prices', () => {
     const other = cost({ ...model, settings: { ...model.settings, currency: '$' } });
     expect(other.total).toBe(0);
     expect(other.missing.length).toBeGreaterThan(0);
+  });
+});
+
+describe('prices of ducts', () => {
+  it.each(Object.keys(PRESETS) as BuiltInId[])('are there for every part by its size: %s', (region) => {
+    const model = emptyModel(region);
+    const ids = PART_IDS.filter(isOnDucts);
+    const parts = ids.map((part): OrderLine => ({ id: `${part}@160x125`, priceKey: `${part}@160x125`, kind: 'part', name: part, unit: 'pcs', count: 2 })); // prettier-ignore
+    for (const l of withPrices(parts, model, finder(model))) expect(l.total, l.name).toBeGreaterThan(0);
+  });
+  it('are those of the list for a Ø that is in it', () => {
+    const model = emptyModel('ru');
+    const line = { id: 'duct-tee@125x100', priceKey: 'duct-tee@125x100', kind: 'part', name: 'Tee', unit: 'pcs', count: 3 } as const;
+    expect(withPrices([line], model, finder(model))[0]!.total).toBe(3 * 628);
+    expect(usualPrice('ru', finder(model)('x-duct-160')!)!.price).toEqual({ value: 743, per: 'm' });
   });
 });

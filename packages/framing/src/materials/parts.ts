@@ -3,6 +3,8 @@ import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Localized } from './materials';
 import type { Part, Turn } from '../model/model';
 import { merge, placed, prism, type Solid } from '../model/solid';
+import { ductPart, type DuctPart } from './duct-parts';
+import { feetInches, type LengthUnits } from './units';
 
 /**
  * Hardware bought by the piece, drawn with its outside dimensions only. A part's own axes: Y points
@@ -10,7 +12,9 @@ import { merge, placed, prism, type Solid } from '../model/solid';
  *
  * - `corner-clamp`: the middle of its back, on the face of the corner fitting;
  * - `rail-bracket`: the edge of the container's side above, level with the roof;
- * - `bolt-m12`: under the head, the shank running to −Y.
+ * - `bolt-m12`: under the head, the shank running to −Y;
+ * - what goes on ducts: where their middle lines meet, or end; valves, grilles and hoods: the middle
+ *   of their back, on the wall or the ceiling they are on.
  */
 export const PARTS = {
   'corner-clamp': {
@@ -25,6 +29,18 @@ export const PARTS = {
     label: { en: 'Bolt M12, full thread, with washer', ru: 'Болт М12, полная резьба, с шайбой' },
     mass: undefined,
   },
+  'duct-bend': { label: { en: 'Duct bend 90°', ru: 'Отвод 90°' }, mass: undefined },
+  'duct-tee': { label: { en: 'Duct tee', ru: 'Тройник' }, mass: undefined },
+  'duct-reducer': { label: { en: 'Duct reducer', ru: 'Переход' }, mass: undefined },
+  'valve-in': { label: { en: 'Supply valve', ru: 'Клапан приточный (анемостат)' }, mass: undefined },
+  'valve-out': { label: { en: 'Extract valve', ru: 'Клапан вытяжной (анемостат)' }, mass: undefined },
+  'wall-vent': { label: { en: 'Wall inlet with a damper', ru: 'Приточный клапан в стену (КИВ)' }, mass: undefined },
+  grille: { label: { en: 'Weatherproof grille', ru: 'Решётка вентиляционная наружная' }, mass: undefined },
+  'duct-fan': { label: { en: 'Duct fan', ru: 'Вентилятор канальный' }, mass: undefined },
+  'air-unit': { label: { en: 'Heat recovery unit', ru: 'Рекуператор' }, mass: undefined },
+  'air-intake': { label: { en: 'Intake hood', ru: 'Решётка воздухозабора' }, mass: undefined },
+  'air-exhaust': { label: { en: 'Exhaust hood', ru: 'Решётка выброса' }, mass: undefined },
+  'duct-cowl': { label: { en: 'Roof cowl', ru: 'Дефлектор на крышу' }, mass: undefined },
 } as const satisfies Readonly<Record<string, { label: Localized; mass: number | undefined }>>;
 export type PartId = keyof typeof PARTS;
 export const PART_IDS = Object.keys(PARTS) as PartId[];
@@ -52,11 +68,17 @@ export const WASHER = 2.5;
 /** Head of an M12 hexagon screw: across flats and height, ISO 4017. */
 const HEAD = { flats: 18, height: 7.5 } as const;
 
-/** A metric thread is sold by millimetres everywhere: "Bolt M12×60". */
-export const partName = (id: PartId, lang: keyof Localized, length?: number): string => {
-  const { label } = PARTS[id];
-  return length ? label[lang].replace(/([MМ]12)/, `$1×${Math.round(length)}`) : label[lang];
-};
+/** A metric thread is sold by millimetres everywhere: "Bolt M12×60"; ducts by their Ø: "Duct tee Ø160/125". */
+export function partName(
+  { part, length, d, d2 }: Pick<Part, 'part' | 'length' | 'd' | 'd2'>,
+  lang: keyof Localized,
+  units: LengthUnits = 'mm',
+): string {
+  const label = PARTS[part].label[lang];
+  if (!d) return length ? label.replace(/([MМ]12)/, `$1×${Math.round(length)}`) : label;
+  const [a, b] = [d, d2].map((v) => (v ? (units === 'mm' ? String(Math.round(v)) : feetInches(v)) : '')) as [string, string];
+  return part === 'grille' ? `${label} ${a}×${b}` : `${label} Ø${a}${b && `/${b}`}`;
+}
 
 /** `p` turned by quarter turns about the vertical through 0. */
 export const quarter = (p: Vec3, turn: Turn): Vec3 => {
@@ -77,10 +99,14 @@ export const turnBy = (turn: Turn, by: number): Turn => ((((turn + by) % 4) + 4)
 /** Longest screw through something `depth` thick that still ends inside the clamp's plate, in 10 mm steps. */
 export const screwLength = (depth: number): number => Math.floor((depth + WASHER + CLAMP.thickness) / 10) * 10;
 
-export function partSolid(p: Pick<Part, 'part' | 'at' | 'turn' | 'length'>): Solid {
-  const local = p.part === 'corner-clamp' ? clamp() : p.part === 'rail-bracket' ? bracket() : bolt(p.length ?? 50);
+/** What is on ducts has its shape in a file of its own. */
+export const isOnDucts = (id: PartId): id is DuctPart => id !== 'corner-clamp' && id !== 'rail-bracket' && id !== 'bolt-m12';
+
+export function partSolid(p: Pick<Part, 'part' | 'at' | 'turn' | 'length' | 'd' | 'd2' | 'down'>): Solid {
+  const { part, down } = p;
+  const local = isOnDucts(part) ? ductPart({ ...p, part }) : part === 'corner-clamp' ? clamp() : part === 'rail-bracket' ? bracket() : bolt(p.length ?? 50); // prettier-ignore
   return placed(local, (q) => {
-    const t = quarter(q, p.turn);
+    const t = quarter(down ? vec(q.x, q.z, -q.y) : q, p.turn);
     return vec(t.x + p.at.x, t.y + p.at.y, t.z + p.at.z);
   });
 }

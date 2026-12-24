@@ -6,6 +6,7 @@ import type { FramingModel, Price } from '../model/model';
 import { au } from './au';
 import { ca } from './ca';
 import { DECK_PRICES } from './decking';
+import { DUCT_PRICES, type DuctGoods } from './ducts';
 import { eu } from './eu';
 import { ru } from './ru';
 import { guess, type Goods, type RegionPrices, type UsualPrice } from './types';
@@ -138,7 +139,10 @@ const usualPipe = (d: number): number => {
 };
 
 /** What a material usually costs in a country, for a piece of some length, mm; null when nobody has said. */
-export function usualPrice(region: BuiltInId, m: Material, length = 0): Known | null {
+export const usualPrice = (region: BuiltInId, m: Material, length = 0): Known | null =>
+  m.kind === 'stick' && m.id.includes('-duct-') ? sized(DUCT_PRICES[region].duct, m.width) : ofMaterial(region, m, length);
+
+function ofMaterial(region: BuiltInId, m: Material, length: number): Known | null {
   const { goods, timber, wood, log, glulam } = PRICES[region];
   if (m.kind === 'stick' && m.deck) {
     const boards = DECK_PRICES[region][m.id];
@@ -186,8 +190,13 @@ function perPiece(region: BuiltInId, volume: number): Known {
   return { price: { value: (wood.value.value * volume) / 1e9, per: 'pcs' }, from: wood };
 }
 
-/** Screws, bolts and the like by their size, mm, and hardware by the weight of its steel; null for what is not there. */
+/** What goes on ducts by its Ø, screws, bolts and the like by their size, mm, and hardware by the weight of its steel; null for what is not there. */
 export function usualPart(region: BuiltInId, id: string, length = 0, mass?: number): Known | null {
+  const onDuct = DUCT_PRICES[region][id as DuctGoods] as readonly UsualPrice[] | undefined;
+  if (onDuct) return length ? sized(onDuct, length) : as(onDuct[0]!);
+  return ofHardware(region, id, length, mass);
+}
+function ofHardware(region: BuiltInId, id: string, length: number, mass: number | undefined): Known | null {
   const { goods } = PRICES[region];
   if (id.startsWith('connector-')) return connectorPrice(region, id.slice('connector-'.length));
   const [what, size = ''] = id.split('-');

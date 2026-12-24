@@ -39,6 +39,7 @@ import { DEFAULT_HEAT, type FramingModel, type Group, type HeatPlan } from '../m
 import type { LoopSpec } from '../generate/loop';
 import { coatsThickness } from '../generate/coats';
 import type { HouseSpec } from '../generate/walls';
+import { drivesOf } from '../air/system';
 import { airingOf, type Airing } from './airing';
 import { envelopeOf, housesOf, type Envelope, type Face, type HouseGroup, type Unit } from './envelope';
 import { groundHeat, groundOfSoil, type GroundHeat, type PumpHouse } from './ground';
@@ -235,7 +236,13 @@ function reportOf(model: World, group: HouseGroup, w: Weather, find: Find): Heat
 
   // as warm air rises in a duct from the middle of the rooms to over the roof
   const rise = (spec.height / 2 + ROOF) / 1000;
-  const air = airingOf(code, w, plan, { floor: envelope.floor, volume: envelope.volume, inside, rise });
+  const air = airingOf(code, w, plan, {
+    floor: envelope.floor,
+    volume: envelope.volume,
+    inside,
+    rise,
+    drive: drivesOf(model, group.id, find)[0],
+  });
   const surfaces = faces.reduce((s, f) => s + f.loss, 0);
   const openings = units.reduce((s, x) => s + x.loss, 0) + envelope.open * HOLE * (inside - w.design);
   const peak = surfaces + openings + air.peak;

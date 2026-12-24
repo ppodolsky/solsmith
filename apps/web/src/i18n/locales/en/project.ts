@@ -111,6 +111,8 @@ export const project = {
       loop: 'Ground loop',
       warmth: 'Heating and air',
       energy: 'Heating and energy prices',
+      ducts: 'Ducts and vents',
+      crawlVents: 'Vents under the floor',
       make: 'Made',
       remake: 'Made again',
       cheapen: 'Made cheaper',

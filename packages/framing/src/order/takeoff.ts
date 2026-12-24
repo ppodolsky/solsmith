@@ -84,6 +84,9 @@ export interface PartTakeoff {
   readonly part: PartId | 'pile-cap';
   /** Of a bolt; of a plate, its side, mm. */
   readonly length?: number;
+  /** Of what goes on ducts, see `Part`. */
+  readonly d?: number;
+  readonly d2?: number;
   readonly count: number;
 }
 
@@ -118,17 +121,24 @@ export interface Takeoff {
   readonly unknown: readonly string[];
 }
 
+/** One name for all that are bought alike. */
+export const partKey = ({ part, length, d, d2 }: Omit<PartTakeoff, 'count'>): string => {
+  const size = d ? [d, d2] : [length];
+  const own = size.flatMap((v) => (v ? [Math.round(v)] : [])).join('x');
+  return own ? `${part}@${own}` : part;
+};
+const sizeOf = (p: PartTakeoff): number => (p.d ? p.d * 1000 + (p.d2 ?? 0) : (p.length ?? 0));
+
 /** Everything but what the joints take, which `withFixings` adds. */
 export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset'>, find: (id: string) => Material | undefined): Takeoff {
   const { units } = presetOf(model.preset);
   const members = new Map<StickMaterial, Member[]>();
   const surfaces = new Map<PanelMaterial, Panel[]>();
-  const parts = new Map<string, { part: PartTakeoff['part']; length?: number; count: number }>();
+  const parts = new Map<string, PartTakeoff>();
   const unknown: string[] = [];
-  const count = (part: PartTakeoff['part'], length?: number) => {
-    const key = `${part}@${length ?? 0}`;
-    const row = parts.get(key) ?? { part, ...(length ? { length } : {}), count: 0 };
-    parts.set(key, { ...row, count: row.count + 1 });
+  const count = (p: Omit<PartTakeoff, 'count'>) => {
+    const key = partKey(p);
+    parts.set(key, { ...p, count: (parts.get(key)?.count ?? 0) + 1 });
   };
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
     const list = m.get(k);
@@ -138,13 +148,15 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset
   for (const item of model.items) {
     if (item.kind === 'box') continue;
     if (item.kind === 'part') {
-      count(item.part, item.length);
+      const { part, length, d, d2 } = item;
+      // what goes through a wall is cut to it
+      count({ part, ...(d ? { d, ...(d2 && { d2 }) } : length && { length }) });
       continue;
     }
     const mat = find(item.material);
     if (item.kind === 'member' && mat?.kind === 'stick') {
       push(members, mat, item);
-      if (mat.pile && item.cap) count('pile-cap', item.cap);
+      if (mat.pile && item.cap) count({ part: 'pile-cap', length: item.cap });
     } else if (item.kind === 'panel' && mat && mat.kind !== 'stick') push(surfaces, mat, item);
     else unknown.push(item.id);
   }
@@ -166,7 +178,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset
   return {
     sticks,
     panels,
-    parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : (a.length ?? 0) - (b.length ?? 0))),
+    parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : sizeOf(a) - sizeOf(b))),
     fasteners: model.settings.fasteners ? sheetFasteners(panels, closelyNailed(surfaces)) : [],
     coats: [],
     timberNet: sum(wood, (t) => t.netVolume),

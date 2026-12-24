@@ -22,6 +22,8 @@ export const units = {
   kPa: 'kPa',
   psf: 'psf',
   MPa: 'MPa',
+  Pa: 'Pa',
+  inWg: 'in w.g.',
   bar: 'bar',
   psi: 'psi',
   kN: 'kN',

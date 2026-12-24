@@ -34,6 +34,8 @@ const RAIL = { size: 60, inset: 10 } as const;
 
 /** Corrugated side wall: from the end of the container, and how deep its ridges and hollows lie behind the side. */
 const WALL = { from: FITTING.length - 20, ridge: 14, hollow: 50 } as const;
+/** How deep the walls of a container are, mm. */
+export const WALL_DEPTH = WALL.hollow + 2;
 /** One wave of a corrugated wall, a usual length, and where in it (0 to 1) the ridge ends and the hollow lies. */
 const WAVE = { length: 278, ridge: 0.26, hollow: [0.5, 0.76] } as const;
 

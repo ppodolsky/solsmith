@@ -13,7 +13,7 @@ export function drawingMeshes(model: FramingModel, items: readonly Item[] = mode
   return items.flatMap((i, n) => {
     if (i.kind === 'box') return [];
     const m = i.kind === 'part' ? undefined : find(i.material);
-    const name = i.kind === 'part' ? partName(i.part, lang, i.length) : m && materialName(m, lang, units);
+    const name = i.kind === 'part' ? partName(i, lang, units) : m && materialName(m, lang, units);
     const s = itemSolid(i, find, sawn);
     if (!name || !s) return [];
     const mesh: Mesh = {

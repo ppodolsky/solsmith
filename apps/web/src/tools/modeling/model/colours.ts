@@ -10,6 +10,7 @@ export const COLOURS: Readonly<Record<Layer, string>> = {
   finish: '--mat-sheet',
   base: '--mat-concrete',
   pipes: '--mat-pipe',
+  ducts: '--mat-duct',
   fixings: '--mat-fixing',
   piles: '--mat-steel',
   battens: '--mat-batten',
@@ -36,6 +37,7 @@ const STUFFS: Partial<Record<StuffId, string>> = {
 
 /** Of a thing in the 3D view: what it is made of where that is seen, else what it does. */
 export function colourOf(layer: Layer, m: Material | undefined): string {
+  if (layer === 'ducts') return COLOURS.ducts;
   const substance = m && substanceOf(m);
   if (substance === 'steel') return '--mat-steel';
   if (substance === 'concrete') return '--mat-concrete';

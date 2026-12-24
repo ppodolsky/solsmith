@@ -19,6 +19,7 @@ export const LAYERS = [
   'pipes',
   'piles',
   'fixings',
+  'ducts',
   'land',
 ] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -54,6 +55,8 @@ export function layerOf(role: Role | 'box' | 'part'): Layer {
     case 'pipe':
     case 'probe':
       return 'pipes';
+    case 'duct':
+      return 'ducts';
     case 'membrane':
     case 'vapour':
     case 'insulation':

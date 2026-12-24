@@ -1,6 +1,7 @@
 import { placement, placementSolid, type Fixed, type FramingModel, type Step } from '@buildkit/framing';
 import { findIn } from '@/project/store';
 import type { Shape } from '@/stage/Stage';
+import { seenThrough } from '../air/through';
 import { shapesOf } from '../design/scene';
 
 const [BEFORE, THROUGH, ASIDE] = [0.14, 0.35, 0.1];
@@ -24,6 +25,8 @@ export function stepShapes(model: FramingModel, steps: readonly Step[], at: numb
   const step = steps[at]!;
   const now = new Set([...step.ids, ...(step.on ?? [])]);
   const later = new Set(steps.slice(at + 1).flatMap((s) => s.ids));
+  // what is inside a house that is closed by then
+  if (step.kind === 'ducts' || step.kind === 'vents') return seenThrough(model, []).filter((s) => !later.has(s.id));
   const joined = shown && new Set(shown.flatMap(({ joint: { first, second } }) => [first.id, ...(second ? [second.id] : [])]));
   // a step before anything is there shows what it is for
   const isBefore = steps.slice(0, at + 1).every((s) => !s.ids.length);

@@ -73,6 +73,12 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   of its country: Russia by SP 50.13330 (letters of the 2012 edition), the EU by the scale of Germany's GEG, others beside
   usual homes there. `ways.ts` lists what could be better, and `improve.ts` tries each on the model itself, in turns, and
   puts the best together. Scales, CO₂ and boilers are in `norms`, prices of energy and of machines in `prices/energy.ts`.
+- **Air** — `physics/src/air` solves a network of openings, cracks, ducts and fans for pressures and flows, with wind
+  pressure by the angle and the land around. `framing/src/air` reads what is drawn (windows, vents, ducts, leaks) and says
+  whether fresh air is enough by the code, where it goes on a calm, a cold, a windy and a summer day, what a fan has to
+  push, which holes ducts need and whether closed spaces dry. `generate/ducts.ts` lays ducts in a house and grilles in a
+  container; rooms are a proposal, as no partitions are drawn: the house is one space. The laws of each country are in
+  `norms/src/vents.ts`, the wind by month in its climate tables.
 
 ### Units
 

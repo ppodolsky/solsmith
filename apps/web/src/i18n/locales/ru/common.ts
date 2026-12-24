@@ -50,6 +50,7 @@ export const common: Translation<typeof en> = {
     order: 'Заказ',
     loads: 'Нагрузки',
     heat: 'Тепло',
+    air: 'Воздух',
     print: '3D-печать',
   },
   error: {

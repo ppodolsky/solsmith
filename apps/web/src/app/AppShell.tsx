@@ -85,6 +85,7 @@ export function AppShell() {
                       tool.modes.length > 6 ? 'sm:px-2.5 xl:px-3.5' : 'sm:px-3.5',
                       isActive ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
                       tool.modes.length > 5 && 'max-[429px]:px-1.5',
+                      tool.modes.length > 7 && 'max-[389px]:px-1',
                     )
                   }
                 >

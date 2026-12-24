@@ -25,13 +25,15 @@ export interface Weather {
   readonly zone?: string;
   /** The station it was taken from, when the place has none, and km to it. */
   readonly station?: { readonly name: string; readonly km: number };
+  /** Mean speed of the wind 10 m over open ground, m/s, month by month. */
+  readonly wind: readonly number[];
 }
 
 const TABLES: Readonly<Record<CodeId, string>> = { ru: RU_CLIMATE, eu: EU_CLIMATE, us: US_CLIMATE, ca: CA_CLIMATE };
 const numbers = (s: string): number[] => s.split(' ').map(Number);
 
 function read(line: string): Weather {
-  const [place, lat, lon, design, monthly, vapour, sun, season = '', degrees = '', zone = '', near = ''] = line.split('|') as [
+  const [place, lat, lon, design, monthly, vapour, sun, season = '', degrees = '', zone = '', near = '', wind = ''] = line.split('|') as [
     string,
     string,
     string,
@@ -55,6 +57,7 @@ function read(line: string): Weather {
     ...(degrees && { degreeDays: Number(degrees) }),
     ...(zone && { zone }),
     ...(near && { station: { name: near.slice(0, cut), km: Number(near.slice(cut + 1)) } }),
+    wind: numbers(wind).map((v) => v / 10),
   };
 }
 

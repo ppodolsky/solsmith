@@ -155,9 +155,9 @@ export function putObjects(model: FramingModel, kit: Kit, at: Vec3, newId: () =>
   };
 }
 
-/** Roofs and clamps are found by what they are on: `roof-<id>`, `clamps-<id>`. */
+/** Roofs, clamps and ducts are found by what they are on: `roof-<id>`, `clamps-<id>`, `ducts-<id>`. */
 function dependsOn(group: string): { readonly what: string; readonly base: string } | null {
-  const [, what, base] = /^(roof|clamps)-(.+)$/.exec(group) ?? [];
+  const [, what, base] = /^(roof|clamps|ducts)-(.+)$/.exec(group) ?? [];
   return what && base ? { what, base } : null;
 }
 /** The pipes in the ground go by one name, of which a project has one. */

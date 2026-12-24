@@ -24,6 +24,7 @@ export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
   piles: PILES_FREE,
   terrace: TERRACE_FREE,
   loop: [],
+  ducts: [],
 };
 
 /** The same for one thing as it is chosen. */

@@ -16,7 +16,7 @@ const FIELDS: Readonly<Record<Item['kind'], readonly string[]>> = {
   member: ['material', 'role', 'from', 'to', 'length', 'roll', 'cutStart', 'cutEnd', 'cap'],
   panel: ['material', 'role', 'points', 'holes', 'countsAs', 'usedAs'],
   box: ['name', 'at', 'size'],
-  part: ['at', 'turn', 'length'],
+  part: ['at', 'turn', 'length', 'd', 'd2', 'flow', 'down'],
 };
 const RAW: Readonly<Record<string, string>> = { from: 'start', to: 'end', countsAs: 'is', usedAs: 'use' };
 

@@ -43,6 +43,7 @@ import { STO012 } from './warm/frost';
 import { IECC, IRC_AIR, NBC936 } from './warm/na';
 import { AWPA, EN335, IRC_WOOD, NBC_WOOD, SP2, SP28, WPA } from './wood';
 import { GOST30494, SANPIN, SP50, SP50_2012, SP55, SP60 } from './warm/ru';
+import { CRAWL_DE, EN13779, FACADE_DE, IRC_VENTS, NBC_VENTS, ROOF_DE, SP17, SP522, SP54, SP7 } from './warm/vents';
 
 export type { HangerEntry } from './connectors';
 export type { Entry } from './entry';
@@ -130,6 +131,16 @@ export {
   LUS,
   H_TIES,
   POST_CAPS,
+  CRAWL_DE,
+  EN13779,
+  FACADE_DE,
+  IRC_VENTS,
+  NBC_VENTS,
+  ROOF_DE,
+  SP17,
+  SP522,
+  SP54,
+  SP7,
 };
 export type { MostHeat } from './warm/eu';
 
@@ -210,4 +221,14 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   lus: LUS,
   hTies: H_TIES,
   postCaps: POST_CAPS,
+  sp54: SP54,
+  sp7: SP7,
+  en13779: EN13779,
+  sp17: SP17,
+  sp522: SP522,
+  ircVents: IRC_VENTS,
+  nbcVents: NBC_VENTS,
+  crawlDe: CRAWL_DE,
+  roofDe: ROOF_DE,
+  facadeDe: FACADE_DE,
 };

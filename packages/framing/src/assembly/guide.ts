@@ -27,6 +27,9 @@ export { STEP_KINDS, type StepKind };
 export interface StepPiece {
   readonly material?: string;
   readonly part?: string;
+  /** Of what goes on ducts, mm. */
+  readonly d?: number;
+  readonly d2?: number;
   readonly length?: number;
   /** What the cutting map calls it, and what is written on it. */
   readonly mark?: string;
@@ -97,6 +100,8 @@ export interface Facts {
   readonly ends?: number;
   readonly layer?: number;
   readonly cover?: number;
+  /** Ducts with a fan, whose valves are to be set: given only then. */
+  readonly fans?: number;
   /** How thick, and m in all. */
   readonly thick?: number;
   readonly metres?: number;
@@ -285,6 +290,14 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           },
           refs: [],
         };
+      case 'vents':
+        return { facts: { count: items.length }, refs: [] };
+      case 'ducts': {
+        const metres = Math.round(role('duct').reduce((s, m) => s + memberLength(m), 0) / 1000);
+        const valves = items.filter((i) => i.kind === 'part' && (i.part === 'valve-in' || i.part === 'valve-out')).length;
+        const fans = items.some((i) => i.kind === 'part' && (i.part === 'duct-fan' || i.part === 'air-unit')) ? 1 : 0;
+        return { facts: { metres, count: valves, ...(fans && { fans }) }, refs: [] };
+      }
       case 'windows':
         return { facts: { count: items.length }, refs: [] };
       case 'deckFrame':
@@ -383,7 +396,7 @@ function piecesOf(
 ): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
-    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}@${p.mark ?? ''}`;
+    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.d ?? 0}/${p.d2 ?? 0}@${p.yard?.en ?? ''}@${p.mark ?? ''}`;
     rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
   };
   for (const i of items) {
@@ -392,7 +405,7 @@ function piecesOf(
     const mark = marks.get(i.id);
     if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units), ...(mark && { mark }), ...as });
     else if (i.kind === 'panel') add({ material: i.material, ...as });
-    else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
+    else if (i.kind === 'part') add({ part: i.part, ...(i.d ? { d: i.d, ...(i.d2 && { d2: i.d2 }) } : i.length && { length: i.length }) });
   }
   return [...rows.values()].sort((a, b) => (a.material ?? '').localeCompare(b.material ?? '') || (b.length ?? 0) - (a.length ?? 0));
 }

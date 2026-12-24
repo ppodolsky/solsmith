@@ -9,10 +9,10 @@ import { useAssistant } from '@/project/assistant';
 import { useHistoryKeys } from '@/project/historyKeys';
 import { useProject } from '@/project/store';
 import { HouseDialog } from '../design/HouseDialog';
+import { AirLink } from '../air/AirLink';
 import { Library } from '../loads/Library';
 import { useSite } from '../loads/site';
 import { useEditor } from '../model/editor';
-import { AirCard } from './AirCard';
 import { AnswerCard } from './AnswerCard';
 import { GroundCard } from './GroundCard';
 import { ImproveCard } from './ImproveCard';
@@ -73,7 +73,7 @@ export default function HeatMode() {
             <AnswerCard r={r} energy={energyOf(model, r)} />
             {r.verdict !== 'open' && <ImproveCard r={r} energy={energyOf(model, r)} />}
             <LossesCard r={r} />
-            <AirCard r={r} />
+            <AirLink house={r.house} />
             <GroundCard r={r} />
             <SunCard r={r} />
             <YearCard r={r} />

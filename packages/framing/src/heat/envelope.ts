@@ -73,11 +73,7 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
   const spec = house.made.with as unknown as HouseSpec;
   const items = model.items.filter((i) => i.group === house.id);
   const { origin: o, length: L, width: W, top } = house.footprint;
-  const depth = depthOf(spec, find);
-  const skin = coatsThickness(spec.inside ?? [], find);
-  const floor = levelOfFloor(items, spec, top, find);
-  const low = spec.ceiling ? hangs(spec, find) : 0;
-  const lid = top - low;
+  const { depth, skin, floor, low, lid } = levelsOf(items, spec, top, find);
   const missing = new Set<Missing>();
   const faces: Face[] = [];
   const units: Unit[] = [];
@@ -165,6 +161,18 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
     floor: inner,
     volume: (inner * (lid - floor)) / 1000 + more * (inner / plan),
     edge: (2 * (L + W)) / 1000,
+  };
+}
+
+/** Levels of the floor the walls stand on and of what is over the rooms, and how far the rooms are from the outside of what bears the walls. */
+export function levelsOf(items: readonly Item[], spec: HouseSpec, top: number, find: Find) {
+  const low = spec.ceiling ? hangs(spec, find) : 0;
+  return {
+    depth: depthOf(spec, find),
+    skin: coatsThickness(spec.inside ?? [], find),
+    floor: levelOfFloor(items, spec, top, find),
+    low,
+    lid: top - low,
   };
 }
 
