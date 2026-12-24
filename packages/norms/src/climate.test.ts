@@ -25,7 +25,19 @@ describe('weather', () => {
     }
   });
 
+  it.each(CODE_IDS)('has wind for every month: %s', (code) => {
+    for (const id of weatherPlaces(code)) {
+      const { wind } = weatherAt(code, id)!;
+      expect(wind.length, id).toBe(12);
+      expect(
+        wind.every((v) => v >= 0.5 && v < 16),
+        id,
+      ).toBe(true);
+    }
+  });
+
   it('has the values of the tables', () => {
+    expect(weatherAt('ru', 'Москва')!.wind).toEqual([1.7, 1.7, 1.7, 1.7, 1.4, 1.3, 1.2, 1.1, 1.2, 1.5, 1.7, 1.7]);
     expect(weatherAt('ru', 'Москва')).toMatchObject({ design: -23, season: { days: expect.any(Number) } });
     expect(weatherAt('us', 'Minneapolis, MN')?.zone).toMatch(/^6/);
     expect(weatherAt('ru', 'Ангарск')?.station).toEqual({ name: 'Иркутск', km: 39 });

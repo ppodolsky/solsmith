@@ -70,7 +70,16 @@ export type DocId =
   | 'ircWood'
   | 'nbcWood'
   | 'sp28'
-  | 'sp2';
+  | 'sp2'
+  | 'sp54'
+  | 'sp17'
+  | 'sp522'
+  | 'ircVents'
+  | 'nbcVents'
+  | 'crawlDe'
+  | 'roofDe'
+  | 'facadeDe'
+  | 'airflow';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -654,7 +663,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://meganorm.ru/mega_doc/norm_update_01112025/pravila/0/sp_131_13330_2025_svod_pravil_stroitelnaya_klimatologiya.html',
     free: true,
     use: 'read',
-    clauses: [{ about: 'climate', clause: 'T 3.1, T 5.1, T 7.1, T 11.1' }],
+    clauses: [{ about: 'climate', clause: 'T 3.1, T 5.1, T 7.1, T 11.1, T 12.1' }],
   },
   sp50: {
     id: 'sp50',
@@ -913,7 +922,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://ashrae-meteo.info/',
     free: false,
     use: 'excerpts',
-    clauses: [{ about: 'climate', clause: '99 %' }],
+    clauses: [{ about: 'climate', clause: '99 %, mean wind by month' }],
   },
   power: {
     id: 'power',
@@ -1047,5 +1056,128 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [{ about: 'fire', clause: '5.4.5, 6.5.6' }],
+  },
+  sp54: {
+    id: 'sp54',
+    code: 'ru',
+    number: 'СП 54.13330.2022',
+    title: { en: 'Blocks of flats: openings of the space under them', ru: 'Здания жилые многоквартирные: продухи подполья' },
+    edition: {
+      en: '2022; written for flats, taken here for houses, for which SP 55 has no number',
+      ru: '2022; написан для многоквартирных домов, здесь взят и для частных: в СП 55 числа нет',
+    },
+    url: 'https://meganorm.ru/mega_doc/norm/nomenklatura/0/sp_54_13330_2022_svod_pravil_zdaniya_zhilye_mnogokvartirnye.html',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: '7.8' }],
+  },
+  sp17: {
+    id: 'sp17',
+    code: 'ru',
+    number: 'СП 17.13330.2017',
+    title: { en: 'Roofs', ru: 'Кровли' },
+    edition: { en: '2017; later amendments have not been checked', ru: '2017; поздние изменения не сверены' },
+    url: 'https://meganorm.ru/Data2/1/4293744/4293744728.htm',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: '4.4, 4.5' }],
+  },
+  sp522: {
+    id: 'sp522',
+    code: 'ru',
+    number: 'СП 522.1325800.2023',
+    title: { en: 'Vented facades', ru: 'Навесные фасадные системы с воздушным зазором' },
+    edition: {
+      en: 'as quoted by Grand Line, 7 July 2026; its own text has not been read',
+      ru: 'по инструкции Grand Line от 07.07.2026; сам текст не читали',
+    },
+    url: 'https://grandline.ru/uploads/files/instrukcii/fasadnye-materialy/navesnaya-fasadnaya-sistema/instrukciya-po-montazhu-nfs-dlya-izhs.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'воздушный зазор' }],
+  },
+  ircVents: {
+    id: 'ircVents',
+    code: 'us',
+    number: 'IRC 2021, R408, R806',
+    title: {
+      en: 'International Residential Code: air under floors and in attics',
+      ru: 'Международный жилищный кодекс: вентиляция подполья и чердака',
+    },
+    edition: { en: 'as adopted by Colorado', ru: 'в редакции штата Колорадо' },
+    url: 'https://up.codes/viewer/colorado/irc-2021/chapter/4/foundations',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: 'R408.2, R806.2, R806.3' }],
+  },
+  nbcVents: {
+    id: 'nbcVents',
+    code: 'ca',
+    number: 'NBC 2020, 9.18, 9.19',
+    title: {
+      en: 'National Building Code of Canada: crawl spaces and roof spaces',
+      ru: 'Национальный строительный кодекс Канады: подполья и чердаки',
+    },
+    edition: { en: 'first printing', ru: 'первое издание' },
+    url: 'https://nrc-publications.canada.ca/eng/view/ft/?id=515340b5-f4e0-4798-be69-692e4ec423e8',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'air', clause: '9.18.3.1, 9.19.1' }],
+  },
+  crawlDe: {
+    id: 'crawlDe',
+    code: 'eu',
+    number: 'DIN 68800-2',
+    title: { en: 'Crawl spaces under timber floors', ru: 'Подполья под деревянными перекрытиями' },
+    edition: {
+      en: 'as a report of TU Munich has it, 2008; the standard itself has not been read',
+      ru: 'по отчёту ТУ Мюнхена 2008 года; сам стандарт не читали',
+    },
+    url: 'https://www.cee.ed.tum.de/fileadmin/w00cbe/hbb/04_Forschung/02_Abgeschlossene_Forschungsprojekte/2008/KurzBerichtKriechkeller.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'Kriechkeller' }],
+  },
+  roofDe: {
+    id: 'roofDe',
+    code: 'eu',
+    number: 'DDH, LF 8',
+    title: { en: 'Vented roofs, for apprentice roofers in Germany', ru: 'Вентилируемые крыши: учебный лист для кровельщиков Германии' },
+    edition: { en: 'teaching sheet; DIN 4108-3 itself has not been read', ru: 'учебный лист; сам DIN 4108-3 не читали' },
+    url: 'https://www.ddh.de/api/media/4612958/master/Download+LF+8.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'LF 8' }],
+  },
+  facadeDe: {
+    id: 'facadeDe',
+    code: 'eu',
+    number: 'DIN 18516-1',
+    title: { en: 'Vented cladding', ru: 'Вентилируемые фасады' },
+    edition: {
+      en: 'as the guideline of the IFD of 2018 has it; the standard itself has not been read',
+      ru: 'по руководству IFD 2018 года; сам стандарт не читали',
+    },
+    url: 'https://www.fvhf.de/Fassade-bilder/docs/ifd-fassadenrichtlinie-2017-de.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'Hinterlüftung' }],
+  },
+  airflow: {
+    id: 'airflow',
+    code: 'any',
+    number: 'NISTIR 89-4072, EN 16798-7',
+    title: {
+      en: 'How air goes through a house: AIRNET of the NIST; leaks, windows and wind',
+      ru: 'Как воздух идёт через дом: AIRNET, NIST; щели, окна и ветер',
+    },
+    edition: {
+      en: '1989; EN 16798-7 through a talk of Cerema, wind on walls after Swami and Chandra, 1986',
+      ru: '1989; EN 16798-7 по докладу Cerema, ветер на стенах по Swami и Chandra, 1986',
+    },
+    url: 'https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir89-4072.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'AIRNET' }],
   },
 };
