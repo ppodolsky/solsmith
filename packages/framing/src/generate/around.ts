@@ -1,5 +1,6 @@
 import { EPS, meets, tidied, type Hole } from './holes';
 import { without, type Run } from './layout';
+import { LIP, rowsIn } from './stands';
 
 export type { Hole } from './holes';
 
@@ -37,11 +38,21 @@ export interface FrameSpec {
   readonly rim: number;
   /** Where boards are joined: joists are double there. */
   readonly joints: readonly number[];
+  /** Posts that are there already: beams lie against them. */
+  readonly props?: readonly Prop[];
+  /** The shortest beam that gets two piles, where those may not be as close as usual. */
+  readonly shortest?: number;
 }
 
 /** A stick that lies: its middle line is at `at`, square to that it runs from … to. */
 export interface Line extends Run {
   readonly at: number;
+  /** Where along it posts are that it hangs on: it lies against them, or ends at them. */
+  readonly props?: readonly number[];
+}
+/** A post that beams and joists may hang on, from corner to corner. */
+export interface Prop extends Omit<Hole, 'ids'> {
+  readonly id: string;
 }
 export interface Frame {
   readonly joists: readonly Line[];
@@ -75,6 +86,8 @@ export const AROUND = {
   beam: 700,
   /** One put in beside a hole goes under more joists, if it can, so that its piles are not too close. */
   own: 1000,
+  /** From one beam to another that is there only because posts are. */
+  extra: 600,
   /** Shorter ends of joists between beams of their height are left off. */
   stub: 100,
   /** Room beside holes over what they need, tried one after the other. */
@@ -139,7 +152,7 @@ function sorted(s: FrameSpec, holes: readonly Hole[]): { framed: Hole[]; small: 
 interface Piece extends Line {
   readonly ends: readonly [End, End];
 }
-type End = 'edge' | 'header' | Hole;
+type End = 'edge' | 'header' | 'post' | Hole;
 
 export function frameAround(s: FrameSpec): Frame {
   let first: Frame | undefined;
@@ -198,11 +211,29 @@ function cutRound(s: FrameSpec, holes: readonly Hole[]): Cut {
       const [before, after] = [cuts.find((h) => Math.abs(h.v1 - from) < EPS), cuts.find((h) => Math.abs(h.v0 - to) < EPS)];
       const endAt = (h: Hole | undefined): End => (!h ? 'edge' : headed.has(h) ? 'header' : h);
       const ends = [endAt(before), endAt(after)] as const;
-      return { at, from: ends[0] === 'header' ? from + thick : from, to: ends[1] === 'header' ? to - thick : to, ends };
+      const piece = { at, from: ends[0] === 'header' ? from + thick : from, to: ends[1] === 'header' ? to - thick : to, ends };
+      return s.props ? toPosts(s, piece) : piece;
     });
   });
   return { framed, small, rows, joints, headers, pieces, headed };
 }
+
+/** Whether a stick `wide` across at `v` ends at a post with most of its width. */
+const isFaced = (v: number, wide: number, p0: number, p1: number) => Math.min(v + wide / 2, p1) - Math.max(v - wide / 2, p0) > 0.6 * wide;
+const touch = (a: number, b: number) => Math.abs(a - b) < 1;
+/** From where a joist is cut for a post to that post at most, mm. */
+const NEAR_POST = 260;
+/** A joist that is cut for a post goes on up to it and hangs there, if nothing else is between them. */
+function toPosts({ props = [], holes, joist: w }: FrameSpec, piece: Piece): Piece {
+  const { at, from, to, ends } = piece;
+  const faced = props.filter((p) => isFaced(at, w, p.u0, p.u1));
+  const isFree = (v0: number, v1: number) =>
+    !holes.some((h) => !h.ids.every((id) => props.some((p) => p.id === id)) && meets(h.v0, h.v1, v0, v1) && meets(h.u0, h.u1, at - w / 2, at + w / 2)); // prettier-ignore
+  const before = typeof ends[0] === 'string' ? undefined : faced.find((p) => p.v1 <= from + EPS && from - p.v1 < NEAR_POST && isFree(p.v1, from)); // prettier-ignore
+  const after = typeof ends[1] === 'string' ? undefined : faced.find((p) => p.v0 >= to - EPS && p.v0 - to < NEAR_POST && isFree(to, p.v0));
+  return { at, from: before?.v1 ?? from, to: after?.v0 ?? to, ends: [before ? 'post' : ends[0], after ? 'post' : ends[1]] };
+}
+const isHung = (e: End) => e === 'header' || e === 'post';
 
 /** The holes with a strip beside one of them that is too short to be carried made a part of it; null when there is none. */
 function withoutScraps(s: FrameSpec, { framed, headed, pieces }: Cut, holes: readonly Hole[]): Hole[] | null {
@@ -210,7 +241,7 @@ function withoutScraps(s: FrameSpec, { framed, headed, pieces }: Cut, holes: rea
   const thick = joist * trimmers;
   for (const p of pieces) {
     // next to a header there has to be room for a beam under it, otherwise for two
-    const isAlone = p.ends.every((e) => e !== 'header');
+    const isAlone = !p.ends.some(isHung);
     const least = isAlone ? AROUND.alone : isLevel ? 2 * beam : inset + beam / 2 + 50;
     if (p.to - p.from >= least) continue;
     const isBeside = (h: Hole) => Math.abs(h.v0 - thick - p.to) < EPS || Math.abs(h.v1 + thick - p.from) < EPS;
@@ -267,24 +298,61 @@ function beamsAlong(s: FrameSpec, low: readonly Hole[]): Line[] {
   const { length: L, width: W, beam: bw, rows, inset, isLevel } = s;
   const deep = (s.ground ?? []).filter((h) => Math.min(h.u1, L) - Math.max(h.u0, 0) > AROUND.dug);
   const dug = (v: number) => deep.filter((h) => v > h.v0 + EPS && v < h.v1 - EPS);
+  const least = Math.max(AROUND.beam, s.shortest ?? 0);
   const beams: Line[] = [];
+  const along = (v: number, props?: readonly number[]) => {
+    // two that stepped aside to the same place are one
+    const taken = beams.filter((b) => Math.abs(b.at - v) < bw + SIDE_BY_SIDE);
+    const runs = without([{ from: 0, to: L }], inWay(low, v, bw).map((h) => ({ from: h.u0, to: h.u1 })), least); // prettier-ignore
+    for (const r of without(runs, taken, least)) {
+      const beside = props?.filter((u) => u > r.from && u < r.to) ?? [];
+      const met = (s.props ?? []).filter((p) => isFaced(v, bw, p.v0, p.v1));
+      const ends = [...met.flatMap((p) => (touch(p.u1, r.from) ? [r.from] : [])), ...met.flatMap((p) => (touch(p.u0, r.to) ? [r.to] : []))]; // prettier-ignore
+      const on = [...beside, ...ends].sort((a, b) => a - b);
+      beams.push({ ...r, at: v, ...(on.length && { props: on }) });
+    }
+  };
+  const held = onPosts(s, low);
   const apart = (W - inset - inset) / Math.max(1, rows - 1);
   for (let i = 0; i < rows; i++) {
     const at = inset + apart * i;
     const isOuter = i === 0 || i === rows - 1;
+    const post = held.find((h) => !h.isTaken && h.at.some((v) => suits(s, v, at, isOuter)));
+    if (post) {
+      post.isTaken = true;
+      along(nearest(post.at.filter((v) => suits(s, v, at, isOuter)), at), post.props); // prettier-ignore
+      continue;
+    }
     const reach = isOuter && isLevel ? 0 : AROUND.aside;
     const isIn = (v: number) => v >= bw / 2 && v <= W - bw / 2 && (!isOuter || Math.min(v, W - v) <= AROUND.free);
     const aside = [...inWay(low, at, bw).flatMap((h) => [h.v0 - bw / 2, h.v1 + bw / 2]), ...dug(at).flatMap((h) => [h.v0, h.v1])]
       .filter((v) => Math.abs(v - at) <= reach && isIn(v) && !inWay(low, v, bw).length && !dug(v).length)
       .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];
-    const v = aside ?? at;
-    // two that stepped aside to the same place are one
-    const taken = beams.filter((b) => Math.abs(b.at - v) < bw + SIDE_BY_SIDE);
-    const runs = without([{ from: 0, to: L }], inWay(low, v, bw).map((h) => ({ from: h.u0, to: h.u1 })), AROUND.beam); // prettier-ignore
-    beams.push(...without(runs, taken, AROUND.beam).map((r) => ({ ...r, at: v })));
+    along(aside ?? at);
   }
+  // posts between two lines carry one more: it costs no pile
+  for (const h of held)
+    if (!h.isTaken) {
+      const v = h.at.find((at) => beams.every((b) => Math.abs(b.at - at) > AROUND.extra));
+      if (v !== undefined) along(v, h.props);
+    }
   return beams;
 }
+/** Where a beam can lie against every row of posts, on either side of it. */
+function onPosts({ width: W, beam: bw, props = [] }: FrameSpec, low: readonly Hole[]) {
+  return rowsIn(props).map(({ v0, v1, at }) => ({
+    at: [v0 - bw / 2, v1 + bw / 2].filter((v) => v >= bw / 2 && v <= W - bw / 2 && !inWay(low, v, bw).length),
+    props: at,
+    isTaken: false,
+  }));
+}
+/** Whether a beam that is wanted at `at` can go against posts at `v` in place of that. */
+function suits({ width: W, isLevel, foot }: FrameSpec, v: number, at: number, isOuter: boolean): boolean {
+  const off = Math.min(v, W - v);
+  if (Math.abs(v - at) > AROUND.free) return false;
+  return !isOuter || off <= (isLevel ? foot + LIP + 1 : AROUND.free);
+}
+const nearest = (list: readonly number[], to: number) => list.reduce((a, b) => (Math.abs(b - to) < Math.abs(a - to) ? b : a));
 const SIDE_BY_SIDE = 20; // mm between two beams that are one after all
 
 /** Short beams of their own under pieces of joists that rest on fewer than two things. */
@@ -304,7 +372,7 @@ function ownBeams(s: FrameSpec, { pieces, rows }: Cut, low: readonly Hole[], bea
       const mine = rows.flatMap((r, i) => (under.includes(r) && r > run.from && r < run.to ? [i] : []));
       for (const group of inRow(mine)) {
         let [from, to] = [rows[group[0]!]! - w / 2, rows[group.at(-1)!]! + w / 2];
-        const short = AROUND.own - (to - from);
+        const short = Math.max(AROUND.own, s.shortest ?? 0) - (to - from);
         if (short > 0) {
           const back = Math.min(short, from - run.from);
           from -= back;
@@ -324,27 +392,27 @@ function wantedUnder({ joist: w, beam: bw, isLevel, foot, inset, rim }: FrameSpe
   const near = Math.min(isLevel ? foot : Math.max(foot, inset), Math.max(bw / 2, long / 4));
   const reach = isLevel ? foot + 1 : AROUND.free;
   const isHeld = (end: 0 | 1) =>
-    p.ends[end] === 'header' || under.some((v) => (end ? p.to - v : v - p.from) <= reach + (p.ends[end] === 'edge' ? rim : 0));
+    isHung(p.ends[end]) || under.some((v) => (end ? p.to - v : v - p.from) <= reach + (p.ends[end] === 'edge' ? rim : 0));
   const wants = [...(isHeld(0) ? [] : [p.from + near]), ...(isHeld(1) ? [] : [p.to - near])];
-  const held = new Set([...under, ...wants].map(Math.round)).size + p.ends.filter((e) => e === 'header').length;
+  const held = new Set([...under, ...wants].map(Math.round)).size + p.ends.filter(isHung).length;
   if (held < 2) wants.push(under.length && under[0]! - p.from > long / 2 ? p.from + near : p.to - near);
   return wants;
 }
 
 /** Where along the field something rests on fewer than two things, or is where something else is. */
 function looseIn(
-  { joist: w, beam: bw, isLevel }: FrameSpec,
+  { joist: w, beam: bw, isLevel, props = [] }: FrameSpec,
   joists: readonly Line[],
   headers: readonly Line[],
   beams: readonly Line[],
 ): Run[] {
-  const touch = (a: number, b: number) => Math.abs(a - b) < 1;
   const over = (l: Run, at: number, wide: number) => l.from <= at - wide / 2 + 5 && l.to >= at + wide / 2 - 5;
   const own = joists.filter((j, i) => {
     if (joists.some((o, k) => k > i && Math.abs(o.at - j.at) < w - 1 && meets(o.from, o.to, j.from, j.to))) return true;
     const ends = (l: Line, wide: number) => touch(l.at + wide / 2, j.from) || touch(l.at - wide / 2, j.to);
     const on = beams.filter((b) => over(b, j.at, w) && (isLevel ? ends(b, bw) : b.at > j.from && b.at < j.to));
-    return new Set(on.map((b) => Math.round(b.at))).size + headers.filter((h) => over(h, j.at, w) && ends(h, w)).length < 2;
+    const posts = props.filter((p) => isFaced(j.at, w, p.u0, p.u1) && (touch(p.v1, j.from) || touch(p.v0, j.to))).length;
+    return posts + new Set(on.map((b) => Math.round(b.at))).size + headers.filter((h) => over(h, j.at, w) && ends(h, w)).length < 2;
   });
   const hung = headers.filter((h) => {
     const holds = (at: number, side: 1 | -1) => joists.some((j) => touch(j.at + (side * w) / 2, at) && over(j, h.at, w));

@@ -98,7 +98,9 @@ export class StickChecks {
     if (x.pressed > 0 && wood) stress('crushing', (x.pressed * x.mat.width) / mat.width, crushing(this.code, this.grade, air));
     const push = Math.max(0, x.push);
     if (!x.beam) {
-      stress('compression', push / shape.area, column(x.length, true));
+      const along = column(x.length, true);
+      stress('compression', push / shape.area, along);
+      if (x.aside) stress('bending', x.aside / Math.min(shape.W, shapeOf(mat, !x.turned).W), can.bending, push / shape.area / along.value);
       return out;
     }
     const span = Math.max(...x.beam.spans.map((p) => p.span));

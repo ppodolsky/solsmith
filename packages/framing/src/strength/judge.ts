@@ -11,7 +11,7 @@ import { airsOf, type AirOf } from './damp';
 import { cornerPiles, type OnBox } from './corners';
 import { Floors, isOnSlab, pushOf, type Shared, type Surfaced } from './floors';
 import { containerPart, needsOf } from './needs';
-import type { PileLoad, PileSite } from './piles';
+import { nextTo, type PileLoad, type PileSite } from './piles';
 import { alike, asking, cargoOf, frostAt, judgePiles, marginOf, soilOf, stressName, Uses, wantsOf, worstUse } from './supports';
 import { StickChecks, type Brought, type Cases as Stressed, type Piece } from './sticks';
 import { most, type Doubt, type Force, type Need, type PartKind, type PartVerdict, type Verdict } from './types';
@@ -125,7 +125,7 @@ function pilesOfBox(box: Box, { model, site, find, catalogue }: Where, uses: Use
   const margin = marginOf(site);
   const piles = soil && cargo != null ? cornerPiles(model, find, box, { cargo, margin }, roof) : [];
   if (!soil || !piles.length) return [];
-  return judgePiles(piles, { code: site.code, soil, water: site.water, frost: frostAt(site), side, margin }, catalogue, uses).parts;
+  return judgePiles(piles, { code: site.code, soil, water: site.water, frost: frostAt(site), side, margin, nextTo: nextTo(model, find) }, catalogue, uses).parts; // prettier-ignore
 }
 
 const pressedBy = ({ id, bearers, spacing }: Regulated, q: number): Pressed => ({ id, bearers, spacing, q });
@@ -309,7 +309,7 @@ class Structure {
     const onPosts = !boxEnds.length && !lines.length;
     const posts = piles.length + feet.length;
     const side = onPosts && piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
-    const ground: PileSite | null = soil && { code: site.code, soil, water: site.water, frost, side, margin };
+    const ground: PileSite | null = soil && { code: site.code, soil, water: site.water, frost, side, margin, nextTo: nextTo(model, find) };
     const inSoil = ground && judgePiles(piles, ground, catalogue, uses);
     parts.push(...(inSoil ? inSoil.parts : []));
     const byBox = boxes.map((b) => ({ b, piles: pilesOfBox(b.box, { model, site, find, catalogue }, uses, b, (sideways / 4) * UNEVEN) }));

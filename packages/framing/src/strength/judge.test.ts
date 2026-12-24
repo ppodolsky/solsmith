@@ -163,7 +163,7 @@ describe('verdict on a roof', () => {
     expect(firm!.wants).toEqual([]);
     expect(firm!.asks).toEqual([]);
     expect(pile.count).toBe(4);
-    expect(pile.checks.map((c) => c.kind)).toEqual(['soil', 'pull', 'depth', 'shaft', 'blade', 'frost', 'heave']);
+    expect(pile.checks.map((c) => c.kind)).toEqual(['soil', 'pull', 'depth', 'shaft', 'blade', 'apart', 'frost', 'heave']);
 
     // the frost of Yaroslavl, 1.4 m deep, lifts such a pile by its shaft; not in gravel
     const cold = judge('ru', items, { soil: 'firm', place: 'Ярославль' });

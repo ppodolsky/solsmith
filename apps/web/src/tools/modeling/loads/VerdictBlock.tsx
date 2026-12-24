@@ -174,7 +174,7 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
                 value: u.len(p.span),
               })}
               .{' '}
-              <button type="button" className={cn(LINK, 'text-foreground')} onClick={() => show([p.id])}>
+              <button type="button" className={cn(LINK, 'text-foreground')} onClick={() => show([p.id, ...(p.apart ? [p.apart.id] : [])])}>
                 {t('verdict.showWorst')}
               </button>
             </p>
@@ -195,10 +195,11 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
               : [t(`verdict.whole.${p.kind === 'box' ? 'box' : 'wall'}`)]
             : p.kind === 'pile'
               ? [
+                  p.apart && t('verdict.pile.apart', { value: u.atLeast(p.apart.least) }),
                   p.longer && t('verdict.pile.longer', { value: u.atLeast(p.longer) }),
                   p.more && t('verdict.pile.more', { value: String(p.more) }),
                   p.better && t('verdict.pile.better', { name: name(p.better), value: u.atLeast(p.betterLength ?? 0) }),
-                  !p.longer && !p.better && !p.more && t('verdict.pile.none'),
+                  !p.apart && !p.longer && !p.better && !p.more && t('verdict.pile.none'),
                 ]
               : [
                   p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
@@ -236,7 +237,7 @@ function CheckLine({ c }: { c: Check }) {
       <span className="min-w-0 text-muted-foreground">
         {c.kind === 'sag'
           ? t('verdict.sagLine', { value: part(c.value), allowed: part(c.allowed) })
-          : c.kind === 'depth' || c.kind === 'frost'
+          : c.kind === 'depth' || c.kind === 'frost' || c.kind === 'apart'
             ? t('verdict.depthLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
             : c.kind === 'reach'
               ? t('verdict.reachLine', { value: u.len(c.value), allowed: u.len(c.allowed) })

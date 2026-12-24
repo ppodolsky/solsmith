@@ -22,6 +22,8 @@ export interface Loads {
   readonly sheet: (Force & { readonly step: number | null }) | null;
   /** The worst end of a joist that hangs on a rim or a wall; null when there are none. */
   readonly hung?: Force | null;
+  /** The worst beam that lies against the side of a post, all its boards together; null when there are none. */
+  readonly sides?: Force | null;
   /** From the side on all of it. */
   readonly sideways: number;
   /** It stands on nothing but its posts. */
@@ -61,6 +63,7 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
   const needs: Need[] = [];
   if (l.rafter) needs.push({ kind: 'screws', ...l.rafter, pieces: pieces(l.rafter.up, screwHolds(code, grade, SCREWS.frame).value, 2) });
   if (l.hung) needs.push({ kind: 'hangers', ...l.hung });
+  if (l.sides) needs.push({ kind: 'sides', ...l.sides, pieces: pieces(Math.max(l.sides.down, l.sides.up), bolt(l.strapped, 100), 2) });
   if (l.beam && l.beam.up > 0) needs.push({ kind: 'straps', ...l.beam, pieces: pieces(l.beam.up, 2 * bolt(l.strapped, l.strapped), 1) });
   if (l.tie) needs.push({ kind: 'ties', down: l.tie.force, up: 0, pieces: pieces(l.tie.force, bolt(l.tie.thinner, l.tie.thicker), 2) });
   if (l.batten !== null) needs.push({ kind: 'battens', down: 0, up: l.batten, pieces: pieces(l.batten, screwHolds(code, grade, SCREWS.batten).value, 1) }); // prettier-ignore

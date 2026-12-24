@@ -1,9 +1,10 @@
-import { bladeStrength, heave, leastDepth, screwPile, steel, type CodeId } from '@buildkit/norms';
+import { bladeStrength, heave, leastDepth, pilesApart, screwPile, steel, type CodeId } from '@buildkit/norms';
 import { G, rusted, shapeOf, sidePush, type GroundWater, type KnownSoil } from '@buildkit/physics';
 import { bladeBelow, memberLength } from '../model/geometry';
-import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
-import type { Member } from '../model/model';
-import { worstOf, type Check, type CheckKind, type PartVerdict } from './types';
+import { substanceOf, widthOfPile, type Material, type StickMaterial } from '../materials/materials';
+import type { FramingModel, Member } from '../model/model';
+import { sticksOf, type Find } from './bodies';
+import { most, worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 import { massOf } from '../materials/weight';
 
 /** A pile and what stands on it, kN: design loads, the posts, and the part of the roof that never leaves. */
@@ -17,7 +18,28 @@ export interface PileLoad {
   /** Level of the soil that holds it, mm: fresh fill is not that. */
   readonly ground: number;
 }
+/** Another pile, how far off, and how wide it is where it is widest, mm. */
+interface Next {
+  readonly m: Member;
+  readonly far: number;
+  readonly wide: number;
+}
+/** The other piles round each one, near enough to matter, the nearest first. */
+export type NextTo = (m: Member) => readonly Next[];
+const FAR = 2600; // mm
+export function nextTo(model: Pick<FramingModel, 'items'>, find: Find): NextTo {
+  const piles = sticksOf(model, find).filter(({ m }) => m.role === 'pile');
+  return (m) =>
+    piles
+      .flatMap((o) => {
+        const far = Math.hypot(o.m.start.x - m.start.x, o.m.start.y - m.start.y);
+        return o.m.id === m.id || far > FAR ? [] : [{ m: o.m, far, wide: widthOfPile(o.mat) }];
+      })
+      .sort((a, b) => a.far - b.far);
+}
+
 export interface PileSite {
+  readonly nextTo: NextTo;
   readonly code: CodeId;
   readonly soil: KnownSoil;
   readonly water: GroundWater | undefined;
@@ -36,7 +58,7 @@ const SHARED: readonly CheckKind[] = ['soil', 'pull', 'shaft', 'blade', 'side'];
 /** Screw piles with one blade: the soil round them, the frost in it, and their own steel. Others are left out of `checked`. */
 export function checkPile(
   piles: readonly PileLoad[],
-  { code, soil, water, frost, side, margin }: PileSite,
+  { code, soil, water, frost, side, margin, nextTo: near }: PileSite,
   catalogue: readonly Material[],
 ): {
   parts: PartVerdict[];
@@ -44,6 +66,15 @@ export function checkPile(
   /** The checks of a pile if it were of another size and `length` long, mm. */
   other: (p: PileLoad, mat: StickMaterial, length?: number) => readonly Check[] | null;
 } {
+  const apart = pilesApart(code);
+  /** The pile that is too close, or the closest to that; those of the same size change their size together. */
+  const closest = (m: Member, mat: StickMaterial) => {
+    const all = near(m).map((o) => ({
+      ...o,
+      least: apart.value * Math.max(widthOfPile(mat), o.m.material === m.material ? widthOfPile(mat) : o.wide),
+    }));
+    return all.length ? most(all, (o) => o.least / Math.max(1, o.far)) : null;
+  };
   /** As it is, or `longer` by so many mm, or of another size. */
   const check = (
     { m, mat: own, down, up, weight: posts, rests, ground }: PileLoad,
@@ -92,6 +123,8 @@ export function checkPile(
         ref: metal.bending.ref,
       }),
     ];
+    const next = closest(m, mat);
+    if (next) checks.push({ kind: 'apart', use: next.least / Math.max(1, next.far), value: next.far, allowed: next.least, how: '', ref: apart.ref }); // prettier-ignore
     if (side > 0) {
       const moment = (metal.bending.value * shape.W) / 1e6;
       const arm = Math.max(0, head) / 1000;
@@ -118,20 +151,25 @@ export function checkPile(
     const { p, checks, depth, use } = alike.reduce((a, b) => (b.use > a.use ? b : a));
     const base = { kind: 'pile', material, count: alike.length, id: p.m.id, use, checks, span: depth } as const;
     if (use <= 1) return base;
+    const isClose = checks.some((c) => c.kind === 'apart' && c.use > 1);
+    const next = isClose ? closest(p.m, p.mat) : null;
+    const others = (all: readonly Check[]) => worstOf(all.filter((c) => c.kind !== 'apart'));
+    if (next && others(checks) <= 1) return { ...base, apart: { least: next.least, id: next.m.id } };
     const length = memberLength(p.m);
     const enough = (mat: StickMaterial) =>
       [length, ...mat.stock].find((l) => {
         const then = l >= length && l <= length + MORE ? check(p, mat, l - length) : null;
-        return !!then && worstOf(then.checks) <= 1;
+        return !!then && others(then.checks) <= 1;
       });
     const longer = enough(p.mat);
     const better = catalogue
       .filter((m): m is StickMaterial => m.kind === 'stick' && (m.pile?.helix?.diameter ?? 0) > p.mat.pile!.helix!.diameter)
       .sort((a, b) => a.pile!.helix!.diameter - b.pile!.helix!.diameter || a.width - b.width)
       .find((m) => enough(m));
-    const helps = worstOf(checks.filter((c) => !SHARED.includes(c.kind))) <= 1;
+    const helps = !isClose && worstOf(checks.filter((c) => !SHARED.includes(c.kind))) <= 1;
     return {
       ...base,
+      ...(next && { apart: { least: next.least, id: next.m.id } }),
       better: better?.id ?? null,
       ...(better ? { betterLength: enough(better) } : {}),
       ...(longer ? { longer } : {}),

@@ -12,6 +12,7 @@ import { protectionOf } from '../protect';
 import { judge } from '../strength';
 import { offered } from '../model/swap';
 import { BUILDING, type Project } from './index';
+import { commandNow } from './project';
 import { pullsOf } from './pull';
 import { finder } from './read';
 
@@ -98,6 +99,81 @@ describe('a terrace along a part of a side', () => {
     // pulled out by two metres it is two metres longer there
     const xs = end.outline(1029).flatMap(([a, b]) => [a.x, b.x]);
     expect(Math.max(...xs) - Math.max(...end.outline(3029).flatMap(([a, b]) => [a.x, b.x]))).toBeCloseTo(2000, 0);
+  });
+});
+
+describe('a terrace where a roof stands on posts', () => {
+  const ROOFED = `${SITE}container({ size: "20", at: [0, 0, 0] })\nroof({ on: "20′", shape: "canopy", ${PLAIN} })\n`;
+  const DECK = 'terrace({ around: "20′", sides: ["back"], width: 2400, name: "Deck", ';
+  const posts = (m: FramingModel) => m.items.filter((i): i is Member => i.kind === 'member' && i.role === 'post' && i.start.z < 600);
+  const verdicts = (m: FramingModel) => judge(m, m.site!, finder(m), offered(m)).flatMap(({ v }) => (v ? [v] : []));
+  const { state } = run(`${ROOFED}${DECK}safety: 1 })`);
+
+  it('has its outer beam against them, and no piles there', () => {
+    right(state.model);
+    const row = posts(state.model);
+    expect(row.length).toBeGreaterThan(2);
+    const [beams, piles] = [sticks(state.model, 'beam'), sticks(state.model, 'pile')];
+    const holds = (p: Member, b: Member) => {
+      const [along, across] = b.start.x === b.end.x ? (['y', 'x'] as const) : (['x', 'y'] as const);
+      const [from, to] = [Math.min(b.start[along], b.end[along]), Math.max(b.start[along], b.end[along])];
+      return Math.abs(b.start[across] - p.start[across]) < 160 && from < p.start[along] && to > p.start[along];
+    };
+    expect(row.filter((p) => beams.some((b) => holds(p, b))).length).toBeGreaterThan(1);
+    for (const p of piles) for (const q of row) expect(Math.hypot(q.start.x - p.start.x, q.start.y - p.start.y)).toBeGreaterThan(850);
+    // with piles of its own it had no room there at all
+    expect(says(`${ROOFED}${DECK}onPosts: false, pilesApart: 0, ${PLAIN} })`)).toContain('terraceBlocked');
+  });
+  it('is held by the posts and their piles, in every check, and tells what its bolts bear', () => {
+    const all = verdicts(state.model);
+    expect(all.map((v) => v.state)).not.toContain('no');
+    const floor = all.find((v) => v.parts.some((p) => p.kind === 'board'))!;
+    expect(floor.doubts).toEqual([]);
+    expect(
+      floor.parts
+        .find((p) => p.kind === 'post')!
+        .checks.map((c) => c.kind)
+        .sort(),
+    ).toEqual(['bending', 'compression']);
+    expect(floor.needs.find((n) => n.kind === 'sides')!.down).toBeGreaterThan(1);
+  });
+  it('comes back from a file of an earlier version as it was: on piles of its own', () => {
+    const before = run(ROOFED).state;
+    const asked = { do: 'terrace', args: [{ around: '20′', sides: ['back'], width: 2400, safety: null }] };
+    const [then, now] = [11, 12].map((v) => commandNow(asked, before.model, v).args[0]);
+    expect(then).toMatchObject({ onPosts: false, pilesApart: 0 });
+    expect(now).toEqual(asked.args[0]);
+    expect(commandNow({ do: 'roof', args: [{ mountBy: 'posts' }] }, before.model, 11).args[0]).toMatchObject({ pilesApart: 0 });
+  });
+});
+
+describe('piles that would be too close to others', () => {
+  const near = (m: FramingModel) =>
+    judge(m, m.site!, finder(m), offered(m)).flatMap(({ v }) => v?.parts.flatMap((p) => (p.apart ? [p] : [])) ?? []);
+  const PILED = `${SITE}${RAISED}piles({ under: "20′", ${PLAIN} })\n`;
+  const roof = (more: string) => `roof({ on: "20′", shape: "gable", mountBy: "posts", ${more} })`;
+
+  it('are a no, with the two that are and how far apart they have to be', () => {
+    const { model } = run(`${PILED}${roof(`pilesApart: 0, ${PLAIN}`)}`).state;
+    const [part] = near(model);
+    expect(part!.checks.find((c) => c.kind === 'apart')).toMatchObject({ value: 184, allowed: 900, ref: { doc: 'sp24', clause: '8.13' } });
+    expect(part!.apart!.least).toBe(900);
+    const [a, b] = [part!.id, part!.apart!.id].map((id) => model.items.find((i): i is Member => i.id === id && i.kind === 'member')!);
+    expect(a!.group).not.toBe(b!.group);
+    // more of them would only be closer still
+    expect(part!.more).toBeUndefined();
+  });
+  it.each(['20', '40'])('are not made: posts beside a container of %s ft stand between its piles', (size) => {
+    const m = run(`${PILED.replace('"20"', `"${size}"`).replaceAll('20′', `${size}′`)}${roof(PLAIN).replace('20′', `${size}′`)}`).state
+      .model;
+    expect(near(m)).toEqual([]);
+    const clamps = m.items.filter((i) => i.kind === 'part' && i.part === 'corner-clamp');
+    expect(clamps).toEqual([]);
+  });
+  it('are not made at the corner of a deck: one beam hangs on the other there', () => {
+    const m = run(`${SITE}house({ name: "House", length: 6000, width: 4000, ${PLAIN} })\nterrace({ around: "House", sides: ["front", "right"], width: 2400, ${PLAIN} })`).state.model; // prettier-ignore
+    right(m);
+    expect(near(m)).toEqual([]);
   });
 });
 

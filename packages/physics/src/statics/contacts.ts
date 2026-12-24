@@ -4,6 +4,8 @@ const TOUCH = { over: 60, under: 30 } as const; // mm a stick may cut into, or h
 export const SIDE = 20; // mm
 export const FLAT = 0.02;
 const BESIDE = 30; // mm off the edge of a stick where a post still holds it
+/** How far off the side of a post something is still fastened to it, and how far the post goes on over it at least, mm. */
+const JOINED = { gap: 10, past: 300 } as const;
 /** Things closer together than this along a stick hold it as one. */
 const SAME_PLACE = 80; // mm
 
@@ -20,7 +22,7 @@ export interface Contact {
   /** Where along the bar, mm. */
   readonly t: number;
   readonly rest: Rest;
-  /** It ends at the side of what bears it, and does not lie on it. */
+  /** It ends at the side of what bears it, or goes past the side of a post, and does not lie on it. */
   readonly hung?: boolean;
 }
 
@@ -149,6 +151,10 @@ export class Contacts {
       if (off > b.width / 2 + beside || !within(t, b, p.width / 2 + SIDE) || !touches(under(b, t) - p.head.z)) continue;
       found.push({ t: clamp(t, b), rest: p.role === 'pile' ? { on: 'pile', id: p.id } : { on: 'post', post: p } });
     }
+    for (const post of this.bodies.posts) {
+      const t = this.isJoined(b, post) ? locate(b, post.head).t : null;
+      if (t !== null) found.push({ t: clamp(t, b), rest: { on: 'post', post }, hung: true });
+    }
     for (const x of this.bodies.blocks)
       for (const k of ['x', 'y'] as const)
         for (const line of [x.min[k], x.max[k]]) {
@@ -163,6 +169,20 @@ export class Contacts {
     const places: Contact[] = [];
     for (const c of found.sort((p, q) => p.t - q.t)) if (!places.length || c.t - places.at(-1)!.t > SAME_PLACE) places.push(c);
     return places;
+  }
+
+  /** Whether a level bar, or one side by side with it, is fastened to a post that goes on over it: it lies against its side, or ends there. */
+  private isJoined(b: Bar, p: Post): boolean {
+    if (!this.bodies.floors || p.role !== 'post' || Math.abs(b.slope) > FLAT || b.role === 'plate') return false;
+    if (p.foot.z > under(b, 0) + 5 || p.head.z < over(b, 0) + JOINED.past || !within(locate(b, p.head).t, b, p.width)) return false;
+    return this.beside(b).some((x) => {
+      const { t, off } = locate(x, p.head);
+      const [near, far] = [Math.min(p.width, p.depth) / 2, Math.max(p.width, p.depth) / 2];
+      const [aside, on] = [off - x.width / 2, Math.max(-t, t - x.run)];
+      const isPast = aside > near - 5 && aside < far + JOINED.gap && on < near;
+      const isEnd = on > near - 5 && on < far + JOINED.gap && aside < near;
+      return isPast || isEnd;
+    });
   }
 
   /** Whether a level bar ends at the side of another one, which goes past its end. */

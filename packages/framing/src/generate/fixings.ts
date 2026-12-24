@@ -42,6 +42,37 @@ export function fixingPlaces(length: number, spacing: number, shift: number): nu
   }
 }
 
+/** Piles that are there already, along a container, and how far from them, and from each other, new ones have to be, mm. */
+export interface Taken {
+  readonly at: readonly number[];
+  readonly gap: number;
+}
+/** How much further apart than usual posts may stand where others leave no room: whether they hold is for their checks to say. */
+const WIDER = [1, 1.25, 1.5, 2, 3, 4] as const;
+/**
+ * Where posts beside a container stand between piles that are there: as few as there can be, as evenly
+ * as they can. Null when there is no such way.
+ */
+export function placesBetween(length: number, spacing: number, { at, gap }: Taken): number[] | null {
+  const free = wallHollows(length).filter((h) => at.every((t) => Math.abs(h - t) >= gap));
+  if (free.length < 2) return null;
+  for (const wider of WIDER) {
+    // the best way to each of them, from the one before it
+    const ways: ({ readonly sum: number; readonly way: readonly number[] } | null)[] = [{ sum: 0, way: [free[0]!] }];
+    for (const [i, x] of free.entries()) {
+      if (!i) continue;
+      const from = ways.flatMap((w, k) => {
+        const step = x - free[k]!;
+        return w && step >= gap && step <= spacing * wider ? [{ sum: w.sum + step ** 2, way: [...w.way, x] }] : [];
+      });
+      ways.push(from.sort((a, b) => a.way.length - b.way.length || a.sum - b.sum)[0] ?? null);
+    }
+    const last = ways.at(-1);
+    if (last) return [...last.way];
+  }
+  return null;
+}
+
 interface PostFixing {
   /** On the side of the container at the middle of the post, level with the container's top. */
   readonly at: Vec3;

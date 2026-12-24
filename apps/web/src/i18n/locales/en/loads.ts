@@ -157,6 +157,7 @@ export const loads = {
       soil: 'Pressing down',
       pull: 'Pulling out',
       depth: 'Depth in the soil',
+      apart: 'From pile to pile',
       crushing: 'Crushing at the joints',
       frost: 'Depth against frost',
       heave: 'Frost lifting it',
@@ -178,6 +179,7 @@ export const loads = {
       soil: 'They would sink.',
       pull: 'Wind would pull them out.',
       depth: 'The blades are too close to the surface.',
+      apart: 'Two piles are too close: they press on the same soil and hold less than each alone.',
       crushing: 'It would be crushed where it lies on its support.',
       frost: 'Frost would reach the blades.',
       heave:
@@ -200,6 +202,7 @@ export const loads = {
       beam: 'or supports no more than {{value}} apart',
     },
     pile: {
+      apart: 'put them at least {{value}} apart',
       longer: 'the same ones, {{value}} long',
       better: '{{name}}, {{value}} long',
       more: '{{value}} like these',
@@ -250,6 +253,10 @@ export const loads = {
       straps: { name: 'Beams to posts:', text: 'a steel strap against {{up}} upwards; {{bolt}} bolts at each end: {{pieces}}' },
       ties: { name: 'Rafters to ties:', text: '{{bolt}} bolts in each joint: {{pieces}}, against {{down}}' },
       hangers: { name: 'Ends of joists:', text: 'a joist hanger or an angle that holds {{down}}, where they do not lie on something' },
+      sides: {
+        name: 'Beams at the sides of posts:',
+        text: '{{bolt}} bolts right through in each place: {{pieces}}, against {{down}}; better with a block of timber under the beam',
+      },
       braces: { name: 'Between posts:', text: 'braces at 45° both ways, each for {{down}}; {{bolt}} bolts at each end: {{pieces}}' },
       clamps: { name: 'Container clamps:', text: 'each must hold {{up}} upwards and {{down}} sideways; ask their maker' },
       anchor: { name: 'Roof to container:', text: 'fasten it against {{up}} upwards and {{down}} sideways in all' },

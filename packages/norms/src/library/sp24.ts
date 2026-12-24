@@ -65,5 +65,10 @@ export const SP24 = {
     [0, 1.75],
   ]),
   leastDepth: entry('7.2.10', 'least depth of the blade in its diameters: in sand, and in clay', { sandy: 6, other: 5 }),
+  apart: entry(
+    '8.13',
+    'from one pile to the next at least, in widths of the wider: IBC 1810.2.5 asks for more reckoning below the same',
+    3,
+  ),
   largest: entry('7.2.10', 'widest blade and deepest pile the formula is for, m', { blade: 1.2, depth: 10 }),
 };

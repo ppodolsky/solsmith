@@ -33,7 +33,7 @@ import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import type { AirOf } from './damp';
 import { terraceParts } from './terraces';
 import { needsOf } from './needs';
-import type { PileLoad } from './piles';
+import { nextTo, type PileLoad } from './piles';
 import type { Regulated } from './regulated';
 import { solidPart, solidsOf, solidWall } from './solid';
 import { alongWall, comesTo, standingOn, throughWall, type Standing } from './stand';
@@ -396,7 +396,9 @@ export class Floors implements Shared {
     const sideways = this.sideways(g);
     const posts = piles.length + feet.length;
     const side = piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
-    const inSoil = soil && judgePiles(piles, { code, soil, water: site.water, frost, side, margin }, catalogue, uses);
+    const inSoil =
+      soil &&
+      judgePiles(piles, { code, soil, water: site.water, frost, side, margin, nextTo: nextTo(model, this.on.find) }, catalogue, uses);
     if (inSoil) parts.push(...inSoil.parts);
     const stands = piles.length > 0 || feet.length > 0 || strips.length > 0;
     if (site.soil === 'bad' && stands) doubt('soil');
@@ -415,7 +417,8 @@ export class Floors implements Shared {
     const needs = needsOf(
       {
         ...{ rafter: null, tie: null, batten: null, sheet: null, boxes: [], footed: [] },
-        hung: joined((m) => !!m.hung),
+        hung: joined((m) => !!m.hung && m.on === 'bar'),
+        sides: this.sidesOf(g),
         beam: joined((m) => !m.hung && m.on === 'post'),
         strapped: Math.min(100, ...[...g.ids].flatMap((id) => (this.rims.has(id) ? [this.sticks.get(id)!.mat.width] : []))),
         sideways,
@@ -449,6 +452,22 @@ export class Floors implements Shared {
       pileUp: piles.length ? Math.max(...piles.map((p) => p.up)) : null,
       wants,
     };
+  }
+
+  /** The worst beam at the side of a post, with all its boards; null when there are none. */
+  private sidesOf(g: Together): Force | null {
+    const each = (f: Flow) => {
+      const by = new Map<string, number>();
+      for (const m of f.meetings) {
+        const bar = m.hung && m.on === 'post' && g.ids.has(m.upper) ? this.contacts.bar(m.upper) : undefined;
+        if (!bar) continue;
+        const [first] = this.contacts.beside(bar).map((b) => b.id).sort(); // prettier-ignore
+        by.set(`${m.lower} ${first}`, (by.get(`${m.lower} ${first}`) ?? 0) + m.force / 1000);
+      }
+      return [...by.values()];
+    };
+    const down = this.pressing.flatMap((p) => each(p.flow));
+    return down.length ? { down: Math.max(0, ...down), up: Math.max(0, ...each(this.lifting).map((v) => -v)) } : null;
   }
 
   /** Studs, or solid walls, under a ceiling: with the roof, the wind on them and what else comes down there. */

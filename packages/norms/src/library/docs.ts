@@ -215,7 +215,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://docs.cntd.ru/document/1200084538',
     free: true,
     use: 'read',
-    clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, T 7.3, T 7.9, T 7.10, Ж.2, Ж.4' }],
+    clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, 8.13, T 7.3, T 7.9, T 7.10, Ж.2, Ж.4' }],
   },
   sp131: {
     id: 'sp131',
@@ -385,7 +385,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
       { about: 'roof', clause: 'T 1607.1' },
       { about: 'combination', clause: '1605' },
       { about: 'sag', clause: 'T 1604.3' },
-      { about: 'soil', clause: 'T 1806.2, 1810.3.3.1.9' },
+      { about: 'soil', clause: 'T 1806.2, 1810.2.5, 1810.3.3.1.9' },
     ],
   },
   'asce7-22': {

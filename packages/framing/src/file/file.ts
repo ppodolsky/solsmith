@@ -54,9 +54,10 @@ export class FileError extends Error {
  * - 9: whatever was made has a place of its own, `place`, which moving, turning and mirroring change. Until then a canopy had a
  *   side, a moved roof went back when it was made again, and what stood on a thing or under it stayed when that went;
  * - 10: what was changed by hand in something is still there when that is made again. Until then it was lost;
- * - 11: what a script made can be made again with other answers: `recipes`.
+ * - 11: what a script made can be made again with other answers: `recipes`;
+ * - 12: a terrace hangs on posts that stand there, and its piles keep away from others.
  */
-export const WORLD_VERSION = 11;
+export const WORLD_VERSION = 12;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
 /** The first that works sizes out. */
@@ -65,6 +66,8 @@ export const WORKED_OUT = 7;
 export const PLACED = 9;
 /** The first that keeps what was changed by hand. */
 export const BY_HAND = 10;
+/** The first with terraces that hang on posts. */
+export const ON_POSTS = 12;
 export const versionOf = (raw: unknown): number => (isObject(raw) && typeof raw.solsmith === 'number' ? raw.solsmith : IN_SI - 1);
 
 /** What was said about a site under a code, in SI units whichever version said it. */

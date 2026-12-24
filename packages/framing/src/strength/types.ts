@@ -25,6 +25,7 @@ export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'board' | 'step' | 'ra
 /**
  * `crushing`: where a stick lies on another. Of a pile: `soil` presses back on it, `pull` holds it
  * down against wind and `heave` against frost, `depth` and `frost` say how deep the blade has to be,
+ * `apart` how far the next one has to be,
  * `shaft`, `blade` and `side` are its own steel. Of a container: a `corner` post, its `wall`, `sway`.
  * `reach`: how far apart its maker lets the joists under a board be. `shake`: how springy a floor is under feet. `rack`: wind pushes the walls of a house over in their own plane.
  */
@@ -39,6 +40,7 @@ export type CheckKind =
   | 'soil'
   | 'pull'
   | 'depth'
+  | 'apart'
   | 'frost'
   | 'heave'
   | 'shaft'
@@ -80,6 +82,8 @@ export interface PartVerdict {
   readonly better?: string | null;
   /** When it fails: rafters no further apart than this, supports of a beam, or nails at the edges of the sheets of walls, mm. */
   readonly closer?: number;
+  /** When piles are too close: how far apart they have to be, mm, and the other one. */
+  readonly apart?: { readonly least: number; readonly id: string };
   /** When a pile fails: how long `better` has to be, and this one, mm, and how many would do instead of `count`. */
   readonly betterLength?: number;
   readonly longer?: number;
@@ -100,7 +104,7 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
  * in kPa. `screws`: rafters to beams; `dowels` between
  * the timbers of a wall, `size` apart; `battens` to rafters; `straps`: beams to posts; `clamps` of a
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
- * posts; `hangers`: joists to what they end at; `railing`: `down` pulls at the upper bolt of a post; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
+ * posts; `hangers`: joists to what they end at; `sides`: beams to the sides of posts; `railing`: `down` pulls at the upper bolt of a post; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
  * of every piece of sheathed wall held down, `down` per m of its length to keep it from sliding.
  */
 export interface Need {
@@ -114,6 +118,7 @@ export interface Need {
     | 'ties'
     | 'braces'
     | 'hangers'
+    | 'sides'
     | 'railing'
     | 'footing'
     | 'corner'

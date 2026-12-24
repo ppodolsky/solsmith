@@ -1,17 +1,17 @@
-import { leastDepth, SP31 } from '@buildkit/norms';
+import { leastDepth, SP24, SP31 } from '@buildkit/norms';
 import { inches } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { after, moving } from '../model/pose';
 import { groundOf } from '../model/ground';
 import { FITTING } from '../materials/iso-container';
-import { isPileMaterial, isWood, stuffOf, substanceOf, type Material, type SheetMaterial } from '../materials/materials';
+import { isPileMaterial, isWood, stuffOf, substanceOf, widthOfPile, type Material, type SheetMaterial } from '../materials/materials';
 import type { FramingModel, Item } from '../model/model';
 import { presetOf } from '../materials/presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../materials/units';
 import type { Base } from './bases';
-import { MIN_POST_WIDTH, type PileUnder } from './fixings';
+import { MIN_POST_WIDTH, type PileUnder, type Taken } from './fixings';
 import { PILE_EDGE, spread } from './layout';
 import type { PileFieldSpec } from './piles';
 import { choicesAt, standingOn, type PlacedAs } from './place';
@@ -72,12 +72,14 @@ function longPost(materials: readonly Material[], usual: string): string {
 }
 
 /** What is chosen about a roof; what it stands on, and how it fits there, comes from `roofOn`. */
-export type RoofChoice = Omit<RoofSpec, 'base' | 'pose' | 'ground' | 'mount'> & {
+export type RoofChoice = Omit<RoofSpec, 'base' | 'pose' | 'ground' | 'mount' | 'taken'> & {
   /** Where on the base, when not in its middle as it is made. */
   readonly place?: PlacedAs;
   /** How a roof is held to a container, and the posts beside it. */
   readonly mountBy: 'posts' | 'top';
   readonly longPost: string;
+  /** From other piles to those of its posts at least, in widths of the wider one; as near as they come when left out. */
+  readonly pilesApart?: number;
 };
 
 export function usualRoof(model: Pick<FramingModel, 'preset' | 'site'>, find: Find): RoofChoice {
@@ -101,6 +103,7 @@ export function usualRoof(model: Pick<FramingModel, 'preset' | 'site'>, find: Fi
     postSpacing: round(2100),
     mountBy: 'top',
     longPost: longPost(materials, d.post),
+    pilesApart: SP24.apart.value,
     piles: pileUnder(model, find, d.pile),
     ridge: d.rafter,
     tie: d.rafter,
@@ -115,9 +118,27 @@ export function usualRoof(model: Pick<FramingModel, 'preset' | 'site'>, find: Fi
   };
 }
 
+/** The piles beside which posts along a container would stand, along its length; none of the group `own`. */
+export function takenBeside({ items }: Pick<FramingModel, 'items'>, find: Find, base: Base, choice: RoofChoice, own: string): Taken | null {
+  if (!base.clampable || choice.mountBy !== 'posts' || !choice.piles || !choice.pilesApart) return null;
+  const { origin: o, length, width } = base.footprint;
+  const wide = (id: string) => {
+    const m = find(id);
+    return m?.kind === 'stick' ? widthOfPile(m) : 0;
+  };
+  const isTurned = base.standing.pose.turn % 2 === 1;
+  const under = items.flatMap((i) => {
+    if (i.kind !== 'member' || i.role !== 'pile' || i.group === own) return [];
+    const { x, y } = i.start;
+    return x > o.x && x < o.x + length && y > o.y && y < o.y + width ? [{ at: isTurned ? y - o.y : x - o.x, wide: wide(i.material) }] : [];
+  });
+  if (!under.length) return null;
+  return { at: under.map((p) => p.at), gap: choice.pilesApart * Math.max(wide(choice.piles.material), ...under.map((p) => p.wide)) };
+}
+
 /** The roof as chosen, on something; `ground`: where its posts end, the usual place when left out. */
-export function roofOn(base: Base, choice: RoofChoice, ground?: number | null): RoofSpec {
-  const { mountBy: by, longPost: long, place, ...plain } = choice;
+export function roofOn(base: Base, choice: RoofChoice, ground?: number | null, taken: Taken | null = null): RoofSpec {
+  const { mountBy: by, longPost: long, pilesApart: _, place, ...plain } = choice;
   const { footprint, standing } = base;
   const { length, width, pose } = standing;
   const bottom = footprint.origin.z;
@@ -130,6 +151,7 @@ export function roofOn(base: Base, choice: RoofChoice, ground?: number | null): 
     ground: ground ?? (base.clampable ? Math.min(0, bottom) : bottom),
     ...(base.clampable ? { mount: { by, bottom }, beam: choice.beam ?? long } : {}),
     ...(beside ? { post: long } : {}),
+    ...(taken && { taken }),
   };
 }
 

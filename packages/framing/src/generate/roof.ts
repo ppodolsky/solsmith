@@ -8,7 +8,7 @@ import { Builder, limit, SpecError, type Generated } from './builder';
 import { coatRole, knownCoat, type Coat } from './coats';
 import type { Pose } from '../model/pose';
 import { asMade, putAt } from './place';
-import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
+import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, placesBetween, tieDown, type PileUnder, type Taken } from './fixings';
 
 /** From a bolt to the side of a timber post, mm: three times its Ø. */
 export const BOLT_EDGE = 3 * 12;
@@ -46,6 +46,8 @@ export interface RoofSpec {
   readonly rafterSpacing: number;
   /** `continuous` rafters run over the middle support where stock allows; `split` ones are joined there. */
   readonly rafterRun: 'continuous' | 'split';
+  /** Piles that posts beside a container keep clear of; without them they stand at its corner fittings, and between those. */
+  readonly taken?: Taken;
   /** Beam (wall plate) under the rafters; null sits them straight on the base. */
   readonly beam: string | null;
   readonly post: string;
@@ -181,7 +183,8 @@ function roofAsMade(spec: RoofSpec, find: Find, group: string, name: string): Ge
   const [x0, x1] = [-left, L + right];
   const rafterXs = evenly(x1 - x0, spec.rafterSpacing, rafter.width).map((x) => x + x0);
   const shift = cleat ? packShift(rafter) : 0;
-  const mounted = mount ? fixingPlaces(L, spec.postSpacing, shift) : null;
+  const between = beside && spec.taken ? placesBetween(L, spec.postSpacing, spec.taken) : null;
+  const mounted = between ?? (mount ? fixingPlaces(L, spec.postSpacing, shift) : null);
   /** Where beams on top of a container lie on their packing: joints and posts go right over it. */
   const packed = mounted?.map((x, i) => (i === 0 || i === mounted.length - 1 ? x : x + shift));
 
@@ -259,7 +262,7 @@ function roofAsMade(spec: RoofSpec, find: Find, group: string, name: string): Ge
           depth: post.height,
           from: level,
           bottom: mount.bottom,
-          corner: i === 0 || i === posts.length - 1,
+          corner: !between && (i === 0 || i === posts.length - 1),
         });
       if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
     });

@@ -32,6 +32,8 @@ export interface Loaded {
   /** One of three or more alike. */
   readonly shared: boolean;
   readonly beam: BeamResult | null;
+  /** Of a post: how what hangs on its sides bends it over, N mm. */
+  readonly aside?: number;
   /** Along it; below zero it is pulled. */
   readonly push: number;
   readonly cos: number;
@@ -151,6 +153,8 @@ const rowsOf = new WeakMap<Contacts, Map<string, Rows>>();
 
 /** What has come to something so far, and from which surfaces. */
 interface Come {
+  /** Of what hangs on the sides of a post: how it bends it over, N mm. */
+  aside: { x: number; y: number };
   readonly points: { at: number; force: number }[];
   /** All along a bar, N/mm. */
   even: number;
@@ -262,7 +266,8 @@ class WayDown {
   }
 
   private intoRafter(bar: Bar, even: number, all: readonly Bar[], shared: boolean, from: ReadonlySet<string>): void {
-    if (this.isBedded('rafter', bar, { points: [{ at: 0, force: even * bar.run }], even: 0, from: new Set(from) })) return;
+    if (this.isBedded('rafter', bar, { points: [{ at: 0, force: even * bar.run }], even: 0, aside: { x: 0, y: 0 }, from: new Set(from) }))
+      return;
     const rests = [...this.contacts.below(bar)];
     const leans = bar.slope > FLAT && rests.length > 0 && bar.run - rests.at(-1)!.t > 200 && hasMate(bar, all);
     if (leans) rests.push({ t: bar.run, rest: { on: 'peak' } });
@@ -336,7 +341,8 @@ class WayDown {
     }
     if (rest?.on === 'pile') this.standing.set(rest.id, (this.standing.get(rest.id) ?? 0) + post.kg);
     if (rest?.on === 'bar') this.press(post, Math.min(post.width, post.depth), rest, force);
-    this.sticks.push({ kind: 'post', id: post.id, turned: false, shared: false, beam: null, push: force, cos: 1, length: post.length, from: come.from }); // prettier-ignore
+    const aside = Math.hypot(come.aside.x, come.aside.y);
+    this.sticks.push({ kind: 'post', id: post.id, turned: false, shared: false, beam: null, push: force, ...(aside > 1 && { aside }), cos: 1, length: post.length, from: come.from }); // prettier-ignore
   }
 
   // ---- what they all do
@@ -360,8 +366,13 @@ class WayDown {
 
   /** A bar gives to each of its supports what that one bears. */
   private hands(kind: Meeting['kind'], bar: Bar, rests: readonly Contact[], forces: readonly number[], from: ReadonlySet<string>): void {
-    rests.forEach(({ rest, hung }, i) => {
+    rests.forEach(({ t, rest, hung }, i) => {
       this.pass(rest, [{ at: 0, force: forces[i]! }], from);
+      if (hung && rest.on === 'post') {
+        const { aside } = this.comeTo(rest);
+        aside.x += forces[i]! * (bar.at.x + bar.dir.x * t - rest.post.head.x);
+        aside.y += forces[i]! * (bar.at.y + bar.dir.y * t - rest.post.head.y);
+      }
       this.meet(kind, bar, rest, forces[i]!, hung);
       if (!hung) this.press(bar, bar.width, rest, forces[i]!);
     });
@@ -385,7 +396,7 @@ class WayDown {
     });
   }
   private comeTo(rest: Exclude<Rest, { on: 'peak' | 'sheet' }>): Come {
-    const nothing = (): Come => ({ points: [], even: 0, from: new Set() });
+    const nothing = (): Come => ({ points: [], even: 0, aside: { x: 0, y: 0 }, from: new Set() });
     if ('id' in rest) {
       const got = this.ends.get(rest.id) ?? { on: rest.on, ...nothing() };
       this.ends.set(rest.id, got);

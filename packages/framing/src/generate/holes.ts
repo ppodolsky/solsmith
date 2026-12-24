@@ -9,6 +9,8 @@ export interface Hole {
   readonly v1: number;
   /** Ids of what is in it. */
   readonly ids: readonly string[];
+  /** A post that the frame hangs on: a joist fits in beside it, however near to an edge it is. */
+  readonly isPost?: boolean;
 }
 
 /** mm: numbers so near are the same. */
@@ -32,15 +34,16 @@ export function tidied(
   strip: { u: number; v: number } = STRIP,
 ): Hole[] {
   const room = 2 * joist * trimmers + 60;
+  const stripAt = (h: Hole) => (h.isPost ? { u: Math.min(strip.u, joist), v: 0 } : strip);
   let now: Mutable[] = holes.map((h) => ({ ...h }));
   for (;;) {
     now = now
       .map((h) => ({
         ...h,
-        u0: h.u0 < strip.u ? 0 : h.u0,
-        u1: L - h.u1 < strip.u ? L : h.u1,
-        v0: h.v0 < strip.v ? 0 : h.v0,
-        v1: W - h.v1 < strip.v ? W : h.v1,
+        u0: h.u0 < stripAt(h).u ? 0 : h.u0,
+        u1: L - h.u1 < stripAt(h).u ? L : h.u1,
+        v0: h.v0 < stripAt(h).v ? 0 : h.v0,
+        v1: W - h.v1 < stripAt(h).v ? W : h.v1,
       }))
       .filter((h) => h.u1 > h.u0 && h.v1 > h.v0);
     const pair = now.flatMap((a, i) => {
@@ -62,6 +65,7 @@ export function tidied(
       v0: Math.min(a.v0, b.v0),
       v1: Math.max(a.v1, b.v1),
       ids: [...new Set([...a.ids, ...b.ids])],
+      ...(a.isPost && b.isPost && { isPost: true }),
     };
     now = [...now.filter((_, i) => i !== pair[0] && i !== pair[1]), one];
   }

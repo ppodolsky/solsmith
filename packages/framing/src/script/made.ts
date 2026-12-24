@@ -6,7 +6,7 @@ import { closePiles } from '../generate/fixings';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
 import { generateRoof } from '../generate/roof';
 import { anyBase, roofBases, type Base } from '../generate/bases';
-import { roofOn, usualPiles, type RoofChoice } from '../generate/start';
+import { roofOn, takenBeside, usualPiles, type RoofChoice } from '../generate/start';
 import type { Coat } from '../generate/coats';
 import { terraceOf, placeTerrace, type TerraceChoice } from '../generate/terrace-choice';
 import { generateLoop, type LoopSpec } from '../generate/loop';
@@ -56,8 +56,12 @@ export const roofIdOn = (base: string) => `roof-${base}`;
 
 export function buildRoof(model: FramingModel, base: Base, choice: Choice, { id, name }: Place): Built {
   const { ground, ...rest } = choice as unknown as RoofChoice & { readonly ground?: number | null };
-  const g = checked(() => generateRoof(roofOn(base, rest, ground), finder(model), id, name));
-  const next = placed(model, g, { by: 'roof', with: { ...choice, on: base.key } });
+  const g = checked(() =>
+    generateRoof(roofOn(base, rest, ground, takenBeside(model, finder(model), base, rest, id)), finder(model), id, name),
+  );
+  // one of an earlier version is kept as it was, without what it knew nothing of
+  const { pilesApart, ...others } = choice;
+  const next = placed(model, g, { by: 'roof', with: { ...others, ...(pilesApart ? { pilesApart } : {}), on: base.key } });
   const close = rest.piles && closePiles(next.items, finder(next)).length > 0;
   return { model: next, notes: close ? [...g.notes, { code: 'closePiles' }] : g.notes };
 }

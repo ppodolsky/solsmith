@@ -23,7 +23,9 @@ export function judgePiles(piles: readonly PileLoad[], ground: PileSite, catalog
   const found = checkPile(piles, ground, catalogue);
   for (const p of piles) {
     const head = Math.max(p.m.start.z, p.m.end.z) - p.ground;
-    const load = loadName(p.down, p.up, p.weight, p.rests, head, ground.side);
+    const next = ground.nextTo(p.m);
+    const [same, other] = [true, false].map((is) => next.find((o) => (o.m.material === p.m.material) === is)?.far ?? 0) as [number, number];
+    const load = loadName(p.down, p.up, p.weight, p.rests, head, ground.side, same, other);
     uses.add(p.m.id, { of: (mat, length) => worstUse(found.other(p, mat, length)), load });
   }
   return found;
@@ -38,7 +40,7 @@ interface Use {
 /** Numbers as a name, near ones the same. */
 export const loadName = (...numbers: readonly number[]) => numbers.map((v) => v.toPrecision(5)).join();
 export const stressName = (x: Piece, airOf: AirOf) =>
-  `${x.kind} ${airOf(x.id)} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
+  `${x.kind} ${airOf(x.id)} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.aside ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
 
 /** What every stick and pile would bear in place of the ones that are there; of several loads on one, all count. */
 export class Uses {

@@ -1,9 +1,11 @@
 import type { Flat } from '@buildkit/geometry';
-import { vec, type Vec3 } from '@buildkit/geometry/vec3';
-import type { Material, StickMaterial } from '../materials/materials';
+import { vec } from '@buildkit/geometry/vec3';
+import { widthOfPile, type Material, type StickMaterial } from '../materials/materials';
 import type { Member, Notch } from '../model/model';
 import type { Pose } from '../model/pose';
-import { AROUND, frameAround, type Frame, type Hole, type Line } from './around';
+import { axesOf, type Axes } from './axes';
+import { joined, type Framed } from './joined';
+import { AROUND, frameAround, type Frame, type Hole, type Line, type Prop } from './around';
 import { Builder, SpecError, type Generated } from './builder';
 import { drivePile, type PileUnder } from './fixings';
 import { pliesOf, splitRun, without, type Run } from './layout';
@@ -11,6 +13,8 @@ import { farFrom, grown, inStrip, type Obstacle } from './obstacles';
 import { putAt } from './place';
 import { buildRails, type RailSizes } from './rails';
 import { edgesOf, overlap, rectOf, type Edge, type Field, type Rect } from './region';
+import { restsUnder } from './rests';
+import { PAST, type Driven, type Stand } from './stands';
 import { buildSteps, type StepSizes } from './steps';
 
 /**
@@ -34,6 +38,11 @@ export interface TerraceSpec {
   /** mm between piles along a beam at most. */
   readonly bay: number;
   readonly piles: PileUnder;
+  /** Posts that are there already and carry its beams as well. */
+  readonly stands?: readonly Stand[];
+  /** Piles of others, and between two piles at least, from middle to middle, in widths of the wider one; without that they only do not touch. */
+  readonly driven?: readonly Driven[];
+  readonly pilesApart?: number;
   /** Joists that go past an opening, and headers across it: one or two side by side. */
   readonly trimmers: number;
   /** `stacked`: joists lie on the beams; `level`: they end between them, for a deck close to the ground. */
@@ -83,34 +92,8 @@ const blockedBy = (id: string | null | undefined): SpecError =>
 
 /** From the middle of a pile to the edge of its blade. */
 const bladeOf = (m: StickMaterial) => Math.max(m.width, m.height, m.pile?.helix?.diameter ?? 0) / 2;
-
-/** Between the axes of a part (along its boards, and across them from where they begin) and those of the terrace. */
-interface Axes {
-  readonly length: number;
-  readonly width: number;
-  at: (u: number, v: number, z: number) => Vec3;
-  back: (p: Flat) => Flat;
-  /** Directions of `u` and `v`. */
-  readonly u: Vec3;
-  readonly v: Vec3;
-}
-function axesOf({ rect: r, along, from }: Field): Axes {
-  const isX = along === 'x';
-  const [u0, v0, v1] = isX ? [r.x0, r.y0, r.y1] : [r.y0, r.x0, r.x1];
-  const across = (v: number) => (from === 'low' ? v0 + v : v1 - v);
-  const sign = from === 'low' ? 1 : -1;
-  return {
-    length: isX ? r.x1 - r.x0 : r.y1 - r.y0,
-    width: v1 - v0,
-    at: (u, v, z) => (isX ? vec(u0 + u, across(v), z) : vec(across(v), u0 + u, z)),
-    back: ([x, y]) => {
-      const [a, b] = isX ? [x, y] : [y, x];
-      return [a - u0, sign * (b - (sign > 0 ? v0 : v1))];
-    },
-    u: isX ? vec(1, 0, 0) : vec(0, 1, 0),
-    v: isX ? vec(0, sign, 0) : vec(sign, 0, 0),
-  };
-}
+/** Whether a post goes past a beam, from under it to well over it. */
+const goesPast = (s: Stand, low: number, high: number) => s.from <= low + 1 && s.to >= high + PAST;
 
 /** How wide a deck comes out: whole boards, no wider than asked for. */
 export function boardsIn(width: number, board: StickMaterial): { readonly count: number; readonly gap: number; readonly width: number } {
@@ -146,7 +129,7 @@ export function turned(fields: readonly Field[], board: StickMaterial): Field[] 
   });
   return all.some((f) => !f) ? null : (all as Field[]);
 }
-const BESIDE = 20; // mm between parts of one deck at most
+const BESIDE = 20; // mm between parts of one deck, and between a post and what is fastened to it, at most
 
 /** How many things in its place are too large for boards alone to go round. */
 export function openingsIn(s: Omit<TerraceSpec, 'frame'>, find: Find): number {
@@ -162,6 +145,11 @@ export function openingsIn(s: Omit<TerraceSpec, 'frame'>, find: Find): number {
 
 export function generateTerrace(s: TerraceSpec, find: Find, group: string, name: string): Generated {
   return putAt(new Terrace(s, find, group).build(name), vec(0, 0, 0), s.pose, find);
+}
+
+/** A part with what stands in it, in its own axes. */
+interface Part extends Framed {
+  readonly local: readonly Obstacle[];
 }
 
 class Terrace {
@@ -198,7 +186,11 @@ class Terrace {
     const fields = s.fields.map((f) => fitted(f, board));
     this.clearOfGround(fields);
     this.clearOfRooms(fields);
-    for (const f of fields) this.part(axesOf(f));
+    const parts = fields.map((f) => this.framePart(axesOf(f)));
+    const { low: under, beamTop, beamWidth } = this.levels();
+    const inWay = s.obstacles.filter((o) => o.to > under + 1 && o.from < beamTop - 1).map((o) => rectOf(grown(o.ring, TERRACE.clear)));
+    const most = s.frame === 'level' ? BESIDE + this.foot() : 1.5 * TERRACE.inset;
+    for (const p of s.pilesApart ? joined(parts, { beam: beamWidth, most, inWay }) : parts) this.part(p);
 
     const edges = this.freeEdges(fields.map((f) => f.rect));
     const low = -depthOf(find, s) + (s.frame === 'stacked' ? this.beam.height : 0);
@@ -237,31 +229,64 @@ class Terrace {
 
   // ---- one part
 
-  private part(a: Axes): void {
+  /** Over and under the frame, from the top of the boards, and how wide a beam is. */
+  private levels() {
     const { s, joist, beam, board } = this;
-    const isLevel = s.frame === 'level';
-    const beamWidth = beam.width * s.plies;
     const below = -board.width;
     const joistLow = below - joist.height;
-    const beamTop = isLevel ? below : joistLow;
+    const beamTop = s.frame === 'level' ? below : joistLow;
+    return { below, joistLow, beamTop, low: beamTop - beam.height, beamWidth: beam.width * s.plies };
+  }
+
+  /** From the edge of a deck, or from a wall, to the middle of a beam at least. */
+  private foot(): number {
+    const { pile, s, beam } = this;
+    return Math.max((beam.width * s.plies) / 2, s.frame === 'level' ? Math.max(pile.width, pile.height) / 2 : bladeOf(pile));
+  }
+
+  /** Where the sticks of a part go, before anything is put there. */
+  private framePart(a: Axes): Part {
+    const { s, joist, board } = this;
+    const { beamTop, joistLow, low, beamWidth } = this.levels();
+    const isLevel = s.frame === 'level';
     // a wall may stand right beside the deck, and a pile needs room there
-    const foot = Math.max(beamWidth / 2, isLevel ? Math.max(this.pile.width, this.pile.height) / 2 : bladeOf(this.pile));
+    const foot = this.foot();
     const inset = isLevel ? foot : Math.max(foot, Math.min(TERRACE.inset, a.width / 5));
     const longest = Math.max(...board.stock);
     const spans = a.length <= longest ? 1 : Math.ceil(a.length / Math.max(500, longest - 200));
 
     const local = s.obstacles.map((o) => ({ ...o, ring: o.ring.map(a.back) }));
     const between = (from: number, to: number) => local.filter((o) => o.to > from + 1 && o.from < to - 1);
+    const stands = (s.stands ?? []).filter((x) => goesPast(x, low, beamTop));
+    const posts = new Set(stands.map((x) => x.id));
+    const own = local.filter((o) => posts.has(o.id)).map((o) => rectOf(o.ring));
     const holeOf = (o: Obstacle): Hole => {
-      const r = rectOf(o.isRoom ? o.ring : grown(o.ring, TERRACE.clear));
+      const [r, real] = [rectOf(o.isRoom ? o.ring : grown(o.ring, TERRACE.clear)), rectOf(o.ring)];
+      // a clamp or a bolt behind a post is no wider than that, and nothing comes nearer to it
+      const isBehind = own.some((p) => real.y0 >= p.y0 - 1 && real.y1 <= p.y1 + 1 && r.x0 < p.x1 + BESIDE && r.x1 > p.x0 - BESIDE);
+      return { u0: r.x0, u1: r.x1, v0: isBehind ? real.y0 : r.y0, v1: isBehind ? real.y1 : r.y1, ids: [o.id], ...(isBehind && { isPost: true }) }; // prettier-ignore
+    };
+    /** A beam may touch a post: it hangs on that. */
+    const beamHole = (o: Obstacle): Hole => {
+      if (!posts.has(o.id)) return holeOf(o);
+      const r = rectOf(o.ring);
       return { u0: r.x0, u1: r.x1, v0: r.y0, v1: r.y1, ids: [o.id] };
     };
+    const { pilesApart } = s;
     const frame = frameAround({
       length: a.length,
       width: a.width,
       holes: between(joistLow, 0).map(holeOf),
-      under: between(beamTop - beam.height, isLevel ? 0 : beamTop).map(holeOf),
-      ground: this.underPiles(beamTop - beam.height, local),
+      under: between(low, isLevel ? 0 : beamTop).map(beamHole),
+      ground: this.underPiles(low, local),
+      ...(stands.length && {
+        props: stands.flatMap(({ id, rect: r }): Prop[] => {
+          const [p, q] = [a.back([r.x0, r.y0]), a.back([r.x1, r.y1])];
+          const [u0, u1, v0, v1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])];
+          return u1 > 0 && u0 < a.length && v1 > 0 && v0 < a.width ? [{ id, u0, u1, v0, v1 }] : [];
+        }),
+      }),
+      ...(pilesApart && { shortest: pilesApart * widthOfPile(this.pile) + Math.max(this.pile.width, this.pile.height) + 10 }),
       joist: joist.width,
       spacing: s.joistSpacing,
       trimmers: s.trimmers,
@@ -275,6 +300,13 @@ class Terrace {
     });
     if (frame.loose.length) throw blockedBy(frame.loose[0]);
 
+    return { a, frame, local };
+  }
+
+  private part({ a, frame, local }: Part): void {
+    const { s, joist } = this;
+    const isLevel = s.frame === 'level';
+    const { below, beamTop, beamWidth } = this.levels();
     this.beamsOn(a, frame, beamTop, beamWidth);
     const mid = below - joist.height / 2;
     for (const j of frame.joists) {
@@ -286,7 +318,11 @@ class Terrace {
     for (const h of frame.headers) this.b.stick('joist', joist, a.at(h.from, h.at, mid), a.at(h.to, h.at, mid));
     if (!isLevel) this.rims(a, frame, mid);
     const before = this.b.items.length;
-    this.boards(a, frame, between(below, 0));
+    this.boards(
+      a,
+      frame,
+      local.filter((o) => o.to > below + 1 && o.from < -1),
+    );
     // where something takes all of its place there is no deck, and that is said
     if (this.b.items.length === before) throw blockedBy(frame.holes[0]?.ids[0]);
   }
@@ -325,31 +361,37 @@ class Terrace {
     const { s, beam, b } = this;
     const mid = top - beam.height / 2;
     for (const line of beams) {
-      const us = this.pilesUnder(a, line, top - beam.height);
-      // no piece on its last pile alone
-      const { plies, floating } = pliesOf(line.from, line.to, us.slice(1, -1), s.plies, Math.max(...beam.stock));
+      const { own, all } = this.restsOf(a, line, top - beam.height);
+      const inner = all.slice(1, -1);
+      const pieced = (over: readonly number[]) => pliesOf(line.from, line.to, over, s.plies, Math.max(...beam.stock));
+      // no piece on its last pile alone; and its bolts to a post want wood on both sides, where there is a pile to join it on
+      const first = pieced(inner.filter((u) => own.includes(u)));
+      const { plies, floating } = first.floating ? pieced(inner) : first;
       if (floating) throw new SpecError('longBeam');
       plies.forEach((runs, k) => {
         const v = line.at - wide / 2 + beam.width * (k + 0.5);
         for (const r of runs) b.stick('beam', beam, a.at(r.from, v, mid), a.at(r.to, v, mid));
       });
-      for (const u of us) drivePile(b, s.piles, this.pile, a.at(u, line.at, top - beam.height));
+      for (const u of own) drivePile(b, s.piles, this.pile, a.at(u, line.at, top - beam.height));
     }
   }
 
-  /** Where piles go along a beam: evenly, each moved aside where something is in its way. */
-  private pilesUnder(a: Axes, line: Line, head: number): number[] {
+  /** What a beam rests on: posts it lies against, and its own piles, evenly, each moved aside where something is in its way. */
+  private restsOf(a: Axes, line: Line, head: number) {
     const { s, pile } = this;
-    const long = line.to - line.from;
-    const end = Math.min(TERRACE.inset, s.bay / 4, long / 5);
-    const shaft = Math.max(pile.width, pile.height) / 2;
     const blade = bladeOf(pile);
     const tip = head - s.piles.length;
+    const wide = widthOfPile(pile);
+    const { pilesApart = 0 } = s;
+    const step = Math.max(2 * blade + TERRACE.blade, pilesApart * wide);
+    const far = (p: Flat, q: Flat) => Math.hypot(p[0] - q[0], p[1] - q[1]);
     const who = (u: number): string | null => {
       const p = a.at(u, line.at, 0);
       const at: Flat = [p.x, p.y];
       const ground = s.ground(p.x, p.y);
-      if (this.heads.some((h) => Math.hypot(h[0] - at[0], h[1] - at[1]) < 2 * blade + TERRACE.blade)) return '';
+      if (this.heads.some((h) => far(h, at) < step)) return '';
+      const near = pilesApart ? s.driven?.find((d) => far(d.at, at) < pilesApart * Math.max(wide, d.wide)) : undefined;
+      if (near) return near.id;
       const hit = s.obstacles.find((o) => {
         if (o.isRoom) return false;
         const isThere = o.from < head - 1 && o.to > (o.isSoft ? ground + TERRACE.soft : tip);
@@ -357,33 +399,14 @@ class Terrace {
       });
       return hit ? hit.id : null;
     };
-    let blocked: string | null = null;
-    // where one had to move far, the next try has one more
-    for (let gaps = Math.max(1, Math.ceil((long - 2 * end) / s.bay - 1e-6)), n = 0; n < 3; gaps++, n++) {
-      const placed: number[] = [];
-      const step = (long - 2 * end) / gaps;
-      for (let i = 0; i <= gaps; i++) {
-        const want = line.from + end + step * i;
-        const [least, most] = [line.from + Math.min(shaft, end), line.to - Math.min(shaft, end)];
-        const far = Math.ceil(Math.min(step / 2, 900) / 25);
-        const tries = Array.from({ length: 2 * far + 1 }, (_, k) => want + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 25);
-        const last = placed.at(-1) ?? -Infinity;
-        const found = tries.find((u) => u >= least - 0.5 && u <= most + 0.5 && u - last > 2 * blade + TERRACE.blade && who(u) === null);
-        if (found === undefined) blocked = who(want) ?? '';
-        else placed.push(found);
-      }
-      const gapsNow = placed.slice(1).map((u, i) => u - placed[i]!);
-      const isEnough = placed.length > 1 && Math.max(...gapsNow) <= s.bay + 1;
-      const reach = Math.max(end, s.bay / 3) + 1;
-      if (isEnough && placed[0]! - line.from <= reach && line.to - placed.at(-1)! <= reach) {
-        placed.forEach((u) => {
-          const p = a.at(u, line.at, 0);
-          this.heads.push([p.x, p.y]);
-        });
-        return placed;
-      }
+    const shaft = Math.max(pile.width, pile.height) / 2;
+    const rests = restsUnder(line, line.props ?? [], { bay: s.bay, inset: TERRACE.inset, shaft, step, isSpaced: pilesApart > 0, who });
+    if ('blocked' in rests) throw blockedBy(rests.blocked);
+    for (const u of rests.own) {
+      const p = a.at(u, line.at, 0);
+      this.heads.push([p.x, p.y]);
     }
-    throw blockedBy(blocked);
+    return rests;
   }
 
   /** Boards side by side, joined over the double joists, cut and notched round what stands there. */

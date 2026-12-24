@@ -166,3 +166,40 @@ describe('floors', () => {
     ]);
   });
 });
+
+describe('a beam at the side of a post that goes on over it', () => {
+  const floors = { strips: new Set<string>() };
+  /** 4 m of beam against two posts, or between them; pressed by 1 kN per m all along. */
+  const flowOf = (y: number, x: readonly [number, number], top = 3000, more: Partial<Bodies> = { floors }) =>
+    follow(world({ bars: [bar('beam', vec(x[0], y, 500), vec(x[1], y, 500))], posts: [post('a', 0, 0, top), post('b', 4000, 0, top)], ...more }), [
+      { id: 'deck', q: 1, spacing: null, bearers: [{ id: 'beam', width: 1000 }], walkedOn: true },
+    ]); // prettier-ignore
+
+  it('hangs on both, and bends them over by how far off their middle it is', () => {
+    const flow = flowOf(100, [-50, 4050]);
+    expect(on(flow, 'a')).toBeCloseTo(2050);
+    expect(flow.unclear).toEqual([]);
+    expect(flow.meetings.filter((m) => m.hung).map((m) => m.on)).toEqual(['post', 'post']);
+    expect(flow.sticks.find((s) => s.id === 'a')!.aside).toBeCloseTo(2050 * 100);
+  });
+  it('hangs where it ends at them as well, half a post off their middle', () => {
+    const flow = flowOf(0, [50, 3950]);
+    expect(on(flow, 'b')).toBeCloseTo(1950);
+    expect(flow.sticks.find((s) => s.id === 'b')!.aside).toBeCloseTo(1950 * 50);
+  });
+  it.each([
+    ['clear of them', flowOf(120, [-50, 4050])],
+    ['at posts that end just over it', flowOf(100, [-50, 4050], 700)],
+    ['of a roof, where nothing is fastened so', flowOf(100, [-50, 4050], 3000, {})],
+  ])('does not hang %s', (_, flow) => {
+    expect(flow.unclear.map((u) => u.code)).toEqual(['loose']);
+  });
+  it('gives half to each of two boards side by side, and the outer one hangs on the same post', () => {
+    const bars = [100, 200].map((y) => bar(`beam${y}`, vec(-50, y, 500), vec(4050, y, 500)));
+    const flow = follow(world({ bars, posts: [post('a', 0, 0, 3000), post('b', 4000, 0, 3000)], floors }), [
+      { id: 'deck', q: 1, spacing: null, bearers: bars.map((b) => ({ id: b.id, width: 500 })), walkedOn: true },
+    ]);
+    expect(on(flow, 'a')).toBeCloseTo(2050);
+    expect(flow.sticks.find((s) => s.id === 'a')!.aside).toBeCloseTo(2050 * 150);
+  });
+});

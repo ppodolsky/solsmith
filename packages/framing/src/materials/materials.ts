@@ -262,6 +262,8 @@ export function layingOf(m: BlockMaterial, wall: number): { readonly pieces: num
 }
 export type PileMaterial = StickMaterial & { readonly pile: PileSpec };
 export const isPileMaterial = (m: Material | undefined): m is PileMaterial => m?.kind === 'stick' && !!m.pile;
+/** How wide a pile is where it is widest: across its blade, if it has one. */
+export const widthOfPile = ({ width, height, pile }: StickMaterial): number => pile?.helix?.diameter ?? Math.max(width, height);
 export const isWood = (m: Material): boolean => substanceOf(m) === 'wood';
 
 /** kg per metre; undefined for timber. */

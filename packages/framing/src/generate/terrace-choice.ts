@@ -1,4 +1,4 @@
-import { terraceRules, type TerraceRules } from '@buildkit/norms';
+import { SP24, terraceRules, type TerraceRules } from '@buildkit/norms';
 import type { Flat } from '@buildkit/geometry';
 import { vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material, StickMaterial } from '../materials/materials';
@@ -17,6 +17,7 @@ import { poseAt, standingOn, type PlacedAs } from './place';
 import { endsOf, overlap, fieldsOf, isSquare, rectOf, fieldsAround, type Field, type Rect, type Side } from './region';
 import type { Base } from './bases';
 import { pileUnder, roundFor } from './start';
+import { drivenIn, PAST, snugTo, standsIn } from './stands';
 import { boardsIn, generateTerrace, highest, lowest, TERRACE, turned, type TerraceSpec } from './terrace';
 
 /**
@@ -54,6 +55,10 @@ export interface TerraceChoice {
   readonly beams: number;
   readonly bay: number;
   readonly piles: PileUnder;
+  /** Between two piles at least, its own and others, from middle to middle, in widths of the wider one. */
+  readonly pilesApart?: number;
+  /** Beams lie against posts that stand there, and need no piles beside them. */
+  readonly onPosts?: boolean;
   readonly trimmers: number;
   /** Joists on the beams, or between them; null: on them wherever there is room. */
   readonly frame: 'stacked' | 'level' | null;
@@ -67,6 +72,9 @@ export interface TerraceChoice {
   readonly stringer: string;
   readonly tread: string;
 }
+
+/** Widths of a pile from the middle of one to that of the next: nearer ones hold less than they do alone. */
+export const PILES_APART = SP24.apart.value;
 
 /** mm. */
 export const SPACES = {
@@ -125,6 +133,8 @@ export function usualTerrace(
     beams: 2,
     bay: size(1500),
     piles: pileUnder(model, find, d.pile, SPACES.height),
+    pilesApart: PILES_APART,
+    onPosts: true,
     trimmers: 1,
     frame: null,
     railing: null,
@@ -225,6 +235,8 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
     return { ring, from: r.from + up, to: r.to + up, id: base!.key, isRoom: true };
   });
   const rules = terraceRules(codeOf(model), drop);
+  const mine = new Set(base ? itemsOfBase(model, base.key).map((i) => i.id) : []);
+  const stands = c.onPosts ? standsIn(others.filter((i) => !mine.has(i.id)), find, pose) : []; // prettier-ignore
   return {
     outline,
     height: z - Math.round(high),
@@ -234,6 +246,8 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
       pose,
       fields,
       obstacles: [...obstacles, ...free],
+      stands,
+      driven: c.pilesApart ? drivenIn(others, find, pose) : [],
       decking: c.decking,
       ...frameOf(c),
       ground,
@@ -278,33 +292,73 @@ function stepsOf({ steps, stringer, tread }: TerraceChoice, { stairs }: TerraceR
 /** A terrace as it is chosen, in the drawing. */
 export function frameTerrace({ spec: at, over }: PlacedTerrace, find: Find, c: TerraceChoice, id: string, name: string): Generated {
   const spec = { ...at, ...frameOf(c) };
-  const made = framed(spec, c.frame, find, id, name);
+  const made = framed(spec, c.frame, find, { id, name });
   const notes: Note[] = [...made.notes, ...(over ? [{ code: 'terraceOver', value: over } as const] : [])];
   return { ...made, notes };
 }
 /** What of a terrace does not change where it is. */
-const frameOf = ({ joist, joistSpacing, beam, plies, beams, bay, piles, trimmers }: TerraceChoice) => ({
-  ...{ joist, joistSpacing, beam, plies, beams, bay, piles, trimmers },
+const frameOf = ({ joist, joistSpacing, beam, plies, beams, bay, piles, pilesApart = 0, trimmers }: TerraceChoice) => ({
+  ...{ joist, joistSpacing, beam, plies, beams, bay, piles, pilesApart, trimmers },
 });
 /** The same from the choices alone. */
 export const terraceOf = (model: Site, find: Find, base: Base | null, c: TerraceChoice, id: string, name: string): Generated =>
   frameTerrace(placeTerrace(model, find, base, c, id), find, c, id, name);
+/** The deck as it is asked for with its boards one way and the other; before that, with its edges at posts where that lets them carry it. */
+function waysOver(spec: Omit<TerraceSpec, 'frame'>, way: TerraceSpec['frame'], find: Find, board: StickMaterial) {
+  const { fields, stands = [] } = spec;
+  const [beam, pile] = [find(spec.beam), find(spec.piles.material)];
+  const isThere = (f: Field[] | null): f is Field[] => f !== null;
+  // joists that lie on beams reach over them, and need no edge just there
+  const near =
+    way === 'level' && beam?.kind === 'stick' && pile?.kind === 'stick' ? stands.filter((s) => s.from < -200 && s.to > PAST) : [];
+  const rooms = spec.obstacles.filter((o) => o.isRoom && o.from < 0 && o.to > -board.width).map((o) => rectOf(o.ring));
+  const edged = (): Field[][] => {
+    const joist = (find(spec.joist) as StickMaterial).width;
+    const wide = beam?.kind === 'stick' ? beam.width * spec.plies : 0;
+    const foot = Math.max(wide, pile?.kind === 'stick' ? Math.max(pile.width, pile.height) : 0) / 2;
+    const [along, across] = (['along', 'across'] as const).map((edge) =>
+      snugTo({ posts: near, rooms }, fields, { board, beam: wide, foot, joist }, edge),
+    );
+    return [along ?? null, across ? turned(across, board) : null].filter(isThere);
+  };
+  return { near: near.length ? edged() : [], usual: [fields, ...[turned(fields, board)].filter(isThere)] };
+}
+
+const pilesOf = ({ items }: Generated) => items.filter((i) => i.kind === 'member' && i.role === 'pile').length;
+
 /** Joists lie on the beams where the ground leaves room for both, and nothing is in the way of that; boards turn where piles have no room. */
-function framed(spec: Omit<TerraceSpec, 'frame'>, frame: TerraceChoice['frame'], find: Find, id: string, name: string): Generated {
+function framed(
+  spec: Omit<TerraceSpec, 'frame'>,
+  frame: TerraceChoice['frame'],
+  find: Find,
+  { id, name }: { readonly id: string; readonly name: string },
+): Generated {
   const wide = Math.max(...spec.fields.map(({ rect: r, along }) => (along === 'x' ? r.y1 - r.y0 : r.x1 - r.x0)));
-  const other = turned(spec.fields, find(spec.decking) as StickMaterial);
-  const ways = (frame ? [frame] : (['stacked', 'level'] as const)).flatMap((way) =>
-    [spec.fields, ...(other ? [other] : [])].map((fields) => ({ ...spec, frame: way, fields, wide })),
-  );
+  const board = find(spec.decking) as StickMaterial;
   const errors: SpecError[] = [];
-  for (const way of ways) {
+  const made = (way: TerraceSpec): Generated[] => {
     try {
-      return generateTerrace(way, find, id, name);
+      return [generateTerrace({ ...way, wide }, find, id, name)];
     } catch (e) {
       if (!(e instanceof SpecError)) throw e;
       errors.push(e);
+      return [];
     }
-  }
+  };
+  // piles closer to each other than they should be are better than no deck: its checks tell of them
+  for (const pilesApart of spec.pilesApart ? [spec.pilesApart, 0] : [0])
+    for (const way of frame ? [frame] : (['stacked', 'level'] as const)) {
+      const { near, usual } = waysOver(spec, way, find, board);
+      const of = (fields: readonly Field[]) => made({ ...spec, frame: way, fields, pilesApart });
+      // where posts carry some of it, the fewest piles are the best, and then the size that was asked for
+      const held = near.length ? near.flatMap(of) : [];
+      const [best] = held.sort((a, b) => pilesOf(a) - pilesOf(b));
+      for (const fields of usual) {
+        const [plain] = of(fields);
+        if (plain) return best && pilesOf(best) < pilesOf(plain) ? best : plain;
+      }
+      if (best) return best;
+    }
   // what keeps the usual frame from being is said, unless it was only too high
   throw errors.find((e) => e.code !== 'terraceLow') ?? errors[0]!;
 }

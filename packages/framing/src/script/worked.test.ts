@@ -168,8 +168,10 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
       // held to the code alone, whatever was asked for
       const bare = { ...model, groups: [], site: { ...model.site!, margin: 0 } };
       const parts = judge(bare, bare.site, finder(model), offered(model)).flatMap((j) => j.v?.parts ?? []);
-      // how deep frost and the code want a pile is a measure, not a strength
-      const checks = parts.filter((x) => own.has(x.id)).flatMap((x) => x.checks.filter((c) => c.kind !== 'frost' && c.kind !== 'depth'));
+      // how deep the code and frost want a pile, and how far from the next one, are measures and not strengths
+      const checks = parts
+        .filter((x) => own.has(x.id))
+        .flatMap((x) => x.checks.filter((c) => !['frost', 'depth', 'apart'].includes(c.kind)));
       return Math.max(...checks.map((c) => c.use));
     };
     const safe = (x: { readonly value: Json }) => (x.value as unknown as Safe).design;

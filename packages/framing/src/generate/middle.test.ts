@@ -118,7 +118,8 @@ describe('a house wider than boards reach', () => {
   it('gets sizes that hold when they are worked out', () => {
     const m = make(
       'eu',
-      `${house('width: 9000, foot: "joists"').replace(
+      // so tall a house on piles would not stand in more wind than that
+      `site({ wind: 20 }); ${house('width: 9000, foot: "joists"').replace(
         'safety: null',
         'safety: 1',
       )}; ${ROOF.replace('null', '1')}; piles({ under: "House" })`,

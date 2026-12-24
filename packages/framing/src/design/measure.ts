@@ -32,6 +32,9 @@ export interface Design<C> {
   readonly aside: number;
 }
 
+/** Whether a part is one of these, or stands too close to one of them. */
+const isOf = (own: ReadonlySet<string>, p: PartVerdict) => own.has(p.id) || (!!p.apart && own.has(p.apart.id));
+
 /** What is wrong with it, by the verdicts it has a part in; without those of what is only `along`. */
 export function problemsOf(
   { judged, loose }: Pick<Trial, 'judged' | 'loose'>,
@@ -42,7 +45,7 @@ export function problemsOf(
   const others = new Set(along.map((i) => i.id));
   const failed = (parts: readonly PartVerdict[]) =>
     parts
-      .filter((p) => p.use > 1 && !others.has(p.id))
+      .filter((p) => p.use > 1 && (!others.has(p.id) || isOf(own, p)))
       .map(
         (p) =>
           ({
@@ -51,14 +54,14 @@ export function problemsOf(
             check: most(p.checks, (c) => c.use).kind,
             use: p.use,
             span: p.span,
-            isOwn: own.has(p.id),
+            isOwn: isOf(own, p),
           }) as const,
       );
   const verdicts = judged.flatMap(({ v, r }): Problem[] => {
-    if (!v || !(r.ids.some((id) => own.has(id)) || v.parts.some((p) => own.has(p.id)))) return [];
+    if (!v || !(r.ids.some((id) => own.has(id)) || v.parts.some((p) => isOf(own, p)))) return [];
     return [...failed(v.parts), ...v.doubts.map((d) => ({ code: 'doubt', what: d.code }) as const)];
   });
-  return [...verdicts, ...failed(loose.filter((p) => own.has(p.id)))];
+  return [...verdicts, ...failed(loose.filter((p) => isOf(own, p)))];
 }
 
 /** What no other design would change: the ground is not known, or never thaws, or snow gathers in a valley. */
@@ -160,7 +163,7 @@ export class Measure {
       mass: sticks.reduce((s, i) => s + massOf(i, find), 0),
       volume: bought.sticks.reduce((s, t) => s + (isWood(t.material) ? t.boughtVolume : 0), 0),
       aside: 0,
-      use: Math.max(0, ...parts.filter((p) => own.has(p.id)).map((p) => p.use)),
+      use: Math.max(0, ...parts.filter((p) => isOf(own, p)).map((p) => p.use)),
     };
   }
 }

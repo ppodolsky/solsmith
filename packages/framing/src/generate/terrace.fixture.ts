@@ -153,7 +153,7 @@ export function loose(items: readonly Item[]): string[] {
           if (same === along) return [];
         }
         const isUnder = Math.abs(b.max.z - a.min.z) < 1 && b.min[along] < a.max[along] - 1 && b.max[along] > a.min[along] + 1;
-        const isBeside = m.role === 'joist' && b.min.z < a.max.z - 20 && b.max.z > a.min.z + 20 && (Math.abs(b.max[along] - a.min[along]) < 1 || Math.abs(b.min[along] - a.max[along]) < 1); // prettier-ignore
+        const isBeside = m.role !== 'decking' && b.min.z < a.max.z - 20 && b.max.z > a.min.z + 20 && (Math.abs(b.max[along] - a.min[along]) < 1 || Math.abs(b.min[along] - a.max[along]) < 1); // prettier-ignore
         return isUnder || isBeside ? [Math.round((b.min[along] + b.max[along]) / 2)] : [];
       });
       return new Set(places).size < 2 ? [`${m.role} ${m.id}: ${JSON.stringify([m.start, m.end])}`] : [];

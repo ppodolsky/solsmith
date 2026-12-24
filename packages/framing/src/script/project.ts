@@ -4,6 +4,7 @@ import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
 import {
   BY_HAND,
+  ON_POSTS,
   IN_SI,
   PLACED,
   sideAsPlace,
@@ -45,10 +46,16 @@ function choicesOf(c: Command) {
   return { o: given as Given, now: (args: unknown): Command => ({ ...c, args: [args as Json, ...rest] }) };
 }
 const HAD_USUAL_SIZES: readonly string[] = ['roof', 'house', 'piles'];
+/** Decks had piles of their own beside posts, and all piles stood as near to others as there was room for. */
+const BEFORE_POSTS: Readonly<Partial<Record<string, Given>>> = { terrace: { onPosts: false, pilesApart: 0 }, roof: { pilesApart: 0 } };
 /** Sizes that nobody had said were the usual ones, before they were worked out for the loads. */
 function asUsual(c: Command, version: number): Command {
-  const said = version < WORKED_OUT && HAD_USUAL_SIZES.includes(c.do) ? choicesOf(c) : null;
-  return said ? said.now({ safety: null, ...said.o }) : c;
+  const usual: Given = {
+    ...(version < ON_POSTS && BEFORE_POSTS[c.do]),
+    ...(version < WORKED_OUT && HAD_USUAL_SIZES.includes(c.do) && { safety: null }),
+  };
+  const said = Object.keys(usual).length ? choicesOf(c) : null;
+  return said ? said.now({ ...usual, ...said.o }) : c;
 }
 /** Things stayed where they were when what they were made for went, and a canopy had a side. */
 function asPlaced(c: Command, before: FramingModel, version: number): Command {

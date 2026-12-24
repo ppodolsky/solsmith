@@ -4,11 +4,11 @@ import { posedPlan } from '../model/pose';
 import { offered } from '../model/swap';
 import type { Footprint, FramingModel, Item, Member } from '../model/model';
 import { SpecError } from '../generate/builder';
-import { fixingPlaces, MIN_POST_WIDTH } from '../generate/fixings';
+import { fixingPlaces, MIN_POST_WIDTH, placesBetween } from '../generate/fixings';
 import { generateRoof } from '../generate/roof';
 import { standingOn } from '../generate/place';
 import type { Base } from '../generate/bases';
-import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofChoice } from '../generate/start';
+import { pileDepth, roofOn, takenBeside, takesCap, PILE_CAP, type RoofChoice } from '../generate/start';
 import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf } from '../materials/presets';
 import { regionOf } from '../prices';
@@ -140,12 +140,16 @@ export function roofPlan(on: OnSite, base: Base, start: RoofWish, without: Reado
   const postSteps = (): number[] => {
     const [least, most] = HABITS.posts.value;
     const fits = POST_STEPS[units].filter((s) => s >= least && s <= (base.clampable ? HABITS.fixings.value : most));
+    const near = taken(plain);
+    const between = (s: number) => near && placesBetween(standing.length, s, near);
     // the widest that gives as many, the closest first
     return distinct([...fits].reverse(), (s) =>
-      base.clampable ? fixingPlaces(standing.length, s, 0).length : Math.ceil((standing.length - 100) / s),
+      base.clampable ? (between(s) ?? fixingPlaces(standing.length, s, 0)).length : Math.ceil((standing.length - 100) / s),
     ).reverse();
   };
-  const build = ({ ground: level = ground, ...c }: RoofWish) => generateRoof(roofOn(base, c, level), find, ID, ID);
+  const others = { items: model.items.filter((i) => !i.group || !without.has(i.group)) };
+  const taken = (c: RoofChoice) => takenBeside(others, find, base, c, ID);
+  const build = ({ ground: level = ground, ...c }: RoofWish) => generateRoof(roofOn(base, c, level, taken(c)), find, ID, ID);
   const hasPosts = isBeside || !!base.clampable || standsOnPosts();
   const step = <K extends keyof RoofWish>(field: K, values: () => readonly RoofWish[K][]): OpenStep<RoofWish>[] => {
     if (!open(field)) return [];

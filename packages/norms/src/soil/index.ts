@@ -38,6 +38,12 @@ const thawedOver = (p: ScrewPile) => Math.min(1, Math.max(0, (p.depth - (p.froze
 /** How deep a blade has to be, in the unit of its diameter. */
 export const leastDepth = (soil: KnownSoil, wide: number): number => SP24.leastDepth.value[isSandy(soil) ? 'sandy' : 'other'] * wide;
 
+/** From one pile to the next at least, in widths of the wider blade: closer ones press on the same soil, and hold less than each alone. */
+export const pilesApart = (code: CodeId): { readonly value: number; readonly ref: Ref } => ({
+  value: SP24.apart.value,
+  ref: code === 'ru' ? { doc: 'sp24', clause: SP24.apart.clause } : { doc: 'ibc2024', clause: '1810.2.5' },
+});
+
 // ---- Russia
 
 function russian(soil: KnownSoil, p: ScrewPile): Bearing {
