@@ -146,7 +146,8 @@ function Lie({ land, placing, setPlacing }: { land: Land; placing: boolean; setP
   const u = useUnits();
   const model = useProject((s) => s.model);
   const follows = useFollowed(model);
-  const { x, y } = landSize(land);
+  const size = landSize(land);
+  const [x, y] = u.pair('level', size.x / 1000, size.y / 1000);
   const { min, max } = levelRange(land);
   const turnTo = (turn: number) => {
     const p = placeOf(model, findIn(model));
@@ -157,7 +158,7 @@ function Lie({ land, placing, setPlacing }: { land: Land; placing: boolean; setP
     <>
       <p className="text-sm">
         {land.name && <span className="font-medium">{land.name}: </span>}
-        {t('land.size', { x: u.level(x / 1000), y: u.level(y / 1000), fall: u.level((max - min) / 1000) })}
+        {t('land.size', { x, y, fall: u.level((max - min) / 1000) })}
       </p>
       <Toggle variant="outline" className="w-full" pressed={placing} onPressedChange={setPlacing}>
         <Crosshair /> {t('land.place')}

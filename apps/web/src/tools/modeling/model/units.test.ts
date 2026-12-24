@@ -41,6 +41,13 @@ describe('a field', () => {
       }
   });
 
+  it('rounds a large number too: 398.7237532808 ft is nothing anybody typed', () => {
+    const { shown, digits } = feet.field('survey');
+    expect(typedText(shown(121.531), digits)).toBe('398.72');
+    const cargo = feet.field('cargo');
+    expect(typedText(cargo.shown(30.48), cargo.digits)).toBe('67197');
+  });
+
   it('rounds what was never typed in its unit', () => {
     const { shown, digits } = feet.field('pressure');
     expect(typedText(shown(1.5), digits)).toBe('31.3');
@@ -85,6 +92,12 @@ describe('what is shown', () => {
     const parts = Array.from({ length: 10 }, () => 0.34 * FT2);
     const whole = parts.reduce((s, v) => s + v, 0);
     expect([feet.area(parts[0]!), feet.area(whole)]).toEqual(['0.3 ft²', '3.4 ft²']);
+  });
+
+  it('names the unit once for two read together', () => {
+    expect(mm.pair('level', 40, 30)).toEqual(['40', '30 m']);
+    expect(feet.pair('level', 40, 30)).toEqual(['131.23', '98.43 ft']);
+    expect(mm.pair('power', 500, 1500)).toEqual(['500 W', '1.5 kW']);
   });
 
   it('of a rule of thumb is a round number in either', () => {

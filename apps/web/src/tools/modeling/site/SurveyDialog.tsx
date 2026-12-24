@@ -50,8 +50,12 @@ export function SurveyDialog({
   if ('error' in made && !isTooBig) return null;
 
   const land = 'land' in made ? made.land : null;
-  const size = land && landSize(land);
-  const levels = land && levelRange(land);
+  const read = (l: Land) => {
+    const [size, levels] = [landSize(l), levelRange(l)];
+    const [x, y] = u.pair('level', size.x / 1000, size.y / 1000);
+    const [min, max] = u.pair('level', levels.min / 1000, levels.max / 1000);
+    return t('survey.size', { x, y, min, max });
+  };
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-sm">
@@ -60,14 +64,7 @@ export function SurveyDialog({
           <DialogDescription>{opened.name}</DialogDescription>
         </DialogHeader>
         <p className="text-lg font-semibold" aria-live="polite">
-          {size && levels
-            ? t('survey.size', {
-                x: u.level(size.x / 1000),
-                y: u.level(size.y / 1000),
-                min: u.level(levels.min / 1000),
-                max: u.level(levels.max / 1000),
-              })
-            : t('wrong.huge', { most: u.far(LONGEST / 1e6) })}
+          {land ? read(land) : t('wrong.huge', { most: u.far(LONGEST / 1e6) })}
         </p>
         <p className="text-sm text-muted-foreground">
           {t('survey.first', { east: fmt(survey.points[0]!, 2), north: fmt(survey.points[1]!, 2), height: fmt(survey.points[2]!, 2) })}

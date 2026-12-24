@@ -18,10 +18,11 @@ import { useUnits } from '../model/derived';
 export function useLoopSize(): (g: Pick<GroundHeat, 'loop' | 'metres'>) => string {
   const { t } = useTranslation('heat');
   const u = useUnits();
-  return ({ loop: l, metres }) =>
-    l.kind === 'holes'
-      ? t('ground.size.holes', { n: String(l.holes), deep: u.run(l.deep / 1000) })
-      : t('ground.size.field', { metres: u.run(metres), length: u.run(l.length / 1000), width: u.run(l.width / 1000) });
+  return ({ loop: l, metres }) => {
+    if (l.kind === 'holes') return t('ground.size.holes', { n: String(l.holes), deep: u.run(l.deep / 1000) });
+    const [length, width] = u.pair('run', l.length / 1000, l.width / 1000);
+    return t('ground.size.field', { metres: u.run(metres), length, width });
+  };
 }
 
 /** The smallest loop of each kind that does for a house. */

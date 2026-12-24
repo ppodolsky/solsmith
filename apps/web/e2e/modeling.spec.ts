@@ -809,3 +809,39 @@ test.describe('heat', () => {
     await noHorizontalOverflow(page);
   });
 });
+
+test('a project of a US user from before SI units is shown as it was, and looking at it changes nothing', async ({ page }) => {
+  const before = readFileSync(new URL('../src/project/__fixtures__/us-heat-before-si.json', import.meta.url), 'utf8');
+  const { session } = JSON.parse(before) as { session: unknown };
+  await fresh(page, '/modeling/design');
+  await page.goto('./icon.svg');
+  await page.evaluate(([k, state]) => localStorage.setItem(k!, state!), [KEY, JSON.stringify({ state: session, version: 1 })] as const);
+  await page.goto('./#/modeling/loads');
+  const snow = page.getByLabel(/^Ground snow load/);
+  await expect(snow).toHaveValue('42.5');
+  await expect(page.getByLabel(/^Basic wind speed/)).toHaveValue('115');
+
+  // through every field, as with the Tab key
+  const first = await model(page);
+  for (const tab of ['loads', 'heat']) {
+    await page.goto(`./#/modeling/${tab}`);
+    await expect(page.getByRole('textbox').first()).toBeVisible();
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+    for (const field of await page.getByRole('textbox').all()) await field.focus();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await noHorizontalOverflow(page);
+  }
+  expect(await model(page)).toEqual(first);
+
+  // typed in psf, kept in kPa, and shown as typed
+  await page.goto('./#/modeling/loads');
+  await snow.fill('33.3');
+  await snow.blur();
+  await expect.poll(async () => (await model(page)).site.snow).toBeCloseTo(33.3 * 0.04788025898, 9);
+  await page.reload();
+  await expect(snow).toHaveValue('33.3');
+  await page.goto('./#/modeling/design');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.goto('./#/modeling/loads');
+  await expect(snow).toHaveValue('42.5');
+});

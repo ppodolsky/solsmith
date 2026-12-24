@@ -29,7 +29,7 @@ export function StepPieces({ step }: { step: Step }) {
   const u = useUnits();
   const lang = useMaterialLanguage();
   const name = ({ material, part, length }: Step['pieces'][number]) => {
-    if (part) return partName(part as PartId, lang, length, u.units);
+    if (part) return partName(part as PartId, lang, length);
     const m = find(material!);
     return m ? u.name(m) : material;
   };

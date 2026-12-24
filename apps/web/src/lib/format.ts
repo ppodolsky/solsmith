@@ -15,14 +15,16 @@ export function fmt(v: number, digits = 1): string {
 /** The decimal separator of the current language ("." or ","), for editable numbers. */
 export const decimalSeparator = (): string => (1.5).toLocaleString(currentLocale()).charAt(1);
 
+/** Nobody types a longer number than this; what has more digits was calculated. */
+const TYPED = 8;
 /**
  * A number for a field to edit: with as many decimals as it takes to be the number itself, so that
  * what was typed comes back as it was; one that no short text has is rounded to `digits`.
  */
 export function typedText(v: number, digits: number): string {
-  for (let d = 0; d <= 6; d++) {
+  for (let d = 0; d <= 6 && Math.abs(v) * 10 ** d < 10 ** TYPED; d++) {
     const r = round(v, d);
-    if (Math.abs(r - v) <= 1e-9 * Math.max(1, Math.abs(v))) return written(r);
+    if (Math.abs(r - v) <= 1e-12 * Math.max(1, Math.abs(v))) return written(r);
   }
   return written(round(v, digits));
 }

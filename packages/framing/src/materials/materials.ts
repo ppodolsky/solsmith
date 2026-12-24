@@ -169,8 +169,10 @@ export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
       return units === 'mm' ? `${name} (${size})` : name;
     }
     case 'sheet':
-    case 'slab':
-      return [len(m.length), len(m.width), thick(m.thickness)].join(by);
+    case 'slab': {
+      const side = units === 'mm' ? (v: number) => String(Math.round(v)) : len;
+      return [side(m.length), side(m.width), thick(m.thickness)].join(by);
+    }
     case 'block':
       return [m.length, m.width, m.height].map(len).join(by);
     case 'bulk':
@@ -188,8 +190,9 @@ export const materialName = (m: Material, lang: Language, units: LengthUnits = '
   const label = m.label[lang] || m.label.en;
   if (m.kind === 'cover' || m.kind === 'bulk' || m.kind === 'unit') return label;
   if (m.sized) return label;
-  const size = sizeOf(m, units);
-  if (m.kind === 'roll') return `${label}, ${lang === 'ru' ? size.replace('m²', 'м²').replace('ft²', 'фут²').replace('.', ',') : size}`;
+  const plain = sizeOf(m, units);
+  const size = lang === 'ru' ? plain.replace('m²', 'м²').replace('ft²', 'фут²').replaceAll('.', ',') : plain;
+  if (m.kind === 'roll') return `${label}, ${size}`;
   return `${label} ${size}`;
 };
 

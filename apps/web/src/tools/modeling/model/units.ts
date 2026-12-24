@@ -195,6 +195,8 @@ export interface FieldUnit {
 
 export interface Units extends Readonly<Record<Quantity, (si: number) => string>> {
   readonly units: LengthUnits;
+  /** Two of a kind read together, naming their unit once: "40", "30 m" for 40 × 30 m. */
+  pair(q: Quantity, a: number, b: number): readonly [string, string];
   /** A length in mm, with its unit. */
   len(mm: number): string;
   /** A length without one, for places that name the unit once. */
@@ -206,7 +208,7 @@ export interface Units extends Readonly<Record<Quantity, (si: number) => string>
   atMost(mm: number): string;
   /** A rule of thumb in mm, "about 150": in feet a whole number of inches, or of quarters when it is small. */
   about(mm: number): string;
-  /** How thick something is, or its Ø, in mm. */
+  /** How thick something is, or its Ø, in mm: tenths matter to a sheet, not to a slab. */
   thick(mm: number): string;
   /** How well something holds heat, m²·K/W: "R 4.1", "R-23". */
   resistance(r: number): string;
@@ -255,13 +257,19 @@ export function unitsIn(units: LengthUnits, word: Word): Units {
   return {
     ...each,
     units,
+    pair: (q, a, b) => {
+      const [x, y] = [each[q](a), each[q](b)];
+      const unit = y.slice(y.lastIndexOf(' '));
+      return [x.endsWith(unit) ? x.slice(0, -unit.length) : x, y];
+    },
     len,
     bare: (mm) => (isFeet ? inFeet(mm) : number(mm, 0)),
     long: (mm) => (isFeet ? inFeet(mm) : `${number(mm / 1000, 3)} ${word('m')}`),
     atLeast: (mm) => len(Math.ceil(mm / whole - 0.01) * whole),
     atMost: (mm) => len(Math.floor(mm / whole + 0.01) * whole),
     about: (mm) => len(isFeet ? roughly(mm) : mm),
-    thick: (mm) => (isFeet ? thicknessText(mm, units).replace('mil', word('mil')) : `${number(mm, mm < 1 ? 2 : 1)} ${word('mm')}`),
+    thick: (mm) =>
+      isFeet ? thicknessText(mm, units).replace('mil', word('mil')) : `${number(mm, mm < 1 ? 2 : mm < 20 ? 1 : 0)} ${word('mm')}`,
     resistance: (r) => (isFeet ? `R-${fmt(r * U_US, few(r * U_US))}` : `R ${fmt(r, r < 1 ? 2 : 1)}`),
     conductance: (u) => (isFeet ? `U-${fmt(u / U_US, 3)}` : `U ${fmt(u, 2)}`),
     field: (q) => {

@@ -213,6 +213,8 @@ const AU: readonly Material[] = [
   METRIC_LINTEL,
 ];
 
+/** Sold by the size in its name, which is not quite its own. */
+const named = <M extends Material>(m: M): M => ({ ...m, sized: true });
 const SHEET = [8 * FOOT, 4 * FOOT] as const;
 /** What a block of 8 and of 16 inches measures without its joint. */
 const [NEAR_8, NEAR_16] = [inches(7.625), inches(15.625)];
@@ -226,13 +228,15 @@ const NA: readonly Material[] = [
   roll('na-wrap', 'Housewrap', 'Мембрана ветрозащитная', 'windproof', 900 * FT2, inches(0.012)),
   roll('na-dampproof', 'Waterproofing membrane', 'Гидроизоляция рулонная', 'bitumen', 225 * FT2, inches(0.06)),
   roll('na-geotextile', 'Geotextile', 'Геотекстиль', 'geotextile', 1200 * FT2, inches(0.04)),
-  board('na-drywall', 'Drywall 1/2"', 'Гипсокартон 1/2"', 'gypsum', 8 * FOOT, 4 * FOOT, inches(1 / 2)),
+  named(board('na-drywall', 'Drywall 1/2", 4×8 ft', 'Гипсокартон 1/2", 4×8 футов', 'gypsum', 8 * FOOT, 4 * FOOT, inches(1 / 2))),
   board('na-siding', 'Board siding', 'Обшивка доской', 'softwood', 16 * FOOT, inches(5.5), inches(0.75)),
   board('na-floor', 'Strip flooring', 'Доска пола', 'softwood', 8 * FOOT, inches(3.25), inches(0.75)),
   round('na-log-8', 'Log, milled', 'Бревно оцилиндрованное', inches(8), [8, 12, 16].map((f) => f * FOOT), {}), // prettier-ignore
   round('na-log-10', 'Log, milled', 'Бревно оцилиндрованное', inches(10), [8, 12, 16].map((f) => f * FOOT), {}), // prettier-ignore
-  block('na-cmu-8', 'Concrete block 8×8×16"', 'Бетонный блок 8×8×16"', 'claydite', [NEAR_16, NEAR_8, NEAR_8], inches(3 / 8)),
-  block('na-cmu-12', 'Concrete block 12×8×16"', 'Бетонный блок 12×8×16"', 'claydite', [NEAR_16, inches(11.625), NEAR_8], inches(3 / 8)),
+  named(block('na-cmu-8', 'Concrete block 8×8×16"', 'Бетонный блок 8×8×16"', 'claydite', [NEAR_16, NEAR_8, NEAR_8], inches(3 / 8))),
+  named(
+    block('na-cmu-12', 'Concrete block 12×8×16"', 'Бетонный блок 12×8×16"', 'claydite', [NEAR_16, inches(11.625), NEAR_8], inches(3 / 8)),
+  ),
   ...aac('na-aac', 500, [8, 10, 12].map(inches), [2 * FOOT, inches(8)]),
   block('na-brick', 'Modular brick', 'Кирпич modular', 'brick', [NEAR_8, inches(3.625), inches(2.25)], inches(3 / 8), [
     inches(3.625),

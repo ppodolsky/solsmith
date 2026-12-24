@@ -142,7 +142,7 @@ export function orderLines(
       id: p.length ? `${p.part}@${p.length}` : p.part,
       priceKey: p.part,
       kind: 'part',
-      name: p.part === 'pile-cap' ? capName(p, lang, units) : partName(p.part, lang, p.length, units),
+      name: p.part === 'pile-cap' ? capName(p, lang, units) : partName(p.part, lang, p.length),
       count: p.count,
       unit: 'pcs',
       ...(mass ? { mass: mass * p.count } : {}),

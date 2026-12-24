@@ -67,7 +67,7 @@ export function AirCard({ r }: { r: HeatReport }) {
       <Fold title={t('air.ducts')} note={`Ø${u.len(air.trunk)}`}>
         <ul className="divide-y">
           {air.outlets.map((o) => (
-            <li key={`${o.room} ${o.way}`} className="grid grid-cols-[minmax(0,1fr)_5rem_5.5rem_4.5rem] items-baseline gap-2 py-1.5">
+            <li key={`${o.room} ${o.way}`} className="grid grid-cols-[minmax(0,1fr)_4rem_5.5rem_3.25rem] items-baseline gap-2 py-1.5">
               <span>
                 {t(`air.room.${o.room}`)}
                 {o.count > 1 && ` × ${o.count}`}
