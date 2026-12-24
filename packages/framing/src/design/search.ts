@@ -375,6 +375,7 @@ class Seeker<C extends object> {
     let choice = pinned ? weakest.choice : this.warmed(weakest.choice);
     const state: Settling<C> = { at: layout.at, pinned, failed: new Map(), hopeless: new Set(), isFinal: false };
     let settled: Design<C> | null = null;
+    let last: Judging<C> | null = null;
     for (let round = 0; round < ROUNDS; round++) {
       state.isFinal = round >= SETTLING;
       const fits = this.fitting(choice, layout.at, pinned);
@@ -382,9 +383,16 @@ class Seeker<C extends object> {
       const { items, gave } = fits;
       if (gave) out(state, gave).add(nameIn(gave, choice));
       choice = fits.choice;
-      if (isBeaten({ faults: state.hopeless.size, least: this.sum(items, choice) })) return settled;
+      if (isBeaten({ faults: state.hopeless.size, least: this.sum(items, choice) })) {
+        if (!last || settled) return settled;
+        // it got there by sizes that failed beside others: beside these they may do
+        const trial = this.measure.tried(items, this.along(items, choice));
+        yield;
+        return yield* this.lowered({ choice, items, trial }, isBeaten, pinned);
+      }
       const trial = this.measure.tried(items, this.along(items, choice));
       yield;
+      last = { choice, items, trial };
       if (round < BLAMED) this.blame(choice, items, trial, state);
       let next = this.next(choice, items, trial, state);
       if (next === choice) {
@@ -392,7 +400,11 @@ class Seeker<C extends object> {
         const isWorse = isBeaten({ faults: faults(problemsOf(trial, items, this.along(items, choice))), least: this.sum(items, choice) });
         const design = isWorse ? null : this.design(choice, items, trial);
         if (design?.problems.some((p) => p.code === 'joint')) this.misses.set(JSON.stringify(choice), { choice, part: null });
-        if (settled || !design) return settled && (!design || better(settled, design) <= 0) ? settled : design;
+        if (settled || !design) {
+          const found = settled && (!design || better(settled, design) <= 0) ? settled : design;
+          const lower = yield* this.lowered(last, isBeaten, pinned);
+          return found && (!lower || better(found, lower) <= 0) ? found : lower;
+        }
         // sizes that failed beside others may do beside these
         settled = design;
         state.failed.clear();
@@ -403,6 +415,42 @@ class Seeker<C extends object> {
       choice = next;
     }
     return settled ?? { code: 'spec', what: 'noEnd' };
+  }
+
+  /**
+   * Goes down from sizes that hold, one part at a time, with the others as they are. How hard two
+   * sticks press on each other goes by the width of both, so what fails beside something thin may do
+   * beside something thick. Null when that comes to nothing better than what is known.
+   */
+  private *lowered(from: Judging<C>, isBeaten: Beaten, pinned?: Pinned<C>): Generator<void, Design<C> | null, void> {
+    let now = from;
+    let found: Design<C> | null = null;
+    for (let tries = 0, again = true; again && tries < LOWERINGS;) {
+      again = false;
+      for (const part of this.plan.parts) {
+        if (part === pinned?.part) continue;
+        const { choice, items, trial } = now;
+        const own = part.own(items, choice);
+        if (!own.length) continue;
+        const plies = part.plies?.(choice);
+        const on: Bears = { trial, loaded: trial.distinct(own.map((m) => m.id)), isByCustom: !!part.isByCustom, plies };
+        const options = this.ranked(own, part, choice);
+        const cheaper = options.slice(0, Math.max(0, options.findIndex((o) => isSame(o, own[0]!, plies)))); // prettier-ignore
+        const holds = cheaper.find((o) => worstUse(on, o) <= 1 + EPS);
+        const next = holds?.take(choice);
+        const built = next && this.build(next);
+        if (!next || !built || !isItems(built)) continue;
+        const least = this.sum(built, next);
+        if (least >= this.sum(items, choice) || isBeaten({ faults: 0, least })) continue;
+        const judged = this.measure.tried(built, this.along(built, next));
+        yield;
+        tries++;
+        const design = this.design(next, built, judged);
+        if (found ? better(found, design) <= 0 : isBeaten({ faults: faults(design.problems), least })) continue;
+        [now, found, again] = [{ choice: next, items: built, trial: judged }, design, true];
+      }
+    }
+    return found;
   }
 
   /** What does not lie on its supports in this size, such as a thin plate that reaches far out, is not to be of it. */
@@ -476,6 +524,12 @@ class Seeker<C extends object> {
   }
 }
 
+/** A choice with what the judge said of it. */
+interface Judging<C> {
+  readonly choice: C;
+  readonly items: readonly Item[];
+  readonly trial: Trial;
+}
 /** What is remembered while the sizes for one combination settle. */
 interface Settling<C> {
   readonly at: readonly number[];
@@ -492,6 +546,8 @@ const out = <C>({ failed }: Settling<C>, part: OpenPart<C>): Set<string> => {
   return now;
 };
 
+/** How many smaller sizes are judged beside others that hold. */
+const LOWERINGS = 6;
 /** Rounds in which what does not lie on its supports gives way to another size. */
 const BLAMED = 4;
 /** Own weight changes a little from one combination to another: what fails by less may hold elsewhere. */

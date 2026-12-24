@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   choices,
   FREE,
+  freeOf,
   holds,
   safetyAsked,
   safetyOf,
@@ -57,6 +58,7 @@ export function WorkedLine<S>({
             onValue={(v) => onSafety(v > least ? v : undefined)}
           />
           <Answer by={by} w={w} around={around} onTake={onTake} />
+          <Chosen by={by} w={w} />
         </>
       )}
     </div>
@@ -108,6 +110,22 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
         </Fold>
       )}
     </div>
+  );
+}
+
+/** Sizes somebody has chosen are never swapped for cheaper ones: that is said, with the way out of it. */
+function Chosen<S>({ by, w }: { by: Made['by']; w: WorkedOut<S> }) {
+  const { t } = useTranslation('framing');
+  const shown = w.shown as Choice;
+  const count = freeOf(by, shown).filter((f) => shown[f] != null && !w.auto.includes(f)).length;
+  if (!count || !w.auto.length) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t('worked.chosen', { count })}{' '}
+      <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => w.setAuto(FREE[by])}>
+        {t('worked.allToo')}
+      </button>
+    </p>
   );
 }
 

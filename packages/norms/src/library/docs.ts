@@ -419,7 +419,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://awc.org/resources/2018-nds-supplement/',
     free: true,
     use: 'excerpts',
-    clauses: [{ about: 'timber', clause: 'T 4A, T 4B, T 4D, T 4.3.1, 3.7.1' }],
+    clauses: [{ about: 'timber', clause: 'T 4A, T 4B, T 4D, T 4.3.1, 3.7.1, 4.4.1.2' }],
   },
   aisc360: {
     id: 'aisc360',

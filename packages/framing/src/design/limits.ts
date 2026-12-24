@@ -27,6 +27,11 @@ export const HABITS = {
     width: 44.9,
     height: 88.9,
   }),
+  tall: entry(
+    'NDS 2018, 4.4.1.2 (c); CSA O86, KL = 1',
+    'height of a beam by its width at most, when its ends are held and rafters lie across it: a taller one falls over',
+    5,
+  ),
   fixings: entry('own estimate', 'mm between brackets on a container at most: nobody has tested them for the loads of a roof', 3000),
   posts: entry('own estimate', 'mm between posts, at least and at most', [900, 6000]),
   pile: entry('own estimate', 'mm of a pile at most: longer ones need a bigger machine', 6100),
@@ -81,4 +86,4 @@ export const isPileSoLong = (m: StickMaterial, length: number): boolean =>
   length <= HABITS.pile.value && length <= m.width * HABITS.slender.value[m.source?.startsWith('ICC') ? 'helical' : 'welded'];
 
 /** A tall thin beam falls over; rafters and studs are held by what lies on them. */
-export const standsUp = (m: StickMaterial): boolean => !isWood(m) || m.height <= 3.5 * m.width;
+export const standsUp = (m: StickMaterial): boolean => !isWood(m) || m.height <= HABITS.tall.value * m.width;

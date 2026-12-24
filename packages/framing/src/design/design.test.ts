@@ -45,6 +45,25 @@ describe('the cheapest roof', () => {
     if (!usual.problems.length) expect(best!.cost.total).toBeLessThanOrEqual(usual.cost.total);
   });
 
+  /** The best roof on a container that starts with beams of 200×200, with some of it said. */
+  const under = (snow: number, size: '20' | '40', said: Partial<RoofWish>, fixed: readonly string[] = []) => {
+    const model = onBox('ru', { code: 'ru', snow, wind: 0.23, frost: 1.4 }, size);
+    const { find, plan } = planOn(model, { beam: 'ru-200x200', ...said }, fixed);
+    return finished(search(plan, new Measure(plan.around, find, offered(model)))).best!;
+  };
+  it('takes a board on edge for a beam where that does, and keeps a square timber that somebody has chosen', () => {
+    const open = under(1.5, '40', { shape: 'mono' });
+    const square = under(1.5, '40', { shape: 'mono' }, ['beam']);
+    expect(open.problems).toEqual([]);
+    expect(open.choice.beam).toBe('ru-50x200');
+    expect(square.choice.beam).toBe('ru-200x200');
+    expect(open.cost.total).toBeLessThan(square.cost.total);
+  });
+  it('goes back to thin rafters once the beam is wide enough for them', () => {
+    const said = under(2.5, '20', { beam: 'ru-150x150' }, ['beam']);
+    expect(under(2.5, '20', {}).cost.total).toBeLessThanOrEqual(said.cost.total + 1e-6);
+  });
+
   it('finds piles for a light roof that the frost of Moscow does not lift, and longer ones where it is wetter', () => {
     const pilesIn = (site: Partial<LoadSite>) => {
       const model = onBox('ru', { code: 'ru', snow: 1.5, wind: 0.23, place: 'Москва', ...site });
