@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     include: ['packages/*/src/**/*.test.ts', 'apps/*/src/**/*.test.{ts,tsx}', 'supabase/functions/**/*.test.ts'],
     environment: 'node',
+    setupFiles: ['./vitest.setup.ts'],
     // some try whole houses, and shared machines are slow
     testTimeout: 20_000,
     // the same everywhere, and never near real accounts: CI has these set for the build
