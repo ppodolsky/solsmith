@@ -3,7 +3,7 @@ import { add, dist, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from './geometry';
 import { pileDepth, pileLength } from '../generate/start';
 import { firmGroundOf, groundOf } from './ground';
-import { isPileMaterial, type Material } from '../materials/materials';
+import { isPad, isPileMaterial, type Material } from '../materials/materials';
 import type { FramingModel, Item, Member } from './model';
 
 /** What stands in or on the ground, how far out of it, and what it takes to make it fit the land. */
@@ -48,7 +48,10 @@ export function standsOf(model: FramingModel, find: Find): Stand[] {
   const [ground, firm] = [groundOf(model), firmGroundOf(model)];
   return model.items.flatMap((i): Stand[] => {
     if (i.kind !== 'member') return [];
-    const isPile = isPileMaterial(find(i.material));
+    const material = find(i.material);
+    // slabs are laid by the level of the ground, with the deck on them
+    if (isPad(material)) return [];
+    const isPile = isPileMaterial(material);
     if (!isPile && (i.role !== 'post' || isCarried(i, model.items, find))) return [];
     const from = isPile ? topOf(i) : footOf(i);
     const level = ground(from.x, from.y);

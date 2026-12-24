@@ -1,5 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
 import { DECK_BOARDS } from './decking';
+import { PADS } from './pads';
 import { ALL_PILES } from './piles';
 import { UK_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
@@ -98,6 +99,7 @@ export const uk: StandardSizes = {
     ...ALL_PILES,
     ...SHELL_MATERIALS.uk,
     ...DECK_BOARDS.uk,
+    ...PADS.uk,
   ],
   shell: SHELL_DEFAULTS.uk,
   defaults: {

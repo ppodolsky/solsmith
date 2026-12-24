@@ -1,7 +1,7 @@
 import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { besideOnes, hungIn, hungOnes, splicedOnes } from './ends';
 import { memberFrame, memberLength } from '../model/geometry';
-import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials/materials';
+import { isPad, isPileMaterial, isWood, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Member, Role } from '../model/model';
 
 /**
@@ -185,8 +185,9 @@ const goesPast = (beam: Block, post: Block, n: Vec3): boolean =>
   Math.abs(dot(beam.axes[0], n)) < 0.3 &&
   post.mid.z + post.half[0] > beam.mid.z + reach(beam, Z) + TOUCH;
 
-/** What two sticks make where they touch; null when nobody fastens them to each other. */
+/** What two sticks make where they touch; null when nobody fastens them to each other: what is on slabs only lies there. */
 function jointOf(a: Block, b: Block, sheet: number): Joint | null {
+  if (isPad(a.mat) || isPad(b.mat)) return null;
   const has = (roles: readonly Role[]) => roles.includes(a.m.role) || roles.includes(b.m.role);
   const touch = touching(a, b, TOUCH + (has(BATTENS) && has(['rafter']) ? sheet : 0), has(RESTING));
   if (!touch) return null;

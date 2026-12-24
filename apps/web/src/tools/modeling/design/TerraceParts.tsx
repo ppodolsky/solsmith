@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { pileUnder, SIDES, type Material, type Side, type TerraceChoice, type Wants } from '@buildkit/framing';
+import { isPad, pileUnder, regionOf, SIDES, usualPad, type Material, type Side, type TerraceChoice, type Wants } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { find, useProject } from '@/project/store';
-import { useUnits } from '../model/derived';
+import { usePreset, useUnits } from '../model/derived';
 import { Choice, Len, Mat, Num, Part } from './form';
 import type { Safe, WorkedOut } from './worked';
 import { AutoChip, Chip } from './WorkedLine';
@@ -87,6 +87,7 @@ export function TerracePlace({
           )
         }
       />
+      <TerraceStands spec={spec} onValue={put} height={height} />
       <Mat
         id="t-decking"
         label={t('terrace.decking')}
@@ -246,29 +247,55 @@ export function TerraceFrame({ spec, onValue: set, w }: Sized) {
   );
 }
 
+/** Piles in the ground, or slabs that lie on it. */
+export function TerraceStands({ spec: { piles }, onValue: put, height }: Chosen & { height: number }) {
+  const { t } = useTranslation('framing');
+  const model = useProject((s) => s.model);
+  const { defaults } = usePreset();
+  const now = isPad(find(piles.material)) ? 'pads' : 'piles';
+  const take = (v: string) => {
+    if (v && v !== now) put({ piles: pileUnder(model, find, v === 'pads' ? usualPad(regionOf(model)) : defaults.pile, height) });
+  };
+  return (
+    <Field label={t('terrace.standsOn')}>
+      <ToggleGroup type="single" variant="outline" className="w-full" aria-label={t('terrace.standsOn')} value={now} onValueChange={take}>
+        {(['piles', 'pads'] as const).map((v) => (
+          <ToggleGroupItem key={v} value={v} className="min-w-0 flex-1 px-1">
+            {t(`terrace.on.${v}`)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </Field>
+  );
+}
+
 export function TerracePiles({ spec: { piles }, onValue: set, w, height }: Sized & { height: number }) {
   const { t } = useTranslation('framing');
   const u = useUnits();
   const model = useProject((s) => s.model);
+  const material = find(piles.material)!;
+  const label = t(isPad(material) ? 'terrace.pad' : 'terrace.pile');
   return (
-    <Part title={t('terrace.pile')} note={u.name(find(piles.material)!)}>
+    <Part title={label} note={u.name(material)}>
       <Mat
         id="t-pile"
-        label={t('terrace.pile')}
+        label={label}
         kinds={['stick']}
         piles
         value={piles.material}
         onValue={(id) => id && set({ piles: pileUnder(model, find, id, height) })}
         aside={<AutoChip w={w} field="piles" onFix={set} />}
       />
-      <Len
-        id="t-pile-length"
-        label={t('terrace.pileLength')}
-        value={piles.length}
-        min={300}
-        max={60_000}
-        onValue={(length) => set({ piles: { ...piles, length } })}
-      />
+      {!isPad(material) && (
+        <Len
+          id="t-pile-length"
+          label={t('terrace.pileLength')}
+          value={piles.length}
+          min={300}
+          max={60_000}
+          onValue={(length) => set({ piles: { ...piles, length } })}
+        />
+      )}
     </Part>
   );
 }

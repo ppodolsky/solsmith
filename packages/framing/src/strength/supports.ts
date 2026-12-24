@@ -3,6 +3,7 @@ import type { KnownSoil } from '@buildkit/physics';
 import type { Material, StickMaterial } from '../materials/materials';
 import type { LoadSite } from '../model/model';
 import { checkPile, type PileLoad, type PileSite } from './piles';
+import { checkPads, type JudgedPads, type PadSite } from './pads';
 import type { AirOf } from './damp';
 import type { Piece } from './sticks';
 import { most, worstOf, type Ask, type Check, type Force, type PartVerdict, type Verdict } from './types';
@@ -28,6 +29,13 @@ export function judgePiles(piles: readonly PileLoad[], ground: PileSite, catalog
     const load = loadName(p.down, p.up, p.weight, p.rests, head, ground.side, same, other);
     uses.add(p.m.id, { of: (mat, length) => worstUse(found.other(p, mat, length)), load });
   }
+  return found;
+}
+
+/** The same for slabs on the ground. */
+export function judgePads(pads: readonly PileLoad[], ground: PadSite, catalogue: readonly Material[], uses: Uses): JudgedPads {
+  const found = checkPads(pads, ground, catalogue);
+  for (const p of pads) uses.add(p.m.id, { of: (mat) => worstUse(found.other(p, mat)), load: loadName(p.down, p.weight, found.aside(p)) });
   return found;
 }
 
@@ -81,6 +89,6 @@ export function asking(list: readonly (readonly [kind: Ask['kind'], forces: read
   );
 }
 
-/** What the site has to tell about its ground before what stands in it can be checked. */
-export const wantsOf = (site: LoadSite, asksSoil: boolean): Verdict['wants'][number][] =>
-  !asksSoil || site.soil === 'bad' ? [] : !site.soil ? ['soil'] : frostAt(site) === null ? ['frost'] : [];
+/** What the site has to tell about its ground before what stands in it can be checked; what only lies on it asks nothing of the frost. */
+export const wantsOf = (site: LoadSite, asksSoil: boolean, asksFrost = true): Verdict['wants'][number][] =>
+  !asksSoil || site.soil === 'bad' ? [] : !site.soil ? ['soil'] : asksFrost && frostAt(site) === null ? ['frost'] : [];

@@ -1,6 +1,7 @@
 import { COATINGS } from '@buildkit/physics';
 import { FOOT, FT2, FT3, GALLON, POUND, YD3 } from '@buildkit/geometry/units';
 import {
+  isPad,
   boardFeet,
   densityOf,
   isWood,
@@ -90,15 +91,17 @@ export function orderLines(
   units: LengthUnits = 'mm',
 ): OrderLine[] {
   const lines: OrderLine[] = [];
-  const kind = ({ material: m }: StickTakeoff): OrderKind => (m.pile ? 'pile' : isWood(m) ? 'stick' : m.coil ? 'pipe' : 'metal');
+  const kind = ({ material: m }: StickTakeoff): OrderKind =>
+    isPad(m) ? 'block' : m.pile ? 'pile' : isWood(m) ? 'stick' : m.coil ? 'pipe' : 'metal';
   for (const s of t.sticks)
     for (const b of s.buy)
       lines.push({
-        id: `${s.material.id}@${Math.round(b.stock)}`,
+        id: isPad(s.material) ? s.material.id : `${s.material.id}@${Math.round(b.stock)}`,
         priceKey: s.material.id,
         kind: kind(s),
         name: materialName(s.material, lang, units),
-        length: b.stock,
+        // how thick a slab is stands in its name
+        ...(!isPad(s.material) && { length: b.stock }),
         count: b.count,
         unit: 'pcs',
         ...(isWood(s.material)

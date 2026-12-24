@@ -9,6 +9,8 @@ export const PRACTICE = {
     'where a code read here is silent, mm: guards from a drop of, how high, a ball that may not pass; stairs: rise, going, width',
     { guard: { from: { ru: 600, eu: 1000 }, height: 900, opening: 100 }, stairs: { rise: 180, going: 280, width: 900 } },
   ),
+  bed: entry('VSN 29-85; usual', 'mm: rammed gravel under a slab that a deck stands on, and round it', { deep: 200, round: 50 }),
+  stack: entry('own estimate', 'slabs on top of each other are no higher than this part of their width', 0.5),
   // warmth
   gains: entry('ISO 13790, G.8', 'heat of people, lamps and things in a home over the year, W/m²', 3),
   holds: entry(

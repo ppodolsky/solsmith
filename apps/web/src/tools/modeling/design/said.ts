@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { sizeOf, type Choice, type Design, type Member, type Problem, type Role } from '@buildkit/framing';
+import { isPad, sizeOf, type Choice, type Design, type Member, type Problem, type Role } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
 import { find } from '@/project/store';
 import { useCurrency, useUnits } from '../model/derived';
@@ -29,7 +29,7 @@ export function useProblem(): (problems: readonly Problem[]) => string {
         kind === 'box' || kind === 'wall'
           ? `${t(`loads:verdict.whole.${kind}`)}.`
           : t(
-              `framing:worked.way.${check === 'heave' || check === 'apart' ? check : kind === 'stud' || kind === 'batten' ? 'other' : kind}`,
+              `framing:worked.way.${check === 'heave' || check === 'apart' || check === 'over' || check === 'plan' ? check : kind === 'stud' || kind === 'batten' ? 'other' : kind}`,
             );
       return `${t(`loads:verdict.part.${kind}`)}: ${lower(t(`loads:verdict.fails.${check}`))} ${way}`;
     }
@@ -61,7 +61,9 @@ export function useSummary(): (d: Design<Choice>) => string {
       const step = by ? choice[by] : 0;
       const long = Math.hypot(one.end.x - one.start.x, one.end.y - one.start.y, one.end.z - one.start.z);
       const size = sizeOf(m, u.units).replace(/ \(.*\)$/, '');
-      return [t(`worked.${role}`, { size, step: u.len(Number(step ?? 0)), long: u.len(long), value: String(alike.length) })];
+      return [
+        t(`worked.${isPad(m) ? 'pad' : role}`, { size, step: u.len(Number(step ?? 0)), long: u.len(long), value: String(alike.length) }),
+      ];
     });
     return upper(told.join(', '));
   };

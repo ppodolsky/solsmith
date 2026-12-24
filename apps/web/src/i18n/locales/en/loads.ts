@@ -143,11 +143,13 @@ export const loads = {
       solid: 'Walls under weight and wind',
       box: 'Container',
       pile: 'Piles in the soil',
+      pad: 'Slabs on the ground',
     },
     count: '{{value}} pcs',
     span: 'up to {{value}} between supports',
     tall: '{{value}} tall',
     deep: 'the blade is {{value}} deep',
+    stack: 'up to {{value}} high',
     check: {
       bending: 'Bending',
       shear: 'Shear',
@@ -158,6 +160,8 @@ export const loads = {
       pull: 'Pulling out',
       depth: 'Depth in the soil',
       apart: 'From pile to pile',
+      over: 'Height over the ground',
+      plan: 'Size of the terrace',
       crushing: 'Crushing at the joints',
       frost: 'Depth against frost',
       heave: 'Frost lifting it',
@@ -180,6 +184,8 @@ export const loads = {
       pull: 'Wind would pull them out.',
       depth: 'The blades are too close to the surface.',
       apart: 'Two piles are too close: they press on the same soil and hold less than each alone.',
+      over: 'Without piles or footings the code allows no terrace so high.',
+      plan: 'Without piles or footings the code allows no terrace so large.',
       crushing: 'It would be crushed where it lies on its support.',
       frost: 'Frost would reach the blades.',
       heave:
@@ -200,6 +206,11 @@ export const loads = {
       rafter: 'or rafters no more than {{value}} apart',
       joist: 'or joists no more than {{value}} apart',
       beam: 'or supports no more than {{value}} apart',
+    },
+    pad: {
+      better: '{{name}}',
+      more: '{{value}} places with slabs instead of {{was}}',
+      none: 'piles instead of slabs',
     },
     pile: {
       apart: 'put them at least {{value}} apart',
@@ -270,6 +281,14 @@ export const loads = {
       rib: { name: 'Under posts on the slab:', text: 'concrete {{size}} wide, thicker than the slab, with bars' },
       dowels: { name: 'Through the courses:', text: 'wooden dowels Ø{{dowel}} at most {{size}} apart, for {{down}} sideways in all' },
       sheet: { name: 'Roofing:', text: 'one made for {{down}} down and {{up}} up' },
+      loose: {
+        name: 'The terrace stands by itself:',
+        text: 'do not fasten it to a house or a container: frost lifts it a little every winter',
+      },
+      office: {
+        name: 'Before you build:',
+        text: 'ask the local building office. The code asks for footings here, and excuses only small decks whose joists lie on the blocks themselves',
+      },
       railing: {
         name: 'Railing posts:',
         text: '{{pieces}} bolts {{bolt}} in each, right through the joist or the rim; the upper one is pulled with {{up}}',
@@ -280,6 +299,8 @@ export const loads = {
     ask: {
       pile_one: '{{total}} pile in the soil: it must bear {{down}}',
       pile_other: '{{total}} piles in the soil: each must bear up to {{down}}',
+      pad_one: '{{total}} place with slabs: the ground there must bear {{down}}',
+      pad_other: '{{total}} places with slabs: the ground must bear up to {{down}} in each',
       ground_one: '{{total}} post on the ground: its footing must bear {{down}}',
       ground_other: '{{total}} posts on the ground: each footing must bear up to {{down}}',
       box_one: '{{total}} container and what it stands on: together they must bear {{down}}',

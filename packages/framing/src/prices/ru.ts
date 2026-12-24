@@ -416,6 +416,26 @@ export const ru: RegionPrices = {
         'https://krasnoarmeysk.mosbetontorg.ru/katalog/beton-tovarnyy/v25-m350-tovarni/',
       ),
     ],
+    paver: [
+      heard(
+        'MG Trotuar',
+        '2026-12',
+        'Pressed grey slab 400x400x50: 400 RUB per m2 at the works, without delivery; shops on marketplaces ask up to ten times as much by the piece',
+        64,
+        'pcs',
+        400,
+        'https://reviews.yandex.ru/shop/mg-trotuar.ru',
+      ),
+      heard(
+        'MG Trotuar',
+        '2026-12',
+        'Pressed grey slab 500x500x50: 400 RUB per m2 at the works, without delivery',
+        100,
+        'pcs',
+        500,
+        'https://reviews.yandex.ru/shop/mg-trotuar.ru',
+      ),
+    ],
     gravel: [
       seen(
         'TSK Megapolis',

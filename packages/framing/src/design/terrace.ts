@@ -3,16 +3,17 @@ import { frameTerrace, placeTerrace, type PlacedTerrace, type TerraceChoice } fr
 import type { Base } from '../generate/bases';
 import { openingsIn } from '../generate/terrace';
 import { spread } from '../generate/layout';
-import { isWood } from '../materials/materials';
+import { isPad, isWood } from '../materials/materials';
 import { presetOf } from '../materials/presets';
-import type { Item, Member } from '../model/model';
+import type { FramingModel, Item, Member } from '../model/model';
+import { offered } from '../model/swap';
 import { posedPlan } from '../model/pose';
 import { regionOf } from '../prices';
 import { distinct } from './distinct';
 import { plied } from './house';
 import { isSizeFor, JOIST_STEPS, POST_STEPS } from './limits';
 import { family, nearby, pileOptions, sizes, type OnSite } from './roof';
-import type { OpenPart, OpenStep, Plan } from './plan';
+import type { OpenPart, OpenStep, Option, Plan } from './plan';
 
 /** What a search may decide about a terrace: its frame and its piles; the boards, the railing and the size are the user's. */
 export const TERRACE_FREE = ['joist', 'joistSpacing', 'beam', 'plies', 'beams', 'bay', 'trimmers', 'piles'] as const;
@@ -105,7 +106,10 @@ export function terracePlan(
       field: 'piles',
       shifts: ['joistSpacing', 'beams', 'bay'],
       own: (items) => items.filter((i): i is Member => i.kind === 'member' && i.role === 'pile'),
-      options: () => pileOptions<TerraceChoice>(on, start.piles.material, drop, (c, piles) => ({ ...c, piles })),
+      options: () =>
+        isPad(find(start.piles.material))
+          ? padsOn(model)
+          : pileOptions<TerraceChoice>(on, start.piles.material, drop, (c, piles) => ({ ...c, piles })),
     },
   ];
   const plan = {
@@ -122,6 +126,14 @@ export function terracePlan(
     build,
   };
 }
+/** Slabs on offer: how many go on top of each other is for the ground to say. */
+const padsOn = (model: FramingModel): Option<TerraceChoice>[] =>
+  offered(model)
+    .filter(isPad)
+    .map((material) => ({
+      material,
+      take: (c) => ({ ...c, piles: { material: material.id, length: material.stock[0]!, cap: null } }),
+    }));
 /** Lower boards than this are not laid on edge under a floor, mm; the posts of a railing are bolted to them, and want more. */
 const LEAST = { any: 88, railed: 138 } as const;
 

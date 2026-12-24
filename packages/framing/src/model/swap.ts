@@ -1,5 +1,5 @@
 import { sectionArea } from '@buildkit/physics';
-import { panelThickness, substanceOf, type Material, type PanelMaterial, type StickMaterial } from '../materials/materials';
+import { isPad, panelThickness, substanceOf, type Material, type PanelMaterial, type StickMaterial } from '../materials/materials';
 import { materialOf, type FramingModel, type Item } from './model';
 import { findMaterial, presetOf, type BuiltInId, type OwnPreset } from '../materials/presets';
 
@@ -20,6 +20,7 @@ function family(m: Material): string {
   // a vapour barrier is no underlay, and brick is no aerated concrete
   if (m.kind !== 'stick') return `${m.kind} ${m.stuff && m.stuff !== 'osb' ? m.stuff : substanceOf(m)}`;
   if (!m.pile) return `${substanceOf(m)} ${m.profile?.shape ?? ''}`;
+  if (isPad(m)) return 'pad';
   return `pile ${m.pile.helix ? 'screw' : substanceOf(m) === 'concrete' ? 'concrete' : 'section'}`;
 }
 

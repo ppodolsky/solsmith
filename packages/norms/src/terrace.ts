@@ -73,3 +73,27 @@ export function snowOnTerrace(
 /** Snow and people do not come to a terrace together: what weighs more counts. */
 export const heavier = (people: Design, snow: Pick<Design, 'value' | 'how'>): Design =>
   snow.value > people.value ? { ...people, ...snow } : people;
+
+/** How far a code lets a deck stand on slabs that only lie on the ground. */
+export interface OnGround {
+  /** m² of its plan at most. */
+  readonly area: number;
+  /** mm over the ground at most, of its boards or of the underside of its joists. */
+  readonly height: number;
+  readonly of: 'boards' | 'joists';
+  /** Said only of joists that lie on the blocks themselves, with no beams between. */
+  readonly withoutBeams?: true;
+  readonly ref: Ref;
+}
+/** Null where the code here has no such limit. */
+export function onGround(code: CodeId): OnGround | null {
+  const [us, ca] = [IRC_DECK.onGround, NBC_DECK.onGround];
+  switch (code) {
+    case 'us':
+      return { ...us.value, of: 'boards', withoutBeams: true, ref: { doc: 'ircDeck', clause: us.clause } };
+    case 'ca':
+      return { ...ca.value, of: 'joists', ref: { doc: 'nbcDeck', clause: ca.clause } };
+    default:
+      return null;
+  }
+}

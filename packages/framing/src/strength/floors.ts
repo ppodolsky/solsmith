@@ -24,21 +24,22 @@ import {
   type Pressed,
   type Put,
 } from '@buildkit/physics';
-import type { Material } from '../materials/materials';
+import { isPad, type Material } from '../materials/materials';
 import { boundsOf, memberLength } from '../model/geometry';
-import { firmGroundOf } from '../model/ground';
+import { firmGroundOf, groundOf } from '../model/ground';
 import type { FramingModel, LoadSite, Panel } from '../model/model';
 import { BOTH_WALLS, RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import type { AirOf } from './damp';
 import { terraceParts } from './terraces';
 import { needsOf } from './needs';
+import { needsOfPads, standsFree, withLimits } from './pads';
 import { nextTo, type PileLoad } from './piles';
 import type { Regulated } from './regulated';
 import { solidPart, solidsOf, solidWall } from './solid';
 import { alongWall, comesTo, standingOn, throughWall, type Standing } from './stand';
 import { StickChecks, type Bends, type Cases, type Piece } from './sticks';
-import { alike, asking, frostAt, judgePiles, marginOf, soilOf, stressName, wantsOf, worstUse, type Uses } from './supports';
+import { alike, asking, frostAt, judgePads, judgePiles, marginOf, soilOf, stressName, wantsOf, worstUse, type Uses } from './supports';
 import type { Doubt, Force, PartKind, Verdict } from './types';
 import { isSolid, studs, wallLines } from './walls';
 
@@ -106,6 +107,9 @@ interface Served {
 /** A floor is at most so much larger than what its joists span. */
 const OVER_RIMS = 1.15;
 const MOST_STOREYS = 4;
+/** mm between a slab and the ground that is only a dent in it. */
+const FLOATS = 20;
+const LIFTS = 0.005; // kN: less is nothing
 /** A floor higher than this over the ground does not lie on a foundation that is only not drawn, mm. */
 const NEAR_GROUND = 1500;
 
@@ -390,7 +394,9 @@ export class Floors implements Shared {
     // ---- what it stands on
     const ends = [...new Map(g.flows.flatMap((f) => f.ends).map((e) => [`${e.on} ${e.id}`, e])).values()];
     const at = (on: End['on']) => ends.filter((e) => e.on === on).map((e) => ({ id: e.id, ...this.end(e.id, on) }));
-    const [piles, feet, boxes, strips] = [this.pilesOf(at('pile')), at('ground'), at('box'), at('strip')];
+    const standing = this.pilesOf(at('pile'));
+    const [pads, piles] = [standing.filter((p) => isPad(p.mat)), standing.filter((p) => !isPad(p.mat))];
+    const [feet, boxes, strips] = [at('ground'), at('box'), at('strip')];
     const soil = soilOf(site);
     const frost = soil ? frostAt(site) : null;
     const sideways = this.sideways(g);
@@ -400,7 +406,26 @@ export class Floors implements Shared {
       soil &&
       judgePiles(piles, { code, soil, water: site.water, frost, side, margin, nextTo: nextTo(model, this.on.find) }, catalogue, uses);
     if (inSoil) parts.push(...inSoil.parts);
-    const stands = piles.length > 0 || feet.length > 0 || strips.length > 0;
+    // slabs hold nothing down: what the wind lifts is not for them
+    const onPads =
+      soil && pads.every((p) => p.up < LIFTS)
+        ? judgePads(pads, { code, soil, margin, sticks: [...this.sticks.values()] }, catalogue, uses)
+        : null;
+    if (pads.length)
+      parts.push(
+        ...withLimits(
+          onPads?.parts ?? [],
+          standsFree(
+            code,
+            decks.map((x) => x.r),
+            this.sticks,
+          ),
+          pads,
+        ),
+      );
+    const level = groundOf(model);
+    for (const { m } of pads) if (Math.min(m.start.z, m.end.z) > level(m.start.x, m.start.y) + FLOATS) doubt('floats', m.id);
+    const stands = standing.length > 0 || feet.length > 0 || strips.length > 0;
     if (site.soil === 'bad' && stands) doubt('soil');
     if (site.frost == null && stands && neverThaws(code, site.place)) doubt('permafrost');
 
@@ -431,8 +456,10 @@ export class Floors implements Shared {
       { code, grade, soil, frost, cargo: 0, margin },
     );
     if (onDecks) needs.push(...onDecks.needs);
+    if (pads.length) needs.push(...needsOfPads(site, frost));
     const asks = asking([
       ['pile', piles.filter((p) => !inSoil?.checked.has(p.m.id))],
+      ['pad', onPads ? [] : pads],
       ...(soil
         ? []
         : ([
@@ -441,7 +468,8 @@ export class Floors implements Shared {
           ] as const)),
       ['box', boxes],
     ]);
-    const wants = wantsOf(site, piles.some((p) => p.mat.pile?.helix) || feet.length > 0 || strips.length > 0);
+    const inSoilToo = piles.some((p) => p.mat.pile?.helix) || feet.length > 0 || strips.length > 0;
+    const wants = wantsOf(site, inSoilToo || pads.length > 0, inSoilToo);
     parts.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.use - a.use);
     return {
       state: parts.some((p) => p.use > 1) ? 'no' : doubts.size ? 'unclear' : 'go',
@@ -530,7 +558,7 @@ export class Floors implements Shared {
   }
 }
 
-const ORDER: readonly PartKind[] = ['board', 'joist', 'rim', 'beam', 'post', 'rail', 'step', 'stud', 'wall', 'box', 'pile'];
+const ORDER: readonly PartKind[] = ['board', 'joist', 'rim', 'beam', 'post', 'rail', 'step', 'stud', 'wall', 'box', 'pile', 'pad'];
 /** kPa of what comes and goes, on everyday days. */
 function onIt(s: Serving, x: Surfaced): number {
   if (isRoof(x)) return s.snow * snowOn(x);

@@ -564,6 +564,18 @@ export const ca: RegionPrices = {
         'https://assets.boitebeet.com/ontario-redimix/prod/public/uploads/2026/03/2026OntarioRediMix_PriceListWEB2.pdf',
       ),
     ],
+    paver: [
+      seen(
+        'RONA',
+        '2026-12',
+        'Oldcastle slab 16 x 16 x 2 in, grey, by the piece',
+        5.79,
+        'pcs',
+        406,
+        'https://rona.ca/en/product/oldcastle-brick-pattern-slab-conrete-grey-16-x-16-in-12052776-66635207',
+      ),
+      guess('Concrete slab 24 x 24 x 2 in, by the piece; from the 16 in one', 14, 'pcs', 610),
+    ],
     gravel: [guess('Crushed stone 3/4 in delivered by the truck', 75, 'm3')],
     sand: [guess('Sand delivered by the truck', 60, 'm3')],
     render: [

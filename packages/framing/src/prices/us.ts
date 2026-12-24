@@ -634,6 +634,18 @@ export const us: RegionPrices = {
         'https://calcrafter.com/concrete-price-index/',
       ),
     ],
+    paver: [
+      seen(
+        'The Home Depot',
+        '2026-12',
+        'Pavestone step stone 16 x 16 x 1.75 in, pewter, 84 or more',
+        4.02,
+        'pcs',
+        406,
+        'https://www.homedepot.com/b/Outdoors-Garden-Center/Step-Stone/N-5yc1vZbx6kZ1z0t9zp',
+      ),
+      guess('Concrete step stone 24 x 24 in, by the piece; from the 16 in one', 11, 'pcs', 610),
+    ],
     gravel: [
       heard(
         'American Rock Supply',

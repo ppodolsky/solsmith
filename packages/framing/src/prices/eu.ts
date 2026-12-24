@@ -415,6 +415,26 @@ export const eu: RegionPrices = {
         'https://www.ahe-holding.de/wp-content/uploads/sites/3/preisliste-2026-transportbeton-ahe.pdf',
       ),
     ],
+    paver: [
+      seen(
+        'Bauhaus Austria',
+        '2026-12',
+        'Seesteiner path slab grey 400x400x40, by the piece',
+        3.49,
+        'pcs',
+        400,
+        'https://www.bauhaus.at/betonplatten/seesteiner-gehwegplatte/p/25847255',
+      ),
+      seen(
+        'Bauhaus Germany',
+        '2026-12',
+        'EHL path slab grey 500x500x50, by the piece',
+        3.6,
+        'pcs',
+        500,
+        'https://www.bauhaus.info/betonplatten/ehl-gehwegplatte/p/13982156',
+      ),
+    ],
     gravel: [
       seen(
         'schuettgut-kleintransporte.de',

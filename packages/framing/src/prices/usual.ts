@@ -1,6 +1,6 @@
 import { DENSITY } from '@buildkit/physics';
 import { connectorOf } from '../materials/connectors';
-import { massPerMetre, stuffOf, substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import { isPad, massPerMetre, stuffOf, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf, type BuiltInId } from '../materials/presets';
 import type { FramingModel, Price } from '../model/model';
 import { au } from './au';
@@ -23,6 +23,7 @@ export const WORK = {
   welded: guess('price of clamps and plates against that of the steel in them', 3, 'kg'),
   bracket: guess('kg of a rail bracket of 50 × 6 bar with its screws', 1, 'kg'),
   ringed: guess('price of a ring nail or a screw for steel plates against a plain one of its size', 1.5, 'pcs'),
+  pad: guess('hours to dig a bed for slabs, ram gravel in it and lay them level, for one place', 0.7, 'pcs'),
   cap: guess('mm of the plate on the head of a pile', 6, 'pcs'),
 } as const;
 
@@ -81,6 +82,7 @@ function stickGoods(m: StickMaterial): Goods | null {
   const by = substanceOf(m);
   const shape = m.profile?.shape;
   if (by === 'plastic') return m.width > 60 ? 'drain' : m.width > 35 ? 'pe40' : m.width > 20 ? 'pe32' : 'pex';
+  if (isPad(m)) return 'paver';
   if (m.pile) return by === 'concrete' ? 'concretePile' : m.pile.helix ? null : 'steelPile';
   if (by === 'concrete') return 'lintel';
   if (by !== 'steel') return null;
@@ -153,6 +155,7 @@ function ofMaterial(region: BuiltInId, m: Material, length: number): Known | nul
     // steel is sold by its weight, so one shape stands in for another
     const list = goods[name] ?? (name === 'beam' || name === 'channel' ? goods.tube : undefined);
     if (!list) return null;
+    if (name === 'paver') return sized(list, (m as StickMaterial).width);
     if (name === 'concretePile') return times(as(list[0]!), (m as StickMaterial).width ** 2 / 300 ** 2);
     return sized(list, 'thickness' in m ? m.thickness : length);
   }
@@ -164,17 +167,19 @@ function ofMaterial(region: BuiltInId, m: Material, length: number): Known | nul
   return as(m.profile ? (log ?? wood) : wood);
 }
 
-/** What it costs to put a pile in; null where nobody has said. */
+/** What it costs to put a pile in, or to lay slabs in one place; null where nobody has said. */
 export function pileWork(region: BuiltInId, m: StickMaterial, length: number): Known | null {
+  if (isPad(m)) return hoursOf(region, WORK.pad.value.value);
   if (m.pile?.helix) return screwPile(region, m, length, 'work');
   const list = PRICES[region].goods.driving;
   return list ? as(list[0]!, list[0]!.value.value * (length / 1000)) : null;
 }
 
 /** What it costs to cut a stick and put it where it belongs. */
-export function stickWork(region: BuiltInId): Known {
+export const stickWork = (region: BuiltInId): Known => hoursOf(region, WORK.stick.value.value);
+function hoursOf(region: BuiltInId, hours: number): Known {
   const { hour } = PRICES[region];
-  return as(hour, Math.round(hour.value.value * WORK.stick.value.value));
+  return as(hour, Math.round(hour.value.value * hours));
 }
 
 const CONNECTOR_GOODS = { hanger: 'hanger', angle: 'angle', tie: 'tie', cap: 'postCap', shoe: 'shoe' } as const;

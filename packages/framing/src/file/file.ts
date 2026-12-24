@@ -358,7 +358,7 @@ function readProfile(v: unknown): Profile {
 
 function readPile(v: unknown): PileSpec {
   const o = object(v);
-  const tip = (['point', 'cone', 'open'] as const).find((t) => t === o.tip) ?? fail();
+  const tip = (['point', 'cone', 'open', 'flat'] as const).find((t) => t === o.tip) ?? fail();
   if (o.helix == null) return { tip };
   const h = object(o.helix);
   return { tip, helix: { diameter: number(h.diameter), thickness: number(h.thickness), pitch: number(h.pitch) } };

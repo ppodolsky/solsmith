@@ -1,5 +1,6 @@
 import type { Material, StickMaterial } from '../materials';
 import { DECK_BOARDS } from './decking';
+import { PADS } from './pads';
 import { RU_PILES } from './piles';
 import { RU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
@@ -142,6 +143,7 @@ export const ru: StandardSizes = {
     ...RU_PILES,
     ...SHELL_MATERIALS.ru,
     ...DECK_BOARDS.ru,
+    ...PADS.ru,
   ],
   shell: SHELL_DEFAULTS.ru,
   defaults: {

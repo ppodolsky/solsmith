@@ -46,8 +46,8 @@ interface MaterialBase {
 
 /** What makes a stick a pile: its lower end, and the blade of a screw pile. */
 export interface PileSpec {
-  /** `point`: a cast pyramid below the shaft; `cone`: the shaft ends in a point; `open`: cut off square. */
-  readonly tip: 'point' | 'cone' | 'open';
+  /** `point`: a cast pyramid below the shaft; `cone`: the shaft ends in a point; `open`: cut off square; `flat`: slabs that lie on the ground, see `isPad`. */
+  readonly tip: 'point' | 'cone' | 'open' | 'flat';
   readonly helix?: { readonly diameter: number; readonly thickness: number; readonly pitch: number };
 }
 
@@ -262,6 +262,8 @@ export function layingOf(m: BlockMaterial, wall: number): { readonly pieces: num
 }
 export type PileMaterial = StickMaterial & { readonly pile: PileSpec };
 export const isPileMaterial = (m: Material | undefined): m is PileMaterial => m?.kind === 'stick' && !!m.pile;
+/** Slabs on a bed of gravel, a pile of them as high as it has to be: nothing of it goes into the ground. */
+export const isPad = (m: Material | undefined): m is PileMaterial => isPileMaterial(m) && m.pile.tip === 'flat';
 /** How wide a pile is where it is widest: across its blade, if it has one. */
 export const widthOfPile = ({ width, height, pile }: StickMaterial): number => pile?.helix?.diameter ?? Math.max(width, height);
 export const isWood = (m: Material): boolean => substanceOf(m) === 'wood';

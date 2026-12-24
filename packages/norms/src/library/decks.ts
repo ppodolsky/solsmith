@@ -15,6 +15,11 @@ export const IRC_DECK = {
     thin: 406,
     thick: 610,
   }),
+  onGround: entry(
+    'R507.3, exception 2',
+    'a deck that stands by itself needs no footings: plan at most, m², and boards over the ground, mm; said of joists that lie on the blocks themselves',
+    { area: 18.6, height: 508 },
+  ),
 } as const;
 
 /** NBC of Canada, part 9: decks of one dwelling, guards and stairs, as printed in the building code of British Columbia. */
@@ -36,6 +41,14 @@ export const NBC_DECK = {
     going: 255,
     width: 860,
   }),
+  onGround: entry(
+    '9.12.2.2.(7)',
+    'a deck held to nothing needs no footings below the frost: plan at most, m², and the underside of its joists over the ground, mm',
+    {
+      area: 55,
+      height: 600,
+    },
+  ),
 } as const;
 
 /** How composite decking is laid, by its makers. */

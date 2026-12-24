@@ -1,4 +1,4 @@
-import { materialName, type Language, type Material } from '../materials/materials';
+import { isPad, materialName, type Language, type Material } from '../materials/materials';
 import type { LengthUnits } from '../materials/units';
 import type { FramingModel, Price } from '../model/model';
 import { orderLines, quantity, type OrderLine, type OrderWords } from '../order/order';
@@ -27,25 +27,29 @@ export interface Cost {
 export interface WorkWords {
   readonly stick: string;
   readonly pile: string;
+  /** Slabs laid on their bed, in one place. */
+  readonly pad: string;
 }
 
 /** Work that depends on how a frame is laid out: every stick is cut, carried and fixed, every pile is put in. */
 export function workLines(t: Takeoff, words: WorkWords, lang: Language, units: LengthUnits = 'mm'): OrderLine[] {
-  const count = t.sticks.reduce((s, x) => s + (x.material.pile || x.material.coil ? 0 : x.count), 0);
+  const sticks = t.sticks.reduce((s, x) => s + (x.material.pile || x.material.coil ? 0 : x.count), 0);
   const line = { kind: 'work', unit: 'pcs' } as const;
   return [
-    ...(count ? [{ ...line, id: 'work', priceKey: 'work', name: words.stick, count }] : []),
-    ...t.sticks.flatMap(({ material: m, buy }) =>
-      m.pile
-        ? buy.map((b) => ({
-            ...line,
-            id: `work-${m.id}@${Math.round(b.stock)}`,
-            priceKey: `work-${m.id}`,
-            name: `${words.pile}: ${materialName(m, lang, units)}`,
-            length: b.stock,
-            count: b.count,
-          }))
-        : [],
+    ...(sticks ? [{ ...line, id: 'work', priceKey: 'work', name: words.stick, count: sticks }] : []),
+    ...t.sticks.flatMap(({ material: m, buy, count }) =>
+      isPad(m)
+        ? [{ ...line, id: `work-${m.id}`, priceKey: `work-${m.id}`, name: `${words.pad}: ${materialName(m, lang, units)}`, count }]
+        : m.pile
+          ? buy.map((b) => ({
+              ...line,
+              id: `work-${m.id}@${Math.round(b.stock)}`,
+              priceKey: `work-${m.id}`,
+              name: `${words.pile}: ${materialName(m, lang, units)}`,
+              length: b.stock,
+              count: b.count,
+            }))
+          : [],
     ),
   ];
 }
@@ -102,4 +106,4 @@ export const NO_WORDS: OrderWords = {
 };
 /** What a takeoff costs with the work, for comparing: its lines have no names. */
 export const costOf = (t: Takeoff, model: Priced, find: Find): Cost =>
-  sumOf(withPrices([...orderLines(t, 'en', NO_WORDS), ...workLines(t, { stick: '', pile: '' }, 'en')], model, find));
+  sumOf(withPrices([...orderLines(t, 'en', NO_WORDS), ...workLines(t, { stick: '', pile: '', pad: '' }, 'en')], model, find));

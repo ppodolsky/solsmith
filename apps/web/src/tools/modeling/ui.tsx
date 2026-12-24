@@ -2,7 +2,7 @@ import './strings';
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isPileMaterial, type Material, type MaterialKind } from '@buildkit/framing';
+import { isPad, isPileMaterial, type Material, type MaterialKind } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { useMaterials, useUnits } from './model/derived';
 import { grouped } from './model/groups';
@@ -58,7 +58,8 @@ export function MaterialSelect({
   const all = current && !offered.includes(current) ? [current, ...offered] : offered;
   // boards of terraces are no use for frames
   const isDeck = (m: Material) => m.kind === 'stick' && !!m.deck;
-  const fits = only ?? ((m: Material) => !isDeck(m) || (!!current && isDeck(current)));
+  // slabs that lie on the ground are not swapped for piles, which go into it
+  const fits = only ?? ((m: Material) => isPad(m) === isPad(current) && (!isDeck(m) || (!!current && isDeck(current))));
   const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles && fits(m))));
   return (
     <NativeSelect className="[&>select]:font-sans" value={value ?? ''} onChange={(e) => onValue(e.target.value || null)} {...rest}>

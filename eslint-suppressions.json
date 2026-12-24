@@ -128,11 +128,6 @@
       "count": 1
     }
   },
-  "apps/web/src/tools/modeling/loads/VerdictBlock.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/tools/modeling/model/editor.ts": {
     "complexity": {
       "count": 1

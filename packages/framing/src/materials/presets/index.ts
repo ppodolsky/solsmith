@@ -10,6 +10,7 @@ import { us } from './us';
 import { presetAt } from './zones';
 
 export * from './types';
+export { usualPad } from './pads';
 export type { ShellDefaults } from './shell';
 
 export const PRESETS: Readonly<Record<BuiltInId, StandardSizes>> = { ru, eu, ca, us, uk, au };

@@ -1,7 +1,7 @@
 import { SP24, terraceRules, type TerraceRules } from '@buildkit/norms';
 import type { Flat } from '@buildkit/geometry';
 import { vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
-import type { Material, StickMaterial } from '../materials/materials';
+import { isPad, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf, usualCode } from '../materials/presets';
 import { usualDecking } from '../materials/presets/decking';
 import { groundOf } from '../model/ground';
@@ -13,6 +13,7 @@ import { itemsOfBase, wantsOf } from './bases';
 import { SpecError, type Generated, type Note } from './builder';
 import type { PileUnder } from './fixings';
 import { obstaclesIn, type Obstacle } from './obstacles';
+import { padReach } from './pads';
 import { poseAt, standingOn, type PlacedAs } from './place';
 import { endsOf, overlap, fieldsOf, isSquare, rectOf, fieldsAround, type Field, type Rect, type Side } from './region';
 import type { Base } from './bases';
@@ -222,7 +223,8 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
   const ground = (x: number, y: number) => level(x, y) - z;
   const drop = z - low;
 
-  const { length: pile } = c.piles;
+  const under = find(c.piles.material);
+  const pile = isPad(under) ? padReach(under) : c.piles.length;
   const near = grownRect(outline, SPACES.near);
   const levels = [-pile - drop, low - z, high - z, ...frameLevels(find, c), 0, 1000];
   const cuts = [...new Set(levels.map(Math.round))].sort((a, b) => a - b);
@@ -236,7 +238,8 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
   });
   const rules = terraceRules(codeOf(model), drop);
   const mine = new Set(base ? itemsOfBase(model, base.key).map((i) => i.id) : []);
-  const stands = c.onPosts ? standsIn(others.filter((i) => !mine.has(i.id)), find, pose) : []; // prettier-ignore
+  // slabs go up and down a little with the frost, posts on piles do not
+  const stands = c.onPosts && !isPad(under) ? standsIn(others.filter((i) => !mine.has(i.id)), find, pose) : []; // prettier-ignore
   return {
     outline,
     height: z - Math.round(high),
@@ -247,9 +250,9 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
       fields,
       obstacles: [...obstacles, ...free],
       stands,
-      driven: c.pilesApart ? drivenIn(others, find, pose) : [],
+      driven: c.pilesApart && !isPad(under) ? drivenIn(others, find, pose) : [],
       decking: c.decking,
-      ...frameOf(c),
+      ...frameOf(c, find),
       ground,
       rail: railOf(c, rules),
       steps: stepsOf(c, rules),
@@ -291,14 +294,15 @@ function stepsOf({ steps, stringer, tread }: TerraceChoice, { stairs }: TerraceR
 
 /** A terrace as it is chosen, in the drawing. */
 export function frameTerrace({ spec: at, over }: PlacedTerrace, find: Find, c: TerraceChoice, id: string, name: string): Generated {
-  const spec = { ...at, ...frameOf(c) };
+  const spec = { ...at, ...frameOf(c, find) };
   const made = framed(spec, c.frame, find, { id, name });
   const notes: Note[] = [...made.notes, ...(over ? [{ code: 'terraceOver', value: over } as const] : [])];
   return { ...made, notes };
 }
 /** What of a terrace does not change where it is. */
-const frameOf = ({ joist, joistSpacing, beam, plies, beams, bay, piles, pilesApart = 0, trimmers }: TerraceChoice) => ({
-  ...{ joist, joistSpacing, beam, plies, beams, bay, piles, pilesApart, trimmers },
+const frameOf = ({ joist, joistSpacing, beam, plies, beams, bay, piles, pilesApart = 0, trimmers }: TerraceChoice, find: Find) => ({
+  ...{ joist, joistSpacing, beam, plies, beams, bay, piles, trimmers },
+  pilesApart: isPad(find(piles.material)) ? 0 : pilesApart,
 });
 /** The same from the choices alone. */
 export const terraceOf = (model: Site, find: Find, base: Base | null, c: TerraceChoice, id: string, name: string): Generated =>

@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { SAFETY, type Ask, type Check, type CheckKind, type Need, type PartVerdict, type Verdict } from '@buildkit/framing';
+import { SAFETY, type Ask, type Check, type Need, type PartVerdict, type Verdict } from '@buildkit/framing';
 import { DOCS, SCREWS, SDPWS, type NoteCode } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '@/project/store';
 import { Mend } from './Mend';
+import { PER_LENGTH, STRESS, useFixes, useValues } from './said';
 import { useHeldTo, useJudged, useLoadUnits, useRegulated, useSite } from './site';
 
 export const VERDICT_LOOK = {
@@ -149,6 +150,7 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
   const worst = p.checks.reduce((a, c) => (c.use > a.use ? c : a));
   const bad = p.use > 1;
   const whole = p.kind === 'box' || p.kind === 'wall'; // one thing, with nothing to measure
+  const fixes = useFixes();
   return (
     <li className="text-sm">
       <details className="group">
@@ -170,9 +172,12 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
           {!whole && (
             <p>
               {t('verdict.count', { value: String(p.count) })},{' '}
-              {t(`verdict.${p.kind === 'post' || p.kind === 'stud' ? 'tall' : p.kind === 'pile' ? 'deep' : 'span'}`, {
-                value: u.len(p.span),
-              })}
+              {t(
+                `verdict.${p.kind === 'post' || p.kind === 'stud' ? 'tall' : p.kind === 'pile' ? 'deep' : p.kind === 'pad' ? 'stack' : 'span'}`,
+                {
+                  value: u.len(p.span),
+                },
+              )}
               .{' '}
               <button type="button" className={cn(LINK, 'text-foreground')} onClick={() => show([p.id, ...(p.apart ? [p.apart.id] : [])])}>
                 {t('verdict.showWorst')}
@@ -189,66 +194,26 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
       {bad && (
         <p className="pb-3">
           {t(`verdict.fails.${worst.kind}`)} {(!whole || p.closer) && <span className="font-medium">{t('verdict.fix')}</span>}{' '}
-          {(whole
-            ? p.closer
-              ? [t(`verdict.whole.${p.closer <= SDPWS.joined.value ? 'twin' : 'nails'}`, { value: u.about(p.closer) })]
-              : [t(`verdict.whole.${p.kind === 'box' ? 'box' : 'wall'}`)]
-            : p.kind === 'pile'
-              ? [
-                  p.apart && t('verdict.pile.apart', { value: u.atLeast(p.apart.least) }),
-                  p.longer && t('verdict.pile.longer', { value: u.atLeast(p.longer) }),
-                  p.more && t('verdict.pile.more', { value: String(p.more) }),
-                  p.better && t('verdict.pile.better', { name: name(p.better), value: u.atLeast(p.betterLength ?? 0) }),
-                  !p.apart && !p.longer && !p.better && !p.more && t('verdict.pile.none'),
-                ]
-              : [
-                  p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
-                  p.closer &&
-                    t(`verdict.closer.${p.kind === 'rafter' || p.kind === 'joist' ? p.kind : p.kind === 'board' ? 'joist' : 'beam'}`, {
-                      value: u.atMost(p.closer),
-                    }),
-                ]
-          )
-            .filter(Boolean)
-            .join(p.kind === 'pile' ? '; ' : ', ')}
-          .
+          {fixes(p).join(p.kind === 'pile' || p.kind === 'pad' ? '; ' : ', ')}.
         </p>
       )}
     </li>
   );
 }
 
-const STRESS: readonly CheckKind[] = ['bending', 'shear', 'compression', 'crushing'];
-const PER_LENGTH: readonly CheckKind[] = ['wall', 'rack'];
-
 /** The formula is in the units of its standard, and names them. */
 function CheckLine({ c }: { c: Check }) {
   const { t } = useTranslation('loads');
   const { t: tu } = useTranslation('units');
   const l = useLoadUnits();
-  const u = useUnits();
-  const by = STRESS.includes(c.kind) ? l.stress : PER_LENGTH.includes(c.kind) ? l.line : l.force;
-  const part = (v: number) => `1/${v > 9999 ? '9999+' : fmt(v, 0)}`;
+  const valuesOf = useValues();
   return (
     <li className="grid gap-x-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
       <span>
         {t(`verdict.check.${c.kind}`)}, {percent(c.use)} %
       </span>
       <span className="min-w-0 text-muted-foreground">
-        {c.kind === 'sag'
-          ? t('verdict.sagLine', { value: part(c.value), allowed: part(c.allowed) })
-          : c.kind === 'depth' || c.kind === 'frost' || c.kind === 'apart'
-            ? t('verdict.depthLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
-            : c.kind === 'reach'
-              ? t('verdict.reachLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
-              : c.unit
-                ? t(
-                    `verdict.shakeLine.${c.unit}`,
-                    c.unit === 'span'
-                      ? { value: u.len(c.value), allowed: u.len(c.allowed) }
-                      : { value: fmt(c.value, 1), allowed: fmt(c.allowed, 1) },
-                  )
-                : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
+        {valuesOf(c)}
         <br />
         {c.how && (
           <>

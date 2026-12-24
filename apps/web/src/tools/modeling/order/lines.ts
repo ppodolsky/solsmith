@@ -24,7 +24,7 @@ export function useOrder(): { readonly goods: readonly CostLine[]; readonly work
     staples: t('fastener.staples'),
   };
   const all = withFixings(takeoffOf(model), model.settings.fasteners ? countFixings(fixedOf(model)) : []);
-  const words = { stick: t('order.work.stick'), pile: t('order.work.pile') };
+  const words = { stick: t('order.work.stick'), pile: t('order.work.pile'), pad: t('order.work.pad') };
   const find = findIn(model);
   const goods = withPrices(orderLines(all, lang, { fastener }, {}, units), model, find);
   const work = withPrices(workLines(all, words, lang, units), model, find);

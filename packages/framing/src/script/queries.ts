@@ -55,7 +55,11 @@ function sawnFor(model: FramingModel) {
   return sawPlans(bought, find, takeoff(bought, find).sticks, cutoutsFor(jointsIn(model)));
 }
 const WORDS = { fastener: FASTENER };
-const WORK_WORDS = { stick: 'Work: cutting and fixing a stick', pile: 'Work: putting a pile in' };
+const WORK_WORDS = {
+  stick: 'Work: cutting and fixing a stick',
+  pile: 'Work: putting a pile in',
+  pad: 'Work: a bed of gravel and slabs on it',
+};
 
 export const QUERIES = {
   find: {

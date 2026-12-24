@@ -20,12 +20,12 @@ export interface Verdict {
   readonly wants: readonly ('soil' | 'frost' | 'cargo')[];
 }
 
-/** `joist`: under a floor or a ceiling; `rim`: joists end at it; `board`: of a terrace, `rail`: a post of its railing, `step`: of its stairs. */
-export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'board' | 'step' | 'rail' | 'wall' | 'pile' | 'box';
+/** `joist`: under a floor or a ceiling; `rim`: joists end at it; `board`: of a terrace, `rail`: a post of its railing, `step`: of its stairs; `pad`: slabs on the ground under it. */
+export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'board' | 'step' | 'rail' | 'wall' | 'pile' | 'pad' | 'box';
 /**
  * `crushing`: where a stick lies on another. Of a pile: `soil` presses back on it, `pull` holds it
  * down against wind and `heave` against frost, `depth` and `frost` say how deep the blade has to be,
- * `apart` how far the next one has to be,
+ * `apart` how far the next one has to be, `over` and `plan` how high and how large a deck without footings may be,
  * `shaft`, `blade` and `side` are its own steel. Of a container: a `corner` post, its `wall`, `sway`.
  * `reach`: how far apart its maker lets the joists under a board be. `shake`: how springy a floor is under feet. `rack`: wind pushes the walls of a house over in their own plane.
  */
@@ -41,6 +41,8 @@ export type CheckKind =
   | 'pull'
   | 'depth'
   | 'apart'
+  | 'over'
+  | 'plan'
   | 'frost'
   | 'heave'
   | 'shaft'
@@ -55,7 +57,7 @@ export interface Check {
   readonly kind: CheckKind;
   /** Of what is allowed: 1 is the limit. */
   readonly use: number;
-  /** MPa of a stick; for `sag` the part of the span it goes down by: 200 for 1/200; mm of depths; else kN, for `wall` and `rack` per m. */
+  /** MPa of a stick; for `sag` the part of the span it goes down by: 200 for 1/200; mm of depths and heights, m² of a `plan`; else kN, for `wall` and `rack` per m. */
   readonly value: number;
   readonly allowed: number;
   /** Of `reach` and `shake`: mm it goes down by under one person, how often it swings, or the span itself, mm. */
@@ -76,7 +78,7 @@ export interface PartVerdict {
   readonly id: string;
   readonly use: number;
   readonly checks: readonly Check[];
-  /** Its longest span, the free height of a post, or how deep the blade of a pile is, mm. */
+  /** Its longest span, the free height of a post, how deep the blade of a pile is, or how high slabs are, mm. */
   readonly span: number;
   /** When it fails: the smallest one of the catalogue that would do under the same forces; null when none would. */
   readonly better?: string | null;
@@ -106,6 +108,7 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
  * posts; `hangers`: joists to what they end at; `sides`: beams to the sides of posts; `railing`: `down` pulls at the upper bolt of a post; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
  * of every piece of sheathed wall held down, `down` per m of its length to keep it from sliding.
+ `loose`: a deck on slabs is held to nothing that frost does not move with it; `office`: the code excuses no deck like it from footings, so whoever gives permits is asked.
  */
 export interface Need {
   readonly kind:
@@ -125,6 +128,8 @@ export interface Need {
     | 'strip'
     | 'rib'
     | 'wallEnds'
+    | 'loose'
+    | 'office'
     | 'sheet';
   readonly down: number;
   readonly up: number;
@@ -138,7 +143,7 @@ export interface Need {
 
 /** What only an engineer can confirm, with the force on the worst one, kN. */
 export interface Ask {
-  readonly kind: 'pile' | 'ground' | 'box' | 'wall';
+  readonly kind: 'pile' | 'pad' | 'ground' | 'box' | 'wall';
   readonly count: number;
   readonly down: number;
   readonly up: number;

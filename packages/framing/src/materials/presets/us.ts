@@ -1,6 +1,7 @@
 import { FOOT, inches } from '@buildkit/geometry/units';
 import type { Material } from '../materials';
 import { DECK_BOARDS } from './decking';
+import { PADS } from './pads';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
@@ -41,6 +42,7 @@ export const us: StandardSizes = {
     ...US_PILES,
     ...SHELL_MATERIALS.us,
     ...DECK_BOARDS.us,
+    ...PADS.us,
   ],
   shell: SHELL_DEFAULTS.us,
   defaults: {

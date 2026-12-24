@@ -607,12 +607,12 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://lawfilesext.leg.wa.gov/Law/WACArchive/2024/pdf/WAC%20%2051%20-%2051%20%20CHAPTER/WAC%20%2051%20-%2051%20-0507.pdf',
     free: true,
     use: 'excerpts',
-    clauses: [{ about: 'floor', clause: 'T R301.5, R311.7, R312.1, R507.5, T R507.7' }],
+    clauses: [{ about: 'floor', clause: 'T R301.5, R311.7, R312.1, R507.3, R507.5, T R507.7' }],
   },
   nbcDeck: {
     id: 'nbcDeck',
     code: 'ca',
-    number: 'NBC, 9.4, 9.8',
+    number: 'NBC, 9.4, 9.8, 9.12',
     title: {
       en: 'National Building Code of Canada, part 9: loads of decks, guards and stairs',
       ru: 'Национальный строительный кодекс Канады, часть 9: нагрузки террас, ограждения, лестницы',
@@ -624,7 +624,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://free.bcpublications.ca/civix/document/id/public/bcbc2018/bcbc_2018dbp9s98',
     free: true,
     use: 'excerpts',
-    clauses: [{ about: 'floor', clause: '9.4.2.2, 9.4.2.3, 9.8.2.1, 9.8.4, 9.8.8' }],
+    clauses: [{ about: 'floor', clause: '9.4.2.2, 9.4.2.3, 9.8.2.1, 9.8.4, 9.8.8, 9.12.2.2' }],
   },
   decking: {
     id: 'decking',

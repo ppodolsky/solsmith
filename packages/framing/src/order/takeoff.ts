@@ -4,6 +4,7 @@ import { memberVolume, panelArea, panelExtent } from '../model/geometry';
 import { blankOf, isRegular } from '../sawing/blank';
 import { flipsOf } from '../sawing/flips';
 import {
+  isPad,
   boardFeet,
   isWood,
   layingOf,
@@ -187,7 +188,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset
       sum(steel, (t) => (t.netLength / 1000) * massPerMetre(t.material)!) +
       sum(panels, (p) => (sheetMass(p.material) ? (p.netVolume ?? 0) * DENSITY.steel : 0)),
     steelBought: sum(steel, (t) => t.boughtMass!) + sum(panels, (p) => p.boughtMass ?? 0),
-    piles: sum(sticks, (t) => (t.material.pile ? t.count : 0)),
+    piles: sum(sticks, (t) => (t.material.pile && !isPad(t.material) ? t.count : 0)),
     oversize: sticks.flatMap((t) => t.packing.oversize.map((p) => p.id)),
     unknown,
   };
@@ -217,6 +218,18 @@ function wholePiles(pieces: readonly Piece[], stock: readonly number[]): Packing
   }
   return { bins, oversize };
 }
+
+/** Slabs that lie on top of each other are bought one by one. */
+const slabs = (pieces: readonly Piece[], thick: number): Packing => ({
+  bins: pieces.flatMap((p) =>
+    Array.from({ length: Math.max(1, Math.round(p.length / thick)) }, () => ({
+      stock: thick,
+      pieces: [{ ...p, length: thick }],
+      used: thick,
+    })),
+  ),
+  oversize: [],
+});
 
 /** Pipe goes on from one run to the next, so only its whole length counts, and a little for the bends. */
 function coils(pieces: readonly Piece[], stock: readonly number[]): Packing {
@@ -248,11 +261,13 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
     rows.set(l, row);
   });
   const usable = s.maxStock ? material.stock.filter((l) => l <= s.maxStock!) : material.stock;
-  const packing = material.pile
-    ? wholePiles(pieces, material.stock)
-    : material.coil
-      ? coils(pieces, material.stock)
-      : packStock(pieces, usable, s.kerf, { high: material.height, flips: flipsOf(material), trim: s.trim });
+  const packing = isPad(material)
+    ? slabs(pieces, material.stock[0]!)
+    : material.pile
+      ? wholePiles(pieces, material.stock)
+      : material.coil
+        ? coils(pieces, material.stock)
+        : packStock(pieces, usable, s.kerf, { high: material.height, flips: flipsOf(material), trim: s.trim });
   const counts = new Map<number, number>();
   for (const b of packing.bins) counts.set(b.stock, (counts.get(b.stock) ?? 0) + 1);
   const boughtLength = packing.bins.reduce((sum, b) => sum + b.stock, 0);

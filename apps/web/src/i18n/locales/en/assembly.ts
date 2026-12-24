@@ -41,6 +41,7 @@ export const assembly = {
     windows: 'Windows and doors',
     outer: 'Outside of the walls',
     coatOut: 'Paint outside',
+    pads: 'Slabs on the ground',
     deckFrame: 'Frame of the terrace',
     decking: 'Decking',
     stairs: 'Stairs',
@@ -207,11 +208,18 @@ export const assembly = {
       weather: 'Above {{cold}}, on wood no wetter than {{wet}}, not in full sun. Keep rain off for {{dry}} h.',
       again: 'Look at it every spring. Renew the sunny side after about {{sun}}, the shaded one after {{shade}}.',
     },
+    pads: {
+      dig: 'Take the turf off in {{count}} places and dig holes {{side}} by {{side}} for {{thick}} of crushed stone.',
+      ram: 'Fill in the stone in layers of {{layer}} and ram each one.',
+      lay: 'Lay the slabs, {{slabs}} in all. The tops of all places must be at one level.',
+      strip: 'Put a strip of roofing felt or rubber under the wood.',
+      free: 'Fasten the deck neither to the slabs nor to the house: frost moves it a little.',
+    },
     deckFrame: {
-      beams: 'Lay the beams on the piles, level both ways, and nail their boards together side by side.',
+      beams: 'Lay the beams on their supports, level both ways, and nail their boards together side by side.',
       joists: 'Set the joists every {{spacing}}, with their bow up.',
       hang: 'The joists end between the beams: use joist hangers ({{hung}}).',
-      splice: 'Join beams end to end only over a pile.',
+      splice: 'Join beams end to end only over a support.',
       tape: 'Put waterproof tape on the joists: water stays longest there.',
     },
     decking: {

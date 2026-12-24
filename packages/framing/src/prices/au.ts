@@ -267,6 +267,18 @@ export const au: RegionPrices = {
         'https://asestimation.com/blogs/concrete-cost-per-m%C2%B3-australia/',
       ),
     ],
+    paver: [
+      seen(
+        'Bunnings',
+        '2026-12',
+        'Brighton Mypave paver 400x400x40, by the piece',
+        10.64,
+        'pcs',
+        400,
+        'https://www.bunnings.com.au/brighton-masonry-400-x-400-x-40mm-charcoal-mypave-paver_p3451984',
+      ),
+      guess('Concrete paver 500x500x50, by the piece; from the 400 mm one', 17, 'pcs', 500),
+    ],
     gravel: [guess('Gravel 20 mm delivered', 110, 'm3')],
     sand: [guess('Sand delivered', 90, 'm3')],
     render: [guess('Cement render dry mix, 20 kg', 0.6, 'kg')],

@@ -190,6 +190,26 @@ test.describe('3D modeling', () => {
     expect(await boards()).toBe(whole);
   });
 
+  test('a terrace may lie on slabs on the ground, in front of a half of a container, and holds', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run: (s: string) => Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    await run('site({ code: "ru", snow: 1.5, wind: 0.23, soil: "firm" }); container({ size: "20" })');
+    await page.getByRole('button', { name: 'Terrace', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Terrace' });
+    await dialog.getByRole('radio', { name: 'Slabs on the ground' }).click();
+    await dialog.locator('#t-length').fill('3000');
+    await dialog.locator('#t-length').press('Tab');
+    const build = dialog.getByRole('button', { name: 'Build the terrace' });
+    await expect(build).toBeEnabled(WORKED);
+    await noHorizontalOverflow(page);
+    await build.click();
+    await expect(dialog).toBeHidden();
+    expect(await run('find("pile").every((p) => p.material.startsWith("ru-pad"))')).toBe(true);
+    expect(await run('check().every((v) => v.state === "go")')).toBe(true);
+  });
+
   test('what was changed by hand in a roof is still there when the roof is changed, until somebody drops it', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);

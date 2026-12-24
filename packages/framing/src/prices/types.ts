@@ -39,7 +39,7 @@ export type Goods =
   | ('wool' | 'woolFirm' | 'eps' | 'epsGrey' | 'xps' | 'pir' | 'hemp' | 'woodWool' | 'woodFibre' | 'foamGlass' | 'cellulose')
   | ('leca' | 'foam' | 'aac' | 'ceramic' | 'brick' | 'claydite' | 'lintel' | 'concrete' | 'gravel' | 'sand' | 'render')
   | ('plaster' | 'screed' | 'window2' | 'window3' | 'windowWood' | 'windowAlu' | 'door' | 'pex' | 'pe32' | 'pe40' | 'drain')
-  | ('concretePile' | 'driving' | 'steelPile' | 'cap' | 'screw5' | 'screw8' | 'nail' | 'bolt' | 'strap' | 'clip' | 'roofScrews')
+  | ('concretePile' | 'paver' | 'driving' | 'steelPile' | 'cap' | 'screw5' | 'screw8' | 'nail' | 'bolt' | 'strap' | 'clip' | 'roofScrews')
   | ('sheetScrews' | 'staples' | 'hanger' | 'angle' | 'tie' | 'postCap' | 'shoe');
 
 /** What things cost in one of the countries that presets are for, in the currency of its preset. */

@@ -1,6 +1,6 @@
 import { BANK, DCA6, DECKING, METAL_TILE, PRACTICE, SDPWS, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
 import type { CoatingId } from '@buildkit/physics';
-import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
+import { dist, dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
 import { presetOf, usualCode } from '../materials/presets';
 import { cutMark, type LengthUnits } from '../materials/units';
@@ -99,6 +99,9 @@ export interface Facts {
   /** Laps at the ends of rolls; layers something is rammed in; concrete round bars. */
   readonly ends?: number;
   readonly layer?: number;
+  /** Slabs in all, and the side of a hole for them, mm. */
+  readonly slabs?: number;
+  readonly side?: number;
   readonly cover?: number;
   /** Ducts with a fan, whose valves are to be set: given only then. */
   readonly fans?: number;
@@ -300,6 +303,13 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
       }
       case 'windows':
         return { facts: { count: items.length }, refs: [] };
+      case 'pads': {
+        const slabs = role('pile').reduce((s, m) => s + memberLength(m) / (find(m.material) as StickMaterial).stock[0]!, 0);
+        const beds = panels('cushion');
+        const side = Math.max(0, ...beds.map((p) => dist(p.points[0]!, p.points[1]!)));
+        const thick = Math.max(0, ...beds.map((p) => thickOf(p)));
+        return { facts: { count: role('pile').length, slabs: Math.round(slabs), ...(beds.length && { side, thick }), layer: groundwork.layer }, refs: [] }; // prettier-ignore
+      }
       case 'deckFrame':
         return { facts: { ...spacingFact(role('joist')), ...hungFact(role('joist'), role('beam')), ...spliced(role('beam')) }, refs: [{ doc: 'dca6', clause: 'F 4, F 8A' }] }; // prettier-ignore
       case 'decking': {
