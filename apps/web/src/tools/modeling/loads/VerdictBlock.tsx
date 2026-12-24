@@ -2,7 +2,7 @@ import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleX } from 'lucid
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Ask, Check, CheckKind, Need, PartVerdict, Verdict } from '@buildkit/framing';
-import { DOCS, SCREWS, type NoteCode } from '@buildkit/norms';
+import { DOCS, SCREWS, SDPWS, type NoteCode } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -19,6 +19,7 @@ export const VERDICT_LOOK = {
 /** Go or no-go for the timber of a roof, one line for each kind of part, and what somebody else has to confirm. */
 export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
   const { t } = useTranslation('loads');
+  const u = useUnits();
   const { Icon, text, box } = VERDICT_LOOK[v.state];
   const margin = useSite()?.margin;
   const open = v.asks.length + notes.length;
@@ -37,7 +38,7 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
       </div>
       {v.doubts.map((d) => (
         <p key={d.code} className="text-sm">
-          {t(`verdict.doubt.${d.code}`)}{' '}
+          {t(`verdict.doubt.${d.code}`, { board: u.thick(SDPWS.sheathed.value.least) })}{' '}
           {d.ids.length > 0 && (
             <button type="button" className={LINK} onClick={() => show(d.ids)}>
               {t('verdict.show')}
@@ -179,15 +180,14 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
             ? [t(`verdict.whole.${p.kind === 'box' ? 'box' : 'wall'}`)]
             : p.kind === 'pile'
               ? [
-                  p.longer && t('verdict.pile.longer', { value: u.len(p.longer) }),
+                  p.longer && t('verdict.pile.longer', { value: u.atLeast(p.longer) }),
                   p.more && t('verdict.pile.more', { value: String(p.more) }),
-                  p.better && t('verdict.pile.better', { name: name(p.better), value: u.len(p.betterLength ?? 0) }),
+                  p.better && t('verdict.pile.better', { name: name(p.better), value: u.atLeast(p.betterLength ?? 0) }),
                   !p.longer && !p.better && !p.more && t('verdict.pile.none'),
                 ]
               : [
                   p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
-                  p.closer &&
-                    t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.len(Math.floor(p.closer / 10) * 10) }),
+                  p.closer && t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.atMost(p.closer) }),
                 ]
           )
             .filter(Boolean)
@@ -202,8 +202,10 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
 const STRESS: readonly CheckKind[] = ['bending', 'shear', 'compression', 'crushing'];
 const PER_LENGTH: readonly CheckKind[] = ['wall', 'rack'];
 
+/** The formula is in the units of its standard, and names them. */
 function CheckLine({ c }: { c: Check }) {
   const { t } = useTranslation('loads');
+  const { t: tu } = useTranslation('units');
   const l = useLoadUnits();
   const u = useUnits();
   const by = STRESS.includes(c.kind) ? l.stress : PER_LENGTH.includes(c.kind) ? l.line : l.force;
@@ -224,7 +226,9 @@ function CheckLine({ c }: { c: Check }) {
           <>
             <span className="font-mono">
               {c.kind === 'sag' ? t('verdict.under') : ''} {l.formula(c.how)}
-              {c.kind === 'sag' ? ` ${t('unit.kPa')}` : STRESS.includes(c.kind) || PER_LENGTH.includes(c.kind) ? '' : ` ${t('unit.kN')}`}
+              {/[a-z]$/.test(c.how) || STRESS.includes(c.kind) || PER_LENGTH.includes(c.kind)
+                ? ''
+                : ` ${tu(c.kind === 'sag' ? 'kPa' : 'kN')}`}
             </span>
             <br />
           </>
@@ -261,17 +265,19 @@ function NeedLine({ n }: { n: Need }) {
     pieces: String(n.pieces ?? 0),
     down: by(n.down),
     up: by(Math.max(0, n.up)),
-    size: u.len(n.size ?? 0),
-    d: u.len(screw.d),
-    thread: u.len(screw.deep),
+    size: (ON_SOIL.includes(n.kind) || n.kind === 'corner' ? u.atLeast : u.atMost)(n.size ?? 0),
+    d: u.thick(screw.d),
+    bolt: u.units === 'mm' ? 'M12' : u.thick(12),
+    dowel: u.thick(25),
+    thread: u.about(screw.deep),
   };
   return (
     <li>
       <span className="font-medium">{t(`verdict.need.${n.kind}.name`)}</span> {t(`verdict.need.${n.kind}.text`, values)}
       {ON_SOIL.includes(n.kind) && n.up > 0.005 && ` ${t('verdict.andUp', values)}`}
       {n.kind === 'corner' && cargo == null ? `, ${t('verdict.full')}` : ''}
-      {n.deep ? `, ${t('verdict.deeper', { value: u.len(n.deep) })}` : ''}
-      {n.kind === 'sheet' && n.size ? `, ${t('verdict.every', { value: u.len(n.size) })}` : ''}
+      {n.deep ? `, ${t('verdict.deeper', { value: u.atLeast(n.deep) })}` : ''}
+      {n.kind === 'sheet' && n.size ? `, ${t('verdict.every', { value: u.atMost(n.size) })}` : ''}
     </li>
   );
 }

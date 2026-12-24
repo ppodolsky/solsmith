@@ -8,11 +8,26 @@ export function fmt(v: number, digits = 1): string {
   const key = `${locale}:${digits}`;
   let f = nf.get(key);
   if (!f) nf.set(key, (f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits })));
-  return f.format(v);
+  const text = f.format(v);
+  return /[1-9]/.test(text) ? text : f.format(0); // no "-0"
 }
 
 /** The decimal separator of the current language ("." or ","), for editable numbers. */
 export const decimalSeparator = (): string => (1.5).toLocaleString(currentLocale()).charAt(1);
+
+/**
+ * A number for a field to edit: with as many decimals as it takes to be the number itself, so that
+ * what was typed comes back as it was; one that no short text has is rounded to `digits`.
+ */
+export function typedText(v: number, digits: number): string {
+  for (let d = 0; d <= 6; d++) {
+    const r = round(v, d);
+    if (Math.abs(r - v) <= 1e-9 * Math.max(1, Math.abs(v))) return written(r);
+  }
+  return written(round(v, digits));
+}
+const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits + 0; // no −0
+const written = (v: number) => String(v).replace('.', decimalSeparator());
 
 /** Signed: +2.5 / −2.5 (true minus sign). */
 export function sfmt(v: number, digits = 1): string {

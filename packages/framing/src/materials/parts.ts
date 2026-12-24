@@ -1,6 +1,7 @@
 import { circle, rect, type Flat } from '@buildkit/geometry';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Localized } from './materials';
+import { feetInches, type LengthUnits } from './units';
 import type { Part, Turn } from '../model/model';
 import { merge, placed, prism, type Solid } from '../model/solid';
 
@@ -52,9 +53,9 @@ export const WASHER = 2.5;
 /** Head of an M12 hexagon screw: across flats and height, ISO 4017. */
 const HEAD = { flats: 18, height: 7.5 } as const;
 
-export const partName = (id: PartId, lang: keyof Localized, length?: number): string => {
+export const partName = (id: PartId, lang: keyof Localized, length?: number, units: LengthUnits = 'mm'): string => {
   const { label } = PARTS[id];
-  return length ? label[lang].replace(/([MМ]12)/, `$1×${Math.round(length)}`) : label[lang];
+  return length ? label[lang].replace(/([MМ]12)/, `$1×${units === 'mm' ? Math.round(length) : feetInches(length)}`) : label[lang];
 };
 
 /** `p` turned by quarter turns about the vertical through 0. */

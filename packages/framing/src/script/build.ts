@@ -282,7 +282,7 @@ const LOOP = 'loop';
 
 export const BUILD = {
   add: {
-    says: 'adds a thing: a stick (from, to), a surface (points), or hardware (at). `role` is what it is; gives its id',
+    says: 'adds a thing: a stick (from, to), a surface (points), or hardware (at). `role` is what it is; gives its id. Points in mm, `roll` in degrees',
     takes: '{ role, material, from, to | points | at, roll?, … }',
     example: 'add({ role: "beam", material: "50x200", from: [0, 0, 2400], to: [4000, 0, 2400] })',
     run: (p, [thing], id) => {
@@ -310,7 +310,7 @@ export const BUILD = {
     },
   },
   roof: {
-    says: 'puts a roof on something, in place of the one that is there; what is left out is as usual for the sizes of the project. `on`: id or name of a container or a house; "new:20-standard" adds a container; `keep` leaves the old roof',
+    says: 'puts a roof on something, in place of the one that is there; what is left out is as usual for the sizes of the project. `on`: id or name of a container or a house; "new:20-standard" adds a container; `keep` leaves the old roof. Sizes in mm, `pitch` in degrees',
     takes: `{ on?, ${TAKES.roof}, warm?: rooms go up to it and it is insulated, name?, keep? }`,
     example: 'roof({ on: "House", shape: "gable", pitch: 30 })',
     run: (p, [given], id) => {
@@ -339,7 +339,7 @@ export const BUILD = {
     },
   },
   house: {
-    says: 'adds a house; openings are { wall: "front" | "right" | "back" | "left", kind: "door" | "window", offset, width, height, sill }. A bare frame, or with `warm: true` all of its layers from the foundation to the ceiling, with insulation as thick as the code of the place asks for; `foot` is what it stands on then',
+    says: 'adds a house; openings are { wall: "front" | "right" | "back" | "left", kind: "door" | "window", offset, width, height, sill }. A bare frame, or with `warm: true` all of its layers from the foundation to the ceiling, with insulation as thick as the code of the place asks for; `foot` is what it stands on then. Sizes in mm',
     takes: `{ warm?, foot?: "swedish" | "finnish" | "joists" | "none", ${TAKES.house}, name? }`,
     example: 'house({ warm: true, wall: "masonry", foot: "finnish", length: 9000, width: 7000 })',
     run: (p, [given], id) => {
@@ -357,7 +357,7 @@ export const BUILD = {
     },
   },
   loop: {
-    says: 'puts the pipes of a heat pump in the ground: deep holes, or a field of pipe below the frost. As many metres as the house needs over 25 years when no size is given; there is one for a project',
+    says: 'puts the pipes of a heat pump in the ground: deep holes, or a field of pipe below the frost. As many metres as the house needs over 25 years when no size is given; there is one for a project. Sizes in mm',
     takes: `{ ${TAKES.loop}, name? }`,
     example: 'loop({ kind: "holes" })',
     run: (p, [given]) => {
@@ -377,7 +377,7 @@ export const BUILD = {
     },
   },
   piles: {
-    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out',
+    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out. Sizes in mm',
     takes: `{ ${TAKES.piles}, name? }`,
     example: 'piles({ columns: 4, rows: 2, stepX: 2000, stepY: 2400, at: [0, 0, 300] })',
     run: (p, [given], id) => {

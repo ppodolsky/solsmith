@@ -1,16 +1,34 @@
 import { SOILS } from '@buildkit/physics';
-import { ScriptError } from '@buildkit/script';
-import { CODE_IDS, emptySite, type CodeId } from '@buildkit/norms';
+import { ScriptError, type Command, type Json } from '@buildkit/script';
+import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
-import { readJoints, readMaterial, readPreset, readSettings, readSite } from '../file/file';
-import type { LoadSite, Price } from '../model/model';
-import { isBuiltIn, usualCode, type BuiltInId, type OwnPreset } from '../materials/presets';
+import { IN_SI, readJoints, readMaterial, readPreset, readSettings, readSite, siteInSi } from '../file/file';
+import type { FramingModel, LoadSite, Price } from '../model/model';
+import { PILE_CAP, takesCap } from '../generate/start';
+import { isBuiltIn, presetOf, usualCode, type BuiltInId, type OwnPreset } from '../materials/presets';
 import { withPreset } from '../model/swap';
 import { modelOf } from '../file/world';
-import { checked, oneOf, optionsOf, textOf } from './read';
+import { checked, finder, oneOf, optionsOf, textOf, type Given } from './read';
 import { change, type Verbs } from './state';
 
 /** Verbs about the project as a whole: its code, materials and prices. */
+
+/**
+ * A command as older versions recorded it, saying the same today: snow and wind are in SI units, and
+ * plates of piles are as wide as they were in the USA. What it means may depend on the project before it.
+ */
+export function commandInSi(c: Command, before: FramingModel, version: number): Command {
+  const [given = {}, ...rest] = c.args;
+  if (version >= IN_SI || given === null || typeof given !== 'object' || Array.isArray(given)) return c;
+  const o = given as Given;
+  const now = (args: unknown): Command => ({ ...c, args: [args as Json, ...rest] });
+  if (c.do === 'site') return now(siteInSi(o, o.code ?? before.site?.code ?? usualCode(before.preset), version));
+  const { units, defaults } = presetOf(before.preset);
+  if (units === 'mm' || !takesCap(finder(before)(defaults.pile))) return c;
+  if (c.do === 'piles') return now({ cap: PILE_CAP.mm, ...o });
+  if (c.do === 'roof' && o.piles !== null) return now({ ...o, piles: { cap: PILE_CAP.mm, ...(o.piles as Given | undefined) } });
+  return c;
+}
 
 export const PROJECT = {
   sizes: {
@@ -66,7 +84,7 @@ export const PROJECT = {
     },
   },
   site: {
-    says: 'where it will stand: the building code, snow and wind as its maps give them, soil, depth of frost in m, `place` of the frost tables, `margin` on top of the code (0.25 for a quarter)',
+    says: 'where it will stand: the building code, what its maps give for snow in kPa and for wind in kPa (ru, ca) or m/s (eu, us), soil, depth of frost in m, `place` of the frost tables, `cargo` in t, `margin` on top of the code (0.25 for a quarter)',
     takes:
       '{ code?: "ru" | "eu" | "us" | "ca", snow?, wind?, rain?, terrain?, soil?: "gravel" | "sand" | "sandyLoam" | "firm" | "soft" | "bad", frost?, place?, timber?, cargo?, margin? }',
     example: 'site({ code: "eu", snow: 1.5, wind: 25, soil: "firm", frost: 0.8 })',
@@ -77,6 +95,12 @@ export const PROJECT = {
       const code: CodeId = o.code === undefined ? (old.code ?? usualCode(p.model.preset)) : oneOf(o.code, CODE_IDS, 'code');
       // what the maps of one code say means nothing under another
       const { soil, frost, cargo, margin } = old;
+      const { snow, wind } = CODES[code].site;
+      for (const [name, { max, unit }] of [
+        ['snow', snow],
+        ['wind', wind],
+      ] as const)
+        if (typeof o[name] === 'number' && o[name] > max) throw new ScriptError(`${name} goes up to ${max} ${unit}: it is in SI units`);
       const start = old.code === code ? old : { code, ...emptySite(code), soil, frost, cargo, margin };
       return change(p, { site: checked(() => readSite({ ...start, ...o, code })) });
     },
@@ -90,7 +114,7 @@ export const PROJECT = {
   load: {
     says: 'puts another project in place of this one, in the form `world()` gives',
     takes: 'world',
-    example: 'load({ solsmith: 5, sizes: "ru", things: [] })',
+    example: 'load({ solsmith: 6, sizes: "ru", things: [] })',
     replaces: true,
     run: (_, [world]) => checked(() => modelOf(world)),
   },

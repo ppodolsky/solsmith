@@ -1,7 +1,7 @@
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { isFree, type Material, type StickMaterial } from '../materials/materials';
 import { generateBase, type BaseSpec } from './base';
-import { Builder, SpecError, type Generated } from './builder';
+import { Builder, limit, SpecError, type Generated } from './builder';
 import {
   coatRole,
   coatsThickness,
@@ -125,10 +125,10 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
   if (kind === 'masonry' && !isFree(block)) throw new SpecError('needsBlock');
   const log = kind === 'timber' ? stick(spec.log) : null;
   const depth = block ? (spec.thick ?? 0) : log ? log.width : stick(spec.stud).height;
-  if (!(depth >= 50 && depth <= 1200)) throw new SpecError('wallThick');
+  limit('wallThick', depth);
   if (kind === 'frame' && Math.abs(stick(spec.plate).height - depth) > 0.5) throw new SpecError('plateWidth');
   if (!(spec.length >= 1000 && spec.width >= 1000)) throw new SpecError('houseTooSmall');
-  if (!(spec.height >= 1000 && spec.height <= 6000)) throw new SpecError('wallHeight');
+  limit('wallHeight', spec.height);
   if (!(spec.studSpacing >= 150 && spec.joistSpacing >= 150)) throw new SpecError('spacing');
 
   const b = new Builder(group);

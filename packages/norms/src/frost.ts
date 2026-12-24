@@ -1,4 +1,5 @@
-import { FREEZING, freezesTo, IN, type SoilId } from '@buildkit/physics';
+import { DEGREE_F, INCH } from '@buildkit/geometry/units';
+import { FREEZING, freezesTo, type SoilId } from '@buildkit/physics';
 import {
   CA_FROST,
   CA_RULES,
@@ -33,8 +34,6 @@ export interface FrostPlace {
   readonly name: string;
 }
 
-const PER_C = 1.8; // °F in a °C
-
 type Known = { readonly place: FrostPlace; readonly of: (soil: SoilId) => Frost | null };
 const place = (region: string, name: string): FrostPlace => ({ id: `${name}, ${region}`, region, name });
 const cold = (index: number, source: FrostSource): Frost | null => {
@@ -45,8 +44,8 @@ const cold = (index: number, source: FrostSource): Frost | null => {
 const us = (): Known[] =>
   US_FROST.map(([state, town, index, inches, rule]) => {
     const said =
-      inches === undefined ? null : ({ depth: (inches * IN) / 1000, by: rule ? 'rule' : 'list', source: rule ?? 'apex' } as const);
-    const own = index === null ? null : cold(index, 'afi');
+      inches === undefined ? null : ({ depth: (inches * INCH) / 1000, by: rule ? 'rule' : 'list', source: rule ?? 'apex' } as const);
+    const own = index === null ? null : cold(index * DEGREE_F, 'afi');
     // a rule stands; a list and the cold of the place keep an eye on each other
     const frost = index !== null && !own ? null : rule || !own ? said : said && said.depth >= own.depth ? said : own;
     return { place: place(state, town), of: () => frost };
@@ -54,8 +53,8 @@ const us = (): Known[] =>
 const ca = (): Known[] =>
   CA_FROST.map(([province, town, mean, design]) => {
     const { base, times } = FREEZING.coldest.value;
-    const usual = mean === null ? 0 : (base + (times * mean) / PER_C) * PER_C;
-    const own = cold(Math.max(usual, (design ?? 0) * PER_C), mean === null ? 'horne' : 'boyd1973');
+    const usual = mean === null ? 0 : base + times * mean * DEGREE_F;
+    const own = cold(Math.max(usual, design ?? 0), mean === null ? 'horne' : 'boyd1973');
     const rule = CA_RULES[province];
     return {
       place: place(province, town),
@@ -68,7 +67,7 @@ const eu = (): Known[] => [
     const deeper = (soil: SoilId) => (country === 'Latvia' && soil !== 'firm' && soil !== 'soft' ? LV_SAND : 1);
     return { place: place(country, name), of: (soil) => ({ depth: metres * deeper(soil), by, source }) };
   }),
-  ...NO_FROST.map(([town, index]): Known => ({ place: place('Norway', town), of: () => cold(index * PER_C, 'n200') })),
+  ...NO_FROST.map(([town, index]): Known => ({ place: place('Norway', town), of: () => cold(index, 'n200') })),
 ];
 const ru = (): Known[] => {
   const near = new Map(RU_NEAR.map(([town, , station, km]) => [town, { station, ...(km !== null && { km }) }]));

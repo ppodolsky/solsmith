@@ -173,10 +173,8 @@ function LayerRow({ l, u, r }: { l: WarmLayer; u: ReturnType<typeof useUnits>; r
           </span>
         )}
       </span>
-      <span className="shrink-0 font-mono text-xs">{l.thickness < 4 ? '' : u.len(l.thickness)}</span>
-      <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground">
-        {r > 0.005 && u.units === 'mm' ? `R ${fmt(r, 2)}` : r > 0.005 ? `R-${fmt(r * 5.678263, 1)}` : ''}
-      </span>
+      <span className="shrink-0 font-mono text-xs">{l.thickness < 4 ? '' : u.thick(l.thickness)}</span>
+      <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground">{r > 0.005 ? u.resistance(r) : ''}</span>
     </li>
   );
 }

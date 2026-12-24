@@ -1,3 +1,4 @@
+import { DEGREE_F } from '@buildkit/geometry/units';
 import { FREEZING, SOIL, type KnownSoil } from '../matter';
 import { RAD } from '../units';
 
@@ -49,9 +50,10 @@ export function bladeBends(strength: number, thickness: number, blade: number, s
   return (plastic * R) / ((R ** 3 - r ** 3) / 3 - (r * (R ** 2 - r ** 2)) / 2);
 }
 
-/** How deep the ground freezes in a winter with an index of so many °F-days, m; null where it may never thaw. */
+/** How deep the ground freezes in a winter with an index of so many °C-days, m; null where it may never thaw. */
 export function freezesTo(index: number): number | null {
-  if (index > FREEZING.never.value) return null;
+  const cold = index / DEGREE_F; // the curve is in °F-days
+  if (cold > FREEZING.never.value) return null;
   const { metres, at, power } = FREEZING.depth.value;
-  return index > 0 ? metres * (index / at) ** power : 0;
+  return index > 0 ? metres * (cold / at) ** power : 0;
 }

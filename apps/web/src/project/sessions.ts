@@ -1,4 +1,4 @@
-import { emptyModel, planLinkOf, readModel } from '@buildkit/framing';
+import { emptyModel, planLinkOf, readModel, versionOf } from '@buildkit/framing';
 import { uid } from '@/lib/id';
 import { migrateV1, V1_KEY } from '@/tools/drawing/model/migrate';
 import { parseProject } from '@/tools/drawing/model/parse';
@@ -84,7 +84,7 @@ function earlierModel() {
   const raw = sessionAt(MODEL_KEY);
   if (!raw) return null;
   try {
-    return { id: idIn(raw.id, 'f'), name: nameIn(raw.name), model: readModel(raw.model) };
+    return { id: idIn(raw.id, 'f'), name: nameIn(raw.name), model: readModel(raw.model, versionOf(raw)) };
   } catch {
     setAside(MODEL_KEY, raw);
     return null;

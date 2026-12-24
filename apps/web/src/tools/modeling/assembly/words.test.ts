@@ -3,19 +3,9 @@ import { STEP_KINDS } from '@buildkit/framing';
 import i18n from '@/i18n';
 import { STRINGS } from '../strings';
 import { factWords, linesOf } from './words';
-import type { Units } from '../model/derived';
+import { unitsIn } from '../model/units';
 
-const UNITS = {
-  units: 'mm' as const,
-  len: (v: number) => `${v} mm`,
-  bare: String,
-  volume: (v: number) => `${v} m³`,
-  bulk: String,
-  area: (v: number) => `${v} m²`,
-  long: String,
-  mass: String,
-  name: (m: { id: string }) => m.id,
-} satisfies Units;
+const UNITS = unitsIn('mm', (u) => u);
 const ALL = {
   spacing: 600, count: 4, diagonal: 7211, top: 0, least: 2500, most: 2500, pitch: 10, cut: 3, fill: 2, edges: 150, middle: 300,
   perArea: 7, nail: 50, spliced: 2, brackets: 4, braceOver: 610, slack: 10, sag: 20, lap: 150,
@@ -37,6 +27,6 @@ describe('the words of the guide', () => {
   it('leave out what is not known', () => {
     expect(linesOf({ kind: 'rafters', facts: {} }, true)).toEqual(['pattern']);
     expect(linesOf({ kind: 'walls', facts: {} }, true)).toEqual(['raise']);
-    expect(factWords({ least: 2000, most: 2500 }, UNITS).range).toBe('2000–2500 mm');
+    expect(factWords({ least: 2000, most: 2500 }, UNITS).range).toBe('2,000–2,500 mm');
   });
 });

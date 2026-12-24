@@ -11,9 +11,8 @@ import {
   type WarmLayer,
 } from '@buildkit/framing';
 import type { CodeId, HeatWant } from '@buildkit/norms';
-import { fmt } from '@/lib/format';
 import { findIn, useProject } from '@/project/store';
-import { perModel, usePreset } from '../model/derived';
+import { perModel, useUnits, type ProjectUnits } from '../model/derived';
 
 const reportsOf = perModel((m: FramingModel) => {
   const known = new Map<string | undefined, HeatReport | NoHeat>();
@@ -74,39 +73,16 @@ export function usePartName(): (p: Pick<Part, 'kind' | 'faces'>, all: readonly P
   };
 }
 
-const BTU = 3.412142; // an hour, in a watt
-const CFM = 0.588578; // in a m³/h
-const R_US = 5.678263; // ft²·°F·h/BTU in a m²·K/W
-const minus = (s: string) => s.replace('-', '−');
-
-/** Heat in the units of the project's sizes, and what holds it as the code counts it: R, or U in Europe. */
-export interface HeatUnits {
-  temp(celsius: number): string;
-  power(watts: number): string;
-  energy(kWh: number): string;
-  perArea(kWhPerM2: number): string;
-  flow(m3h: number): string;
+/** Quantities as everywhere, and what holds heat as the code counts it: R, or U in Europe. */
+export interface HeatUnits extends ProjectUnits {
   /** `isR`: more is better; else it is how much goes through. */
   readonly isR: boolean;
   holds(r: number): string;
-  u(value: number): string;
 }
 export function useHeatUnits(code: CodeId | null): HeatUnits {
-  const { t } = useTranslation('heat');
-  const feet = usePreset().units === 'ftin';
+  const u = useUnits();
   const isR = code !== 'eu';
-  const u = (v: number) => (feet ? `U-${fmt(v / R_US, 3)}` : `U ${fmt(v, 2)}`);
-  return {
-    temp: (c) => minus(feet ? `${fmt(c * 1.8 + 32, 0)} °F` : `${fmt(c, Math.abs(c) < 10 ? 1 : 0)} °C`),
-    power: (w) =>
-      feet ? `${fmt(Math.round((w * BTU) / 10) * 10, 0)} ${t('unit.btu')}` : w < 995 ? `${fmt(w, 0)} ${t('unit.W')}` : `${fmt(w / 1000, 1)} ${t('unit.kW')}`, // prettier-ignore
-    energy: (e) => `${fmt(Math.abs(e) < 100 ? e : Math.round(e / 10) * 10, 0)} ${t('unit.kWh')}`,
-    perArea: (e) => (feet ? `${fmt(e / 10.7639, 1)} ${t('unit.perFoot')}` : `${fmt(e, 0)} ${t('unit.perMetre')}`),
-    flow: (q) => (feet ? `${fmt(q * CFM, 0)} ${t('unit.cfm')}` : `${fmt(q, 0)} ${t('unit.m3h')}`),
-    isR,
-    holds: (r) => (!isR ? u(1 / r) : feet ? `R-${fmt(r * R_US, 0)}` : `R ${fmt(r, 1)}`),
-    u,
-  };
+  return { ...u, isR, holds: (r) => (isR ? u.resistance(r) : u.conductance(1 / r)) };
 }
 
 /** What a surface holds beside what it has to: "R 4.1 of 3.2", or in Europe "U 0.17, at most 0.24". */

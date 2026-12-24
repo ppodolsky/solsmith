@@ -56,7 +56,7 @@ export function Coats({ title, coats, onValue }: { title: string; coats: readonl
                   />
                 ) : (
                   <span className="hidden self-center text-xs text-muted-foreground sm:block">
-                    {m.kind === 'roll' ? '' : 'thickness' in m && m.thickness ? u.len(m.thickness) : ''}
+                    {m.kind === 'roll' ? '' : 'thickness' in m && m.thickness ? u.thick(m.thickness) : ''}
                   </span>
                 )}
               </div>

@@ -1,4 +1,5 @@
 import { boltPasses, boardNails, nailsFor, screwHolds, DCA6, type CodeId, type NailedPlace, type Ref } from '@buildkit/norms';
+import { INCH } from '@buildkit/geometry/units';
 import { dot, sub, unit } from '@buildkit/geometry/vec3';
 import type { Material } from '../materials/materials';
 import type { Member } from '../model/model';
@@ -24,7 +25,7 @@ export type Fastener = 'screw' | 'nail' | 'bolt' | 'strap';
 export function fastenerSize(what: Fixer | Fastener, { d, length }: Pick<Fixing, 'd' | 'length'>, units: LengthUnits): string {
   if (units === 'mm') return `${what === 'bolt' || what === 'bolts' || what === 'straps' ? 'M' : ''}${d}×${length}`;
   const isNail = what === 'nail' || what === 'nails';
-  return `${isNail ? `${(d / 25.4).toFixed(2)}"` : feetInches(d)}×${feetInches(length)}`;
+  return `${isNail ? `${(d / INCH).toFixed(2)}"` : feetInches(d)}×${feetInches(length)}`;
 }
 /** What the user wants otherwise, by the kind of joint; the rest is as usual. */
 export type JointSpec = Partial<Fixing>;
@@ -64,8 +65,8 @@ export const SCREW_SIZES = Object.keys(SCREWS_SOLD).map(Number);
 export const NAILS_SOLD: readonly (readonly [length: number, d: number])[] = [[50, 2.5], [60, 2.5], [70, 3], [80, 3], [90, 3.5], [100, 4], [120, 4], [150, 5], [200, 6]]; // prettier-ignore
 const THICKEST_NAIL = Math.max(...NAILS_SOLD.map(([, d]) => d));
 export const BOLT = 12;
-/** Steel of a strap, its width, and how far its bolts are from the end of the post: seven of their Ø. */
-export const STRAP = { thick: 4, width: 50, end: 84, rows: 3 } as const;
+/** Steel of a strap, its width, how far its bolts are from the end of the post: seven of their Ø, and the flat bar it is cut from. */
+export const STRAP = { thick: 4, width: 50, end: 84, rows: 3, sold: { mm: '50×4', ftin: '2"×3/16"' } } as const;
 /** Of a fastener from the sides of a stick, and of bolts from each other: four of their Ø. */
 export const EDGE = 25; // mm
 export const APART = 4 * BOLT;

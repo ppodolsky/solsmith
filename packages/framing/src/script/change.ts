@@ -53,7 +53,7 @@ function turned(m: FramingModel, ids: ReadonlySet<string>, pivot: Vec3): Framing
 
 export const CHANGE = {
   move: {
-    says: 'moves things by so much',
+    says: 'moves things by so much, mm',
     takes: 'what, [x, y, z]',
     example: 'move("Roof", [0, 0, 100])',
     run: (p, [what, by]) => {
@@ -63,7 +63,7 @@ export const CHANGE = {
     },
   },
   copy: {
-    says: 'copies things, each copy so much further than the last; gives the ids of the copies',
+    says: 'copies things, each copy so many mm further than the last; gives the ids of the copies',
     takes: 'what, [x, y, z], times?',
     example: 'copy("beam", [0, 600, 0], 3)',
     run: (p, [what, by, times], id) => {
@@ -103,7 +103,7 @@ export const CHANGE = {
     },
   },
   set: {
-    says: 'changes things. Sticks: material, role, from, to, length, roll, cutStart, cutEnd, cap. Surfaces: material, role, points, countsAs, usedAs. Containers: name, at, size. null puts back what is usual',
+    says: 'changes things. Sticks: material, role, from, to, length, roll, cutStart, cutEnd, cap. Surfaces: material, role, points, countsAs, usedAs. Containers: name, at, size. Lengths in mm, angles in degrees. null puts back what is usual',
     takes: 'what, { … }',
     example: 'set("rafter", { material: "50x200" })',
     run: (p, [what, given]) => {

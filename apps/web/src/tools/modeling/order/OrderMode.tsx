@@ -2,7 +2,7 @@ import { Check, Copy, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { orderCsv, type OrderLine, type PriceUnit } from '@buildkit/framing';
+import { orderCsv, PRICE_UNITS, type OrderLine, type PriceUnit } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { download, fileBase } from '@/lib/file';
 import { decimalSeparator, fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
-import { useCurrency, useMaterialLanguage, usePreset, useTakeoff, useUnits, type Units } from '../model/derived';
+import { useCurrency, useMaterialLanguage, usePreset, usePriceUnit, useTakeoff, useUnits, type ProjectUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
@@ -27,6 +27,7 @@ export default function OrderMode() {
   const name = useProject((s) => s.name);
   const currency = useCurrency();
   const u = useUnits();
+  const priceUnit = usePriceUnit();
   const grade = usePreset().grade[useMaterialLanguage()];
   const [pricing, setPricing] = useState(() => lines.some((l) => l.price));
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -73,35 +74,24 @@ export default function OrderMode() {
   };
 
   const csv = () => {
-    const perUnit = {
-      m3: t('unit.m3'),
-      m2: t('unit.m2'),
-      m: t('unit.m'),
-      pcs: t('unit.pcs'),
-      bf: t('unit.bf'),
-      ft: t('unit.ft'),
-      kg: t('unit.kg'),
-      t: t('unit.t'),
-      lb: t('unit.lb'),
-    };
     const text = orderCsv(lines, {
       headers: [
         t('order.col.name'),
-        u.units === 'mm' ? `${t('order.col.length')}, ${t('mm')}` : t('order.col.length'),
+        `${t('order.col.length')}, ${u.units === 'mm' ? t('mm') : t('order.feetInches')}`,
         t('order.col.count'),
         t('order.col.unit'),
-        t('unit.m3'),
-        t('unit.m2'),
-        t('unit.kg'),
+        u.field('volume').unit,
+        u.field('area').unit,
+        u.field('mass').unit,
         t('order.col.price'),
         t('order.col.per'),
         currency ? `${t('order.total')}, ${currency}` : t('order.total'),
       ],
-      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs'), m3: t('unit.m3') },
-      per: perUnit,
+      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs'), m3: u.field('bulk').unit },
+      per: Object.fromEntries(PRICE_UNITS.map((x) => [x, priceUnit(x)])) as Record<PriceUnit, string>,
       decimal: decimalSeparator(),
       roughMark: t('order.rough'),
-      ...(u.units === 'mm' ? {} : { length: u.long }),
+      in: u.units,
     });
     download(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${fileBase(name, 'order')}.csv`);
   };
@@ -196,7 +186,7 @@ function Group({
   pricing,
 }: {
   lines: readonly OrderLine[];
-  u: Units;
+  u: ProjectUnits;
   count: (l: OrderLine) => string;
   amount: (l: OrderLine) => string;
   pricing: boolean;
@@ -204,6 +194,7 @@ function Group({
   const { t } = useTranslation('framing');
   const first = lines[0]!;
   const currency = useCurrency();
+  const priceUnit = usePriceUnit();
   const preset = usePreset();
   const units = priceUnits(first.kind, preset, unitOf(lines));
   const [chosen, setChosen] = useState<PriceUnit>(units[0]!);
@@ -264,12 +255,12 @@ function Group({
             >
               {units.map((x) => (
                 <option key={x} value={x}>
-                  / {t(`unit.${x}`)}
+                  / {priceUnit(x)}
                 </option>
               ))}
             </NativeSelect>
           ) : (
-            <span className="w-24 pl-2 text-xs text-muted-foreground sm:w-32">/ {t(`unit.${units[0]!}`)}</span>
+            <span className="w-24 pl-2 text-xs text-muted-foreground sm:w-32">/ {priceUnit(units[0]!)}</span>
           )}
         </div>
       </div>

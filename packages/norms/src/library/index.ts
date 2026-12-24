@@ -102,7 +102,6 @@ export {
   SP60,
   STO012,
 };
-export { BTU } from './warm/na';
 export type { MostHeat } from './warm/eu';
 
 /** Every dictionary by its document. */

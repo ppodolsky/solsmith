@@ -153,7 +153,8 @@ export interface TakeoffSettings {
 }
 
 /** `bf`: a board foot; `ft`: a running foot; `t`: a tonne. */
-export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft', 'kg', 't', 'lb'] as const;
+/** What goods are sold by. This is not a measure of the project but part of a price, so it stays as the shop says it. */
+export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft', 'ft2', 'yd3', 'kg', 't', 'lb'] as const;
 export type PriceUnit = (typeof PRICE_UNITS)[number];
 
 export interface Price {

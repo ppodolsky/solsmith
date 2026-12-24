@@ -1,4 +1,4 @@
-import { PSI } from '@buildkit/physics';
+import { PSF, PSI } from '@buildkit/geometry/units';
 import { IBC2024, NDS2018 } from '../library';
 import type { RowUs, SpeciesUs } from '../library/nds2018';
 import { n } from '../math';
@@ -75,8 +75,8 @@ export const us: TimberCode = {
     // snow of ASCE 7-22 is at strength level (footnote j)
     const snow = ofSnow * q.snow;
     return [
-      { load: snow, e, limit: () => underSnow, how: `${ofSnow} × ${n(q.snow)}`, ref },
-      { load: q.dead + snow, e, limit: () => all, how: `${n(q.dead)} + ${ofSnow} × ${n(q.snow)}`, ref },
+      { load: snow, e, limit: () => underSnow, how: `${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref },
+      { load: q.dead + snow, e, limit: () => all, how: `${n(q.dead / PSF, 1)} + ${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref },
     ];
   },
 };

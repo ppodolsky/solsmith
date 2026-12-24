@@ -1,17 +1,18 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { partName, type FramingModel, type Group, type Item, type RoofBase } from '@buildkit/framing';
-import { useMaterialLanguage } from '../model/derived';
+import { useMaterialLanguage, usePreset } from '../model/derived';
 
 /** What the picked things are called: "Rafter", or how many there are. */
 export function useTitle(items: readonly Item[]): string {
   const { t } = useTranslation('framing');
   const lang = useMaterialLanguage();
+  const { units } = usePreset();
   const [first] = items;
   if (!first) return '';
   if (items.length > 1) return t('inspect.many', { count: items.length });
   if (first.kind === 'box') return t('role.box', { name: first.name });
-  if (first.kind === 'part') return partName(first.part, lang, first.length);
+  if (first.kind === 'part') return partName(first.part, lang, first.length, units);
   return t(`role.${first.role}`);
 }
 

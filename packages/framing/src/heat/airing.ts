@@ -1,3 +1,4 @@
+import { inches } from '@buildkit/geometry/units';
 import {
   airWants,
   ductSpeed,
@@ -92,11 +93,14 @@ export interface Winter {
   readonly humidity: number;
 }
 
-/** Sizes round ducts are made in. */
+/** Sizes round ducts are made in, mm: whole inches in North America. */
 const DUCTS = [100, 125, 160, 200, 250, 315];
-const size = (flow: number, speed: number): number => {
+const DUCTS_NA = [4, 5, 6, 7, 8, 10, 12].map(inches);
+const ductsOf = (code: CodeId): readonly number[] => (code === 'us' || code === 'ca' ? DUCTS_NA : DUCTS);
+const size = (code: CodeId, flow: number, speed: number): number => {
   const d = ductFor(flow, speed);
-  return DUCTS.find((x) => x >= d - 1) ?? DUCTS.at(-1)!;
+  const sold = ductsOf(code);
+  return sold.find((x) => x >= d - 1) ?? sold.at(-1)!;
 };
 const RUN = 15; // m of duct to the furthest room
 const COOL = 5; // °C: codes size ducts without fans for this
@@ -139,7 +143,7 @@ export function airingOf(
     { room: 'living', count: 1, flow: boost / (plan.bedrooms + 1) },
   ] as const;
   const row = (way: 'in' | 'out') => (o: { room: Outlet['room']; count: number; flow: number }) =>
-    o.count ? [{ ...o, way, duct: size(o.flow, ductSpeed.branch) }] : [];
+    o.count ? [{ ...o, way, duct: size(code, o.flow, ductSpeed.branch) }] : [];
   const months = w.monthly.map((t, m) => ({ t, hours: DAYS[m]! * 24 }));
   const coldest = w.monthly.indexOf(Math.min(...w.monthly));
   const spread = spreadOf(w.monthly[coldest]!, w.design);
@@ -168,8 +172,8 @@ export function airingOf(
       humidity: humidity(r.moisture),
     };
   };
-  const trunk = size(boost, ductSpeed.trunk);
-  const natural = isDucted ? null : stackOf(wet, plan, house);
+  const trunk = size(code, boost, ductSpeed.trunk);
+  const natural = isDucted ? null : stackOf(ductsOf(code), wet, plan, house);
   const fans = !isDucted ? 0 : unit ? always * unit.power : fanPower(always, ductLoss(always, trunk, RUN) + 50);
   const kinds = RECUPERATORS.map((k) => winterOf(k, unit && k === plan.recuperator ? unit : usualRecuperator(k)));
   return {
@@ -206,9 +210,14 @@ export function recuperatorOf(plan: Pick<HeatPlan, 'recuperator' | 'back' | 'pow
 }
 
 /** Ducts that need no fan: one for the kitchen and one for each bath and toilet, wide enough together at 5 °C. */
-function stackOf(wet: number, plan: HeatPlan, house: { readonly inside: number; readonly rise: number }): Airing['stack'] {
+function stackOf(
+  sold: readonly number[],
+  wet: number,
+  plan: HeatPlan,
+  house: { readonly inside: number; readonly rise: number },
+): Airing['stack'] {
   const count = 1 + plan.baths + plan.toilets;
   const move = (d: number, t: number) => count * stackFlow(d, house.rise, house.inside, t);
-  const duct = DUCTS.find((d) => move(d, COOL) >= wet) ?? DUCTS.at(-1)!;
+  const duct = sold.find((d) => move(d, COOL) >= wet) ?? sold.at(-1)!;
   return { height: house.rise, duct, count, cool: move(duct, COOL), mild: move(duct, MILD) };
 }

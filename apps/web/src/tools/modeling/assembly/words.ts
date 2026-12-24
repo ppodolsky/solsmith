@@ -1,6 +1,7 @@
-import { FT2, type Facts, type Step, type StepKind } from '@buildkit/framing';
+import { FT2 } from '@buildkit/geometry/units';
+import { type Facts, type Step, type StepKind } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
-import type { Units } from '../model/derived';
+import type { Units } from '../model/units';
 
 type Fact = keyof Facts;
 /** The lines of every step in the order of work, each with the sizes it cannot be said without. */
@@ -39,8 +40,10 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   lining: { last: [] },
   other: { place: [] },
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'bar', 'hours', 'row'];
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row'];
 const SOIL: readonly Fact[] = ['cut', 'fill'];
+/** Rules of thumb. */
+const ABOUT: readonly Fact[] = ['edges', 'middle', 'slack', 'sag', 'lap', 'ends', 'layer', 'cover', 'bears', 'settles', 'braceOver'];
 
 /** What to say about a step: names of its lines, whose texts are in `assembly.do`. */
 export const linesOf = ({ kind, facts }: Pick<Step, 'kind' | 'facts'>, hasFloor: boolean): string[] =>
@@ -51,11 +54,19 @@ export const linesOf = ({ kind, facts }: Pick<Step, 'kind' | 'facts'>, hasFloor:
 /** Pieces on a square metre, or on a hundred square feet. */
 const perArea = (n: number, u: Units): string =>
   u.units === 'mm' ? `${fmt(n, 0)} / ${u.area(1)}` : `${fmt(n * 100 * FT2, 0)} / ${u.area(100 * FT2)}`;
+function wordOf(name: Fact, v: number, u: Units): string {
+  if (name === 'perArea') return perArea(v, u);
+  if (NUMBERS.includes(name)) return fmt(v, 1);
+  if (SOIL.includes(name)) return u.bulk(v);
+  if (name === 'bar') return u.gauge(v);
+  if (name === 'metres') return u.run(v);
+  if (name === 'deep') return u.run(v / 1000);
+  return ABOUT.includes(name) ? u.about(v) : u.len(v);
+}
 /** The sizes of a step written out in the units of the project. */
 export function factWords(facts: Facts, u: Units): Record<string, string> {
   const words: Record<string, string> = {};
-  for (const [name, v] of Object.entries(facts) as [Fact, number][])
-    words[name] = NUMBERS.includes(name) ? fmt(v, 1) : SOIL.includes(name) ? u.volume(v, 1) : name === 'perArea' ? perArea(v, u) : name === 'metres' ? u.long(v * 1000) : name === 'deep' ? u.long(v) : u.len(v); // prettier-ignore
+  for (const [name, v] of Object.entries(facts) as [Fact, number][]) words[name] = wordOf(name, v, u);
   const { least, most } = facts;
   if (least !== undefined && most !== undefined) words.range = least === most ? u.len(least) : `${u.bare(least)}–${u.len(most)}`;
   return words;

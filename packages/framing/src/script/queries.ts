@@ -57,7 +57,7 @@ export const QUERIES = {
     answer: (p, [what]) => things(p.model, what).length,
   },
   box: {
-    says: 'the room things take: { min, max, size }',
+    says: 'the room things take, in mm: { min, max, size }',
     takes: 'what',
     example: 'box("all").size',
     answer: (p, [what]) => {
@@ -83,7 +83,7 @@ export const QUERIES = {
     answer: ({ name, model }) => json(worldOf(name, model)),
   },
   materials: {
-    says: 'materials on offer, or those with a word in their id or name: { id, name, kind, width, height }',
+    says: 'materials on offer, or those with a word in their id or name: { id, name, kind, width, height }, in mm: the real size, not the one in the name',
     takes: 'word?',
     example: 'materials("50x")',
     answer: ({ model }, [word]) => {
@@ -98,13 +98,13 @@ export const QUERIES = {
     },
   },
   usual: {
-    says: 'the usual sizes and spacings of the project',
+    says: 'the usual sizes and spacings of the project, in mm',
     takes: '',
     example: 'usual().rafterSpacing',
     answer: ({ model }) => json(presetOf(model.preset).defaults),
   },
   order: {
-    says: 'what to buy: { name, length, count, unit, volume, area, mass, total }',
+    says: 'what to buy: { name, length, count, unit, volume, area, mass, total }: `length` in mm, `volume` in m³, `area` in m², `mass` in kg, whatever the units of the project are',
     takes: '',
     example: 'order().map((l) => l.name + " " + l.count)',
     answer: ({ model }) => {
@@ -117,7 +117,7 @@ export const QUERIES = {
     },
   },
   joints: {
-    says: 'how sticks are fastened to each other, the same ones together: { kind, places, by, d, length, count or every, force, holds, state }; forces in kN, "weak" does not hold, "uncounted" cannot be relied on against the force',
+    says: 'how sticks are fastened to each other, the same ones together: { kind, places, by, d, length, count or every, force, holds, state }; `d`, `length` and `every` in mm, forces in kN, "weak" does not hold, "uncounted" cannot be relied on against the force',
     takes: 'what?',
     example: 'joints("rafter").filter((j) => j.state === "weak")',
     answer: ({ model }, [what]) => {
@@ -137,7 +137,7 @@ export const QUERIES = {
     },
   },
   guide: {
-    says: 'how to build it, step by step in order: { step, things, pieces, fixings, facts }; facts are sizes to keep, in mm',
+    says: 'how to build it, step by step in order: { step, things, pieces, fixings, facts }; facts are sizes to keep in mm, `pitch` in degrees, `metres` of pipe, soil to `cut` and `fill` in m³, and the pressure to test pipes with in `bar`',
     takes: '',
     example: 'guide().map((s) => s.step)',
     answer: ({ model }) =>

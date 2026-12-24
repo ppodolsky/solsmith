@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { decimalSeparator, parseNum } from '@/lib/format';
+import { parseNum, typedText } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface NumberInputProps extends Omit<React.ComponentProps<'input'>, 'value' | 'onChange' | 'min' | 'max'> {
@@ -10,6 +10,7 @@ export interface NumberInputProps extends Omit<React.ComponentProps<'input'>, 'v
   readonly min?: number;
   readonly max?: number;
   readonly allowEmpty?: boolean;
+  /** Decimals of a number that nobody typed; what was typed keeps its own. */
   readonly digits?: number;
 }
 
@@ -18,8 +19,7 @@ export interface NumberInputProps extends Omit<React.ComponentProps<'input'>, 'v
  * valid values and flags invalid ones. Follows external value changes when not focused.
  */
 export function NumberInput({ value, onValue, min, max, allowEmpty, digits = 2, className, onFocus, onBlur, ...rest }: NumberInputProps) {
-  const show = (v: number | null) =>
-    v == null ? '' : String(Math.round(v * 10 ** digits) / 10 ** digits).replace('.', decimalSeparator());
+  const show = (v: number | null) => (v == null ? '' : typedText(v, digits));
   const [text, setText] = useState(show(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {

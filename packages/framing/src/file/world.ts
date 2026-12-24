@@ -1,6 +1,6 @@
 import type { Subject, FloorUse } from '@buildkit/norms';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { FileError, readModel } from './file';
+import { FileError, readModel, WORLD_VERSION } from './file';
 import { DEFAULT_SETTINGS, type FramingModel, type Group, type Item, type LoadSite, type TakeoffSettings } from '../model/model';
 import { materialName } from '../materials/materials';
 import { PART_IDS, type PartId } from '../materials/parts';
@@ -118,10 +118,8 @@ export function rawItem(t: Raw): Raw {
 }
 
 const ABOUT =
-  'A building project of Solsmith. Lengths in mm, angles in degrees; x goes right, y goes away, z goes up, and the ground is at z 0 unless there is land. ' +
+  'A building project of Solsmith. Lengths in mm, angles in degrees, snow in kPa, wind in kPa or m/s, whichever the code of building goes by, frost in m; x goes right, y goes away, z goes up, and the ground is at z 0 unless there is land. ' +
   'Each thing has a role; sticks run from one point to another along their middle line, surfaces have corners. "names" explains the materials and is not read back.';
-
-export const WORLD_VERSION = 5;
 
 export interface World {
   readonly solsmith: number;
@@ -176,17 +174,20 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
   if (raw.solsmith > WORLD_VERSION) throw new FileError('newer');
   if (!Array.isArray(raw.things) || !raw.things.every(isObject)) throw new FileError('damaged');
   const groups = isObject(raw.groups) ? raw.groups : {};
-  const model = readModel({
-    preset: raw.sizes,
-    items: raw.things.map(rawItem),
-    groups: Object.entries(groups).map(([id, g]) => ({ ...(isObject(g) ? g : {}), id })),
-    customMaterials: raw.materials ?? [],
-    settings: raw.settings ?? {},
-    site: raw.site,
-    heat: raw.heat,
-    land: raw.land,
-    joints: raw.joints,
-  });
+  const model = readModel(
+    {
+      preset: raw.sizes,
+      items: raw.things.map(rawItem),
+      groups: Object.entries(groups).map(([id, g]) => ({ ...(isObject(g) ? g : {}), id })),
+      customMaterials: raw.materials ?? [],
+      settings: raw.settings ?? {},
+      site: raw.site,
+      heat: raw.heat,
+      land: raw.land,
+      joints: raw.joints,
+    },
+    raw.solsmith,
+  );
   return { name: typeof raw.name === 'string' ? raw.name : '', model };
 }
 
@@ -212,7 +213,7 @@ export function fromFile(text: string): { name: string; model: FramingModel } {
   }
   if (!isObject(raw) || raw.kind !== OLD.kind) return modelOf(raw);
   if (typeof raw.version !== 'number' || raw.version > OLD.version) throw new FileError('newer');
-  return { name: typeof raw.name === 'string' ? raw.name : '', model: readModel(raw.model) };
+  return { name: typeof raw.name === 'string' ? raw.name : '', model: readModel(raw.model, raw.version) };
 }
 
 export const pointOf = (a: At): Vec3 => vec(a[0], a[1], a[2]);

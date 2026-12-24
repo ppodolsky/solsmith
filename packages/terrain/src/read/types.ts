@@ -21,5 +21,3 @@ export class SurveyError extends Error {
 }
 
 export const METRE = 1000;
-export const FOOT = 304.8;
-export const SURVEY_FOOT = 1_200_000 / 3937;

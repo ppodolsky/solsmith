@@ -20,7 +20,7 @@ import { NativeSelect } from '@/components/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LengthInput } from '../LengthInput';
-import { useMaterialLanguage } from '../model/derived';
+import { useMaterialLanguage, usePriceUnit } from '../model/derived';
 import { Choice, FormDialog, Part } from './form';
 import { MaterialDialog } from './MaterialDialog';
 
@@ -28,6 +28,7 @@ import { MaterialDialog } from './MaterialDialog';
 export function PresetDialog({ initial, onClose, onSave }: { initial: OwnPreset; onClose: () => void; onSave: (p: OwnPreset) => void }) {
   const { t } = useTranslation('framing');
   const lang = useMaterialLanguage();
+  const priceUnit = usePriceUnit();
   const [p, setP] = useState(initial);
   const [adding, setAdding] = useState(false);
   const set = (patch: Partial<OwnPreset>) => setP((o) => ({ ...o, ...patch }));
@@ -68,7 +69,7 @@ export function PresetDialog({ initial, onClose, onSave }: { initial: OwnPreset;
             label={t('preset.dialog.priceUnit')}
             value={p.priceUnit}
             onValue={(priceUnit) => set({ priceUnit })}
-            options={PRICED_BY.stick.map((u) => ({ value: u, label: t(`unit.${u}`) }))}
+            options={PRICED_BY.stick.map((u) => ({ value: u, label: priceUnit(u) }))}
           />
           <Field label={t('preset.dialog.grade')} htmlFor="p-grade">
             <Input

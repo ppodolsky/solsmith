@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { U_US } from '@buildkit/geometry/units';
 import { CODE_IDS, DOCS, airWants, degreeDays, heatWants, insidePressure, isTooWarmForFilm, recoveryWant, skinMargin, skinsOf, sunWant, usualInside, WARM_PARTS, weatherAt, weatherPlaces, type CodeId, type WarmHouse } from './index'; // prettier-ignore
 
 const at = (code: CodeId, place: string) => weatherAt(code, place)!;
@@ -28,8 +29,8 @@ describe('how well surfaces have to hold heat', () => {
 
   it('goes by zones in America', () => {
     const cold = heatWants('us', at('us', 'Minneapolis, MN'), frame);
-    expect(1 / cold.wall!.r).toBeCloseTo(0.045 * 5.678, 6);
-    expect(1 / heatWants('us', at('us', 'Minneapolis, MN'), { ...frame, wall: 'masonry' }).wall!.r).toBeCloseTo(0.06 * 5.678, 6);
+    expect(1 / cold.wall!.r).toBeCloseTo(0.045 * U_US, 6);
+    expect(1 / heatWants('us', at('us', 'Minneapolis, MN'), { ...frame, wall: 'masonry' }).wall!.r).toBeCloseTo(0.06 * U_US, 6);
     expect(cold.slab).toMatchObject({ ground: false });
     expect(heatWants('us', at('us', 'Miami, FL'), frame).slab).toBeNull();
     const plain = heatWants('ca', at('ca', 'Winnipeg, MB'), frame);

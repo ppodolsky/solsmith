@@ -1,7 +1,8 @@
 import { BANK, DCA6, METAL_TILE, PRACTICE, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
-import { usualCode } from '../materials/presets';
+import { presetOf, usualCode } from '../materials/presets';
+import { cutMark, type LengthUnits } from '../materials/units';
 import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Item, Member, Panel, Role } from '../model/model';
 import type { Fixed } from '../joints';
@@ -112,6 +113,7 @@ const SHEETS_FIRST = STEP_KINDS.filter((k) => k !== 'sheathing').flatMap((k): St
 
 /** The steps of building a model; none for an empty one. */
 export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[]): Step[] {
+  const { units } = presetOf(model.preset);
   const stepOf = sorter(model, find);
   // short posts on a beam wait for that beam
   const raised = new Set(
@@ -264,7 +266,9 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   const steps = kinds.flatMap((kind): Step[] => {
     const items = byStep.get(kind);
     if (!items) return [];
-    return [{ kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
+    return [
+      { kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find, units), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) },
+    ];
   });
   return [...before, ...steps];
 }
@@ -275,14 +279,14 @@ const cut = (m: Member, find: Find): number => {
   return mat?.kind === 'stick' ? cutLength(m, mat) : 0;
 };
 
-function piecesOf(items: readonly Item[], find: Find): StepPiece[] {
+function piecesOf(items: readonly Item[], find: Find, units: LengthUnits): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
     const key = `${p.material ?? p.part}@${p.length ?? 0}`;
     rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
   };
   for (const i of items) {
-    if (i.kind === 'member') add({ material: i.material, length: Math.ceil(cut(i, find) - 0.01) });
+    if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units) });
     else if (i.kind === 'panel') add({ material: i.material });
     else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
   }

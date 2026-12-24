@@ -1,3 +1,4 @@
+import { BOARD_FOOT, FOOT, FT2 } from '@buildkit/geometry/units';
 import {
   DENSITY,
   FILMS,
@@ -10,7 +11,7 @@ import {
   type Substance,
   type WindowBuild,
 } from '@buildkit/physics';
-import { BOARD_FOOT, feetInches, FT2, type LengthUnits } from './units';
+import { feetInches, thicknessText, type LengthUnits } from './units';
 
 /**
  * Materials as data. Sizes are millimetres. There are no prices here on purpose: they differ by
@@ -148,15 +149,16 @@ const g = (v: number): string => String(Math.round(v * 10) / 10);
 export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
   const len = units === 'mm' ? g : feetInches;
   const by = units === 'mm' ? '×' : ' × ';
+  const thick = (v: number) => thicknessText(v, units);
   switch (m.kind) {
     case 'stick': {
       const d = (v: number) => (units === 'mm' ? String(Math.round(v * 100) / 100) : feetInches(v));
       switch (m.profile?.shape) {
         case 'tube':
         case 'angle':
-          return [m.height, m.width, m.profile.wall].map(d).join(by);
+          return [d(m.height), d(m.width), thick(m.profile.wall)].join(by);
         case 'pipe':
-          return `Ø${[m.width, m.profile.wall].map(d).join(by)}`;
+          return `Ø${d(m.width)}${by}${thick(m.profile.wall)}`;
         case 'round':
           return `Ø${d(m.width)}`;
       }
@@ -168,7 +170,7 @@ export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
     }
     case 'sheet':
     case 'slab':
-      return [m.length, m.width, m.thickness].map(len).join(by);
+      return [len(m.length), len(m.width), thick(m.thickness)].join(by);
     case 'block':
       return [m.length, m.width, m.height].map(len).join(by);
     case 'bulk':
@@ -255,7 +257,7 @@ export const sheetMass = (m: PanelMaterial): number | undefined =>
 
 /** Board feet in `length` mm of a stick: by nominal size where it has one, as lumber is sold. */
 export const boardFeet = (m: StickMaterial, length: number): number =>
-  m.nominal ? ((m.nominal.thickness * m.nominal.width) / 12) * (length / 304.8) : (sectionArea(m) * length) / 1e9 / BOARD_FOOT;
+  m.nominal ? ((m.nominal.thickness * m.nominal.width) / 12) * (length / FOOT) : (sectionArea(m) * length) / 1e9 / BOARD_FOOT;
 
 /** Problems with a material typed in by the user, as field names; empty when it is usable. */
 export function invalidFields(m: Material): string[] {

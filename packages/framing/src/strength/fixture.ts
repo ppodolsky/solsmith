@@ -1,3 +1,4 @@
+import { MPH, PSF } from '@buildkit/geometry/units';
 import { emptySite, type CodeId } from '@buildkit/norms';
 import { containerBox, generateRoof, footprintOf, PRESETS, vec, type BuiltInId, type RoofSpec, type Vec3 } from '../index';
 import type { Item, LoadSite, Member, Panel, Role } from '../model/model';
@@ -11,7 +12,7 @@ export const box = containerBox('c', '20', 'standard', vec(0, 0, 0));
 export const SITES: Readonly<Record<CodeId, Partial<LoadSite>>> = {
   ru: { snow: 1.8, wind: 0.23 },
   eu: { snow: 1.5, wind: 25 },
-  us: { snow: 40, wind: 115 },
+  us: { snow: 40 * PSF, wind: 115 * MPH },
   ca: { snow: 2, wind: 0.4, rain: 0.4 },
 };
 export const siteOf = (code: CodeId, patch: Partial<LoadSite> = {}): LoadSite => ({ code, ...emptySite(code), ...SITES[code], ...patch });

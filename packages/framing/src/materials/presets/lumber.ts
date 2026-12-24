@@ -1,3 +1,4 @@
+import { FOOT, FT2, inches } from '@buildkit/geometry/units';
 import type { Material, StickMaterial } from '../materials';
 
 /**
@@ -6,17 +7,17 @@ import type { Material, StickMaterial } from '../materials';
  * Canadian Wood Council's "Sizes of dimension lumber" gives the same sizes for North America.
  */
 export const LUMBER_SOURCE = 'PS 20-25, table 3';
-export const FT = 304.8;
-const DRESSED: Readonly<Record<number, number>> = { 1: 19.1, 2: 38.1, 4: 88.9, 6: 139.7, 8: 184.2, 10: 235, 12: 285.8 };
+/** By the nominal size, inches. */
+const DRESSED: Readonly<Record<number, number>> = { 1: 0.75, 2: 1.5, 4: 3.5, 6: 5.5, 8: 7.25, 10: 9.25, 12: 11.25 };
 
 const lumber = (t: number, w: number, feet: readonly number[] = [8, 10, 12, 14, 16]): StickMaterial => ({
   id: `na-${t}x${w}`,
   kind: 'stick',
   label: { en: 'Lumber', ru: 'Пиломатериал' },
-  width: t === 6 ? 139.7 : DRESSED[t]!,
-  height: DRESSED[w]!,
+  width: inches(DRESSED[t]!),
+  height: inches(DRESSED[w]!),
   // PS 20 allows multiples of 1 or 2 ft (5.3.1); 8–16 ft is what yards usually carry
-  stock: feet.map((f) => f * FT),
+  stock: feet.map((f) => f * FOOT),
   nominal: { thickness: t, width: w },
   basis: 'standard',
   source: LUMBER_SOURCE,
@@ -49,10 +50,10 @@ export const LUMBER_DEFAULTS = {
   header: 'na-2x10',
   joist: 'na-2x10',
   pile: 'us-pile-helix-2.875x0.203',
-  rafterSpacing: 2 * FT,
-  battenSpacing: 2 * FT,
-  studSpacing: 406.4,
-  joistSpacing: 406.4,
+  rafterSpacing: 2 * FOOT,
+  battenSpacing: 2 * FOOT,
+  studSpacing: inches(16),
+  joistSpacing: inches(16),
 } as const;
 
 /** Roofing and insulation, by the names used on both sides of the border. */
@@ -61,16 +62,16 @@ export const NA_ROOFING: readonly Material[] = [
     id: 'na-metal-36',
     kind: 'cover',
     label: { en: 'Metal roof panel, 36" cover', ru: 'Металлический лист, полезная ширина 36"' },
-    coverWidth: 914.4,
-    thickness: 19,
-    maxLength: 40 * FT,
+    coverWidth: inches(36),
+    thickness: inches(0.75),
+    maxLength: 40 * FOOT,
     basis: 'typical',
   },
   {
     id: 'na-shingles',
     kind: 'roll',
     label: { en: 'Asphalt shingles, 1/3 square bundle', ru: 'Гибкая черепица, пачка 1/3 square' },
-    area: 3.1, // 33.3 sq ft
+    area: 33.3 * FT2,
     unit: 'pack',
     thickness: 6,
     basis: 'standard',
@@ -80,28 +81,29 @@ export const NA_ROOFING: readonly Material[] = [
     id: 'na-underlayment',
     kind: 'roll',
     label: { en: 'Synthetic underlayment 4×250 ft', ru: 'Подкладочный ковёр 4×250 футов' },
-    area: 92.9, // 1000 sq ft
+    area: 1000 * FT2,
     unit: 'roll',
     thickness: 1,
     basis: 'standard',
     source: 'Manufacturer sheet: 1000 sq ft per roll',
   },
-  batt('na-batt-r19', 'R-19, 24" o.c.', 584, 159),
-  batt('na-batt-r13', 'R-13, 16" o.c.', 381, 89),
-  batt('na-batt-r20', 'R-20, 16" o.c.', 381, 140),
+  batt('na-batt-r19', 'R-19, 24" o.c.', 23, 6.25),
+  batt('na-batt-r13', 'R-13, 16" o.c.', 15, 3.5),
+  batt('na-batt-r20', 'R-20, 16" o.c.', 15, 5.5),
   // made denser for joists and rafters of 2x10
-  batt('na-batt-r30c', 'R-30C, 16" o.c.', 394, 210),
+  batt('na-batt-r30c', 'R-30C, 16" o.c.', 15.5, 8.25),
 ];
 
+/** Width and thickness in inches; 4 ft long. */
 function batt(id: string, name: string, w: number, t: number): Material {
   return {
     id,
     kind: 'slab',
     label: { en: `Batt ${name}`, ru: `Утеплитель ${name}` },
     sized: true,
-    length: 1220,
-    width: w,
-    thickness: t,
+    length: 4 * FOOT,
+    width: inches(w),
+    thickness: inches(t),
     basis: 'typical',
   };
 }

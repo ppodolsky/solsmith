@@ -24,7 +24,6 @@ import { Field, FieldRow } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
-import { fmt } from '@/lib/format';
 import { ShopLink } from '@/tools/shop/ShopLink';
 import { JointRows } from '../assembly/JointRows';
 import { useFixed } from '../assembly/joints';
@@ -197,7 +196,7 @@ function MemberFields({ m, mat }: { m: Member; mat: StickMaterial | undefined })
       {mat && (
         <p className="text-xs text-muted-foreground">
           {t('inspect.blank')} <span className="font-mono">{u.len(cut)}</span> ·{' '}
-          <span className="font-mono">{kg == null ? u.volume(memberVolume(m, mat) / 1e9, 4) : u.mass((kg * memberLength(m)) / 1000)}</span>
+          <span className="font-mono">{kg == null ? u.volume(memberVolume(m, mat) / 1e9) : u.mass((kg * memberLength(m)) / 1000)}</span>
         </p>
       )}
       {cut > longest + 0.01 && longest > 0 && (
@@ -226,10 +225,7 @@ function PanelFields({ p, mat }: { p: Panel; mat: PanelMaterial | undefined }) {
       {mat && (
         <>
           {' '}
-          · {t('inspect.thickness')}{' '}
-          <span className="font-mono">
-            {u.units === 'mm' ? `${fmt(panelThickness(p, mat), 1)} ${t('mm')}` : u.len(panelThickness(p, mat))}
-          </span>
+          · {t('inspect.thickness')} <span className="font-mono">{u.thick(panelThickness(p, mat))}</span>
         </>
       )}
     </p>

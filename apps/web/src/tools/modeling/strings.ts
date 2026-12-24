@@ -5,17 +5,19 @@ import { heat as enHeat } from '@/i18n/locales/en/heat';
 import { loads as enLoads } from '@/i18n/locales/en/loads';
 import { print as enPrint } from '@/i18n/locales/en/print';
 import { site as enSite } from '@/i18n/locales/en/site';
+import { units as enUnits } from '@/i18n/locales/en/units';
 import { assembly as ruAssembly } from '@/i18n/locales/ru/assembly';
 import { framing as ruFraming } from '@/i18n/locales/ru/framing';
 import { heat as ruHeat } from '@/i18n/locales/ru/heat';
 import { loads as ruLoads } from '@/i18n/locales/ru/loads';
 import { print as ruPrint } from '@/i18n/locales/ru/print';
 import { site as ruSite } from '@/i18n/locales/ru/site';
+import { units as ruUnits } from '@/i18n/locales/ru/units';
 
 /** Texts of this tool, loaded with it, so that the other tools do not carry them. */
 export const STRINGS = {
-  en: { assembly: enAssembly, framing: enFraming, heat: enHeat, loads: enLoads, print: enPrint, site: enSite },
-  ru: { assembly: ruAssembly, framing: ruFraming, heat: ruHeat, loads: ruLoads, print: ruPrint, site: ruSite },
+  en: { assembly: enAssembly, framing: enFraming, heat: enHeat, loads: enLoads, print: enPrint, site: enSite, units: enUnits },
+  ru: { assembly: ruAssembly, framing: ruFraming, heat: ruHeat, loads: ruLoads, print: ruPrint, site: ruSite, units: ruUnits },
 } as const;
 
 for (const [lang, spaces] of Object.entries(STRINGS))

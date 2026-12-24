@@ -14,14 +14,14 @@ import {
 import { doing, find, useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 
-/** "2 × 100 m", or "1,480 m of pipe, 37 × 40 m". */
+/** "2 × 100 m", or "1,480 m of pipe, 37 m × 40 m". */
 export function useLoopSize(): (g: Pick<GroundHeat, 'loop' | 'metres'>) => string {
   const { t } = useTranslation('heat');
   const u = useUnits();
   return ({ loop: l, metres }) =>
     l.kind === 'holes'
-      ? t('ground.size.holes', { n: String(l.holes), deep: u.long(l.deep) })
-      : t('ground.size.field', { metres: u.long(Math.round(metres) * 1000), length: u.long(l.length), width: u.long(l.width) });
+      ? t('ground.size.holes', { n: String(l.holes), deep: u.run(l.deep / 1000) })
+      : t('ground.size.field', { metres: u.run(metres), length: u.run(l.length / 1000), width: u.run(l.width / 1000) });
 }
 
 /** The smallest loop of each kind that does for a house. */
