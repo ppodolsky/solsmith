@@ -1,4 +1,5 @@
 import type { Flat } from '@buildkit/geometry';
+import { RAD } from '@buildkit/geometry/vec3';
 import { memberLength } from '../model/geometry';
 import type { Member } from '../model/model';
 import type { StickMaterial } from '../materials/materials';
@@ -24,11 +25,16 @@ export interface Cutout {
   readonly joint?: string;
 }
 
+/** What joints ask for, by the stick it is sawn out of. */
+export type Cutouts = ReadonlyMap<string, readonly Cutout[]>;
+
 /** What a stick has sawn out of it by its own shape, whatever it is joined to. */
 export function ownCutouts(m: Member, mat: StickMaterial): readonly Cutout[] {
   const [length, half] = [memberLength(m), mat.height / 2];
+  // a notch at a slanted end goes on to its tip
+  const [lean0, lean1] = [m.cutStart, m.cutEnd].map((cut) => half * Math.abs(Math.tan(cut * RAD))) as [number, number];
   return (m.notches ?? []).map(({ from, to, deep }): Cutout => {
-    const [a, b] = [Math.max(0, from), Math.min(length, to)];
+    const [a, b] = [from <= 0 ? -lean0 : from, to >= length ? length + lean1 : to];
     const edge = Math.sign(deep) * half;
     return { kind: 'notch', face: 'wide', outline: [[a, edge], [b, edge], [b, edge - deep], [a, edge - deep]] }; // prettier-ignore
   });

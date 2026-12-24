@@ -1,6 +1,8 @@
 import { DENSITY, sectionArea } from '@buildkit/physics';
 import { METAL_TILE } from '@buildkit/norms';
-import { cutLength, memberVolume, panelArea, panelExtent } from '../model/geometry';
+import { memberVolume, panelArea, panelExtent } from '../model/geometry';
+import { blankOf, isRegular } from '../sawing/blank';
+import { flipsOf } from '../sawing/flips';
 import {
   boardFeet,
   isWood,
@@ -219,12 +221,10 @@ function coils(pieces: readonly Piece[], stock: readonly number[]): Packing {
 const BENDS = 0.05;
 
 function stickTakeoff(material: StickMaterial, list: readonly Member[], s: TakeoffSettings, units: LengthUnits): StickTakeoff {
-  // cut a hair long rather than short, but 2000.0000001 is 2000
-  const pieces = list.map((m) => {
-    const exact = cutLength(m, material);
-    const length = cutMark(exact, units);
-    // a whole 16 ft stick is 4876.8: rounding up must not make it longer than itself
-    return { id: m.id, length: material.stock.find((l) => exact <= l + 0.01 && l < length) ?? length };
+  const pieces = list.map((m): Piece => {
+    const { blank } = blankOf(m, material, units);
+    const isSlanted = blank.slants.some((x) => x !== 0) && isRegular(blank, material.height);
+    return { id: m.id, length: blank.length, ...(isSlanted && { slants: blank.slants }) };
   });
   const rows = new Map<number, { count: number; roles: Set<Role>; ids: string[] }>();
   list.forEach((m, i) => {
@@ -240,11 +240,13 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
     ? wholePiles(pieces, material.stock)
     : material.coil
       ? coils(pieces, material.stock)
-      : packStock(pieces, usable, s.kerf);
+      : packStock(pieces, usable, s.kerf, { high: material.height, flips: flipsOf(material), trim: s.trim });
   const counts = new Map<number, number>();
   for (const b of packing.bins) counts.set(b.stock, (counts.get(b.stock) ?? 0) + 1);
   const boughtLength = packing.bins.reduce((sum, b) => sum + b.stock, 0);
-  const cutFromStock = packing.bins.reduce((sum, b) => sum + b.pieces.reduce((q, p) => q + p.length, 0), 0);
+  // of a slanted end half is there
+  const net = (p: Piece) => p.length - (material.height * (Math.abs(p.slants?.[0] ?? 0) + Math.abs(p.slants?.[1] ?? 0))) / 2;
+  const cutFromStock = packing.bins.reduce((sum, b) => sum + b.pieces.reduce((q, p) => q + net(p), 0), 0);
   return {
     material,
     cuts: [...rows].map(([length, r]) => ({ length, count: r.count, roles: [...r.roles], ids: r.ids })).sort((a, b) => b.length - a.length),

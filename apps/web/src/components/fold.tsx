@@ -14,12 +14,12 @@ interface FoldProps {
 export function Fold({ title, note, children, lazy, startsOpen = false }: FoldProps) {
   const [open, setOpen] = useState(startsOpen);
   return (
-    <details className="group text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 font-medium [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           {title} {note && <span className="font-normal text-muted-foreground">{note}</span>}
         </span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform [details[open]>summary>&]:rotate-180" />
       </summary>
       <div className="space-y-3 pt-2 pb-1">{(open || !lazy) && children}</div>
     </details>

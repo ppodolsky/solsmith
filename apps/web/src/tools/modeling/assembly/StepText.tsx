@@ -38,10 +38,13 @@ export function StepPieces({ step }: { step: Step }) {
     <ul className="space-y-1 text-sm">
       {step.pieces.map((p) => (
         <li
-          key={`${p.material ?? p.part ?? p.coat} ${p.length ?? p.litres ?? 0} ${p.yard?.en ?? ''}`}
+          key={`${p.material ?? p.part ?? p.coat} ${p.length ?? p.litres ?? 0} ${p.yard?.en ?? ''} ${p.mark ?? ''}`}
           className="flex justify-between gap-3"
         >
-          <span className="min-w-0">{name(p)}</span>
+          <span className="min-w-0">
+            {p.mark && <strong className="mr-1.5 font-mono font-semibold">{p.mark}</strong>}
+            {name(p)}
+          </span>
           <span className="shrink-0 font-mono">
             {p.material && p.length ? `${u.len(p.length)} × ` : p.litres ? `${u.liquid(p.litres)} × ` : ''}
             <strong className="font-semibold">{p.count}</strong>

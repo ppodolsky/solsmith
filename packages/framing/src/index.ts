@@ -60,6 +60,7 @@ export * from './assembly/guide';
 export * from './order/packing';
 export * from './order/takeoff';
 export * from './order/order';
+export * from './sawing';
 export * from './prices';
 export * from './design';
 export * from './script';

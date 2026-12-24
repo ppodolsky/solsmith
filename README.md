@@ -120,7 +120,8 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
     strength/                 loads on it and whether it stands
     joints/  assembly/        what holds the parts together; the step-by-step guide
     protect/                  where wood gets wet, and what is put on it against that
-    order/                    cutting plan, order list
+    order/                    which lengths to buy and what fits in each, order list
+    sawing/                   the cutting map: marks of pieces, lines on every stick, drawings, order of work
     prices/                   what things usually cost in each country, and the work
     design/                   the cheapest sizes that hold: for what is made, and for anything drawn (`drawn.ts`)
     script/  file/            the verbs that build; the project as a file and as text
@@ -149,7 +150,8 @@ apps/web/                     the React app
     modeling/site/            Site mode — the land from a survey, piles fitted to it, a level place
     modeling/assembly/        Assembly mode — the guide step by step, joints and what fastens them
     modeling/wood/            the card, the line and the link about the protection of wood
-    modeling/order/           Order mode — cutting plan, order list, prices, CSV
+    modeling/order/           Order mode — order list, prices, CSV
+    modeling/sawing/          the cutting map in Order mode: sticks, drawings of pieces, on paper, ticks
     modeling/loads/           Loads mode — site, loads on every surface and post, library of codes
     modeling/print/           3D print mode — open, check, edit and save models
   e2e/                        Playwright tests (desktop + phone)
@@ -355,6 +357,16 @@ was changed is saved (`joints` of the model, `joint("rafter", { by: "screws", d:
 `assembly/guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
 `packages/norms/src/library`. The words are in `i18n/locales/*/assembly.ts`, one line to an instruction, and `assembly/words.ts` says
 which sizes a line needs: without them it is left out. A new step is a kind in `STEP_KINDS`, its lines in `LINES` and their texts.
+
+### Sawing
+
+`order/packing.ts` decides what to buy; neighbours with slanted ends share a cut, and that never buys more than laying them tip to tip.
+`packages/framing/src/sawing/` says how to saw it. Sticks of one shape, however they were drawn, are one kind with a mark (`kinds.ts`):
+a letter for the section, a number for the shape, long ones first. Marks follow from the model, so they can change when it does.
+`map.ts` puts the lines of every stick on marks of a tape, all measured from one end, rounded so that no piece is short; what a stick
+has over goes into squaring its crooked end (10 mm), unless `settings.trim` asks to buy for that. What joints want sawn out comes in as
+`Cutouts` through `askedByJoints` (`cutouts.ts`): bodies, drawings, the map, the guide and scripts (`cuts()`) all ask there. Ticks of what
+is sawn stay on the device, by shape. Sheets have no map: only their area is counted.
 
 ### Wood protection
 

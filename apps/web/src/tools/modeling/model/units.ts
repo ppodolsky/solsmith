@@ -20,7 +20,7 @@ import {
   YD3,
   ZERO_F,
 } from '@buildkit/geometry/units';
-import { feetInches, thicknessText, type LengthUnits } from '@buildkit/framing';
+import { feetInches, markText, thicknessText, type LengthUnits } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
 import type { units as names } from '@/i18n/locales/en/units';
 
@@ -209,6 +209,8 @@ export interface Units extends Readonly<Record<Quantity, (si: number) => string>
   len: (mm: number) => string;
   /** A length without one, for places that name the unit once. */
   bare: (mm: number) => string;
+  /** Where to put a mark, in mm, without a unit: as fine as the mark is. */
+  mark: (mm: number) => string;
   /** A stock length or the size of land, in mm: metres, or feet and inches. */
   long: (mm: number) => string;
   /** No less than so much of something not bought by the piece, and no more: whole inches, or 10 mm. */
@@ -272,6 +274,7 @@ export function unitsIn(units: LengthUnits, word: Word): Units {
     },
     len,
     bare: (mm) => (isFeet ? inFeet(mm) : number(mm, 0)),
+    mark: (mm) => (isFeet ? markText(mm, units) : number(mm, 1)),
     long: (mm) => (isFeet ? inFeet(mm) : `${number(mm / 1000, 3)} ${word('m')}`),
     atLeast: (mm) => len(Math.ceil(mm / whole - 0.01) * whole),
     atMost: (mm) => len(Math.floor(mm / whole + 0.01) * whole),

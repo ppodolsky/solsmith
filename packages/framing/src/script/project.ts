@@ -119,11 +119,11 @@ export const PROJECT = {
     },
   },
   settings: {
-    says: 'how the order is worked out: saw cut and longest stick in mm, extra sheets in %',
-    takes: '{ kerf?, sheetWaste?, maxStock?, fasteners?, currency? }',
+    says: 'how the order is worked out: saw cut, longest stick and `trim`, what is sawn off a crooked end of every stick, in mm, extra sheets in %',
+    takes: '{ kerf?, trim?, sheetWaste?, maxStock?, fasteners?, currency? }',
     example: 'settings({ kerf: 3, maxStock: 6000 })',
     run: (p, [given]) => {
-      const o = optionsOf(given, ['kerf', 'sheetWaste', 'maxStock', 'fasteners', 'currency']);
+      const o = optionsOf(given, ['kerf', 'trim', 'sheetWaste', 'maxStock', 'fasteners', 'currency']);
       return change(p, { settings: checked(() => readSettings({ ...p.model.settings, ...o })) });
     },
   },

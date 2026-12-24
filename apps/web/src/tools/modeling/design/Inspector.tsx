@@ -37,6 +37,7 @@ import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { doing, findIn, useProject } from '@/project/store';
 import { SubjectFields } from '../loads/SubjectFields';
+import { PieceLine } from '../sawing/PieceLine';
 import { MaterialSelect } from '../ui';
 import { WoodLine } from '../wood/WoodLine';
 import { useItemActions } from './itemActions';
@@ -154,6 +155,7 @@ function Properties({ items }: { items: readonly Item[] }) {
           <span className="font-mono">{(['x', 'y', 'z'] as const).map((k) => u.bare(bounds.max[k] - bounds.min[k])).join(' × ')}</span>
         </p>
       )}
+      {members.length === items.length && <PieceLine ids={ids} />}
       {members.length > 0 && (
         <Fold title={ta('joints.title')} lazy>
           <JointsOf ids={ids} />

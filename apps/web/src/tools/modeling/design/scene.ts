@@ -1,4 +1,4 @@
-import { itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
+import { askedByJoints, itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
 import { contourInterval, landMesh, type Land } from '@buildkit/terrain';
 import type { Shape } from '@/stage/Stage';
 import { colourOf, COLOURS, finishOf } from '../model/colours';
@@ -27,6 +27,7 @@ export function landShape(land: Land): Shape {
 export function shapesOf(model: FramingModel, selection: readonly string[], hidden: readonly Layer[]): Shape[] {
   const find = findIn(model);
   const picked = new Set(selection);
+  const sawn = askedByJoints(model, find);
   const wood = model.protect && protectionFor(model);
   const out: Shape[] = model.land && !hidden.includes('land') ? [landShape(model.land)] : [];
   for (const i of model.items) {
@@ -38,9 +39,10 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
     if (id && !made) continue;
     out.push({
       id: i.id,
-      source: i,
+      // drawn again when its joints ask for something else
+      source: sawn.get(i.id) ?? i,
       geometry: () => {
-        const s = itemSolid(i, find);
+        const s = itemSolid(i, find, sawn);
         return { positions: s ? s.positions.flatMap((p) => [p.x, p.y, p.z]) : [], triangles: s?.triangles ?? [] };
       },
       color: finishOf(wood?.pieces.get(i.id)) ?? colourOf(layer, made),

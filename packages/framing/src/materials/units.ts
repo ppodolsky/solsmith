@@ -31,6 +31,15 @@ export function feetInches(mm: number): string {
   return inParts(mm, isIn(mm, 32, 0.05) ? 32 : isIn(mm, 64, 0.002) ? 64 : TAPE);
 }
 
+/**
+ * A mark on a tape: whole millimetres or sixteenths, and finer only where the mark is finer, down to a
+ * tenth or 1/64 inch. Without a unit in millimetres.
+ */
+export function markText(mm: number, units: LengthUnits): string {
+  if (units === 'mm') return String(Math.round(mm * 10) / 10);
+  return inParts(mm, [TAPE, 32].find((parts) => isIn(mm, parts, 0.05)) ?? 64);
+}
+
 /** The length to cut something at: up to the next mark of the tape, but no hair over a mark is one more. */
 export const cutMark = (mm: number, units: LengthUnits): number =>
   units === 'mm' ? Math.ceil(mm - 0.01) : inches(Math.ceil(((mm - 0.05) / INCH) * TAPE) / TAPE);

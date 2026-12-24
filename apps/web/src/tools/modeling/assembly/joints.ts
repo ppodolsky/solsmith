@@ -5,6 +5,7 @@ import {
   guideOf,
   jointsOf,
   jointsUnder,
+  marksOf,
   type Fixed,
   type Fixing,
   type JointKind,
@@ -14,13 +15,14 @@ import {
 import { doing, findIn, useProject } from '@/project/store';
 import { judgedOf } from '../loads/site';
 import { perModel, useUnits } from '../model/derived';
+import { sawPlansOf } from '../sawing/plans';
 
 /** What fastens the sticks to each other, joint by joint; roofs are judged first, so that joints hold what pulls at them. */
 export const fixedOf = perModel((m): readonly Fixed[] => jointsUnder(m, findIn(m), judgedOf(m)));
 export const useFixed = (): readonly Fixed[] => fixedOf(useProject((s) => s.model));
 
 /** The steps of building the project. */
-const guided = perModel((m) => guideOf(m, findIn(m), fixedOf(m)));
+const guided = perModel((m) => guideOf(m, findIn(m), fixedOf(m), marksOf(sawPlansOf(m))));
 export const useGuide = () => guided(useProject((s) => s.model));
 
 /** Whether there is steel among the joints: it is made by a drawing, not by this guide. */

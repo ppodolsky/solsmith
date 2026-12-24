@@ -192,6 +192,8 @@ export interface TakeoffSettings {
   readonly sheetWaste: number;
   /** Longest stick that can be delivered or carried, mm; null for no limit. */
   readonly maxStock: number | null;
+  /** Taken off a crooked end of every stick before measuring, mm; left out, it comes out of what is left over. */
+  readonly trim?: number;
   /** Whether rough fastener counts are added to the list. */
   readonly fasteners: boolean;
   /** Empty: the preset's. */
