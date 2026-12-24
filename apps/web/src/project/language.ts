@@ -27,6 +27,7 @@ import {
   placeFor,
   putObjects,
   readObjects,
+  reframed,
   recipeVerbs,
   withoutRecipe,
   FileError,
@@ -196,6 +197,10 @@ export const LANGUAGE: Language<Whole> = {
     ...DRAWING.queries,
     freeSpot: { ...BUILDING.queries.freeSpot!, answer: (p) => Object.values(freeSpot(p)) },
     world: { ...BUILDING.queries.world!, answer: (p) => json(world(p)) },
+  },
+  after: (before, now, id) => {
+    const model = reframed(before.model, now.model);
+    return model === now.model ? now : flattened({ ...now, model }, id);
   },
 };
 export type VerbName = keyof typeof VERBS;

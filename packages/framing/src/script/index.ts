@@ -1,6 +1,6 @@
 import { FOOT, INCH, MPH, PSF } from '@buildkit/geometry/units';
 import type { Language, Verb } from '@buildkit/script';
-import { DESIGNS } from './build';
+import { DESIGNS, reframed } from './build';
 import { GROUND_QUERIES } from './ground';
 import { OBJECT_QUERIES } from './objects';
 import { recipeVerbs } from './recipe';
@@ -10,7 +10,7 @@ import type { Project } from './state';
 import { WARMTH_QUERIES } from './warmth';
 import { VERBS, type VerbName } from './verbs';
 
-export { changedByHand, difference, layersFrom, warmed } from './build';
+export { changedByHand, difference, layersFrom, reframed, warmed } from './build';
 export { cheaper, wholeOf, type Cheaper, type Swap, type SwapSize } from './cheapen';
 export { known, placeFor } from './objects';
 export { pullsOf, type Pull, type Pulled } from './pull';
@@ -26,6 +26,10 @@ export { sayDesign } from './worked';
 export const BUILDING: Language<Project> & { readonly verbs: Readonly<Record<VerbName, Verb<Project>>> } = {
   verbs: { ...VERBS, ...recipeVerbs<Project>(() => BUILDING, VERBS.remake) },
   queries: { ...QUERIES, ...OBJECT_QUERIES, ...GROUND_QUERIES, ...WARMTH_QUERIES, ...PROTECT_QUERIES, ...DESIGNS },
+  after: (before, now) => {
+    const model = reframed(before.model, now.model);
+    return model === now.model ? now : { ...now, model };
+  },
 };
 
 /** What there is to know before writing scripts for a building project. */

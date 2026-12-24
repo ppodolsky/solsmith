@@ -36,6 +36,8 @@ export interface Query<S> extends Word {
 export interface Language<S> {
   readonly verbs: Readonly<Record<string, Verb<S>>>;
   readonly queries: Readonly<Record<string, Query<S>>>;
+  /** What comes of every change by itself, such as something that gives way to what was put in its place. */
+  readonly after?: (before: S, now: S, id: () => string) => S;
 }
 
 export class DoneWith<S> implements Done<S> {
@@ -85,10 +87,13 @@ export class Ids implements NewIds {
 export function perform<S>(language: Language<S>, state: S, c: Command, ids: NewIds): Done<S> & { readonly command: Command } {
   if (!Object.hasOwn(language.verbs, c.do)) throw new ScriptError(`there is no command "${c.do}"`);
   const verb = language.verbs[c.do]!;
-  const r = verb.run(state, c.args, () => ids.next(state));
+  const id = () => ids.next(state);
+  const r = verb.run(state, c.args, id);
   if (verb.replaces) ids.startOver();
-  if (!(r instanceof DoneWith)) return { state: r as S, value: null, command: c };
-  return { state: r.state, value: r.value, command: r.args ? { do: c.do, args: r.args } : c };
+  const { state: now, value, args } = r instanceof DoneWith ? (r as DoneWith<S>) : new DoneWith(r as S, null);
+  // another document is as it was left
+  const next = language.after && !verb.replaces && now !== state ? language.after(state, now, id) : now;
+  return { state: next, value, command: args ? { do: c.do, args } : c };
 }
 
 const SYNTAX = `A script is a small part of JavaScript: calls, const and let, + - * / %, comparisons, && || !, if, for (const x of list),

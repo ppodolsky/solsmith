@@ -304,7 +304,8 @@ covered, and the pages say so: an engineer has to check the design before anybod
   `Obstacle` (`generate/obstacles.ts`) is only an outline in plan over some heights, found from the shapes of the model, so it
   needs no code for what is there. `frameAround()` (`generate/around.ts`) frames round them. "Beside" something is `round()`
   in `generate/region.ts`, which gives an outline; what a container or a house wants (a level, room for doors) is data from
-  `generate/bases.ts`.
+  `generate/bases.ts`. After every command `reframed()` (`script/build.ts`, by way of `after` of the language) frames a
+  deck anew when something came into its place or left it.
 - **2D ⇄ 3D** — one project seen two ways, see "State". `model/plan.ts` keeps what only one side knows (levels and pile
   lengths in 3D, relations in 2D).
 - **Standard sizes** — `packages/framing/src/materials/presets`: Russia, Europe, USA, Canada, UK, Australia. Every

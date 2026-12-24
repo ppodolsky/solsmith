@@ -106,6 +106,42 @@ describe('a terrace beside what is there', () => {
     expect(says('add({ role: "container", name: "Rock", id: "rock", at: [-100, -100, 0], size: [5200, 3200, 1500] })\nremake("Deck")', plain)).toMatch(/terraceBlocked.*"rock"/); // prettier-ignore
   });
 
+  it('gives way by itself to whatever comes later: a tree, a roof on posts, piles, or its own move', () => {
+    const deck = `terrace({ length: 5000, width: 3000, height: 700, at: [0, 0, 0], name: "Deck", ${PLAIN} })\n`;
+    const plain = run(deck).state;
+    const tree = run(
+      'add({ role: "post", id: "tree", material: "200x200", from: [2450, 1450, 0], to: [2450, 1450, 4000] })',
+      plain,
+      20,
+    ).state;
+    right(tree.model);
+    expect([at(plain.model, 2450, 1450), at(tree.model, 2450, 1450)]).toEqual([true, false]);
+    const gone = run('remove("tree")', tree, 30).state;
+    const shape = (p: Project) => deckIn(p.model).map((i) => i.kind === 'member' && [i.role, i.start, i.end, i.notches]);
+    expect(shape(gone)).toEqual(shape(plain));
+    const off = run('move("Deck", [0, 6000, 0])', tree, 40).state;
+    right(off.model);
+    expect(at(off.model, 2450, 7450)).toBe(true);
+    right(run('move("Deck", [0, -6000, 0])', off, 50).state.model);
+
+    const around = `${RAISED}terrace({ around: "20′", sides: ["front", "back"], width: 3000, ${PLAIN} })\n`;
+    const { model } = run(`${around}piles({ under: "20′", ${PLAIN} })\nroof({ on: "20′", shape: "canopy", ${PLAIN} })`).state;
+    expect(model.items.some((i) => i.kind === 'member' && i.role === 'post')).toBe(true);
+    right(model);
+  });
+
+  it('is left alone by what is far from it, and keeps what was changed in it by hand', () => {
+    const start = run(`terrace({ length: 5000, width: 3000, height: 700, at: [0, 0, 0], name: "Deck", ${PLAIN} })`).state;
+    const far = run('add({ role: "post", material: "100x100", from: [20000, 0, 0], to: [20000, 0, 2000] })', start, 20).state;
+    expect(deckIn(far.model)).toEqual(deckIn(start.model));
+    const last = sticks(start.model, 'decking').at(-1)!;
+    const less = run(`remove("${last.id}")`, start, 30).state;
+    const boards = sticks(less.model, 'decking').length;
+    expect(boards).toBe(sticks(start.model, 'decking').length - 1);
+    const post = run('add({ role: "post", material: "50x50", from: [6000, 1000, 0], to: [6000, 1000, 2000] })', less, 40).state;
+    expect(sticks(post.model, 'decking')).toHaveLength(boards);
+  });
+
   it('follows the ground: level over a slope, on piles that hold where it is lowest', () => {
     const land = { name: 'Plot', step: 2000, columns: 4, rows: 4, levels: Array.from({ length: 16 }, (_, i) => -200 * (i % 4)), at: { x: 0, y: 0 }, turn: 0, zero: 0 }; // prettier-ignore
     const on = { ...EMPTY, model: { ...EMPTY.model, land } } as Project;

@@ -105,9 +105,11 @@ type Head = Omit<Recipe, 'made' | 'pose'>;
 function madeBy<P extends Project>(language: Language<P>, p: P, head: Head, does: readonly Command[]): { state: P; recipe: Recipe | null } {
   const ids = new IdsUnder(head.id);
   let state = p;
+  // what gives way to it is not made by it, and does so when all of it is there
+  const alone: Language<P> = { verbs: language.verbs, queries: language.queries };
   for (const c of does) {
     if (language.verbs[c.do]?.replaces) throw new ScriptError(`a generator cannot use "${c.do}"`);
-    ({ state } = perform(language, state, c, ids));
+    ({ state } = perform(alone, state, c, ids));
   }
   const made = madeBetween(p.model, state.model, does);
   if (!made) return { state, recipe: null };

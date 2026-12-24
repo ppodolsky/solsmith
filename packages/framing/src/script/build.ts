@@ -37,7 +37,8 @@ import { fitLoop, groundOfSoil } from '../heat/ground';
 import { heatOf, heatPlanOf, pumpHouse, type HeatReport } from '../heat/report';
 import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
-import type { FramingModel, Group, Made, Recipe } from '../model/model';
+import { boundsOf, itemPoints } from '../model/geometry';
+import type { FramingModel, Group, Item, Made, Recipe } from '../model/model';
 import { piecesOf } from '../model/recipes';
 import { rawItem } from '../file/world';
 import { alternatives, AUTO_NAMES, autoIn, autoOf, solved, type Auto, type Solved } from './worked';
@@ -462,6 +463,46 @@ export function followed(before: FramingModel, now: FramingModel, recipe: Recipe
   }, now);
 }
 
+/**
+ * Terraces framed anew where something came into their place, left it or was changed there, in the
+ * sizes they have; one that cannot be framed any more stays as it was.
+ */
+export function reframed(before: FramingModel, now: FramingModel): FramingModel {
+  const isTerrace = (g: Group): g is MadeGroup => g.made?.by === 'terrace';
+  if (!now.groups.some(isTerrace) || (before.items === now.items && before.groups === now.groups)) return now;
+  const [was, is] = [new Set(before.items), new Set(now.items)];
+  const changed = [...before.items.filter((i) => !is.has(i)), ...now.items.filter((i) => !was.has(i))];
+  return now.groups.filter(isTerrace).reduce((model, group) => {
+    const old = before.groups.find((g) => g.id === group.id)?.made;
+    if (!old) return model;
+    const isMoved = [old, group.made].map(({ with: { place, origin } }) => JSON.stringify([place, origin]));
+    const others = changed.filter((i) => i.group !== group.id);
+    if (isMoved[0] === isMoved[1] && !areNear(model, itemsOf(model, group.id), others)) return model;
+    const { on: _, ...choice } = group.made.with;
+    try {
+      const base = isOnSomething(group.made) ? baseOf(model, group.made) : null;
+      const next = withChanges(buildTerrace(model, choice, group, base), before).model;
+      const same = JSON.stringify(itemsOf(next, group.id)) === JSON.stringify(itemsOf(model, group.id));
+      return same ? model : next;
+    } catch (e) {
+      if (e instanceof ScriptError) return model;
+      throw e;
+    }
+  }, now);
+}
+const NEAR = 1500; // mm: over a deck and beside it, where its railing and stairs are
+/** Whether any of these is where something stands, or right beside it. */
+function areNear(model: FramingModel, own: readonly Item[], others: readonly Item[]): boolean {
+  const find = finder(model);
+  const box = boundsOf(own.flatMap((i) => [...itemPoints(i, find)]));
+  if (!box) return false;
+  const { min, max } = box;
+  return others.some((i) => {
+    const b = boundsOf(itemPoints(i, find));
+    return b && (['x', 'y', 'z'] as const).every((k) => b.min[k] < max[k] + NEAR && b.max[k] > min[k] - NEAR);
+  });
+}
+
 /** What was made again, one thing or a house with all that goes with it, with what had been changed by hand in each. */
 function withChanges(built: Built, before: FramingModel): Built {
   const was = new Set(before.items);
@@ -598,7 +639,7 @@ export const BUILD = {
     },
   },
   terrace: {
-    says: 'lays a terrace of decking on joists, beams and piles, framed round whatever stands there: walls, posts, tanks, trees drawn as sticks. By itself, `length` × `width`; or `around` something, on the `sides` that are said, `width` from it: a container, a house, or anything else by its id. `sides: ["front", "right"]` meet at the corner. Its railing and stairs are there where the code asks for them. The frame is worked out as a roof is. When something beside it changes, remake() frames it anew. Sizes in mm',
+    says: 'lays a terrace of decking on joists, beams and piles, framed round whatever stands there: walls, posts, tanks, trees drawn as sticks. By itself, `length` × `width`; or `around` something, on the `sides` that are said, `width` from it: a container, a house, or anything else by its id. `sides: ["front", "right"]` meet at the corner. Its railing and stairs are there where the code asks for them. The frame is worked out as a roof is. When something is put in its place, moved or taken away, it is framed anew by itself, in the sizes it has. Sizes in mm',
     takes: `{ around?, ${TAKES.terrace}, name? }`,
     example: 'terrace({ around: "House", sides: ["front", "right"], width: 2000 })',
     run: (p, [given], id) => {
