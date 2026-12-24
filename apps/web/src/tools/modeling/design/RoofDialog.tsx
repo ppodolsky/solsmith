@@ -24,11 +24,11 @@ import { useTrial } from './attempt';
 import { HeatLine } from '../heat/HeatLine';
 import { Coats } from './Coats';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
-import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
 import { AutoChip, WorkedLine } from './WorkedLine';
 import { baseName } from './selection';
 
-type Spec = RoofChoice & { readonly ground?: number | null };
+type Spec = RoofChoice & Safe & { readonly ground?: number | null };
 
 /** Several things could carry the roof, and none is selected. */
 const UNSAID = '';
@@ -72,8 +72,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
     const at = isUnsaid ? null : baseFor(model, find, baseKey, () => 'new');
     return at && { ...at, ...(instead && { instead }) };
   }, [model, baseKey, isUnsaid, instead]);
-  const start = there ? { start: autoOf(there) } : kept && { start: kept.auto };
-  const w = useWorkedOut('roof', chosen, around, { ...start, before: autoOf(group?.made) });
+  const w = useWorkedOut('roof', chosen, around, there ? autoOf(there) : kept?.auto, group?.made);
   const spec = w.shown;
   const right = spec.right ?? spec.sides;
   const put = (patch: Partial<Spec>) => setChosen((s) => ({ ...s, ...patch }));
@@ -175,7 +174,14 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           />
         )}
       </Part>
-      <WorkedLine by="roof" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
+      <WorkedLine
+        by="roof"
+        w={w}
+        around={around}
+        onSafety={(safety) => put({ safety })}
+        onTake={(choice) => set(pickFree(choice, w.auto))}
+        onLeave={onClose}
+      />
       {house && (
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-medium">

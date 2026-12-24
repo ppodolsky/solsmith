@@ -30,7 +30,7 @@ import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Part } from './form';
 import { CeilingPart, FloorPart, LayersPart, UnitFields, WallsPart } from './HouseParts';
 import { Openings } from './Openings';
-import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
 import { AutoChip, WorkedLine } from './WorkedLine';
 
 /** A house as it is being chosen: `warm` has all of its layers, else it is a frame of studs. */
@@ -82,11 +82,10 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const around = useMemo((): Around | null => (isFrame ? { model, ...(group && { instead: group.id }) } : null), [model, isFrame, group]);
   const [spot] = useState(() => freeSpot(model.items, find));
   const placed = useMemo(() => ({ origin: spot, ...chosen }), [spot, chosen]);
-  const start = group ? { start: autoOf(group.made) } : kept && { start: kept.auto };
-  const w = useWorkedOut('house', placed, around, { ...start, before: autoOf(group?.made) });
+  const w = useWorkedOut('house', placed, around, group ? autoOf(group.made) : kept?.auto, group?.made);
   const { origin: _origin, ...rest } = w.shown;
   const spec: HouseChoice = group ? w.shown : rest;
-  const put = (patch: Partial<HouseChoice>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
+  const put = (patch: Partial<HouseChoice> & Safe) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
   /** What somebody chooses stays as it is chosen. */
   const set = (patch: Partial<HouseChoice>) => {
     put(patch);
@@ -131,7 +130,14 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
         <Len id="h-width" label={t('house.width')} value={spec.width} min={500} onValue={(width) => set({ width })} />
         <Len id="h-height" label={t('house.height')} value={spec.height} min={500} max={6000} onValue={(height) => set({ height })} />
       </Part>
-      <WorkedLine by="house" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
+      <WorkedLine
+        by="house"
+        w={w}
+        around={around}
+        onSafety={(safety) => put({ safety })}
+        onTake={(choice) => set(pickFree(choice, w.auto))}
+        onLeave={onClose}
+      />
       <label className="flex items-center gap-2 text-sm font-medium">
         <Switch checked={warm} onCheckedChange={setWarm} /> {t('house.warm')}
       </label>

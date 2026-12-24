@@ -60,7 +60,7 @@ export function checkPile(
     const pull = up - 0.9 * weight;
     const can = screwPile(code, soil, { blade, shaft, depth: depth / 1000, count: piles.length, pulled: pull > 0, frozen: frost ?? 0 });
     if (!can) return null;
-    const press = down + 1.1 * weight;
+    const press = down + 1.1 * weight * margin;
     const of = (kind: CheckKind, value: number, c: { value: number; how: string; ref: Check['ref'] }): Check => ({ kind, use: value / c.value, value, allowed: c.value, how: c.how, ref: c.ref }); // prettier-ignore
     const deep = (kind: CheckKind, least: number, ref: Check['ref']): Check => ({ kind, use: least / depth, value: depth, allowed: least, how: '', ref }); // prettier-ignore
 

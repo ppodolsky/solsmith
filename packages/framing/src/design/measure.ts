@@ -8,7 +8,7 @@ import type { FramingModel, Item, Member } from '../model/model';
 import { takeoff, withFixings } from '../order/takeoff';
 import { costOf, type Cost } from '../prices';
 import { regulated } from '../strength/regulated';
-import { most, tried, type Judged, type PartVerdict, type Trial } from '../strength';
+import { most, triedSafely, type Judged, type PartVerdict, type Trial } from '../strength';
 import type { Problem } from './plan';
 
 export type Find = (id: string) => Material | undefined;
@@ -16,6 +16,7 @@ export type Find = (id: string) => Material | undefined;
 /** A whole design: what it is, whether it holds, and what it comes to. */
 export interface Design<C> {
   readonly choice: C;
+  /** Where it was worked out first, which may be another place than that of the choice. */
   readonly items: readonly Item[];
   readonly judged: readonly Judged[];
   readonly cost: Cost;
@@ -25,7 +26,7 @@ export interface Design<C> {
   readonly pieces: number;
   readonly mass: number;
   readonly volume: number;
-  /** Of the part of it that is nearest to its limit. */
+  /** Of the part of it that is nearest to its limit, at the margin of safety that was asked for: 1 is the limit. */
   readonly use: number;
 }
 
@@ -94,7 +95,7 @@ export class Measure {
   /** The verdicts with it in its place, and what other sizes would do there. */
   tried(items: readonly Item[], along: readonly Item[] = []): Trial {
     const model = { ...this.around, items: [...this.around.items, ...items, ...along] };
-    return tried(model, this.around.site!, this.find, this.catalogue, regulated(model, this.find));
+    return triedSafely(model, this.around.site!, this.find, this.catalogue, regulated(model, this.find), true);
   }
 
   /** What some items cost without what the joints between them take. */

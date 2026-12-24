@@ -2,7 +2,7 @@ import { parse } from 'acorn';
 import type * as E from 'acorn';
 import { plain, ScriptError, type Command, type Json } from './command';
 import { Ids, perform, type Language } from './language';
-import { isPause } from './patience';
+import { isPause, timeWorked } from './patience';
 
 export interface Ran<S> {
   readonly state: S;
@@ -23,6 +23,8 @@ type Value = unknown;
 type Fn = (...args: Value[]) => Value;
 /** A script ends after so many steps and so many ms; its texts and lists stay below so many places. */
 const [STEPS, TIME, SIZE] = [200_000, 10_000, 100_000];
+/** What takes long by itself, a design for some loads, may take this much more, ms. */
+const WORK = 120_000;
 const ENDLESS = 'this takes too long: is there a loop that never ends?';
 
 /** What a question about the document counts for: it is answered from all of it. */
@@ -62,7 +64,8 @@ export function runScript<S>(source: string, state: S, language: Language<S>, ar
 
 class Run<S> {
   private left = STEPS;
-  private readonly until = Date.now() + TIME;
+  private readonly from = Date.now();
+  private readonly before = timeWorked();
   private readonly commands: Command[] = [];
   private readonly calls = new Map<string, Fn>();
   private readonly math = new Map<string, Fn>(MATHS.map((k) => [k, (Math as unknown as Record<string, Fn>)[k]!]));
@@ -115,7 +118,12 @@ class Run<S> {
   /** Counts work; what goes through a whole list or text in one go counts by its length. */
   private spend(steps: number, node?: E.Node): void {
     this.left -= steps;
-    if (this.left < 0 || Date.now() > this.until) throw new ScriptError(ENDLESS, node?.loc?.start.line);
+    if (this.left < 0 || this.isLate()) throw new ScriptError(ENDLESS, node?.loc?.start.line);
+  }
+
+  private isLate(): boolean {
+    const worked = Math.min(WORK, timeWorked() - this.before);
+    return Date.now() - this.from - worked > TIME;
   }
 
   /** Runs a piece of the tree, and puts the line on what goes wrong in it. */

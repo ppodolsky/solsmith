@@ -2,7 +2,7 @@ import { SOILS } from '@buildkit/physics';
 import { ExternalLink } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LoadSite } from '@buildkit/framing';
+import { SAFETY, safetyOf, type LoadSite } from '@buildkit/framing';
 import {
   CODE_IDS,
   CODES,
@@ -22,11 +22,11 @@ import {
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
-import { fmt } from '@/lib/format';
 import { Section } from '../ui';
 import { useUnits } from '../model/derived';
 import type { Quantity } from '../model/units';
 import { QuantityInput } from '../QuantityInput';
+import { SafetyField } from '../SafetyField';
 import { frostOf, setSite, useMatters, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
@@ -36,7 +36,6 @@ const kept = (site: LoadSite | null): Partial<LoadSite> => {
   const { soil, frost, cargo, margin } = site ?? {};
   return { ...(soil && { soil }), ...(frost != null && { frost }), ...(cargo != null && { cargo }), ...(margin && { margin }) };
 };
-const MARGINS = [0, 0.1, 0.25, 0.5, 1];
 
 /** The code, and what its maps say about the place. */
 export function SiteCard() {
@@ -226,20 +225,7 @@ function Place({ site }: { site: LoadSite }) {
       {asksFrost && site.code !== 'ru' && <FrostPlaces site={site} />}
       {asksFrost && frost && site.frost == null && <FrostNote frost={frost} />}
       {frost == null && frostField}
-      <Field label={t('site.margin')} htmlFor="l-margin">
-        <NativeSelect
-          id="l-margin"
-          className="[&>select]:font-sans"
-          value={site.margin ?? 0}
-          onChange={(e) => set({ margin: Number(e.target.value) || undefined })}
-        >
-          {MARGINS.map((m) => (
-            <option key={m} value={m}>
-              {m ? t('site.marginOf', { value: fmt(m * 100, 0) }) : t('site.marginNone')}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
+      <SafetyField id="l-safety" value={safetyOf(site)} onValue={(v) => set({ margin: v > SAFETY.least ? v - SAFETY.least : undefined })} />
       {!known && help}
       <Fold title={t('site.more')} note={`${terrains[site.terrain]} · ${gradeName(grade)}`}>
         <Field label={t('site.terrain')} htmlFor="l-terrain">

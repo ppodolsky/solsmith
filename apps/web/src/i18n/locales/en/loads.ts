@@ -63,9 +63,6 @@ export const loads = {
     freezes: 'The ground freezes {{value}} deep here.',
     station: 'Taken from {{name}}, {{value}} away.',
     frostBy: { rule: 'By the local rules', list: 'By a published list', measured: 'Measured', cold: 'By how cold winters are' },
-    margin: 'Safety on top of the code',
-    marginNone: 'None: the code’s own is enough',
-    marginOf: '{{value}} % more',
     cargo: 'Container with what is in it',
     more: 'More:',
     timber: 'Grade of the timber',
@@ -103,7 +100,7 @@ export const loads = {
     hint: {
       go: 'Not everything is checked yet: see below.',
       all: 'Make the joints and footings as listed below.',
-      margin: 'With {{value}} % on top of the code. Make the joints and footings as listed below.',
+      safety: 'With a margin of safety of {{value}}. Make the joints and footings as listed below.',
       no: 'Do not build it like this.',
       unclear: 'Some parts could not be checked: this is not a yes.',
     },

@@ -2,7 +2,7 @@ import { Ids, perform, type Command } from '@buildkit/script';
 import { holds, wishAgain, worked, type Choice, type Design } from '../design';
 import type { Made } from '../model/model';
 import { act } from './verbs';
-import { sayDesign } from './cheapest';
+import { sayDesign } from './worked';
 import { finder } from './read';
 import { BUILDING } from './index';
 import type { Project } from './state';

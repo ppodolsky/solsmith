@@ -178,9 +178,11 @@ export function usualPart(region: BuiltInId, id: string, length = 0, mass?: numb
       return one ? as(one) : null;
     }
   }
+  // nobody has said yet what a can costs
+  if (what === 'coat') return null;
   const [cap] = (id === 'pile-cap' && goods.cap) || [];
   if (cap) return as(cap);
   const kg = id === 'pile-cap' ? (length ** 2 * WORK.cap.value.value * DENSITY.steel) / 1e9 : (mass ?? WORK.bracket.value.value);
   const [plate] = goods.plate ?? [];
-  return plate ? as(plate, plate.value.value * WORK.welded.value.value * kg) : null;
+  return plate ? { price: { value: plate.value.value * WORK.welded.value.value * kg, per: 'pcs' }, from: plate } : null;
 }

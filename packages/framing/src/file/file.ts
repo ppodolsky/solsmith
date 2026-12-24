@@ -45,11 +45,14 @@ export class FileError extends Error {
  * What says no version is older than 6.
  *
  * - 5: the words of the world (`world.ts`); before it, 1 to 4 were fields of the model;
- * - 6: everything in SI units. Until then snow and wind of the USA were in psf and mph, as its maps print them.
+ * - 6: everything in SI units. Until then snow and wind of the USA were in psf and mph, as its maps print them;
+ * - 7: sizes that nobody says are worked out for the loads. Until then they were the usual ones.
  */
-export const WORLD_VERSION = 6;
+export const WORLD_VERSION = 7;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
+/** The first that works sizes out. */
+export const WORKED_OUT = 7;
 export const versionOf = (raw: unknown): number => (isObject(raw) && typeof raw.solsmith === 'number' ? raw.solsmith : IN_SI - 1);
 
 /** What was said about a site under a code, in SI units whichever version said it. */

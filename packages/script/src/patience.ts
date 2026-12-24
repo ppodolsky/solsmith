@@ -8,7 +8,7 @@ class Pause {
 export const isPause = (e: unknown): boolean => e instanceof Pause;
 
 /** A script that has to wait more often than this does the rest in one go. */
-const PAUSES = 24;
+const PAUSES = 100;
 let canPause = false;
 
 /**
@@ -32,11 +32,19 @@ export async function patiently<T>(run: () => T, finish: (work: Work<unknown>) =
   }
 }
 
+let spent = 0;
+/** ms that went into long work so far, which are not those of the script that waits for it. */
+export const timeWorked = (): number => spent;
+
 /** The outcome of long work: at once, or where somebody has the patience, the next time it is asked for. */
 export function outcome<T>(work: Work<T>): T {
+  const from = Date.now();
   for (;;) {
     const { done, value } = work.next();
-    if (done) return value;
+    if (done) {
+      spent += Date.now() - from;
+      return value;
+    }
     if (canPause) throw new Pause(work); // nothing is wrong: nobody but `patiently` catches it
   }
 }

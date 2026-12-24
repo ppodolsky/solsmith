@@ -714,9 +714,9 @@ test.describe('loads by building codes', () => {
     await page.getByLabel('Soil', { exact: true }).selectOption('gravel');
 
     // strength on top of the code is the user's choice
-    await page.getByLabel('Safety on top of the code').selectOption('0.5');
-    await expect(page.getByRole('status').filter({ hasText: 'With 50 % on top of the code' })).toBeVisible();
-    await page.getByLabel('Safety on top of the code').selectOption('0');
+    await page.getByLabel('Margin of safety').fill('1.5');
+    await expect(page.getByRole('status').filter({ hasText: 'With a margin of safety of 1.5' })).toBeVisible();
+    await page.getByLabel('Margin of safety').fill('1');
     // 1.8 kPa of snow with its factor of 1.4 is in the formula, with the table it is from
     await page.getByText('Loads and calculation').click();
     await expect(page.getByRole('term').filter({ hasText: 'Pressing down' })).toBeVisible();
@@ -748,6 +748,67 @@ test.describe('loads by building codes', () => {
     await expect(page.getByText('What would do:').first()).toBeVisible();
     await noHorizontalOverflow(page);
     await page.goto('./#/modeling/design');
+    await expect(page.getByRole('link', { name: 'NO-GO: it does not hold' })).toBeVisible();
+  });
+
+  test('a roof comes out as strong as asked, a size that is chosen stays, and the order says what it costs', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    await page.evaluate(() =>
+      window.solsmith!.run('site({ code: "ru", snow: 1.8, wind: 0.23, soil: "sand", frost: 1 }); container({ size: "20" })'),
+    );
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    const answer = dialog.getByRole('status').filter({ hasText: 'Cheapest that holds: about' });
+    const cost = async () => Number((await answer.innerText()).match(/about ([\d,]+)/)![1]!.replaceAll(',', ''));
+    await expect(answer).toBeVisible();
+    const before = await cost();
+    await dialog.getByLabel('Margin of safety').fill('2');
+    await expect.poll(async () => ((await answer.isVisible()) ? cost() : 0)).toBeGreaterThan(before);
+
+    await dialog
+      .getByText(/^Frame/)
+      .first()
+      .click();
+    const spacing = dialog.getByLabel('Rafter spacing, mm');
+    const auto = dialog.locator('label', { hasText: 'Rafter spacing' }).locator('..').getByRole('button', { name: 'auto' });
+    await expect(auto).toHaveAttribute('aria-pressed', 'true');
+    await spacing.fill('500');
+    await expect(auto).toHaveAttribute('aria-pressed', 'false');
+    await expect(answer).toContainText('every 500 mm');
+    await noHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+    const made = (await model(page)).groups[0].made.with;
+    expect(made).toMatchObject({ safety: 2, rafterSpacing: 500 });
+    expect(made.auto).not.toContain('rafterSpacing');
+    await page.goto('./#/modeling/loads');
+    await expect(page.getByRole('status').filter({ hasText: 'With a margin of safety of 2' })).toBeVisible();
+    await page.goto('./#/modeling/order');
+    await expect(page.getByText(/^Total with the work about [\d,]+ ₽/)).toBeVisible();
+    await page.getByLabel('Prices').click();
+    await page.getByLabel('Price: Cutting and fixing a stick').fill('0');
+    await expect(page.getByRole('list', { name: 'Work' })).toContainText(/pcs0 ₽/);
+    await noHorizontalOverflow(page);
+  });
+
+  test('one button makes it hold the cheapest way, in one step that can be undone', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    await page.evaluate(() =>
+      window.solsmith!.run(
+        `site({ code: "ru", snow: 1.8, wind: 0.23, soil: "sand", frost: 1 });
+        roof({ on: container({ size: "20" }), shape: "gable", safety: null, rafter: "40x100", rafterSpacing: 900 })`,
+      ),
+    );
+    await page.goto('./#/modeling/loads');
+    await expect(page.getByRole('status').filter({ hasText: 'NO-GO' })).toBeVisible();
+    await page.getByRole('button', { name: 'Make it hold the cheapest way' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'GO: it holds' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make it hold the cheapest way' })).toHaveCount(0);
+    await page.goto('./#/modeling/design');
+    await page.getByRole('button', { name: 'Undo' }).first().click();
     await expect(page.getByRole('link', { name: 'NO-GO: it does not hold' })).toBeVisible();
   });
 

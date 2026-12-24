@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { Ask, Check, CheckKind, Need, PartVerdict, Verdict } from '@buildkit/framing';
+import { SAFETY, type Ask, type Check, type CheckKind, type Need, type PartVerdict, type Verdict } from '@buildkit/framing';
 import { DOCS, SCREWS, SDPWS, type NoteCode } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '@/project/store';
 import { Mend } from './Mend';
-import { useJudged, useLoadUnits, useRegulated, useSite } from './site';
+import { useHeldTo, useJudged, useLoadUnits, useRegulated, useSite } from './site';
 
 export const VERDICT_LOOK = {
   go: { Icon: CircleCheck, text: 'text-ok', box: 'border-ok/50 bg-ok/10', bar: 'bg-ok' },
@@ -33,7 +33,7 @@ export function VerdictBlock({
   const { t } = useTranslation('loads');
   const u = useUnits();
   const { Icon, text, box } = VERDICT_LOOK[v.state];
-  const margin = useSite()?.margin;
+  const safety = useHeldTo(v);
   const open = v.asks.length + notes.length;
   return (
     <>
@@ -42,8 +42,8 @@ export function VerdictBlock({
         <div>
           <p className="text-base font-semibold">{t(titleOf(v))}</p>
           <p className="text-sm">
-            {v.state === 'go' && margin
-              ? t('verdict.hint.margin', { value: percent(margin) })
+            {v.state === 'go' && safety > SAFETY.least
+              ? t('verdict.hint.safety', { value: fmt(safety, 2) })
               : t(`verdict.hint.${complete(v) ? 'all' : v.state}`)}
           </p>
         </div>

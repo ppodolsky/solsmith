@@ -41,7 +41,7 @@ describe('patience', () => {
   it('gives up waiting for what never remembers, and passes on what goes wrong', async () => {
     let asked = 0;
     const forgetful = () => outcome(once(++asked));
-    expect(await patiently(forgetful, finish)).toBe(25);
+    expect(await patiently(forgetful, finish)).toBe(101);
     await expect(
       patiently(() => {
         throw new Error('no');

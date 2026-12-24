@@ -4,9 +4,9 @@ import { inches } from '@buildkit/geometry/units';
 import {
   act,
   at,
-  baseAmong,
   baseOfMade,
   difference,
+  nextToCarry,
   pileUnder,
   takesCap,
   usualPiles,
@@ -18,8 +18,9 @@ import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
-import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
 import { AutoChip, WorkedLine } from './WorkedLine';
+import { baseName } from './selection';
 
 /** Piles in rows: which, how long, how far apart; with `group` other ones in place of those made here. */
 export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
@@ -27,16 +28,16 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const u = useUnits();
   const tried = useTrial();
   const model = useProject((s) => s.model);
-  const [base] = useState(() => (group ? baseOfMade(model, group.made!) : baseAmong(model, useEditor.getState().selection)) ?? null);
+  const [base] = useState(() => (group ? baseOfMade(model, group.made!) : nextToCarry(model, useEditor.getState().selection)) ?? null);
   const usual = useMemo(() => (group ? choiceOf<PileFieldSpec>(group.made!) : usualPiles(model, find, base)), [group, model, base]);
   const caps = CAPS[u.units];
-  const [chosen, setChosen] = useState(usual);
+  const [chosen, setChosen] = useState<PileFieldSpec & Safe>(usual);
   // only what a container brings to its corners is known
   const around = useMemo(
     (): Around | null => (base?.isBox ? { model, base, ...(group && { instead: group.id }) } : null),
     [model, base, group],
   );
-  const w = useWorkedOut('piles', chosen, around, group && { start: autoOf(group.made), before: autoOf(group.made) });
+  const w = useWorkedOut('piles', chosen, around, group && autoOf(group.made), group?.made);
   const spec = w.shown;
   const set = (patch: Partial<PileFieldSpec>) => {
     setChosen((s) => ({ ...s, ...patch }));
@@ -58,7 +59,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   };
   return (
     <FormDialog
-      title={group ? group.name : t('piles.title')}
+      title={group ? group.name : base ? t('piles.under', { name: baseName(t, base) }) : t('piles.title')}
       description={t(group ? 'add.remake' : 'piles.description')}
       error={error}
       submit={t(group ? 'add.change' : 'add.submit')}
@@ -66,7 +67,14 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
       onSubmit={add}
       onClose={onClose}
     >
-      <WorkedLine by="piles" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
+      <WorkedLine
+        by="piles"
+        w={w}
+        around={around}
+        onSafety={(safety) => setChosen((s) => ({ ...s, safety }))}
+        onTake={(choice) => set(pickFree(choice, w.auto))}
+        onLeave={onClose}
+      />
       <Part title={t('piles.pile')}>
         <Mat
           id="f-pile"

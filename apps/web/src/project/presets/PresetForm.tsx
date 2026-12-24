@@ -33,6 +33,7 @@ export function PresetForm({ preset, source, view, onClose }: { preset: Preset; 
       description={preset.about ?? preset.name}
       error={fault(refused, true) ?? fault(trial, false)}
       submit={t('presets.add')}
+      isReady={!!trial}
       onSubmit={() => isReady && void run(false)}
       onClose={onClose}
       other={
@@ -55,7 +56,7 @@ export function PresetForm({ preset, source, view, onClose }: { preset: Preset; 
         view={view}
       />
       <p role="status" className="min-h-5 text-sm text-muted-foreground">
-        {isWorking && trial ? t('presets.working') : isReady && counted(trial.made)}
+        {isWorking ? t('presets.working') : isReady && counted(trial.made)}
       </p>
     </FormDialog>
   );

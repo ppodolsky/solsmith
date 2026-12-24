@@ -1,5 +1,5 @@
 import { CONTAINER_TYPES } from '@buildkit/pile-field';
-import { baseOfMade } from '../design';
+import { baseOfMade, FREE } from '../design';
 import { DoneWith, ScriptError, type Json, type Query } from '@buildkit/script';
 import { readItem } from '../file/file';
 import type { Generated } from '../generate/builder';
@@ -19,7 +19,7 @@ import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
 import type { FramingModel, Group, Made } from '../model/model';
 import { rawItem } from '../file/world';
-import { alternatives, AUTO_NAMES, autoIn, solved, type Auto, type Solved } from './cheapest';
+import { alternatives, AUTO_NAMES, autoIn, autoOf, solved, type Auto, type Solved } from './worked';
 import { checked, finder, materialIn, numberOf, oneOf, optionsOf, pointIn, textOf, type Given } from './read';
 import { change, prune, type Project, type Verbs } from './state';
 
@@ -40,12 +40,12 @@ const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; 
   piles: { names: ['material', 'length', 'cap', 'columns', 'rows', 'stepX', 'stepY', 'at'], materials: ['material'] },
   loop: { names: ['kind', 'pipe', 'holes', 'deep', 'apart', 'length', 'width', 'step', 'depth', 'at'], materials: ['pipe'] },
 };
-const CHEAPEST =
-  'cheapest?: true works out the cheapest sizes that hold under the loads of the site, for all that is not said here; "auto" in place of a size does so for that one';
+const SAFETY_SAYS =
+  'safety?: how strong it has to be, 1 to 3: sizes that are not said here are the cheapest whose every check uses at most 1/safety of what the code allows; 1 is what the code asks. Left out, that of the project, see site(). null: usual sizes, whatever they bear';
 const TAKES = {
-  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + CHEAPEST, // prettier-ignore
-  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks, ' + CHEAPEST, // prettier-ignore
-  piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + CHEAPEST,
+  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + SAFETY_SAYS, // prettier-ignore
+  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks, ' + SAFETY_SAYS, // prettier-ignore
+  piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + SAFETY_SAYS,
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?',
 };
 
@@ -237,8 +237,7 @@ const plainChoice = (o: object): Choice => ({ ...o });
 const done = (p: Project, { model, notes }: Built, id: string, design?: Json, args?: readonly Json[]) =>
   new DoneWith<Project>({ ...p, model }, { id, notes: notes.map((n) => ({ ...n })), ...(design !== undefined && { design }) }, args);
 /** How a command goes into the history when something was worked out for it: with what came out. */
-const settled = ({ cheapest: _, ...given }: Given, { isAsked }: Auto, { found }: Solved): Given | undefined =>
-  isAsked ? { ...given, ...found } : undefined;
+const settled = (given: Given, { isAsked }: Auto, { found }: Solved): Given | undefined => (isAsked ? { ...given, ...found } : undefined);
 
 function newId(m: FramingModel, given: Json | undefined, id: () => string): string {
   if (given === undefined) return id();
@@ -269,13 +268,12 @@ function baseOf(model: FramingModel, { with: { on } }: Made): RoofBase {
   if (!base) throw new ScriptError('what this roof stood on is gone');
   return base;
 }
-const autoOf = ({ with: { auto } }: Made) => (auto as readonly string[] | undefined) ?? [];
 
 /** Makes a group again; a roof on it follows it, in the sizes it has. */
 function remade(
   model: FramingModel,
   { id, name, made }: MadeGroup,
-  auto: Auto = { fields: autoOf(made), isAsked: false, said: {} },
+  auto: Auto = autoIn(made.by, { auto: autoOf(made) }, made),
 ): Built & { readonly solved: Solved } {
   const { on: _, ...choice } = chosen(model, made.by, made.with, auto.said);
   if (made.by === 'roof') {
@@ -326,7 +324,7 @@ export const BUILD = {
     },
   },
   roof: {
-    says: 'puts a roof on something, in place of the one that is there; what is left out is as usual for the sizes of the project. `on`: id or name of a container or a house; "new:20-standard" adds a container; `keep` leaves the old roof. Sizes in mm, `pitch` in degrees',
+    says: 'puts a roof on something, in place of the one that is there; sizes that are left out are worked out for the snow and wind of site(), and are the usual ones until those are known; the rest is as usual. `on`: id or name of a container or a house; "new:20-standard" adds a container; `keep` leaves the old roof. Sizes in mm, `pitch` in degrees',
     takes: `{ on?, ${TAKES.roof}, warm?: rooms go up to it and it is insulated, name?, keep? }`,
     example: 'roof({ on: "House", shape: "gable", pitch: 30 })',
     run: (p, [given], id) => {
@@ -352,7 +350,7 @@ export const BUILD = {
     },
   },
   house: {
-    says: 'adds a house; openings are { wall: "front" | "right" | "back" | "left", kind: "door" | "window", offset, width, height, sill }. A bare frame, or with `warm: true` all of its layers from the foundation to the ceiling, with insulation as thick as the code of the place asks for; `foot` is what it stands on then. Sizes in mm',
+    says: 'adds a house; the frame of it is worked out as a roof is; openings are { wall: "front" | "right" | "back" | "left", kind: "door" | "window", offset, width, height, sill }. A bare frame, or with `warm: true` all of its layers from the foundation to the ceiling, with insulation as thick as the code of the place asks for; `foot` is what it stands on then. Sizes in mm',
     takes: `{ warm?, foot?: "swedish" | "finnish" | "joists" | "none", ${TAKES.house}, name? }`,
     example: 'house({ warm: true, wall: "masonry", foot: "finnish", length: 9000, width: 7000 })',
     run: (p, [given], id) => {
@@ -394,7 +392,7 @@ export const BUILD = {
     },
   },
   piles: {
-    says: 'drives piles in rows; `at` is the head of the first; or `under` a container or a house, at its corners and evenly between them. As deep as the frost and the soil of the site ask for when length is left out. With `cheapest: true` under a container they are worked out for what it weighs (`cargo` of the site) and the roof on it. Sizes in mm',
+    says: 'drives piles in rows; `at` is the head of the first; or `under` a container or a house, at its corners and evenly between them. As deep as the frost and the soil of the site ask for when length is left out. Under a container they are worked out for what it weighs (`cargo` of the site) and the roof on it. Sizes in mm',
     takes: `{ under?, ${TAKES.piles}, name? }`,
     example: 'piles({ columns: 4, rows: 2, stepX: 2000, stepY: 2400, at: [0, 0, 300] })',
     run: (p, [given], id) => {
@@ -403,7 +401,9 @@ export const BUILD = {
       const { name, under, ...sizes } = options;
       const auto = autoIn('piles', sizes);
       const base = under === undefined ? null : baseNamed(model, under);
-      const usual = { ...plainChoice(usualPiles(model, finder(model), base)), ...(base && { under: base.key }) };
+      // usual ones stand on their own, as they did before any were worked out
+      const isFor = base && sizes.safety !== null;
+      const usual = { ...plainChoice(usualPiles(model, finder(model), base)), ...(isFor && { under: base.key }) };
       const group = `piles-${id()}`;
       const design = solved(model, 'piles', chosen(model, 'piles', usual, auto.said), auto, base ? { base } : {});
       const built = buildPiles(model, design.choice, { id: group, name: textOf(name, 'name', 'Piles') });
@@ -412,13 +412,17 @@ export const BUILD = {
     },
   },
   remake: {
-    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again; `cheapest: true` does so for all that is not said here, `cheapest: false` leaves them as they are from now on. Changes made in it by hand are lost',
+    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. Changes made in it by hand are lost',
     takes: 'name or id, { what is different, as for roof, house, piles or loop }',
     example: 'remake("Roof", { rafterSpacing: 400 })',
     run: (p, [what, given]) => {
       const group = madeGroup(p.model, what);
       const isHouse = group.made.by === 'house';
-      const options = optionsOf(given, [...CHOICES[group.made.by].names, ...AUTO_NAMES, ...(isHouse ? ['foot', 'warm'] : [])]);
+      const options = optionsOf(given, [
+        ...CHOICES[group.made.by].names,
+        ...(FREE[group.made.by].length ? AUTO_NAMES : []),
+        ...(isHouse ? ['foot', 'warm'] : []),
+      ]);
       const { wall, foot, warm, ...said } = options;
       // walls of another kind and other foundations come with their own layers
       const { made } = group;
@@ -427,7 +431,7 @@ export const BUILD = {
       const under = foot === undefined ? footOf(old) : oneOf(foot, HOUSE_FEET, 'foot');
       const layers = !isHouse ? {} : warm === true ? warmed(p.model, old, kind, under) : layersFrom(p.model, old, kind, under);
       const turned = { ...group, made: { ...made, with: { ...made.with, ...layers } } };
-      const auto = autoIn(made.by, said, autoOf(made));
+      const auto = autoIn(made.by, said, made);
       const built = remade(p.model, turned, auto);
       const args = settled(options, auto, built.solved);
       // boards under rafters are as thick as the house below wants them
@@ -445,7 +449,7 @@ export const BUILD = {
 
 export const DESIGNS = {
   designs: {
-    says: 'other ways to make a roof, a house or piles under a container that are there so that it holds the loads of the site: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
+    says: 'other ways to make a roof, a house or piles under a container that are there so that it holds the loads of the site with its margin of safety: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
     takes: 'name or id',
     example: 'designs("Roof").map((d) => d.best + " " + d.cost)',
     answer: ({ model }, [what]) => {

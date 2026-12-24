@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyModel } from '../model/model';
 import { findMaterial, PRESETS } from '../materials/presets';
 import { BUILDING } from '../script';
-import { judge } from './judge';
+import { judge } from './safety';
 import type { Verdict } from './types';
 
 const roofOn = (house: string): Verdict => {

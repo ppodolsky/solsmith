@@ -2,7 +2,8 @@ import { MPH, PSF } from '@buildkit/geometry/units';
 import { emptySite, type CodeId } from '@buildkit/norms';
 import { containerBox, generateRoof, footprintOf, PRESETS, vec, type BuiltInId, type RoofSpec, type Vec3 } from '../index';
 import type { Item, LoadSite, Member, Panel, Role } from '../model/model';
-import { judge, type Judged } from './judge';
+import type { Judged } from './judge';
+import { judge } from './safety';
 import type { Verdict } from './types';
 
 /** Things the tests of the strength check are built from. */

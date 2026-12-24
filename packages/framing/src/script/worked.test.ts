@@ -3,8 +3,11 @@ import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
 import { emptyModel } from '../model/model';
 import { finished } from '../design';
+import { offered } from '../model/swap';
+import { judge } from '../strength';
 import { act, BUILDING, type Project } from './index';
 import { isMended, mended } from './mend';
+import { finder } from './read';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
 const run = (source: string, on = EMPTY, step = 1) => runScript(source, on, BUILDING, { step });
@@ -13,8 +16,8 @@ const BOX = 'container({ size: "20" })\n';
 const withOf = (p: Project) => p.model.groups[0]!.made!.with;
 type Told = { readonly design: { readonly holds: boolean; readonly cost: number; readonly about?: boolean } };
 
-describe('cheapest: true', () => {
-  const made = run(`${SITE}${BOX}roof({ name: "Roof", cheapest: true, beam: "150x150" })`);
+describe('sizes worked out for a margin of safety', () => {
+  const made = run(`${SITE}${BOX}roof({ name: "Roof", beam: "150x150" })`);
 
   it('works out what is not said, and says what it comes to', () => {
     const { design } = made.value as unknown as Told;
@@ -29,7 +32,6 @@ describe('cheapest: true', () => {
   it('goes into the history with what came out, so that it stays when prices change', () => {
     const last = made.commands.at(-1)!;
     const [said] = last.args as [Record<string, Json>];
-    expect(said).not.toHaveProperty('cheapest');
     expect(said).toMatchObject({ beam: '150x150', rafter: withOf(made.state).rafter, auto: withOf(made.state).auto });
     const dear = run(`${SITE}${BOX}price({ "ru-40x150@6000": { value: 99999, per: "pcs" } })`).state;
     const t = new Timeline(BUILDING);
@@ -46,14 +48,17 @@ describe('cheapest: true', () => {
     const free = run('remake("Roof", { beam: "auto" })', steep.state, 10);
     expect(withOf(free.state).auto).toContain('beam');
     expect(withOf(free.state).auto).not.toContain('rafter');
-    const still = run('remake("Roof", { cheapest: false, pitch: 5 })', made.state, 9);
+    const still = run('remake("Roof", { safety: null, pitch: 5 })', made.state, 9);
     expect(withOf(still.state)).not.toHaveProperty('auto');
     expect(withOf(still.state).rafter).toBe(withOf(made.state).rafter);
   });
 
   it('keeps usual sizes until the loads are said, and takes them up then', () => {
-    const early = run(`${BOX}roof({ name: "Roof", cheapest: true })`);
-    const plain = run(`${BOX}roof({ name: "Roof" })`);
+    const early = run(`${BOX}roof({ name: "Roof" })`);
+    expect((early.value as unknown as { design: Json }).design).toEqual({ holds: false, wants: ['site({ code, snow, wind })'] });
+    const plain = run(`${BOX}roof({ name: "Roof", safety: null })`);
+    expect(withOf(plain.state)).not.toHaveProperty('auto');
+    expect(plain.value).not.toHaveProperty('design');
     expect(early.state.model.items).toEqual(plain.state.model.items);
     const later = run(`${SITE}remake("Roof", {})`, early.state, 2);
     expect(withOf(later.state).rafterSpacing).not.toBe(withOf(plain.state).rafterSpacing);
@@ -76,14 +81,18 @@ describe('cheapest: true', () => {
       }
       return 'nothing wrong';
     };
-    expect(wrong('remake("Roof", { cheapest: "yes" })')).toBe('cheapest is true or false');
+    expect(wrong('remake("Roof", { safety: "yes" })')).toBe('safety is a number from 1 to 3, or null for the usual sizes');
+    expect(wrong('roof({ safety: 0.9 })')).toBe('safety cannot be below 1: that is what the code asks');
+    expect(wrong('site({ safety: 0.5 })')).toMatch(/below 1/);
+    expect(wrong('roof({ safety: 4 })')).toBe('safety goes up to 3');
+    expect(wrong('roof({ cheapest: true })')).toMatch(/there is no "cheapest" here/);
     expect(wrong('remake("Roof", { pitch: "auto" })')).toMatch(/what can be worked out/);
-    expect(act('roof', { cheapest: true }).args).toEqual([{ cheapest: true }]);
+    expect(act('roof', { safety: 1.5 }).args).toEqual([{ safety: 1.5 }]);
   });
 
   it('works out piles for what a container weighs, and asks for that', () => {
     const under = `container({ size: "20", at: [0, 0, 300] })\n`;
-    const piles = 'piles({ name: "Piles", under: "20′", cheapest: true })';
+    const piles = 'piles({ name: "Piles", under: "20′" })';
     const early = run(`${SITE}${under}${piles}`).value as unknown as { design: { wants: string[] } };
     expect(early.design.wants[0]).toMatch(/cargo/);
     const { state, value } = run(`${SITE}site({ cargo: 6 })\n${under}${piles}`);
@@ -95,30 +104,30 @@ describe('cheapest: true', () => {
   });
 
   it('works out the frame of a house under its roof, and leaves alone what no verdict looks at', () => {
-    const { state, value } = run(`${SITE}house({ name: "House", cheapest: true })`);
+    const { state, value } = run(`${SITE}house({ name: "House" })`);
     expect((value as unknown as Told).design.holds).toBe(true);
-    const plain = withOf(run(`${SITE}house({ name: "House" })`).state);
+    const plain = withOf(run(`${SITE}house({ name: "House", safety: null })`).state);
     const { auto, stud, studSpacing, plate, header, ...rest } = withOf(state);
     expect(auto).toEqual(['stud', 'studSpacing', 'header']);
     expect(plate).toBe(stud);
     expect(plain).toMatchObject(rest);
     // boards and wool are made for one distance between studs
     expect(studSpacing).toBe(plain.studSpacing);
-    const both = run(`roof({ on: "House", name: "Roof", cheapest: true })\ncheck()`, state, 9);
+    const both = run(`roof({ on: "House", name: "Roof" })\ncheck()`, state, 9);
     expect((both.value as { state?: string }[]).flatMap((c) => c.state ?? [])).toEqual(['go']);
     expect(header).toEqual(expect.any(String));
   });
 
   it('has nothing to say about walls of blocks', () => {
-    const { value } = run(`${SITE}house({ warm: true, wall: "masonry", cheapest: true })`);
+    const { value } = run(`${SITE}house({ warm: true, wall: "masonry" })`);
     expect((value as unknown as { design: { wants: string[] } }).design.wants).toHaveLength(1);
   });
 
   it('mends a roof that does not hold and the piles under it, as remake does, in small steps', () => {
     const weak = run(`${SITE}site({ cargo: 4, snow: 0.5 })
 container({ size: "20", at: [0, 0, 300] })
-piles({ name: "Piles", under: "20′", material: "ru-pile-screw-76x3.5" })
-roof({ name: "Roof", rafter: "40x100", rafterSpacing: 900, pitch: 5 })`).state;
+piles({ name: "Piles", under: "20′", material: "ru-pile-screw-76x3.5", safety: null })
+roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 5 })`).state;
     const states = (p: Project) => (run('check()', p).value as { state?: string }[]).flatMap((c) => c.state ?? []);
     expect(states(weak)).toEqual(['no']);
     const mending = finished(
@@ -133,10 +142,82 @@ roof({ name: "Roof", rafter: "40x100", rafterSpacing: 900, pitch: 5 })`).state;
     const t = new Timeline(BUILDING);
     const { state } = t.do(t.begin(weak), mending.commands);
     expect(states(state)).toEqual(['go']);
-    expect(state.model.items).toEqual(
-      run('remake("Roof", { cheapest: true }); remake("Piles", { cheapest: true })', weak, 9).state.model.items,
-    );
+    expect(state.model.items).toEqual(run('remake("Roof", { safety: 1 }); remake("Piles", { safety: 1 })', weak, 9).state.model.items);
   });
+
+  describe('of more than the code asks', () => {
+    type Safe = { readonly design: { readonly holds: boolean; readonly cost: number; readonly safety: number } };
+    const roof = (safety: string, site = '') => run(`${SITE}${site}${BOX}roof({ name: "Roof", ${safety} })`);
+    /** The largest share of what the code allows that any part of the roof uses. */
+    const useOf = ({ model }: Project) => {
+      const own = new Set(model.items.flatMap((i) => (i.group ? [i.id] : [])));
+      // held to the code alone, whatever was asked for
+      const bare = { ...model, groups: [], site: { ...model.site!, margin: 0 } };
+      const parts = judge(bare, bare.site, finder(model), offered(model)).flatMap((j) => j.v?.parts ?? []);
+      // how deep frost and the code want a pile is a measure, not a strength
+      const checks = parts.filter((x) => own.has(x.id)).flatMap((x) => x.checks.filter((c) => c.kind !== 'frost' && c.kind !== 'depth'));
+      return Math.max(...checks.map((c) => c.use));
+    };
+    const safe = (x: { readonly value: Json }) => (x.value as unknown as Safe).design;
+
+    it('uses no more than its share of what the code allows, and costs no less', () => {
+      let before = 0;
+      for (const s of [1, 1.25, 1.5, 2]) {
+        const made = roof(`safety: ${s}`);
+        expect(safe(made)).toMatchObject({ holds: true, safety: s });
+        expect(useOf(made.state), `at ${s}`).toBeLessThanOrEqual(1 / s + 1e-9);
+        // the search is exact within a few percent
+        expect(safe(made).cost, `at ${s}`).toBeGreaterThan(before * 0.97);
+        before = safe(made).cost;
+      }
+    });
+
+    it('is the higher one of the project and its own, not both', () => {
+      const [own, project] = [roof('safety: 1.5'), roof('', 'site({ safety: 1.5 })\n')];
+      expect(project.state.model.site!.margin).toBe(0.5);
+      const items = (x: { readonly state: Project }) => x.state.model.items;
+      expect(items(project)).toEqual(items(own));
+      expect(items(roof('safety: 1.25', 'site({ safety: 1.5 })\n'))).toEqual(items(own));
+      expect(items(roof('safety: 1.5', 'site({ safety: 1.25 })\n'))).toEqual(items(own));
+      expect(withOf(project.state)).not.toHaveProperty('safety');
+      // the word of earlier versions
+      expect(run('site({ margin: 0.5 })', roof('').state).state.model.site).toEqual(project.state.model.site);
+    });
+
+    it('is asked for again, and kept with every other change', () => {
+      const made = roof('');
+      const strong = run('remake("Roof", { safety: 1.5 })', made.state, 9);
+      expect(strong.state.model.items).toEqual(roof('safety: 1.5').state.model.items);
+      const steep = run('remake("Roof", { pitch: 25 })', strong.state, 10);
+      expect(safe(steep).safety).toBe(1.5);
+      expect(useOf(steep.state)).toBeLessThanOrEqual(1 / 1.5 + 1e-9);
+      const plain = run('remake("Roof", { safety: null })', steep.state, 11).state;
+      expect(withOf(plain)).not.toHaveProperty('safety');
+      expect(plain.model.items).toEqual(steep.state.model.items);
+    });
+
+    it('is what it is judged by, and what is below it is not', () => {
+      const states = (p: Project) => (run('check()', p).value as { state?: string }[]).flatMap((c) => c.state ?? []);
+      const made = roof('').state;
+      expect(states(made)).toEqual(['go']);
+      const group = made.model.groups[0]!;
+      const asked = { ...group, made: { ...group.made!, with: { ...group.made!.with, safety: 2 } } };
+      expect(states({ ...made, model: { ...made.model, groups: [asked] } })).toEqual(['no']);
+      // a house that just holds is no obstacle to a stronger roof
+      const house = run(`${SITE}house({ name: "House" })\nroof({ on: "House", name: "Roof" })`).state;
+      const strong = run('remake("Roof", { safety: 2 })', house, 9);
+      expect(states(strong.state)).toEqual(['go']);
+    });
+  });
+
+  it('works out the same thing in many places once', () => {
+    const rows = `for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) roof({ on: container({ size: "20", at: [i * 20000, 0, 0] }) });`;
+    const { state } = run(`${SITE}site({ snow: 2.1 })\n${rows}`);
+    const [first, ...more] = state.model.groups.map((g) => ({ ...g.made!.with, on: '' }));
+    expect(more).toHaveLength(11);
+    for (const x of more) expect(x).toEqual(first);
+    expect((run('check()', state).value as { state?: string }[]).flatMap((c) => c.state ?? [])).toEqual(Array(12).fill('go'));
+  }, 8_000);
 
   it('tells what all of it comes to, and who says so', () => {
     type Bill = { total: number; about?: boolean; lines: { price: string; total?: number; usual?: string }[] };

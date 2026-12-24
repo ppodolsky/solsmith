@@ -6,8 +6,8 @@ import { kitOf } from './drawing';
  * The presets that come with the app: generators in the language everybody can write, and things as
  * they were kept. Their texts are English; `i18n/presets` has them in other languages.
  *
- * What is to be found by a search rather than asked for (the cheapest rafters, the fewest piles) is an
- * argument of the verb that makes the thing, and goes into its call here.
+ * Rafters, posts and piles are not asked for: the verbs work out the cheapest that hold the loads of the
+ * place with the margin of safety that is asked for.
  */
 export type View = '2d' | '3d';
 export interface BuiltIn extends Preset {
@@ -31,7 +31,8 @@ const ROOF = `
 const on = ask("On", selected()[0], { thing: ["container", "house"] });
 const shape = ask("Shape", "gable", { of: { gable: "Two slopes", mono: "One slope", canopy: "Over the yard too" } });
 const pitch = ask("Pitch, °", shape === "gable" ? 30 : 8, { min: 3, max: 60 });
-roof({ on: on || "new:20-standard", shape, pitch, cheapest: true });
+const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
+roof({ on: on || "new:20-standard", shape, pitch, safety });
 `;
 
 const HOUSE = `
@@ -39,8 +40,10 @@ const length = ask("Length", 6000, { unit: "mm", min: 2000, max: 20000 });
 const width = ask("Width", 4000, { unit: "mm", min: 2000, max: 12000 });
 const wall = ask("Walls", "frame", { of: { frame: "Frame", timber: "Timber", masonry: "Masonry" } });
 const warm = ask("With insulation", false);
-const { id } = house({ length, width, wall, warm, cheapest: true });
-if (ask("With a roof", true)) roof({ on: id, shape: "gable", cheapest: true });
+const roofed = ask("With a roof", true);
+const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
+const { id } = house({ length, width, wall, warm, safety });
+if (roofed) roof({ on: id, shape: "gable", safety });
 `;
 
 const CONTAINERS = `
@@ -74,11 +77,12 @@ const SHELTER = `
 const size = ask("Container", "20", ${SIZES});
 const shape = ask("Shape", "gable", { of: { gable: "Two slopes", mono: "One slope" } });
 const above = ask("Above the ground", 300, { unit: "mm", min: 100, max: 1500 });
+const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
 const [x, y, z] = freeSpot();
 const box = container({ size, at: [x, y, z + above] });
-roof({ on: box, shape, cheapest: true });
+roof({ on: box, shape, safety });
 // they carry the roof too
-piles({ under: box, cheapest: true });
+piles({ under: box, safety });
 `;
 
 const WORKBENCH = `

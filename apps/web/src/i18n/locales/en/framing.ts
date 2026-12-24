@@ -208,6 +208,7 @@ export const framing = {
   piles: {
     more: 'Plate, level, position',
     title: 'Piles',
+    under: 'Piles: {{name}}',
     description: 'Piles in rows. In the 2D drawing you can place each one where you need it.',
     name: 'Piles',
     pile: 'Pile',
@@ -547,6 +548,7 @@ export const framing = {
     badSection: 'The wall is too thick for this section.',
     badStock: 'List the lengths it is sold in, with spaces between them.',
   },
+  safety: { label: 'Margin of safety', hint: '1 is what the code asks; 1.5 is half as strong again.' },
   worked: {
     auto: 'auto',
     isAuto: 'Worked out. Tap to keep this size whatever changes',
@@ -560,6 +562,7 @@ export const framing = {
     all: 'Work out the cheapest sizes',
     unloaded: 'To have piles worked out, put them under a container and choose the soil and what it weighs in Loads.',
     others: 'Other ways',
+    only: 'This one has the fewest pieces and is the lightest too.',
     take: 'Take it',
     prices: 'By usual prices there, with the work. Type your own in the order list.',
     merit: { cheapest: 'cheapest', fewest: 'fewest pieces', lightest: 'lightest' },

@@ -29,7 +29,7 @@ export interface WorkedOut<S> {
   readonly best: Design<Choice> | null | undefined;
   /** Which fields are to be worked out from now on. */
   setAuto(auto: readonly string[]): void;
-  /** What a command has to say beside the choices of the user. */
+  /** What a command has to say beside the choices of the user, so that it does not work anything out itself. */
   readonly said: Choice;
 }
 
@@ -38,14 +38,15 @@ const PAUSE = 200; // ms
 
 /**
  * Works out the sizes that nobody has chosen while a dialog is open. `around`: null when it is not
- * known yet, or nothing about it can be worked out; `start`: fields that are open at first; `before`:
- * those that were worked out for the thing that is made again.
+ * known yet, or nothing about it can be worked out; `start`: fields that are open at first;
+ * `made`: the thing that is made again.
  */
 export function useWorkedOut<S extends object>(
   by: Made['by'],
   spec: S,
   around: Around | null,
-  { start = FREE[by], before = [] }: { readonly start?: readonly string[]; readonly before?: readonly string[] } = {},
+  start: readonly string[] = FREE[by],
+  made?: Made,
 ): WorkedOut<S> {
   const [auto, setAuto] = useState(start);
   const [found, setFound] = useState<Found | null>(null);
@@ -74,8 +75,8 @@ export function useWorkedOut<S extends object>(
   const best = now?.best;
   const shown = best ? ({ ...best.choice } as unknown as S) : spec;
   const values = Object.fromEntries(auto.map((f) => [f, (shown as Choice)[f]]));
-  const isOther = JSON.stringify(auto) !== JSON.stringify(before);
-  const said = canWork && auto.length ? { ...values, auto } : before.length && isOther ? { auto } : {};
+  const isLess = choice.safety == null && made?.with.safety != null;
+  const said = { ...values, auto, ...(isLess && { safety: null }) };
   return { shown, auto, canWork, isWorking: !!key && !now, best, setAuto, said };
 }
 
@@ -85,6 +86,10 @@ export const without = (auto: readonly string[], patch: object): readonly string
 export const pickFree = (choice: Choice, auto: readonly string[]): Choice => Object.fromEntries(auto.map((f) => [f, choice[f]]));
 /** Fields that were worked out for something that is there. */
 export const autoOf = (made: Made | undefined): readonly string[] => (made?.with.auto as readonly string[] | undefined) ?? [];
+/** With the margin of safety that is asked for a thing itself; without, that of the project counts. */
+export interface Safe {
+  readonly safety?: number | undefined;
+}
 /** What was chosen for it, without the words about how. */
 export function choiceOf<S extends object>(made: Made): S {
   const { on: _on, under: _under, auto: _auto, ...choice } = made.with;

@@ -2,7 +2,7 @@ import {
   ABOUT_ASKING,
   ABOUT_BUILDING,
   BUILDING,
-  commandInSi,
+  commandNow,
   containerBox,
   findMaterial,
   fromFile,
@@ -189,13 +189,13 @@ export type VerbName = keyof typeof VERBS;
 /** A command of this language. */
 export const act = (verb: VerbName, ...args: readonly unknown[]): Command => command(verb, ...args);
 export const newHistory = () => new Timeline<Whole>(LANGUAGE);
-/** The history stored with an open project, whichever version kept it: today it is told in SI units. */
+/** The history stored with an open project, whichever version kept it: it says the same today. */
 export const readHistory = (history: Timeline<Whole>, log: unknown, whole: Whole, version: number): Log<Whole> =>
   history.restore(
     log,
     whole,
     (base) => readWhole(base, version),
-    (c, before) => commandInSi(c, before.model, version),
+    (c, before) => commandNow(c, before.model, version),
   );
 
 const FROM_ABOVE = `The same project has a drawing from above, for setting out: points, lines, circles, texts and piles on points, with

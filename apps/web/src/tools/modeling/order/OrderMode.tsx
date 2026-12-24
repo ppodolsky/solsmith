@@ -219,6 +219,17 @@ function Group({
   const per = unitOf(lines) ?? chosen;
   const byLine = pricedByLine(lines, per);
   const money = useMoney();
+  /** What is taken while nothing is typed, by the unit that is chosen. */
+  const hintOf = (l: CostLine) => {
+    const one = !l.usual
+      ? undefined
+      : l.price?.per === per
+        ? l.price.value
+        : per === 'pcs' && l.total != null
+          ? l.total / l.count
+          : undefined;
+    return one === undefined ? t('order.price') : `≈ ${fmt(one, one < 100 ? 2 : 0)}`;
+  };
   const price = (l: CostLine, key: string, name: string) => (
     <NumberInput
       className="w-24"
@@ -226,7 +237,7 @@ function Group({
       min={0}
       max={1e9}
       allowEmpty
-      placeholder={l.usual && l.price?.per === per ? `≈ ${fmt(l.price.value, l.price.value < 100 ? 2 : 0)}` : t('order.price')}
+      placeholder={hintOf(l)}
       aria-label={t('order.priceOf', { name })}
       onValue={(v) => doing.typed('price', { [key]: v == null ? null : { value: v, per } })}
     />

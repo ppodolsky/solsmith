@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { choices, FREE, holds, worked, type Choice, type Made, type Merit } from '@buildkit/framing';
+import { choices, FREE, holds, safetyAsked, safetyOf, worked, type Choice, type Made, type Merit } from '@buildkit/framing';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { inTurns } from '@/lib/turns';
@@ -10,27 +10,27 @@ import { cn } from '@/lib/utils';
 import { useMoney, useProblem, useSummary, upper } from './said';
 import { findIn } from '@/project/store';
 import { useUnits } from '../model/derived';
-import type { Around, WorkedOut } from './worked';
+import { SafetyField } from '../SafetyField';
+import type { Around, Safe, WorkedOut } from './worked';
 
 /** The first thing a dialog says: the cheapest that holds and what it comes to, or why nothing does. */
 export function WorkedLine<S>({
   by,
   w,
   around,
+  onSafety,
   onTake,
   onLeave,
 }: {
   by: Made['by'];
   w: WorkedOut<S>;
   around: Around | null;
+  /** Undefined takes that of the project. */
+  onSafety: (safety: number | undefined) => void;
   onTake: (choice: Choice) => void;
   onLeave: () => void;
 }) {
-  // prettier-ignore
   const { t } = useTranslation('framing');
-  const money = useMoney();
-  const summary = useSummary();
-  const problem = useProblem();
   if (!around) return null;
   if (!w.canWork)
     return (
@@ -41,6 +41,26 @@ export function WorkedLine<S>({
         </Link>
       </p>
     );
+  const least = safetyOf(around.model.site);
+  const own = (w.shown as Safe).safety;
+  return (
+    <div className="space-y-2">
+      <SafetyField
+        id={`${by}-safety`}
+        value={safetyAsked(around.model.site, own)}
+        least={least}
+        onValue={(v) => onSafety(v > least ? v : undefined)}
+      />
+      <Answer by={by} w={w} around={around} onTake={onTake} />
+    </div>
+  );
+}
+
+function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>; around: Around; onTake: (choice: Choice) => void }) {
+  const { t } = useTranslation('framing');
+  const money = useMoney();
+  const summary = useSummary();
+  const problem = useProblem();
   if (!w.auto.length)
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => w.setAuto(FREE[by])}>
@@ -71,7 +91,7 @@ export function WorkedLine<S>({
         <Icon className={cn('mt-0.5 size-4 shrink-0', isGood ? 'text-ok' : 'text-err')} />
         <div className="min-w-0 text-sm">
           <p className="font-semibold">{isGood ? t('worked.holds', { value: money(best.cost) }) : t('worked.nothing')}</p>
-          <p>{isGood ? `${summary(best)}.` : problem(best.problems)}</p>
+          <p>{isGood ? summary(best) : problem(best.problems)}</p>
         </div>
       </div>
       {isGood && (
@@ -111,6 +131,7 @@ function Others<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
         {t('worked.working')}
       </p>
     );
+  if (list.length === 1) return <p>{t('worked.only')}</p>;
   return (
     <>
       <ul className="divide-y">

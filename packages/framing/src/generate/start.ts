@@ -158,6 +158,17 @@ export function nextBase(model: Pick<FramingModel, 'items' | 'groups'>, picked: 
   return baseAmong(model, picked) ?? (all.length === 1 ? all[0]! : bare.length === 1 ? bare[0]! : null);
 }
 
+/** What new piles go under when nobody says: what is picked, else the only container that is off the ground with nothing under it. */
+export function nextToCarry(model: Pick<FramingModel, 'items' | 'groups' | 'land'>, picked: readonly string[]): RoofBase | null {
+  const ground = groundOf(model);
+  const heads = model.items.flatMap((i) => (i.kind === 'member' && i.role === 'pile' ? [i.start.z > i.end.z ? i.start : i.end] : []));
+  const inAir = roofBases(model).filter(({ isBox, footprint: { origin: o, length, width } }) => {
+    const isOver = (p: Vec3) => p.x > o.x && p.x < o.x + length && p.y > o.y && p.y < o.y + width;
+    return isBox && o.z > ground(o.x, o.y) + 1 && !heads.some(isOver);
+  });
+  return baseAmong(model, picked) ?? (inAir.length === 1 ? inAir[0]! : null);
+}
+
 /** Containers that could be added to carry a roof. */
 export const newBases = (at: Vec3): (RoofBase & { readonly type: ContainerType; readonly height: ContainerHeight })[] =>
   CONTAINER_TYPES.flatMap((type) =>

@@ -34,15 +34,6 @@ interface Roof {
 export const frostAt = (site: LoadSite): number | null =>
   site.soil === 'gravel' ? 0 : (site.frost ?? (site.soil ? (frostDepth(site.code, site.place, site.soil)?.depth ?? null) : null));
 
-/** Every regulated surface with its loads, and for roofs whether what carries them holds. */
-export const judge = (
-  model: Model,
-  site: LoadSite,
-  find: Find,
-  catalogue: readonly Material[],
-  surfaces: readonly Regulated[] = regulated(model, find),
-): Judged[] => tried(model, site, find, catalogue, surfaces).judged;
-
 /** A verdict, and what would become of it with other sizes in the same places. */
 export interface Trial {
   readonly judged: Judged[];
@@ -68,6 +59,7 @@ const loadName = (...numbers: readonly number[]) => numbers.map((v) => v.toPreci
 const stressName = (x: Piece) =>
   `${x.kind} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
 
+/** Every regulated surface with its loads, and for roofs whether what carries them holds, all to the margin of the site. */
 export function tried(
   model: Model,
   site: LoadSite,
