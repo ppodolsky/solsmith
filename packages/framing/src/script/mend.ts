@@ -1,12 +1,12 @@
 import { Ids, perform, type Command } from '@buildkit/script';
-import { holds, wishAgain, worked, type Choice, type Design } from '../design';
+import { faults, holds, wishAgain, worked, type Choice, type Design } from '../design';
 import { Measure, problemsOf } from '../design/measure';
 import type { Problem } from '../design/plan';
 import type { FramingModel, Made } from '../model/model';
 import { offered } from '../model/swap';
 import { changedByHand } from './made';
 import { act } from './verbs';
-import { sayDesign } from './worked';
+import { autoOf, sayDesign } from './worked';
 import { finder } from './read';
 import { BUILDING } from './index';
 import type { Project } from './state';
@@ -55,12 +55,29 @@ export function* mended(p: Project, ids: readonly string[]): Generator<void, Men
   return { commands, made };
 }
 
+/**
+ * These commands, and after them others for what they made too weak: a house with more insulation weighs
+ * more. Sizes that still do stay as they are, and so do those that somebody chose.
+ */
+export function* settled(p: Project, commands: readonly Command[]): Generator<void, readonly Command[], void> {
+  const next = commands.reduce((now, c) => perform(BUILDING, now, c, new Ids(0)).state, p);
+  const weak: string[] = [];
+  for (const { id, made } of next.model.groups) {
+    const was = p.model.groups.find((g) => g.id === id)?.made;
+    if (!was || !made || !autoOf(made).length || JSON.stringify(was.with) === JSON.stringify(made.with)) continue;
+    yield;
+    if (faults(ownProblems(next.model, id)) > faults(ownProblems(p.model, id))) weak.push(id);
+  }
+  return weak.length ? [...commands, ...(yield* mended(next, weak)).commands] : commands;
+}
+
 /** Whether a thing holds as it is there, with what was changed in it by hand. */
-function isSoundIn(model: FramingModel, id: string): boolean {
+const isSoundIn = (model: FramingModel, id: string): boolean => holds({ problems: ownProblems(model, id) });
+function ownProblems(model: FramingModel, id: string): readonly Problem[] {
   const own = model.items.filter((i) => i.group === id);
   const others = model.items.filter((i) => i.group !== id);
   const trial = new Measure({ ...model, items: others }, finder(model), offered(model)).tried(own);
-  return holds({ problems: problemsOf(trial, own).filter(isItsOwn) });
+  return problemsOf(trial, own).filter(isItsOwn);
 }
 const isItsOwn = (x: Problem) => x.code !== 'part' || x.isOwn;
 

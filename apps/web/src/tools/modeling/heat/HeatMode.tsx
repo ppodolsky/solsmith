@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { housesOf } from '@buildkit/framing';
+import { energyOf, housesOf } from '@buildkit/framing';
 import { Field } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
@@ -15,10 +15,12 @@ import { useEditor } from '../model/editor';
 import { AirCard } from './AirCard';
 import { AnswerCard } from './AnswerCard';
 import { GroundCard } from './GroundCard';
+import { ImproveCard } from './ImproveCard';
 import { LossesCard } from './LossesCard';
 import { PlaceCard } from './PlaceCard';
 import { PlanCard } from './PlanCard';
 import { useHeat } from './report';
+import { SourceCard } from './SourceCard';
 import { SunCard } from './SunCard';
 import { YearCard } from './YearCard';
 
@@ -68,7 +70,8 @@ export default function HeatMode() {
           <p className="p-6 text-center text-sm text-muted-foreground">{t('none.place')}</p>
         ) : (
           <>
-            <AnswerCard r={r} />
+            <AnswerCard r={r} energy={energyOf(model, r)} />
+            {r.verdict !== 'open' && <ImproveCard r={r} energy={energyOf(model, r)} />}
             <LossesCard r={r} />
             <AirCard r={r} />
             <GroundCard r={r} />
@@ -78,6 +81,7 @@ export default function HeatMode() {
         )}
       </div>
       <div className="space-y-4 lg:col-start-2 lg:row-start-2">
+        {typeof r !== 'string' && <SourceCard energy={energyOf(model, r)} />}
         {typeof r !== 'string' && <PlanCard r={r} />}
         <div className="space-y-1 px-4">
           <p role="note" className="pb-2 text-sm">

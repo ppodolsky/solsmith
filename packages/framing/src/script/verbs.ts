@@ -6,9 +6,10 @@ import { GROUND } from './ground';
 import { OBJECTS } from './objects';
 import { PROJECT } from './project';
 import { PROTECT } from './protect';
+import { ENERGY } from './energy';
 import { WARMTH } from './warmth';
 
-export const VERBS = { ...BUILD, ...CHANGE, ...CHEAPEN, ...OBJECTS, ...GROUND, ...PROJECT, ...WARMTH, ...PROTECT } as const;
+export const VERBS = { ...BUILD, ...CHANGE, ...CHEAPEN, ...OBJECTS, ...GROUND, ...PROJECT, ...WARMTH, ...ENERGY, ...PROTECT } as const;
 
 export type VerbName = keyof typeof VERBS | 'make';
 /** A command of this language. */

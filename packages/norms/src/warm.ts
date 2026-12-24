@@ -27,7 +27,7 @@ import {
   type Entry,
   type MostHeat,
 } from './library';
-import type { Weather } from './climate';
+import { countryOf, type Weather } from './climate';
 import type { CodeId, Ref } from './types';
 
 /** What codes want of a warm house: how well each surface holds heat, how much air there is, how long the sun shines in. */
@@ -94,10 +94,9 @@ const COUNTRIES: Readonly<Record<string, readonly [DocId, Entry<MostHeat>]>> = {
   Poland: ['wt', WT.most],
   Latvia: ['lbn002', LBN002.most],
 };
-const countryOf = (w: Weather): string => w.place.slice(w.place.lastIndexOf(', ') + 2);
 
 function euWants(w: Weather, h: WarmHouse): HeatWants {
-  const own = COUNTRIES[countryOf(w)];
+  const own = COUNTRIES[countryOf('eu', w)];
   const [doc, e] = own ?? COUNTRIES.Germany!;
   const u = e.value;
   const want = (most: number): HeatWant => ({ r: 1 / most, ground: true, ref: at(doc, e), ...(!own && { borrowed: true }) });
@@ -265,7 +264,7 @@ export function airWants(code: CodeId, w: Weather | null, h: Rooms): AirWant {
   }
   const extract = out(EN16798.extract.value);
   const rehva = at('en16798', EN16798.extract);
-  const country = w && countryOf(w);
+  const country = w && countryOf(code, w);
   if (country === 'Germany') {
     const [a, b, c] = DIN1946.air.value.of;
     const area = Math.max(DIN1946.air.value.least, Math.min(210, h.area));
@@ -292,7 +291,7 @@ export function recoveryWant(code: CodeId, w: Weather): { readonly isDue: boolea
     const { share, deep, under } = NBC936.recovery.value;
     return { isDue: false, least: w.design < under ? Math.max(share, deep) : share, ref: at('nbc936', NBC936.recovery) };
   }
-  if (code === 'eu' && countryOf(w) === 'Finland')
+  if (code === 'eu' && countryOf(code, w) === 'Finland')
     return { isDue: false, least: FI1010.recovery.value, ref: at('fi1010', FI1010.recovery) };
   return null;
 }

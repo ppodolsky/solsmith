@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { HeatReport } from '@buildkit/framing';
-import { Fold } from '@/components/fold';
+import { Fold, FoldCard } from '@/components/fold';
 import { fmt } from '@/lib/format';
-import { Section } from '../ui';
 import { months } from './axis';
 import { MonthBars } from './charts';
 import { NumberTable } from './NumberTable';
@@ -31,7 +30,7 @@ export function YearCard({ r }: { r: HeatReport }) {
     return n(r.months[m]![c]);
   };
   return (
-    <Section title={t('year.title')} action={<span className="text-xs text-muted-foreground">{units.field('energy').unit}</span>}>
+    <FoldCard title={t('year.title')} note={`${units.energy(r.year)}, ${units.energyPerArea(r.perMetre)}`} lazy>
       <MonthBars
         label={t('year.title')}
         values={r.months.map((m) => m.heating)}
@@ -47,6 +46,6 @@ export function YearCard({ r }: { r: HeatReport }) {
           rows={short.map((name, m) => ({ name, cells: cols.map((c) => cell(c, m)) }))}
         />
       </Fold>
-    </Section>
+    </FoldCard>
   );
 }

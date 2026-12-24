@@ -1,5 +1,5 @@
 import { FRAMES, GLAZING, PROFILE_SHAPES, SOILS, SPACERS, STUFFS, type Profile, type SoilId, type WindowBuild } from '@buildkit/physics';
-import { CODES, FLOOR_USES, RECUPERATORS, SUBJECTS, TIMBER } from '@buildkit/norms';
+import { CODES, FLOOR_USES, FUELS, RECUPERATORS, SUBJECTS, TIMBER } from '@buildkit/norms';
 import type { Land, Pad } from '@buildkit/terrain';
 import { MPH, PSF } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
@@ -8,6 +8,8 @@ import {
   AIR_WAYS,
   DEFAULT_HEAT,
   DEFAULT_SETTINGS,
+  HEAT_SOURCES,
+  type EnergyPlan,
   type HeatPlan,
   MAKERS,
   PRICE_UNITS,
@@ -92,6 +94,7 @@ export function readModel(raw: unknown, version = WORLD_VERSION): FramingModel {
     settings: readSettings(raw.settings),
     ...(raw.site == null ? {} : { site: readSite(siteInSi(raw.site, isObject(raw.site) && raw.site.code, version)) }),
     ...(raw.heat == null ? {} : { heat: readHeat(raw.heat) }),
+    ...(raw.energy == null ? {} : { energy: readEnergy(raw.energy) }),
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
     ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),
     ...(raw.protect == null ? {} : { protect: readProtect(raw.protect) }),
@@ -466,6 +469,21 @@ export function readHeat(v: unknown): HeatPlan {
     leak: within(o.leak, 0, 20, d.leak),
     north: within(o.north, -360, 360, d.north),
     flow: within(o.flow, 25, 80, d.flow),
+  };
+}
+
+/** What warms a house and what a kWh costs. */
+export function readEnergy(v: unknown): EnergyPlan {
+  const o = object(v);
+  const typed = object(o.prices ?? {});
+  const prices = FUELS.flatMap((f) => {
+    const price = typed[f];
+    if (price == null) return [];
+    return [[f, number(price) >= 0 && number(price) <= 1e6 ? number(price) : fail()] as const];
+  });
+  return {
+    ...(o.source == null ? {} : { source: HEAT_SOURCES.find((s) => s === o.source) ?? fail() }),
+    ...(prices.length && { prices: Object.fromEntries(prices) }),
   };
 }
 

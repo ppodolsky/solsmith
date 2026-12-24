@@ -114,7 +114,7 @@ const said = (r: HeatReport) => ({
   missing: r.envelope.missing,
 });
 
-function reportFor(model: FramingModel, name: Json | undefined): HeatReport {
+export function reportFor(model: FramingModel, name: Json | undefined): HeatReport {
   const group = name === undefined ? undefined : model.groups.find((g) => g.id === name || g.name === name);
   const r = heatOf(model, finder(model), name === undefined ? undefined : (group?.id ?? ''));
   if (r === 'noPlace') throw new ScriptError('say where it stands first: site({ code, place })');

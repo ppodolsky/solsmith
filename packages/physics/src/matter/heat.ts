@@ -70,3 +70,13 @@ export const GROUND_LOOP = {
   warmer: entry('VDI 4640-1', 'K by which deep ground is warmer than the air over it, on average', 1),
   pump: entry('NIBE S1255 at B0 and B10, W35 to W65', 'share of the ideal, and K lost at each exchanger', { share: 0.55, across: 4 }),
 };
+
+export const AIR_PUMP = {
+  curve: entry(
+    'Ruhnau et al. 2019, doi 10.1038/s41597-019-0199-y',
+    'factor by K between the air and the water: a + b × K + c × K²',
+    [6.08, -0.0941, 0.000464],
+  ),
+  least: entry('the same', 'K the curve begins with', 15),
+  real: entry('the same', 'what is left of it in houses', 0.85),
+};
