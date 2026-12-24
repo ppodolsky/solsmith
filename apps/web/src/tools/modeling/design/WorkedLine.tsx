@@ -92,6 +92,7 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
         <div className="min-w-0 text-sm">
           <p className="font-semibold">{isGood ? t('worked.holds', { value: money(best.cost) }) : t('worked.nothing')}</p>
           <p>{isGood ? summary(best) : problem(best.problems)}</p>
+          {isGood && best.problems.length > 0 && <p>{t('worked.joints')}</p>}
         </div>
       </div>
       {isGood && (

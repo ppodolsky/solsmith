@@ -1,4 +1,4 @@
-import { add, cross, dot, scale, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
+import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { memberFrame, memberLength } from '../model/geometry';
 import { isPileMaterial, isWood, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Member, Role } from '../model/model';
@@ -246,18 +246,28 @@ export function jointsOf(model: Pick<FramingModel, 'items'>, find: Find): Joint[
       const mat = i.kind === 'member' ? find(i.material) : undefined;
       return i.kind === 'member' && mat?.kind === 'stick' && memberLength(i) > 1 ? [blockOf(i, mat)] : [];
     })
-    .map((b) => ({ b, from: b.mid.x - reach(b, X) - TOUCH - sheet, to: b.mid.x + reach(b, X) + TOUCH + sheet }))
-    .sort((p, q) => p.from - q.from);
+    .map((b) => {
+      const by = vec(reach(b, X), reach(b, Y), reach(b, Z));
+      const edge = (side: 1 | -1) => {
+        const at = (from: number, far: number) => from + side * far + side * TOUCH + side * sheet;
+        return vec(at(b.mid.x, by.x), at(b.mid.y, by.y), at(b.mid.z, by.z));
+      };
+      return { b, from: edge(-1), to: edge(1) };
+    })
+    .sort((p, q) => p.from.x - q.from.x);
   const found: Joint[] = [];
-  blocks.forEach(({ b, to }, i) => {
-    for (let k = i + 1; k < blocks.length && blocks[k]!.from <= to; k++) {
-      const joint = jointOf(b, blocks[k]!.b, sheet);
+  blocks.forEach(({ b, from, to }, i) => {
+    for (let k = i + 1; k < blocks.length && blocks[k]!.from.x <= to.x; k++) {
+      const other = blocks[k]!;
+      // most pairs are nowhere near each other
+      if (other.from.y > to.y || other.to.y < from.y || other.from.z > to.z || other.to.z < from.z) continue;
+      const joint = jointOf(b, other.b, sheet);
       if (joint) found.push(joint);
     }
   });
   return [...found, ...solesOf(blocks.map((x) => x.b), found)]; // prettier-ignore
 }
-const X = { x: 1, y: 0, z: 0 };
+const [X, Y, Z] = [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
 const DOWN = { x: 0, y: 0, z: -1 };
 
 /** Bottom plates of walls: with studs on them and no wood under them to be fastened to. */

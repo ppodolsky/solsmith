@@ -11,7 +11,7 @@ export function useMoney(): (cost: { readonly total: number; readonly isAbout: b
   return ({ total, isAbout }) => {
     // what is only about right is not said to the last coin
     const step = isAbout ? 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, total))) - 2) : 1;
-    const value = `${fmt(Math.round(total / step) * step, 0)} ${currency}`;
+    const value = `${fmt(Math.round(total / step) * step, 0)}\u00a0${currency}`; // the sign stays with its number
     return isAbout ? t('worked.about', { value }) : value;
   };
 }

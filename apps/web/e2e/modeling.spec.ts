@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
+/** Sizes are worked out in turns with the drawing, which is slow without a graphics card. */
+const WORKED = { timeout: 20_000 };
 const KEY = 'buildkit/project/v1';
 
 /** Opens `route` on a clean device in English; the Russian browser still gets Russian sizes first. */
@@ -17,7 +19,10 @@ const fresh = async (page: Page, route: string, language = 'en') => {
 };
 const noHorizontalOverflow = async (page: Page) =>
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-const model = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state.model, KEY);
+const model = async (page: Page) => {
+  await page.waitForFunction((k) => localStorage.getItem(k), KEY); // a new project is saved a moment after it is there
+  return page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state.model, KEY);
+};
 const saved = async (page: Page, click: () => Promise<void>) => {
   const [file] = await Promise.all([page.waitForEvent('download'), click()]);
   return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
@@ -786,10 +791,10 @@ test.describe('loads by building codes', () => {
     const dialog = page.getByRole('dialog');
     const answer = dialog.getByRole('status').filter({ hasText: 'Cheapest that holds: about' });
     const cost = async () => Number((await answer.innerText()).match(/about ([\d,]+)/)![1]!.replaceAll(',', ''));
-    await expect(answer).toBeVisible();
+    await expect(answer).toBeVisible(WORKED);
     const before = await cost();
     await dialog.getByLabel('Margin of safety').fill('2');
-    await expect.poll(async () => ((await answer.isVisible()) ? cost() : 0)).toBeGreaterThan(before);
+    await expect.poll(async () => ((await answer.isVisible()) ? cost() : 0), WORKED).toBeGreaterThan(before);
 
     await dialog
       .getByText(/^Frame/)
@@ -800,7 +805,7 @@ test.describe('loads by building codes', () => {
     await expect(auto).toHaveAttribute('aria-pressed', 'true');
     await spacing.fill('500');
     await expect(auto).toHaveAttribute('aria-pressed', 'false');
-    await expect(answer).toContainText('every 500 mm');
+    await expect(answer).toContainText('every 500 mm', WORKED);
     await noHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Build the roof' }).click();
     const made = (await model(page)).groups[0].made.with;
@@ -809,7 +814,7 @@ test.describe('loads by building codes', () => {
     await page.goto('./#/modeling/loads');
     await expect(page.getByRole('status').filter({ hasText: 'With a margin of safety of 2' })).toBeVisible();
     await page.goto('./#/modeling/order');
-    await expect(page.getByText(/^Total with the work about [\d,]+ ₽/)).toBeVisible();
+    await expect(page.getByText(/^Total with the work about [\d,]+\s₽/)).toBeVisible();
     await page.getByLabel('Prices').click();
     await page.getByLabel('Price: Cutting and fixing a stick').fill('0');
     await expect(page.getByRole('list', { name: 'Work' })).toContainText(/pcs0 ₽/);
@@ -829,7 +834,7 @@ test.describe('loads by building codes', () => {
     await page.goto('./#/modeling/loads');
     await expect(page.getByRole('status').filter({ hasText: 'NO-GO' })).toBeVisible();
     await page.getByRole('button', { name: 'Make it hold the cheapest way' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'GO: it holds' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'GO: it holds' })).toBeVisible(WORKED);
     await expect(page.getByRole('button', { name: 'Make it hold the cheapest way' })).toHaveCount(0);
     await page.goto('./#/modeling/design');
     await page.getByRole('button', { name: 'Undo' }).first().click();
@@ -1035,6 +1040,8 @@ test('a project of a US user from before SI units is shown as it was, and lookin
   await expect(snow).toHaveValue('42.5');
   await expect(page.getByLabel(/^Basic wind speed/)).toHaveValue('115');
 
+  // it is saved in SI a moment after it is opened
+  await expect.poll(async () => (await model(page)).site.snow).toBeCloseTo(42.5 * 0.04788025898, 9);
   // through every field, as with the Tab key
   const first = await model(page);
   for (const tab of ['loads', 'heat']) {

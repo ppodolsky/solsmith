@@ -561,6 +561,7 @@ export const framing = {
     site: 'Say where it stands, to have them worked out',
     all: 'Work out the cheapest sizes',
     unloaded: 'To have piles worked out, put them under a container and choose the soil and what it weighs in Loads.',
+    joints: 'Some joints want more than their usual screws: see Assembly.',
     others: 'Other ways',
     only: 'This one has the fewest pieces and is the lightest too.',
     take: 'Take it',
