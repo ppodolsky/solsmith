@@ -42,7 +42,7 @@ const THING = ['id', 'role', 'group', 'material', 'from', 'to', 'roll', 'cutStar
 /** Choices about each thing that is made as a whole, and which of them are materials. */
 const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; readonly materials: readonly string[] }>> = {
   roof: {
-    names: ['shape', 'pitch', 'raise', 'fall', 'canopySpan', 'inset', 'eaves', 'sides', 'right', 'rafter', 'rafterSpacing', 'rafterRun', 'beam', 'post', 'postSpacing', 'mountBy', 'longPost', 'piles', 'ridge', 'tie', 'counterBatten', 'batten', 'battenSpacing', 'sheathing', 'membrane', 'insulation', 'inside', 'fascia', 'covering', 'ground'], // prettier-ignore
+    names: ['shape', 'pitch', 'raise', 'fall', 'canopySide', 'canopySpan', 'inset', 'eaves', 'sides', 'right', 'rafter', 'rafterSpacing', 'rafterRun', 'beam', 'post', 'postSpacing', 'mountBy', 'longPost', 'piles', 'ridge', 'tie', 'counterBatten', 'batten', 'battenSpacing', 'sheathing', 'membrane', 'insulation', 'inside', 'fascia', 'covering', 'ground'], // prettier-ignore
     materials: ['rafter', 'beam', 'post', 'longPost', 'ridge', 'tie', 'counterBatten', 'batten', 'sheathing', 'membrane', 'insulation', 'fascia', 'covering'], // prettier-ignore
   },
   house: {
@@ -55,7 +55,7 @@ const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; 
 const SAFETY_SAYS =
   'safety?: how strong it has to be, 1 to 3: sizes that are not said here are the cheapest whose every check uses at most 1/safety of what the code allows; 1 is what the code asks. Left out, that of the project, see site(). null: usual sizes, whatever they bear';
 const TAKES = {
-  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + SAFETY_SAYS, // prettier-ignore
+  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, canopySide?: "back" | "front": the side of the base it is on, as of a house: front is where y is least, fall?: "back": down away from a canopy, or to where y is least without one | "front": the other way, covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + SAFETY_SAYS, // prettier-ignore
   house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, nailing?: between nails at the edges of its sheets, 50 to 150, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, middle?: true for what bears a wide house where boards do not reach across: a beam on posts along its middle, over a girder on its own piles; beam?, beams?, girders?, rims?: boards side by side of the beam, the girder and round the floor, post?, bay?: between posts and piles along the house at most, fit?: insulation as thick as the code asks, ' + SAFETY_SAYS, // prettier-ignore
   piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + SAFETY_SAYS,
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?',
@@ -132,6 +132,7 @@ function chosen(model: FramingModel, by: Made['by'], before: Choice, said: Given
     }
     if (k === 'ceiling' && v != null)
       return nested(model, v, (before.ceiling as object | null | undefined) ?? warmHouse(model, finder(model)).ceiling!);
+    if (k === 'canopySide') return oneOf(v, ['back', 'front'], 'canopySide');
     if (k === 'kind') return oneOf(v, LOOP_KINDS, 'kind');
     const usual = before[k];
     if (v !== null && usual != null && typeof v !== typeof usual) throw new ScriptError(`${k} has to be a ${typeof usual}`);

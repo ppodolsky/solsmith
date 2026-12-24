@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'ru-RU', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
-/** Sizes are worked out in turns with the drawing, which is slow without a graphics card. */
+/** Sizes are worked out in turns with the drawing, which is slow without a graphics card; so is leaving it. */
 const WORKED = { timeout: 20_000 };
 const KEY = 'buildkit/project/v1';
 
@@ -104,6 +104,26 @@ test.describe('3D modeling', () => {
     await expect.poll(xs).toEqual([0, 600, 1200, 1800]);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(xs).toEqual([0]);
+  });
+
+  test('a roof is mirrored to the other side from its menu, and back from its window', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    await run('container({ size: "20" }); roof({ safety: null })');
+    const farthest = () => run('Math.max(...find("pile").map((p) => p.from[1]))') as Promise<number>;
+    expect(await farthest()).toBeGreaterThan(2438);
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({ button: 'right', position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('menuitem', { name: 'Mirror to the other side' }).click();
+    await expect.poll(farthest).toBeLessThan(0);
+
+    await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('button', { name: 'Change', exact: false }).first().click();
+    await expect(page.getByLabel('Canopy is')).toContainText('At the front');
   });
 
   test('the menu of a post copies it to where the next click is', async ({ page }) => {
@@ -294,7 +314,8 @@ test.describe('3D modeling', () => {
 
     await page.goto('./#/modeling/order');
     const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
-    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs');
+    // without a graphics card the drawing that is left behind can hold the browser up for seconds
+    await expect(order.filter({ hasText: 'Corner-fitting clamp' })).toContainText('8 pcs', WORKED);
     await expect(order.filter({ hasText: 'Screw pile' })).toContainText('6 pcs');
     await expect(order.filter({ hasText: 'My tube' })).toContainText('3 m × 1 pc');
     await expect(order.filter({ hasText: 'My tube' })).toContainText('kg');

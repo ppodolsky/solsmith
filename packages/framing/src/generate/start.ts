@@ -6,7 +6,7 @@ import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
 import { containerKind, FITTING } from '../materials/iso-container';
 import { isPileMaterial, isWood, stuffOf, substanceOf, type Material, type SheetMaterial } from '../materials/materials';
-import type { Box, Footprint, FramingModel, Item } from '../model/model';
+import type { Box, Footprint, FramingModel, Item, Made } from '../model/model';
 import { presetOf } from '../materials/presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../materials/units';
@@ -306,3 +306,10 @@ export function usualPiles(
 }
 /** The furthest that piles stand apart, mm. */
 const PILE_STEP = 3000;
+
+/** What makes a single slope lie the other way about, a canopy on the other side; null for what has no other side. */
+export function otherSide({ by, with: w }: Made): Pick<Partial<RoofChoice>, 'canopySide' | 'fall'> | null {
+  if (by !== 'roof' || w.shape === 'gable') return null;
+  if (w.shape === 'mono') return { fall: w.fall === 'front' ? 'back' : 'front' };
+  return { canopySide: w.canopySide === 'front' ? 'back' : 'front' };
+}
