@@ -1,5 +1,5 @@
 import { isFilm, type StuffId } from '@buildkit/physics';
-import { stuffOf, substanceOf, type Material } from '@buildkit/framing';
+import { stuffOf, substanceOf, type Guarded, type Material } from '@buildkit/framing';
 import type { Layer } from './editor';
 
 /** Colours of materials: variables of `stage/materials.css`. */
@@ -43,6 +43,17 @@ export function colourOf(layer: Layer, m: Material | undefined): string {
   const stuff = stuffOf(m);
   if (layer === 'insulation' && isFilm(stuff)) return '--mat-film';
   return STUFFS[stuff] ?? COLOURS[layer];
+}
+
+/** Of wood that is painted, treated under pressure, or goes grey in the rain; null where it keeps its own colour. */
+export function finishOf(g: Pick<Guarded, 'base' | 'out' | 'in' | 'place'> | undefined): string | null {
+  if (!g) return null;
+  if (g.out === 'paint') return '--mat-painted';
+  if (g.out === 'tar') return '--mat-tarred';
+  if (g.out) return '--mat-stained';
+  if (g.place.wet) return '--mat-weathered';
+  if (g.base === 'pressure') return '--mat-treated';
+  return g.in === 'white' || g.in === 'floorOil' ? '--mat-whitened' : null;
 }
 
 /** Of a layer in a section, where only the material tells. */

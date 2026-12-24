@@ -16,6 +16,8 @@ import {
 } from '../materials/materials';
 import type { FramingModel, Member, Panel, Role, TakeoffSettings } from '../model/model';
 import type { Fastener, FixingCount } from '../joints';
+import type { CoatNeed } from '../protect/amounts';
+import type { Protection } from '../protect/report';
 import { packStock, type Bin, type Packing, type Piece } from './packing';
 import type { PartId } from '../materials/parts';
 
@@ -95,6 +97,8 @@ export interface Takeoff {
   readonly panels: readonly PanelTakeoff[];
   readonly parts: readonly PartTakeoff[];
   readonly fasteners: readonly FastenerTakeoff[];
+  /** Paint and preservative; `withCoats` adds them. */
+  readonly coats: readonly CoatNeed[];
   /** m³ of timber in place and bought. */
   readonly timberNet: number;
   readonly timberBought: number;
@@ -157,6 +161,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
     panels,
     parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : (a.length ?? 0) - (b.length ?? 0))),
     fasteners: model.settings.fasteners ? sheetFasteners(panels) : [],
+    coats: [],
     timberNet: sum(wood, (t) => t.netVolume),
     timberBought: sum(wood, (t) => t.boughtVolume),
     steelNet:
@@ -174,6 +179,9 @@ export const withFixings = (t: Takeoff, fixings: readonly FixingCount[]): Takeof
   ...t,
   fasteners: [...fixings.map(({ what, ...f }) => ({ id: what, ...f })), ...t.fasteners],
 });
+
+/** The same with what goes on its wood, when it is to be treated. */
+export const withCoats = (t: Takeoff, p: Protection): Takeoff => (p.on ? { ...t, coats: p.coats } : t);
 
 /** Timber first, then steel, then piles. */
 const family = (m: StickMaterial): number => (m.pile ? 2 : isWood(m) ? 0 : 1);

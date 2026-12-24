@@ -77,6 +77,7 @@ export const project = {
       settings: 'Order settings',
       price: 'Prices',
       joint: 'Joint',
+      protect: 'Wood protection',
       site: 'Site',
       land: 'Land',
       levelPlace: 'Level place',

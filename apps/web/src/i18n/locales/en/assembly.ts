@@ -21,6 +21,7 @@ export const assembly = {
     stem: 'Low wall on it',
     boards: 'Insulation under the slab',
     slab: 'Slab',
+    treat: 'Protect the wood',
     base: 'Beams under the floor',
     floor: 'Floor',
     walls: 'Walls',
@@ -39,9 +40,11 @@ export const assembly = {
     covering: 'Roofing',
     windows: 'Windows and doors',
     outer: 'Outside of the walls',
+    coatOut: 'Paint outside',
     insulation: 'Insulation',
     vapour: 'Vapour barrier',
     lining: 'Inside of the rooms',
+    coatIn: 'Finish inside',
     other: 'The rest',
   },
   /** What to do; a line whose size is not known is left out. */
@@ -92,6 +95,15 @@ export const assembly = {
       pour: 'Pour it in one go up to {{top}} and smooth it.',
       square: 'Measure the forms across: both ways must be {{diagonal}}.',
       cure: 'Keep it wet under film for a week. Start the floor heating only after 28 days, slowly.',
+    },
+    treat: {
+      yard: 'Pieces that come pressure-treated: {{yard}}. Only cut them to length, do not plane or rip them.',
+      coat: 'Brush or dip the wood on all sides before it goes up: {{area}}, {{coats}} coats, {{apart}} h apart.',
+      ends: 'Flood every cut end, hole and notch with preservative, {{sealed}} coats. The same for what you cut later.',
+      boards: 'Give the cladding its first coat of finish now, tongues and backs too: they are out of reach later.',
+      weather: 'Above {{cold}}, on wood no wetter than {{wet}}. Keep rain off for {{dry}} h.',
+      metal: 'Fasten treated wood only with hot-dip galvanized or stainless steel.',
+      safe: 'Wear gloves, glasses and a mask. Never burn offcuts of treated wood.',
     },
     base: {
       lay: 'Lay the beams level on the piles or posts, with their bow up.',
@@ -171,6 +183,12 @@ export const assembly = {
       wind: 'Put the insulation tight to the wall and the wind barrier over it, from the bottom up.',
       gap: 'Keep the gap behind the cladding open at the bottom and the top, with a mesh against mice.',
     },
+    coatOut: {
+      primer: 'Prime first and let it dry for a day.',
+      coat: '{{coats}} coats on {{area}}, {{apart}} h apart.',
+      weather: 'Above {{cold}}, on wood no wetter than {{wet}}, not in full sun. Keep rain off for {{dry}} h.',
+      again: 'Look at it every spring. Renew the sunny side after about {{sun}}, the shaded one after {{shade}}.',
+    },
     insulation: {
       dry: 'Only when the roof is on and everything is dry inside.',
       fit: 'Fit it tight between the studs or rafters, without gaps and without squeezing it.',
@@ -180,6 +198,11 @@ export const assembly = {
       seal: 'Tape every joint, pipe and cable, and glue it to floor, walls and ceiling: one open hole lets in more damp than all of the film.',
     },
     lining: { last: 'Close it only after cables and pipes are in and the film has been checked.' },
+    coatIn: {
+      sand: 'Sand it lightly and take the dust off.',
+      coat: '{{coats}} coats on {{area}}, {{apart}} h apart.',
+      warm: 'Above {{cold}}, with the windows open. Do not touch it for {{dry}} h.',
+    },
     other: { place: 'Put it in place as the picture shows.' },
   },
   joints: {

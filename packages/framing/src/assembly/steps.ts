@@ -15,6 +15,7 @@ export const STEP_KINDS = [
   'stem',
   'boards',
   'slab',
+  'treat',
   'base',
   'floor',
   'walls',
@@ -33,9 +34,11 @@ export const STEP_KINDS = [
   'covering',
   'windows',
   'outer',
+  'coatOut',
   'insulation',
   'vapour',
   'lining',
+  'coatIn',
   'other',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
@@ -104,7 +107,7 @@ export function sorter(model: Pick<FramingModel, 'items' | 'groups'>, find: Find
 }
 
 /** Where walls begin: on what the lowest of them stands. */
-function floorOf(items: readonly Item[], group: string, spec: HouseSpec, find: Find): number {
+export function floorOf(items: readonly Item[], group: string, spec: HouseSpec, find: Find): number {
   if (spec.base) return spec.origin.z + spec.base.plinth;
   const own = items.filter((i) => i.group === group && (i.kind === 'panel' ? i.role === 'masonry' : i.kind === 'member' && (i.role === 'plate' || i.role === 'course'))); // prettier-ignore
   return Math.min(...own.map((i) => boundsOf(itemPoints(i, find))!.min.z), spec.origin.z + spec.height);

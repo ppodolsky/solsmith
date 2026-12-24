@@ -485,6 +485,41 @@ test.describe('Assembly', () => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
   });
 
+  test('wood is treated by where it stands: one choice, in the order, in the guide, and piece by piece', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    await page.getByRole('link', { name: /^Wood: \d+ l of preservative/ }).click();
+    const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Wood protection' }) });
+    await expect(card).toBeInViewport();
+    const order = page.getByRole('list', { name: 'Order list' }).getByRole('listitem');
+    await expect(order.filter({ hasText: 'Exterior wood stain' })).toBeVisible();
+    await card.getByLabel('Outside').selectOption('colour');
+    await expect(order.filter({ hasText: 'Exterior wood stain' })).toHaveCount(0);
+    await expect(order.filter({ hasText: 'Exterior wood paint' }).first()).toContainText(/ l × \d+ cans?/);
+    await expect(order.filter({ hasText: 'Oil primer' }).first()).toBeVisible();
+    await noHorizontalOverflow(page);
+
+    // without it nothing is ordered, and the code is not met
+    await card.getByRole('switch', { name: 'Treat the wood' }).click();
+    await expect(order.filter({ hasText: / cans?/ })).toHaveCount(0);
+    await expect(card.getByRole('alert')).toContainText('СП 28.13330.2017 wants');
+    await card.getByRole('button', { name: 'Protect the wood' }).click();
+    await expect(card.getByRole('alert')).toHaveCount(0);
+    expect((await model(page)).protect).toEqual({ outside: 'visible', inside: 'bare' });
+
+    await page.goto('./#/modeling/assembly');
+    await page.getByRole('combobox', { name: 'Steps' }).selectOption('treat');
+    await expect(page.getByText(/^Brush or dip the wood on all sides/)).toBeVisible();
+
+    await page.goto('./#/modeling/design');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.getByText('Wood protection', { exact: true }).click();
+    await page.getByLabel('Treat with').selectOption('pressure');
+    await page.goto('./#/modeling/order');
+    await expect(order.filter({ hasText: 'pressure-treated' }).first()).toBeVisible();
+  });
+
   test('shows the joints of what is selected on the Design tab', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);

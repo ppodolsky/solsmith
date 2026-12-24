@@ -11,6 +11,10 @@ export function fmt(v: number, digits = 1): string {
   return f.format(v);
 }
 
+/** "3 years" / "3 года", with the word as the number wants it. */
+export const years = (n: number): string =>
+  new Intl.NumberFormat(currentLocale(), { style: 'unit', unit: 'year', unitDisplay: 'long' }).format(n);
+
 /** The decimal separator of the current language ("." or ","), for editable numbers. */
 export const decimalSeparator = (): string => (1.5).toLocaleString(currentLocale()).charAt(1);
 

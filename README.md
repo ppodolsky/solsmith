@@ -93,6 +93,7 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
     generate/                 roofs, houses, containers, piles
     strength/                 loads on it and whether it stands
     joints/  assembly/        what holds the parts together; the step-by-step guide
+    protect/                  where wood gets wet, and what is put on it against that
     order/                    cutting plan, order list
     script/  file/            the verbs that build; the project as a file and as text
   script/                     commands, their history, and scripts that give them
@@ -117,6 +118,7 @@ apps/web/                     the React app
     modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
     modeling/site/            Site mode — the land from a survey, piles fitted to it, a level place
     modeling/assembly/        Assembly mode — the guide step by step, joints and what fastens them
+    modeling/wood/            the card, the line and the link about the protection of wood
     modeling/order/           Order mode — cutting plan, order list, prices, CSV
     modeling/loads/           Loads mode — site, loads on every surface and post, library of codes
     modeling/print/           3D print mode — open, check, edit and save models
@@ -254,6 +256,16 @@ was changed is saved (`joints` of the model, `joint("rafter", { by: "screws", d:
 `assembly/guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
 `packages/norms/src/library`. The words are in `i18n/locales/*/assembly.ts`, one line to an instruction, and `assembly/words.ts` says
 which sizes a line needs: without them it is left out. A new step is a kind in `STEP_KINDS`, its lines in `LINES` and their texts.
+
+### Wood protection
+
+`packages/framing/src/protect/` reads off the model where each piece of wood stands (`place.ts`: rain, ground, concrete, a dry
+room; as use classes of EN 335), gives it what the code of the country asks for there (`needs.ts`), and counts litres and cans
+(`amounts.ts`). Rates, drying and renewal are in `physics/src/matter/coatings.ts`, clauses in `norms/src/library/wood.ts`, cans in
+`framing/src/materials/coatings.ts`. What is left to taste is `protect` of the model: `protect({ outside: "visible", inside: "bare" })`,
+`protect({ of: "fascia", with: "paint" })` for some pieces, `protect(null)` for none. New projects start with it; those saved
+before it do not have it, so their order and guide stay as they were and the card only says what is missing. Strength does not
+read these classes: `norms` takes one moisture for all wood of a country.
 
 ## Shop
 

@@ -1,4 +1,4 @@
-import { emptyModel, planLinkOf, readModel } from '@buildkit/framing';
+import { DEFAULT_PROTECT, emptyModel, planLinkOf, readModel } from '@buildkit/framing';
 import { uid } from '@/lib/id';
 import { migrateV1, V1_KEY } from '@/tools/drawing/model/migrate';
 import { parseProject } from '@/tools/drawing/model/parse';
@@ -113,8 +113,10 @@ function startsIn3d(): boolean {
   return /^(modeling|framing)/.test(hash.length < 3 ? (stored('buildkit/last-route') ?? '') : hash.slice(2));
 }
 
+/** What a new project starts with: its wood gets the usual treatment. Those that are there already are asked first. */
+const start = () => ({ ...emptyModel(startPreset()), protect: DEFAULT_PROTECT });
 /** The very first drawing is an example, a 20′ container on piles; in 3D the site is empty. */
-export const example = (): Whole => joined({ name: '', model: emptyModel(startPreset()) }, newProject());
-export const blank = (): Whole => joined({ name: '', model: emptyModel(startPreset()) }, null);
+export const example = (): Whole => joined({ name: '', model: start() }, newProject());
+export const blank = (): Whole => joined({ name: '', model: start() }, null);
 
 export const firstProject = (): OpenProject => earlierProjects()[0] ?? unsaved(uid('f'), startsIn3d() ? blank() : example());

@@ -6,6 +6,7 @@
  * - `generate` roofs, houses, containers and piles, made of the same parts that are drawn by hand
  * - `strength` whether it stands: reads the model as bodies for `@buildkit/physics` and judges the forces by `@buildkit/norms`
  * - `heat` whether it is warm and dry: layers, air, sun and the ground, by the same model
+ * - `protect` where wood gets wet, and what is put on it against that
  * - `joints` and `assembly` what holds the parts together, and the order to put them up in
  * - `order` cutting plan and what to buy
  * - `script` the verbs that build, and `file` the model as a file and as text
@@ -17,6 +18,7 @@ export * from './materials/presets';
 export * from './materials/units';
 export * from './materials/iso-container';
 export * from './materials/parts';
+export * from './materials/coatings';
 export * from './materials/weight';
 export * from './model/model';
 export * from './model/geometry';
@@ -40,6 +42,7 @@ export * from './generate/walls';
 export * from './generate/loop';
 export * from './generate/pies';
 export * from './heat';
+export * from './protect';
 export * from './strength/regulated';
 export * from './strength';
 export * from './joints';

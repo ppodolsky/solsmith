@@ -25,6 +25,7 @@ import type { PlanBox, PlanLink, PlanPile } from '../model/plan';
 import { isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from '../joints';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from '../materials/presets';
 import { LENGTH_UNITS } from '../materials/units';
+import { DEFAULT_PROTECT, INSIDE, OUTSIDE, TREATMENTS, type ProtectPlan } from '../protect/plan';
 
 /** Why a file cannot be opened. */
 export type FileProblem = 'notJson' | 'otherKind' | 'newer' | 'damaged';
@@ -54,6 +55,7 @@ export function readModel(raw: unknown): FramingModel {
     ...(raw.heat == null ? {} : { heat: readHeat(raw.heat) }),
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
     ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),
+    ...(raw.protect == null ? {} : { protect: readProtect(raw.protect) }),
   };
 }
 
@@ -358,6 +360,18 @@ export function readHeat(v: unknown): HeatPlan {
     leak: within(o.leak, 0, 20, d.leak),
     north: within(o.north, -360, 360, d.north),
     flow: within(o.flow, 25, 80, d.flow),
+  };
+}
+
+/** What is chosen about the protection of wood. */
+export function readProtect(v: unknown): ProtectPlan {
+  const o = object(v);
+  const own = Object.entries(object(o.own ?? {})).map(([id, t]) => [id, TREATMENTS.find((x) => x === t) ?? fail()] as const);
+  return {
+    outside: o.outside == null ? DEFAULT_PROTECT.outside : (OUTSIDE.find((x) => x === o.outside) ?? fail()),
+    inside: o.inside == null ? DEFAULT_PROTECT.inside : (INSIDE.find((x) => x === o.inside) ?? fail()),
+    ...(o.fire === true && { fire: true }),
+    ...(own.length && { own: Object.fromEntries(own) }),
   };
 }
 

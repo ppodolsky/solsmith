@@ -1,3 +1,4 @@
+import { COATINGS } from '@buildkit/physics';
 import {
   boardFeet,
   densityOf,
@@ -8,6 +9,8 @@ import {
   type Language,
   type MaterialKind,
 } from '../materials/materials';
+import { GALLON, PRODUCTS } from '../materials/coatings';
+import type { CoatNeed } from '../protect/amounts';
 import type { Price, PriceUnit } from '../model/model';
 import { fastenerSize } from '../joints';
 import { partName, PARTS } from '../materials/parts';
@@ -16,10 +19,10 @@ import { feetInches, type LengthUnits } from '../materials/units';
 
 const POUND = 0.45359237;
 
-export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3';
+export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3' | 'cans';
 
-/** `stick`: timber; `metal`: steel by length; `plate`: steel sheets; `part`: hardware. */
-export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'pipe' | 'mortar' | 'part' | 'fastener';
+/** `stick`: timber; `metal`: steel by length; `plate`: steel sheets; `part`: hardware; `coat`: paint and preservative. */
+export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'pipe' | 'mortar' | 'part' | 'fastener' | 'coat';
 
 /** How a kind of material can be priced, the usual way first. */
 export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
@@ -38,6 +41,7 @@ export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
   slab: ['pcs', 'm2', 'm3'],
   part: ['pcs'],
   fastener: ['pcs'],
+  coat: ['pcs', 'l', 'gal'],
 };
 
 /** One thing to buy. */
@@ -51,6 +55,8 @@ export interface OrderLine {
   readonly length?: number;
   readonly count: number;
   readonly unit: OrderUnit;
+  /** Of a can. */
+  readonly litres?: number;
   /** m³ and m² of what is bought. */
   readonly volume?: number;
   readonly area?: number;
@@ -162,11 +168,26 @@ export function orderLines(
       ...('d' in f ? {} : { rough: true }),
     });
   }
+  lines.push(...t.coats.flatMap((c) => canLines(c, lang)));
   return lines.map((l) => {
     const price = prices[l.id] ?? prices[l.priceKey];
     return price ? { ...l, price, total: price.value * quantity(l, price.per) } : l;
   });
 }
+
+/** A line for every size of can. */
+const canLines = (c: CoatNeed, lang: Language): OrderLine[] =>
+  c.cans.map(({ litres, count }) => ({
+    id: `coat-${c.id}@${Math.round(litres * 100) / 100}`,
+    priceKey: `coat-${c.id}`,
+    kind: 'coat',
+    name: PRODUCTS[c.id].label[lang],
+    litres,
+    count,
+    unit: 'cans',
+    volume: (litres * count) / 1000,
+    mass: ((litres * count) / 1000) * COATINGS[c.id].value.density,
+  }));
 
 /** Thin joints are glued, thick ones laid in mortar. */
 function mortarLine(m: BlockMaterial, volume: number, lang: Language): OrderLine {
@@ -199,6 +220,10 @@ export function quantity(l: OrderLine, per: PriceUnit): number {
       return (l.mass ?? 0) / 1000;
     case 'lb':
       return (l.mass ?? 0) / POUND;
+    case 'l':
+      return (l.volume ?? 0) * 1000;
+    case 'gal':
+      return ((l.volume ?? 0) * 1000) / GALLON;
     case 'pcs':
       return l.count;
   }

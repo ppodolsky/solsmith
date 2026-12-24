@@ -6,6 +6,7 @@ import { fmt } from '@/lib/format';
 import { useTakeoff, useUnits } from '../model/derived';
 import { HeatLink } from '../heat/HeatLink';
 import { VerdictLink } from '../loads/VerdictBlock';
+import { WoodLink } from '../wood/WoodLink';
 import { useEditor } from '../model/editor';
 import { Section } from '../ui';
 
@@ -48,6 +49,7 @@ export function SummaryCard() {
       </dl>
       <VerdictLink />
       <HeatLink />
+      <WoodLink />
       {take.oversize.length > 0 && (
         <button
           className="text-left text-xs font-medium text-err underline underline-offset-2"

@@ -1,7 +1,7 @@
 import { PRICED_BY, type OrderLine, type Preset, type Price, type PriceUnit } from '@buildkit/framing';
 
-const IMPERIAL: readonly PriceUnit[] = ['ft', 'bf', 'lb'];
-const METRIC: readonly PriceUnit[] = ['m', 'm2', 'm3', 'kg', 't'];
+const IMPERIAL: readonly PriceUnit[] = ['ft', 'bf', 'lb', 'gal'];
+const METRIC: readonly PriceUnit[] = ['m', 'm2', 'm3', 'kg', 't', 'l'];
 
 /** Units a kind of material can be priced by, in the units of the preset; `now` is the one in use. */
 export function priceUnits(kind: OrderLine['kind'], preset: Preset, now?: PriceUnit): readonly PriceUnit[] {
@@ -11,8 +11,9 @@ export function priceUnits(kind: OrderLine['kind'], preset: Preset, now?: PriceU
   return usual ? [usual, ...list.filter((u) => u !== usual)] : list;
 }
 
-/** Lines with a length are priced one by one when the price is per piece: a longer stick costs more. */
-export const pricedByLine = (lines: readonly OrderLine[], per: PriceUnit): boolean => per === 'pcs' && lines.some((l) => l.length != null);
+/** Lines with a length, and cans, are priced one by one when the price is per piece: a longer stick costs more. */
+export const pricedByLine = (lines: readonly OrderLine[], per: PriceUnit): boolean =>
+  per === 'pcs' && lines.some((l) => l.length != null || l.litres != null);
 
 /** The unit a material's lines are priced by now, if any price is typed. */
 export const unitOf = (lines: readonly OrderLine[]): PriceUnit | undefined => lines.find((l) => l.price)?.price?.per;

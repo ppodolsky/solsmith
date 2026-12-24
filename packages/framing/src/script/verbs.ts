@@ -3,9 +3,10 @@ import { BUILD } from './build';
 import { CHANGE } from './change';
 import { GROUND } from './ground';
 import { PROJECT } from './project';
+import { PROTECT } from './protect';
 import { WARMTH } from './warmth';
 
-export const VERBS = { ...BUILD, ...CHANGE, ...GROUND, ...PROJECT, ...WARMTH } as const;
+export const VERBS = { ...BUILD, ...CHANGE, ...GROUND, ...PROJECT, ...WARMTH, ...PROTECT } as const;
 
 export type VerbName = keyof typeof VERBS;
 /** A command of this language. */

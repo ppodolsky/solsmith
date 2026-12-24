@@ -22,11 +22,11 @@ function fixingsShape(joints: readonly Fixed[], model: FramingModel): Shape {
 /** The model at a step: what is there already pale, what goes in now in full; with `shown`, these joints seen through the wood. */
 export function stepShapes(model: FramingModel, steps: readonly Step[], at: number, shown: readonly Fixed[] | null): Shape[] {
   const step = steps[at]!;
-  const now = new Set(step.ids);
+  const now = new Set([...step.ids, ...(step.on ?? [])]);
   const later = new Set(steps.slice(at + 1).flatMap((s) => s.ids));
   const joined = shown && new Set(shown.flatMap(({ joint: { first, second } }) => [first.id, ...(second ? [second.id] : [])]));
   // a step before anything is there shows what it is for
-  const isBefore = !step.ids.length;
+  const isBefore = steps.slice(0, at + 1).every((s) => !s.ids.length);
   const shapes = shapesOf(model, [], []).flatMap((s): Shape[] => {
     if (s.backdrop) return [s];
     if (joined) return later.has(s.id) ? [] : [{ ...s, opacity: joined.has(s.id) ? THROUGH : ASIDE }];

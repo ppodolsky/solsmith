@@ -134,6 +134,8 @@ export interface World {
   readonly heat?: FramingModel['heat'];
   readonly land?: FramingModel['land'];
   readonly joints?: FramingModel['joints'];
+  /** How wood is protected and finished. */
+  readonly protect?: FramingModel['protect'];
   readonly things: readonly Thing[];
   /** What was made together, by id. */
   readonly groups: Readonly<Record<string, Omit<Group, 'id'>>>;
@@ -162,6 +164,7 @@ export function worldOf(name: string, m: FramingModel): World {
     ...(m.heat && { heat: m.heat }),
     ...(m.land && { land: m.land }),
     ...(m.joints && { joints: m.joints }),
+    ...(m.protect && { protect: m.protect }),
     things: m.items.map(thingOf),
     groups: Object.fromEntries(m.groups.map(({ id, ...g }) => [id, g])),
     materials: m.customMaterials,
@@ -186,6 +189,7 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
     heat: raw.heat,
     land: raw.land,
     joints: raw.joints,
+    protect: raw.protect,
   });
   return { name: typeof raw.name === 'string' ? raw.name : '', model };
 }

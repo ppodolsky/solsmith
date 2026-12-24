@@ -1,8 +1,9 @@
 import { itemSolid, materialOf, type FramingModel, type Item } from '@buildkit/framing';
 import { contourInterval, landMesh, type Land } from '@buildkit/terrain';
 import type { Shape } from '@/stage/Stage';
-import { colourOf, COLOURS } from '../model/colours';
+import { colourOf, COLOURS, finishOf } from '../model/colours';
 import { layerOf, type Layer } from '../model/editor';
+import { protectionFor } from '../model/protection';
 import { findIn } from '@/project/store';
 
 export const itemLayer = (i: Item): Layer => layerOf(i.kind === 'box' || i.kind === 'part' ? i.kind : i.role);
@@ -26,6 +27,7 @@ export function landShape(land: Land): Shape {
 export function shapesOf(model: FramingModel, selection: readonly string[], hidden: readonly Layer[]): Shape[] {
   const find = findIn(model);
   const picked = new Set(selection);
+  const wood = model.protect && protectionFor(model);
   const out: Shape[] = model.land && !hidden.includes('land') ? [landShape(model.land)] : [];
   for (const i of model.items) {
     const layer = itemLayer(i);
@@ -41,7 +43,7 @@ export function shapesOf(model: FramingModel, selection: readonly string[], hidd
         const s = itemSolid(i, find);
         return { positions: s ? s.positions.flatMap((p) => [p.x, p.y, p.z]) : [], triangles: s?.triangles ?? [] };
       },
-      color: colourOf(layer, made),
+      color: finishOf(wood?.pieces.get(i.id)) ?? colourOf(layer, made),
       edges: true,
       selected: picked.has(i.id),
       isFar: i.kind === 'member' && i.role === 'probe',

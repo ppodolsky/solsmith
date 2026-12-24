@@ -1,13 +1,16 @@
 import { BANK, DCA6, METAL_TILE, PRACTICE, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
+import type { CoatingId } from '@buildkit/physics';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
 import { usualCode } from '../materials/presets';
-import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
+import { panelThickness, type Localized, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Item, Member, Panel, Role } from '../model/model';
 import type { Fixed } from '../joints';
 import { earthworkOf, standsOf } from '../model/stands';
 import { FASTENER_RATES } from '../order/takeoff';
 import { loopOf } from '../heat/report';
+import { protectionOf, yardOf, type Protection } from '../protect';
+import { coatSteps } from './coats';
 import type { LoopSpec } from '../generate/loop';
 import { sorter, STEP_KINDS, type StepKind } from './steps';
 
@@ -24,6 +27,11 @@ export interface StepPiece {
   readonly material?: string;
   readonly part?: string;
   readonly length?: number;
+  /** How it is bought besides its size, for treated wood. */
+  readonly yard?: Localized;
+  /** Paint or preservative, in cans of so many litres. */
+  readonly coat?: CoatingId;
+  readonly litres?: number;
   readonly count: number;
 }
 
@@ -31,6 +39,8 @@ export interface Step {
   readonly kind: StepKind;
   /** What is put up in this step. */
   readonly ids: readonly string[];
+  /** What is worked on without being put up: wood that is treated or painted. */
+  readonly on?: readonly string[];
   readonly pieces: readonly StepPiece[];
   /** Joints made in this step: between its own parts, and to those already there. */
   readonly joints: readonly Fixed[];
@@ -84,6 +94,22 @@ export interface Facts {
   readonly bears?: number;
   /** mm that a wall goes down as it dries. */
   readonly settles?: number;
+  /** m² to treat or paint, in so many coats, hours apart, and hours until rain and hands do no harm. */
+  readonly area?: number;
+  readonly coats?: number;
+  readonly apart?: number;
+  readonly dry?: number;
+  /** °C at least, and kg of water to a kg of dry wood at most. */
+  readonly cold?: number;
+  readonly wet?: number;
+  /** Coats of primer and on cut ends; pieces that come treated; boards that are painted before they go up. */
+  readonly primed?: number;
+  readonly sealed?: number;
+  readonly yard?: number;
+  readonly boards?: number;
+  /** Years until the side in the sun, and the others, are painted again. */
+  readonly sun?: number;
+  readonly shade?: number;
 }
 
 type Find = (id: string) => Material | undefined;
@@ -137,6 +163,8 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
     jointsOf.set(kind, [...(jointsOf.get(kind) ?? []), f]);
   }
 
+  const wood = model.protect ? protectionOf(model, find) : null;
+  const coated = new Map((wood ? coatSteps(wood) : []).map((s) => [s.kind, s]));
   const stands = standsOf(model, find);
   const code = model.site?.code ?? usualCode(model.preset);
   const groundwork = PRACTICE.groundwork.value;
@@ -263,8 +291,10 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   if (stands.length > 2) before.push({ ...EMPTY, kind: 'setout', facts: { count: stands.length, ...diagonal(stands.map((s) => s.at)) } });
   const steps = kinds.flatMap((kind): Step[] => {
     const items = byStep.get(kind);
-    if (!items) return [];
-    return [{ kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
+    if (!items) return coated.has(kind) ? [coated.get(kind)!] : [];
+    return [
+      { kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find, wood), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) },
+    ];
   });
   return [...before, ...steps];
 }
@@ -275,15 +305,17 @@ const cut = (m: Member, find: Find): number => {
   return mat?.kind === 'stick' ? cutLength(m, mat) : 0;
 };
 
-function piecesOf(items: readonly Item[], find: Find): StepPiece[] {
+function piecesOf(items: readonly Item[], find: Find, wood: Protection | null): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
-    const key = `${p.material ?? p.part}@${p.length ?? 0}`;
+    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}`;
     rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
   };
   for (const i of items) {
-    if (i.kind === 'member') add({ material: i.material, length: Math.ceil(cut(i, find) - 0.01) });
-    else if (i.kind === 'panel') add({ material: i.material });
+    const yard = wood && yardOf(wood, i.id);
+    const as = yard ? { yard } : {};
+    if (i.kind === 'member') add({ material: i.material, length: Math.ceil(cut(i, find) - 0.01), ...as });
+    else if (i.kind === 'panel') add({ material: i.material, ...as });
     else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
   }
   return [...rows.values()].sort((a, b) => (a.material ?? '').localeCompare(b.material ?? '') || (b.length ?? 0) - (a.length ?? 0));

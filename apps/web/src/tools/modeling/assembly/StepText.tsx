@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { partName, type PartId, type Step } from '@buildkit/framing';
+import { partName, PRODUCTS, type PartId, type Step } from '@buildkit/framing';
 import { DOCS, type Ref } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { find, useProject } from '@/project/store';
@@ -28,18 +28,22 @@ export function StepLines({ step }: { step: Step }) {
 export function StepPieces({ step }: { step: Step }) {
   const u = useUnits();
   const lang = useMaterialLanguage();
-  const name = ({ material, part, length }: Step['pieces'][number]) => {
+  const name = ({ material, part, coat, yard, length }: Step['pieces'][number]) => {
+    if (coat) return PRODUCTS[coat].label[lang];
     if (part) return partName(part as PartId, lang, length);
     const m = find(material!);
-    return m ? u.name(m) : material;
+    return [m ? u.name(m) : material, yard?.[lang]].filter(Boolean).join(', ');
   };
   return (
     <ul className="space-y-1 text-sm">
       {step.pieces.map((p) => (
-        <li key={`${p.material ?? p.part} ${p.length ?? 0}`} className="flex justify-between gap-3">
+        <li
+          key={`${p.material ?? p.part ?? p.coat} ${p.length ?? p.litres ?? 0} ${p.yard?.en ?? ''}`}
+          className="flex justify-between gap-3"
+        >
           <span className="min-w-0">{name(p)}</span>
           <span className="shrink-0 font-mono">
-            {p.material && p.length ? `${u.len(p.length)} × ` : ''}
+            {p.material && p.length ? `${u.len(p.length)} × ` : p.litres ? `${u.liquid(p.litres / 1000)} × ` : ''}
             <strong className="font-semibold">{p.count}</strong>
           </span>
         </li>

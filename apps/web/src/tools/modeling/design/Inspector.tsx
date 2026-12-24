@@ -35,6 +35,7 @@ import { useEditor } from '../model/editor';
 import { doing, findIn, useProject } from '@/project/store';
 import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
+import { WoodLine } from '../wood/WoodLine';
 import { MadeDialog } from './MadeDialog';
 import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 
@@ -112,6 +113,7 @@ export function Inspector() {
           <JointsOf ids={ids} />
         </Fold>
       )}
+      <WoodLine ids={ids} />
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={turnSelection}>
           <RotateCw /> {t('inspect.turn')}

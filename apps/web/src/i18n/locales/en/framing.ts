@@ -71,10 +71,13 @@ export const framing = {
     kg: 'kg',
     t: 't',
     lb: 'lb',
+    l: 'l',
+    gal: 'gal',
     pcs: 'pcs',
     sheets: 'sheets',
     rolls: 'rolls',
     packs: 'packs',
+    cans: 'cans',
   },
   /** A number of things to buy; `n` is the number as written in the language. */
   qty: {
@@ -86,6 +89,8 @@ export const framing = {
     rolls_other: '{{n}} rolls',
     packs_one: '{{n}} pack',
     packs_other: '{{n}} packs',
+    cans_one: '{{n}} can',
+    cans_other: '{{n}} cans',
   },
   stage: {
     model: '3D model',

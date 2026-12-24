@@ -8,7 +8,8 @@ import { guideOf } from '../assembly/guide';
 import { offered } from '../model/swap';
 import { judge } from '../strength';
 import { regulated } from '../strength/regulated';
-import { takeoff, withFixings } from '../order/takeoff';
+import { asBought, protectionOf } from '../protect';
+import { takeoff, withCoats, withFixings } from '../order/takeoff';
 import { orderLines } from '../order/order';
 import { presetOf } from '../materials/presets';
 import { at, thingOf, worldOf } from '../file/world';
@@ -104,15 +105,17 @@ export const QUERIES = {
     answer: ({ model }) => json(presetOf(model.preset).defaults),
   },
   order: {
-    says: 'what to buy: { name, length, count, unit, volume, area, mass, total }',
+    says: 'what to buy: { name, length, count, unit, volume, area, mass, total }, `litres` of a can',
     takes: '',
     example: 'order().map((l) => l.name + " " + l.count)',
     answer: ({ model }) => {
       const { fasteners } = model.settings;
-      const all = withFixings(takeoff(model, finder(model)), fasteners ? countFixings(jointsIn(model)) : []);
+      const wood = protectionOf(model, finder(model));
+      const bought = asBought(model, finder(model), wood);
+      const all = withFixings(withCoats(takeoff(bought.model, bought.find), wood), fasteners ? countFixings(jointsIn(model)) : []);
       const lines = orderLines(all, 'en', { fastener: FASTENER }, model.settings.prices);
       return json(
-        lines.map(({ name, length, count, unit, volume, area, mass, total }) => ({ name, length, count, unit, volume, area, mass, total })),
+        lines.map(({ name, length, litres, count, unit, volume, area, mass, total }) => ({ name, length, litres, count, unit, volume, area, mass, total })), // prettier-ignore
       );
     },
   },
@@ -137,7 +140,7 @@ export const QUERIES = {
     },
   },
   guide: {
-    says: 'how to build it, step by step in order: { step, things, pieces, fixings, facts }; facts are sizes to keep, in mm',
+    says: 'how to build it, step by step in order: { step, things, pieces, fixings, facts }; facts are sizes to keep, in mm, and for treating wood its area in m², hours, °C and years',
     takes: '',
     example: 'guide().map((s) => s.step)',
     answer: ({ model }) =>

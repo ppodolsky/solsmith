@@ -90,6 +90,7 @@ export const project: Translation<typeof en> = {
       settings: 'Настройки заказа',
       price: 'Цены',
       joint: 'Узел',
+      protect: 'Защита дерева',
       site: 'Участок',
       land: 'Участок земли',
       levelPlace: 'Ровная площадка',

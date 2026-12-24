@@ -5,6 +5,7 @@ import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { JointSpecs } from '../joints';
 import type { Material } from '../materials/materials';
 import type { PartId } from '../materials/parts';
+import type { ProtectPlan } from '../protect/plan';
 import type { PlanLink } from './plan';
 import type { BuiltInId, OwnPreset } from '../materials/presets';
 
@@ -153,7 +154,7 @@ export interface TakeoffSettings {
 }
 
 /** `bf`: a board foot; `ft`: a running foot; `t`: a tonne. */
-export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft', 'kg', 't', 'lb'] as const;
+export const PRICE_UNITS = ['m3', 'm2', 'm', 'pcs', 'bf', 'ft', 'kg', 't', 'lb', 'l', 'gal'] as const;
 export type PriceUnit = (typeof PRICE_UNITS)[number];
 
 export interface Price {
@@ -230,6 +231,8 @@ export interface FramingModel {
   readonly land?: Land;
   /** How sticks are fastened, where that is not as usual. */
   readonly joints?: JointSpecs;
+  /** How wood is protected and finished; left out, nothing of it is ordered. */
+  readonly protect?: ProtectPlan;
 }
 
 export const DEFAULT_SETTINGS: TakeoffSettings = {

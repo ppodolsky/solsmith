@@ -1,5 +1,5 @@
 import { FT2, type Facts, type Step, type StepKind } from '@buildkit/framing';
-import { fmt } from '@/lib/format';
+import { fmt, years } from '@/lib/format';
 import type { Units } from '../model/derived';
 
 type Fact = keyof Facts;
@@ -15,6 +15,7 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   stem: { level: ['top'], holes: [] },
   boards: { lay: [], film: ['lap'] },
   slab: { mesh: ['spacing', 'cover'], pipes: ['bar', 'hours'], pour: ['top'], square: ['diagonal'], cure: [] },
+  treat: { yard: ['yard'], coat: ['area', 'coats', 'apart'], ends: ['sealed'], boards: ['boards'], weather: ['cold', 'wet', 'dry'], metal: ['yard'], safe: [] }, // prettier-ignore
   floor: { joists: ['spacing'], sheets: ['edges', 'middle'] },
   walls: { base: [], frame: ['spacing'], raise: [], square: ['diagonal'], sheets: ['edges', 'middle'] },
   blocks: { first: [], bars: ['row'], lintels: ['bears'], square: ['diagonal'] },
@@ -34,13 +35,27 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   covering: { lay: [], screw: ['perArea'], walk: ['perArea'], cut: ['perArea'] },
   windows: { place: ['count'], seal: [] },
   outer: { wind: [], gap: [] },
+  coatOut: { primer: ['primed'], coat: ['area', 'coats', 'apart'], weather: ['cold', 'wet', 'dry'], again: ['sun', 'shade'] },
   insulation: { dry: [], fit: [] },
   vapour: { lap: ['lap', 'ends'], seal: [] },
   lining: { last: [] },
+  coatIn: { sand: [], coat: ['area', 'coats', 'apart'], warm: ['cold', 'dry'] },
   other: { place: [] },
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'bar', 'hours', 'row'];
-const SOIL: readonly Fact[] = ['cut', 'fill'];
+/** What is not a length, as it is written; the rest is in mm. */
+const WRITTEN: Readonly<Partial<Record<Fact, (v: number, u: Units) => string>>> = {
+  cut: (v, u) => u.volume(v, 1),
+  fill: (v, u) => u.volume(v, 1),
+  perArea: (v, u) => perArea(v, u),
+  metres: (v, u) => u.long(v * 1000),
+  deep: (v, u) => u.long(v),
+  area: (v, u) => u.area(Math.ceil(v)),
+  cold: (v, u) => (u.units === 'mm' ? `${fmt(v, 0)} °C` : `${fmt(v * 1.8 + 32, 0)} °F`),
+  sun: years,
+  shade: years,
+  wet: (v) => `${fmt(v * 100, 0)} %`,
+};
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'bar', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards']; // prettier-ignore
 
 /** What to say about a step: names of its lines, whose texts are in `assembly.do`. */
 export const linesOf = ({ kind, facts }: Pick<Step, 'kind' | 'facts'>, hasFloor: boolean): string[] =>
@@ -55,7 +70,7 @@ const perArea = (n: number, u: Units): string =>
 export function factWords(facts: Facts, u: Units): Record<string, string> {
   const words: Record<string, string> = {};
   for (const [name, v] of Object.entries(facts) as [Fact, number][])
-    words[name] = NUMBERS.includes(name) ? fmt(v, 1) : SOIL.includes(name) ? u.volume(v, 1) : name === 'perArea' ? perArea(v, u) : name === 'metres' ? u.long(v * 1000) : name === 'deep' ? u.long(v) : u.len(v); // prettier-ignore
+    words[name] = WRITTEN[name]?.(v, u) ?? (NUMBERS.includes(name) ? fmt(v, 1) : u.len(v));
   const { least, most } = facts;
   if (least !== undefined && most !== undefined) words.range = least === most ? u.len(least) : `${u.bare(least)}–${u.len(most)}`;
   return words;

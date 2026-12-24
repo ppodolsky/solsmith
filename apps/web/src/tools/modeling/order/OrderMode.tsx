@@ -14,6 +14,7 @@ import { useCurrency, useMaterialLanguage, usePreset, useTakeoff, useUnits, type
 import { useEditor } from '../model/editor';
 import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
+import { WoodCard } from '../wood/WoodCard';
 import { CuttingList } from './CuttingList';
 import { useOrderLines } from './lines';
 import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
@@ -44,14 +45,14 @@ export default function OrderMode() {
   const amount = (l: OrderLine) => {
     const parts = [
       l.mass ? u.mass(l.mass) : '',
-      l.volume && l.unit !== 'm3' ? u.volume(l.volume) : '',
+      l.volume && l.unit !== 'm3' ? (!l.litres ? u.volume(l.volume) : l.count > 1 ? u.liquid(l.volume) : '') : '',
       l.area ? u.area(l.area) : '',
       l.rough ? t('order.rough') : '',
     ];
     return parts.filter(Boolean).join(', ');
   };
   const count = (l: OrderLine) => (l.unit === 'm3' ? u.bulk(l.count) : t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) }));
-  const long = (l: OrderLine) => (l.length ? u.long(l.length) : '');
+  const long = (l: OrderLine) => sizeOf(l, u);
   const total = lines.reduce((s, l) => s + (l.total ?? 0), 0);
   const unpriced = lines.filter((l) => l.total == null).length;
 
@@ -83,6 +84,8 @@ export default function OrderMode() {
       kg: t('unit.kg'),
       t: t('unit.t'),
       lb: t('unit.lb'),
+      l: t('unit.l'),
+      gal: t('unit.gal'),
     };
     const text = orderCsv(lines, {
       headers: [
@@ -97,7 +100,7 @@ export default function OrderMode() {
         t('order.col.per'),
         currency ? `${t('order.total')}, ${currency}` : t('order.total'),
       ],
-      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs'), m3: t('unit.m3') },
+      units: { pcs: t('unit.pcs'), sheets: t('unit.sheets'), rolls: t('unit.rolls'), packs: t('unit.packs'), cans: t('unit.cans'), m3: t('unit.m3') }, // prettier-ignore
       per: perUnit,
       decimal: decimalSeparator(),
       roughMark: t('order.rough'),
@@ -180,6 +183,7 @@ export default function OrderMode() {
             ))}
           </ul>
         </Section>
+        <WoodCard />
         <CuttingList take={take} />
         <SettingsCard />
         <NotStructural />
@@ -187,6 +191,9 @@ export default function OrderMode() {
     </div>
   );
 }
+
+/** Of a stick or a can. */
+const sizeOf = (l: OrderLine, u: Units): string => (l.length ? u.long(l.length) : l.litres ? u.liquid(l.litres / 1000) : '');
 
 function Group({
   lines,
@@ -234,7 +241,7 @@ function Group({
             <li key={l.id}>
               <span className="text-xs text-muted-foreground">{amount(l)}</span>{' '}
               <span className="ml-1 font-mono">
-                {l.length ? `${u.long(l.length)} × ` : ''}
+                {sizeOf(l, u) && `${sizeOf(l, u)} × `}
                 <strong className="font-semibold">{count(l)}</strong>
               </span>
             </li>
@@ -277,7 +284,7 @@ function Group({
         {lines.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-mono">
-              {l.length ? `${u.long(l.length)} × ` : ''}
+              {sizeOf(l, u) && `${sizeOf(l, u)} × `}
               <strong className="font-semibold">{count(l)}</strong>
             </span>
             <span className="text-xs text-muted-foreground">{amount(l)}</span>
@@ -287,7 +294,7 @@ function Group({
                   {fmt(l.total, 2)} {currency}
                 </span>
               )}
-              {byLine && price(l, l.id, `${first.name} ${l.length ? u.long(l.length) : ''}`)}
+              {byLine && price(l, l.id, `${first.name} ${sizeOf(l, u)}`)}
             </span>
           </li>
         ))}
