@@ -11,6 +11,16 @@ export interface Pressed {
   readonly bearers: readonly { readonly id: string; readonly width: number }[];
   /** Between them, mm; null when there are none. */
   readonly spacing: number | null;
+  /** Its sticks also bear what stands on them: walls and posts on the joists of a floor. */
+  readonly walkedOn?: boolean;
+}
+
+/** Something that presses on a bar at one place, N; `from`: which surfaces it is from. */
+export interface Put {
+  readonly id: string;
+  readonly at: number;
+  readonly force: number;
+  readonly from: ReadonlySet<string>;
 }
 
 /** A stick on the way of the load, with what the load does to it. N and mm. */
@@ -39,12 +49,14 @@ export interface Meeting {
   readonly lower: string;
   readonly on: Exclude<Rest['on'], 'peak'>;
   readonly force: number;
+  /** The upper one ends at the side of the lower one. */
+  readonly hung?: boolean;
 }
 
 /** Where the load leaves the sticks. */
 export interface End {
   readonly id: string;
-  readonly on: 'pile' | 'box' | 'wall' | 'ground';
+  readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip';
   readonly force: number;
   readonly from: ReadonlySet<string>;
 }
@@ -120,10 +132,11 @@ function stripOf(row: Row, rows: readonly Row[]): number {
 /**
  * Follows the load of some surfaces down through whatever touches. Everything here is in proportion
  * to the load and adds up over the surfaces, so it is solved once for every way the load can act.
- * `grain`: mm of the grain past a support that help wood to bear.
+ * `grain`: mm of the grain past a support that help wood to bear. `puts`: what comes from walls.
  */
-export function follow(contacts: Contacts, surfaces: readonly Pressed[], grain = 0): Flow {
+export function follow(contacts: Contacts, surfaces: readonly Pressed[], grain = 0, puts: readonly Put[] = []): Flow {
   const down = new WayDown(contacts, grain);
+  puts.forEach((p) => down.put(p));
   surfaces.forEach((s) => down.surface(s));
   return down.toTheGround();
 }
@@ -135,9 +148,11 @@ const rowsOf = new WeakMap<Contacts, Map<string, Rows>>();
 /** What has come to something so far, and from which surfaces. */
 interface Come {
   readonly points: { at: number; force: number }[];
+  /** All along a bar, N/mm. */
+  even: number;
   readonly from: Set<string>;
 }
-const forceOf = ({ points }: Come) => points.reduce((s, p) => s + p.force, 0);
+const forceOf = ({ points }: Pick<Come, 'points'>) => points.reduce((s, p) => s + p.force, 0);
 const endOf = (b: Bar) => ({ x: b.at.x + b.dir.x * b.run, y: b.at.y + b.dir.y * b.run });
 
 class WayDown {
@@ -163,17 +178,30 @@ class WayDown {
   }
 
   /** From a surface into its battens and rafters, and on to what those rest on. */
-  surface({ id, q, bearers, spacing }: Pressed): void {
+  surface({ id, q, bearers, spacing, walkedOn }: Pressed): void {
     const from = new Set([id]);
     const rafters = bearers.flatMap((b) => {
       const bar = this.contacts.bar(b.id);
       return bar ? [{ bar, width: b.width }] : [];
     });
     if (!rafters.length) this.doubt('bearers');
+    if (walkedOn) {
+      for (const { bar, width } of rafters) {
+        const come = this.comeTo({ on: 'bar', bar, s: 0 });
+        come.even += (width / 1000) * q;
+        come.from.add(id);
+      }
+      return;
+    }
     const bars = rafters.map((r) => r.bar);
     this.intoBattens(id, bars, q, from);
     const shared = rafters.length >= 3 && (spacing ?? Infinity) <= 610;
     for (const { bar, width } of rafters) this.intoRafter(bar, (width / 1000) * q, bars, shared, from);
+  }
+
+  put({ id, at, force, from }: Put): void {
+    const bar = this.contacts.bar(id);
+    if (bar) this.pass({ on: 'bar', bar, s: at }, [{ at, force }], from);
   }
 
   /** Every bar and post after all that rest on it. */
@@ -182,7 +210,9 @@ class WayDown {
     const waiting = () => [...this.onSticks.keys()].filter((x) => !done.has(x));
     const next = (o: Bar | Post): readonly (Rest | null)[] =>
       'run' in o ? this.contacts.below(o).map((c) => c.rest) : [this.contacts.foot(o)];
-    const isOn = (r: Rest | null, x: Bar | Post) => (r?.on === 'bar' && r.bar === x) || (r?.on === 'post' && r.post === x);
+    const isOn = (r: Rest | null, x: Bar | Post) =>
+      (r?.on === 'bar' && (r.bar === x || ('run' in x && this.contacts.plies(r.bar, r.s).includes(x)))) ||
+      (r?.on === 'post' && r.post === x);
     for (let left = waiting(); left.length; left = waiting()) {
       // things that hold each other up in a circle: any of them, or there would be no end
       const x = left.find((o) => !left.some((p) => p !== o && next(p).some((r) => isOn(r, o)))) ?? left[0]!;
@@ -216,7 +246,7 @@ class WayDown {
   }
 
   private intoRafter(bar: Bar, even: number, all: readonly Bar[], shared: boolean, from: ReadonlySet<string>): void {
-    if (this.isBedded('rafter', bar, { points: [{ at: 0, force: even * bar.run }], from: new Set(from) })) return;
+    if (this.isBedded('rafter', bar, { points: [{ at: 0, force: even * bar.run }], even: 0, from: new Set(from) })) return;
     const rests = [...this.contacts.below(bar)];
     const leans = bar.slope > FLAT && rests.length > 0 && bar.run - rests.at(-1)!.t > 200 && hasMate(bar, all);
     if (leans) rests.push({ t: bar.run, rest: { on: 'peak' } });
@@ -258,7 +288,7 @@ class WayDown {
   private throughBar(bar: Bar, come: Come): void {
     if (this.isBedded('beam', bar, come)) return;
     const rests = this.contacts.below(bar);
-    const beam = solveBeam(bar.run, rests.map((c) => c.t), { even: 0, points: come.points }); // prettier-ignore
+    const beam = solveBeam(bar.run, rests.map((c) => c.t), { even: come.even, points: come.points }); // prettier-ignore
     if (!beam) return this.doubt('loose', bar);
     this.hands('beam', bar, rests, beam.reactions, come.from);
     this.bends('beam', bar, beam, come.from);
@@ -289,29 +319,41 @@ class WayDown {
     if (!bed) return false;
     if (bed === 'stacked') this.doubt('stacked', bar);
     else {
-      this.pass(bed, come.points, come.from);
-      this.meet(kind, bar, bed, forceOf(come));
+      const points = come.even ? [...come.points, { at: bar.run / 2, force: come.even * bar.run }] : come.points;
+      this.pass(bed, points, come.from);
+      this.meet(kind, bar, bed, forceOf({ points }));
     }
     return true;
   }
 
   /** A bar gives to each of its supports what that one bears. */
   private hands(kind: Meeting['kind'], bar: Bar, rests: readonly Contact[], forces: readonly number[], from: ReadonlySet<string>): void {
-    rests.forEach(({ rest }, i) => {
+    rests.forEach(({ rest, hung }, i) => {
       this.pass(rest, [{ at: 0, force: forces[i]! }], from);
-      this.meet(kind, bar, rest, forces[i]!);
-      this.press(bar, bar.width, rest, forces[i]!);
+      this.meet(kind, bar, rest, forces[i]!, hung);
+      if (!hung) this.press(bar, bar.width, rest, forces[i]!);
     });
   }
 
   private pass(rest: Rest, points: Come['points'], from: ReadonlySet<string>): void {
     if (rest.on === 'peak' || rest.on === 'sheet') return;
-    const come: Come = this.comeTo(rest);
-    for (const p of points) come.points.push(rest.on === 'bar' ? { at: rest.s, force: p.force } : p);
-    from.forEach((f) => come.from.add(f));
+    const comes = rest.on === 'bar' ? this.pliesOf(rest) : [{ rest, s: 0 }];
+    for (const { rest: one, s } of comes) {
+      const come = this.comeTo(one);
+      for (const { at, force } of points) come.points.push(one.on === 'bar' ? { at: s, force: force / comes.length } : { at, force });
+      from.forEach((f) => come.from.add(f));
+    }
+  }
+  /** Bars side by side share what comes to one of them; `s`: the same place along each. */
+  private pliesOf({ bar, s }: Extract<Rest, { on: 'bar' }>) {
+    const place = { x: bar.at.x + bar.dir.x * s, y: bar.at.y + bar.dir.y * s };
+    return this.contacts.plies(bar, s).map((o) => {
+      const at = o === bar ? s : Math.min(o.run, Math.max(0, locate(o, place).t));
+      return { rest: { on: 'bar', bar: o, s: at } as const, s: at };
+    });
   }
   private comeTo(rest: Exclude<Rest, { on: 'peak' | 'sheet' }>): Come {
-    const nothing = (): Come => ({ points: [], from: new Set() });
+    const nothing = (): Come => ({ points: [], even: 0, from: new Set() });
     if ('id' in rest) {
       const got = this.ends.get(rest.id) ?? { on: rest.on, ...nothing() };
       this.ends.set(rest.id, got);
@@ -323,10 +365,10 @@ class WayDown {
     return got;
   }
 
-  private meet(kind: Meeting['kind'], upper: Bar | Post, rest: Rest, force: number): void {
+  private meet(kind: Meeting['kind'], upper: Bar | Post, rest: Rest, force: number, hung?: boolean): void {
     if (rest.on === 'peak') return;
     const lower = rest.on === 'bar' ? rest.bar.id : rest.on === 'post' ? rest.post.id : rest.id;
-    this.meetings.push({ kind, upper: upper.id, lower, on: rest.on, force });
+    this.meetings.push({ kind, upper: upper.id, lower, on: rest.on, force, ...(hung && { hung }) });
   }
 
   /** What a stick `width` wide presses on under it; the lower one of two is only told when it is the softer. */
@@ -342,7 +384,7 @@ class WayDown {
   private seatOn(rest: Rest): number | null {
     switch (rest.on) {
       case 'bar':
-        return rest.bar.width;
+        return this.contacts.plies(rest.bar, rest.s).reduce((s, b) => s + b.width, 0);
       case 'post':
         return rest.post.width;
       case 'box':

@@ -66,7 +66,13 @@ export const NDS2018 = {
     stiffness: [1.76, 0.85],
     joints: [3.32, 0.65],
   }),
-  lasting: entry('appendix N', 'λ: under snow, and under own weight alone', { snow: 0.8, dead: 0.6 }),
+  lasting: entry('appendix N', 'λ: under snow, people, things kept, own weight alone, and wind', {
+    snow: 0.8,
+    live: 0.8,
+    stored: 0.7,
+    dead: 0.6,
+    wind: 1,
+  }),
   column: entry('3.7.1', 'c of sawn lumber, the factor of FcE, and the most slender post', { c: 0.8, euler: 0.822, limit: 50 }),
   across: entry<Record<SpeciesUs, number>>('T 4A', 'Fc⊥, psi', { spf: 425, dfl: 625, hf: 405, sp: 565 }),
   gravity: entry<Record<SpeciesUs, number>>('T 12.3.3A', 'G: weight of the wood against water', {

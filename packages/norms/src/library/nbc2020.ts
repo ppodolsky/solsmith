@@ -31,6 +31,7 @@ export const NBC2020 = {
     crowd: 4.8,
     balcony: 4.8,
     attic: 1.4,
+    loft: 0.5,
   }),
   roof: entry('T 4.1.5.3', 'people on a roof, kPa', 1),
   snowBasic: entry('4.1.6.2', 'Cb, and depth of the snow, m, that can bury a roof: Ss over its weight, kN/m³', {
@@ -48,8 +49,17 @@ export const NBC2020 = {
     wind: 1.4,
     windSecond: 0.4,
     snowSecond: 0.5,
+    withLive: 1,
   }),
   sag: entry('T 9.4.3.1', 'span over the sag allowed, and how much of the snow bends it', { limit: 180, ofSnow: 0.9 }),
+  sagFloor: entry(
+    'T 9.4.3.1',
+    'span over the sag allowed of floors and of ceilings under gypsum, and of decks; own weight does not count',
+    {
+      all: 360,
+      deck: 240,
+    },
+  ),
   footing: entry<Record<KnownSoil, number>>('T 9.4.4.1', 'under a footing, kPa', {
     gravel: 75,
     sand: 50,

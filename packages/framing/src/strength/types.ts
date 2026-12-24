@@ -2,9 +2,9 @@ import type { Ref } from '@buildkit/norms';
 import type { Loaded, Unclear } from '@buildkit/physics';
 
 /**
- * Whether a roof holds: the load goes from the battens and rafters down through whatever they touch
- * to posts, piles, walls or a container, and all of it is checked under the code of the site, down
- * to the soil and its frost. Joints and footings are not in the model, so what they need is worked
+ * Whether a roof or a floor holds: the load goes from the battens and rafters, or the joists, down
+ * through whatever they touch to posts, piles, walls or a container, and all of it is checked under
+ * the code of the site, down to the soil and its frost. Joints and footings are not in the model, so what they need is worked
  * out instead. The little that cannot be is listed with the force it has to take, never passed over.
  */
 export interface Verdict {
@@ -20,17 +20,19 @@ export interface Verdict {
   readonly wants: readonly ('soil' | 'frost' | 'cargo')[];
 }
 
-export type PartKind = Loaded['kind'] | 'wall' | 'pile' | 'box';
+/** `joist`: under a floor or a ceiling; `rim`: joists end at it. */
+export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'wall' | 'pile' | 'box';
 /**
  * `crushing`: where a stick lies on another. Of a pile: `soil` presses back on it, `pull` holds it
  * down against wind and `heave` against frost, `depth` and `frost` say how deep the blade has to be,
  * `shaft`, `blade` and `side` are its own steel. Of a container: a `corner` post, its `wall`, `sway`.
- * `rack`: wind pushes the walls of a house over in their own plane.
+ * `shake`: how springy a floor is under feet. `rack`: wind pushes the walls of a house over in their own plane.
  */
 export type CheckKind =
   | 'bending'
   | 'shear'
   | 'sag'
+  | 'shake'
   | 'compression'
   | 'crushing'
   | 'soil'
@@ -53,6 +55,8 @@ export interface Check {
   /** MPa of a stick; for `sag` the part of the span it goes down by: 200 for 1/200; mm of depths; else kN, for `wall` and `rack` per m. */
   readonly value: number;
   readonly allowed: number;
+  /** Of `shake`: mm it goes down by under one person, how often it swings, or the span itself, mm. */
+  readonly unit?: 'mm' | 'Hz' | 'span';
   readonly how: string;
   readonly ref: Ref;
 }
@@ -93,11 +97,23 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
  * in kPa. `screws`: rafters to beams; `dowels` between
  * the timbers of a wall, `size` apart; `battens` to rafters; `straps`: beams to posts; `clamps` of a
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
- * posts; square `footing` under posts and `corner` of a container; `strip` under walls; `sheet`: roofing.
+ * posts; `hangers`: joists to what they end at; square `footing` under posts and `corner` of a container; `strip` under walls; `sheet`: roofing.
  */
 export interface Need {
   readonly kind:
-    'screws' | 'dowels' | 'battens' | 'straps' | 'clamps' | 'anchor' | 'ties' | 'braces' | 'footing' | 'corner' | 'strip' | 'sheet';
+    | 'screws'
+    | 'dowels'
+    | 'battens'
+    | 'straps'
+    | 'clamps'
+    | 'anchor'
+    | 'ties'
+    | 'braces'
+    | 'hangers'
+    | 'footing'
+    | 'corner'
+    | 'strip'
+    | 'sheet';
   readonly down: number;
   readonly up: number;
   /** Screws or bolts in each place, clamps in all. */

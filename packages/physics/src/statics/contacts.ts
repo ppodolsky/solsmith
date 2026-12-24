@@ -11,7 +11,7 @@ const SAME_PLACE = 80; // mm
 export type Rest =
   | { readonly on: 'bar'; readonly bar: Bar; readonly s: number }
   | { readonly on: 'post'; readonly post: Post }
-  | { readonly on: 'pile' | 'box' | 'wall' | 'ground'; readonly id: string }
+  | { readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip'; readonly id: string }
   /** The top of a block away from its rails, which bears nothing. */
   | { readonly on: 'sheet'; readonly id: string }
   /** Another bar that leans against it. */
@@ -20,6 +20,8 @@ export interface Contact {
   /** Where along the bar, mm. */
   readonly t: number;
   readonly rest: Rest;
+  /** It ends at the side of what bears it, and does not lie on it. */
+  readonly hung?: boolean;
 }
 
 const touches = (gap: number) => gap > -TOUCH.over && gap < TOUCH.under;
@@ -39,12 +41,21 @@ const sidesOf = ({ min, max }: Block, p: { readonly x: number; readonly y: numbe
   max.y - p.y,
 ];
 
+/** Side by side along some of their length. */
+function isNextTo(a: Bar, b: Bar): boolean {
+  const from = locate(b, a.at);
+  const to = from.t + a.run * Math.sign(a.dir.x * b.dir.x + a.dir.y * b.dir.y);
+  const both = Math.min(Math.max(from.t, to), b.run) - Math.max(Math.min(from.t, to), 0);
+  return from.off > 1 && from.off < (a.width + b.width) / 2 + SIDE && both > SAME_PLACE;
+}
+
 /** Finds what every stick rests on, from where things touch. */
 export class Contacts {
   private readonly bars: readonly Bar[];
   private readonly byId: ReadonlyMap<string, Bar | Post>;
   private readonly found = new Map<Bar, readonly Contact[]>();
   private readonly beds = new Map<Bar, Rest | 'stacked' | null>();
+  private readonly pairs = new Map<Bar, readonly Bar[]>();
   private readonly feet = new Map<Post, Rest | null>();
 
   constructor(readonly bodies: Bodies) {
@@ -67,6 +78,7 @@ export class Contacts {
     return known(this.beds, b, () => this.searchBed(b));
   }
   private searchBed(b: Bar): Rest | 'stacked' | null {
+    if (this.bodies.floors?.strips.has(b.id)) return { on: 'strip', id: b.id };
     // a short end past the support is held by the rest of the stick
     const free = Math.max(0.1 * b.run, Math.min(0.25 * b.run, 3 * b.height));
     const n = Math.max(1, Math.ceil((b.run - 2 * free) / 400));
@@ -116,12 +128,18 @@ export class Contacts {
     for (const o of bars) {
       const at = o === b ? null : crossing(b, o);
       if (!at || !within(at.t, b, o.width / 2 + SIDE) || !within(at.s, o, b.width / 2 + SIDE)) continue;
-      if (touches(under(b, at.t) - over(o, at.s)))
-        found.push({ t: clamp(at.t, b), rest: this.isWall(o) ? { on: 'wall', id: o.id } : { on: 'bar', bar: o, s: clamp(at.s, o) } });
+      const hung = this.hangs(b, o, at);
+      if (hung || touches(under(b, at.t) - over(o, at.s)))
+        found.push({
+          t: clamp(at.t, b),
+          rest: this.isWall(o) ? { on: 'wall', id: o.id } : { on: 'bar', bar: o, s: clamp(at.s, o) },
+          ...(hung && { hung }),
+        });
     }
     for (const p of this.bodies.posts) {
       const { t, off } = locate(b, p.head);
-      if (off > b.width / 2 + BESIDE || !within(t, b, p.width / 2 + SIDE) || !touches(under(b, t) - p.head.z)) continue;
+      const beside = this.bodies.floors && p.role === 'pile' ? Math.max(BESIDE, p.seat / 2) : BESIDE;
+      if (off > b.width / 2 + beside || !within(t, b, p.width / 2 + SIDE) || !touches(under(b, t) - p.head.z)) continue;
       found.push({ t: clamp(t, b), rest: p.role === 'pile' ? { on: 'pile', id: p.id } : { on: 'post', post: p } });
     }
     for (const x of this.bodies.blocks)
@@ -138,6 +156,32 @@ export class Contacts {
     const places: Contact[] = [];
     for (const c of found.sort((p, q) => p.t - q.t)) if (!places.length || c.t - places.at(-1)!.t > SAME_PLACE) places.push(c);
     return places;
+  }
+
+  /** Whether a level bar ends at the side of another one, which goes past its end. */
+  private hangs(b: Bar, o: Bar, { t, s }: { readonly t: number; readonly s: number }): boolean {
+    if (!this.bodies.floors || Math.abs(b.slope) > FLAT || Math.abs(o.slope) > FLAT || b.role === 'plate') return false;
+    const ends = (t < 1 && t > -o.width) || (t > b.run - 1 && t < b.run + o.width);
+    const meet = Math.min(over(b, 0), over(o, 0)) - Math.max(under(b, 0), under(o, 0));
+    // it needs the whole side to end at: at a corner only one of the two hangs on the other
+    return ends && s > b.width / 2 - 5 && s < o.run - b.width / 2 + 5 && meet > Math.min(b.height, o.height) / 2;
+  }
+
+  /** The bars side by side with one, itself too, that are there `s` mm along it: they bear together. */
+  plies(b: Bar, s: number): readonly Bar[] {
+    return this.beside(b).filter((o) => o === b || within(locate(o, { x: b.at.x + b.dir.x * s, y: b.at.y + b.dir.y * s }).t, o, SIDE));
+  }
+  beside(b: Bar): readonly Bar[] {
+    return known(this.pairs, b, () => {
+      if (!this.bodies.floors || Math.abs(b.slope) > FLAT) return [b];
+      const row = [b];
+      // a ply may touch the next one only
+      for (const x of row)
+        for (const o of this.bars)
+          if (!row.includes(o) && isAlong(o, x) && Math.abs(o.at.z - x.at.z) < 20 && Math.abs(o.height - x.height) < 1 && isNextTo(o, x))
+            row.push(o);
+      return row;
+    });
   }
 
   /** What a post stands on; null when it hangs in the air. */

@@ -751,6 +751,30 @@ test.describe('loads by building codes', () => {
     await expect(page.getByRole('link', { name: 'NO-GO: it does not hold' })).toBeVisible();
   });
 
+  test('a floor on piles is judged like a roof, a ceiling with the little that lies on it', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    await page.evaluate(() =>
+      (window as unknown as { solsmith: { run(s: string): unknown } }).solsmith.run(
+        'site({ code: "ru", snow: 1.8, wind: 0.23, soil: "sand", frost: 1.2 });' +
+          'const h = house({ warm: true, foot: "joists", at: [0, 0, 300] }); piles({ under: h.id })',
+      ),
+    );
+    await page.goto('./#/modeling/loads');
+    const ceiling = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Ceiling .*nothing in it/ }) });
+    await expect(ceiling.getByRole('status')).toContainText(/^GO: /);
+    const floor = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Floor/ }) });
+    await expect(floor.getByRole('status')).toContainText(/GO: /);
+    for (const part of ['Joists', 'Beams under joists', 'Piles in the soil'])
+      await expect(floor.locator('summary').filter({ hasText: new RegExp(`^${part}`) })).toBeVisible();
+    await floor
+      .locator('summary')
+      .filter({ hasText: /^Joists/ })
+      .click();
+    await expect(floor.getByText(/^goes down [\d.]+ mm under steps/)).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
   test('another code asks for its own numbers and starts from none', async ({ page }) => {
     await fresh(page, '/modeling/loads');
     await expect(page.getByText('There is nothing to load yet')).toBeVisible();

@@ -14,7 +14,7 @@ import { useLoadUnits } from './site';
 import { Notes, VerdictBlock } from './VerdictBlock';
 
 /** One regulated surface: whether it holds, what acts on it, and on demand how that came about. */
-export function SurfaceCard({ r, report, v, withRoof }: Judged) {
+export function SurfaceCard({ r, report, v, ...beside }: Judged) {
   const { t } = useTranslation('loads');
   const u = useUnits();
   const l = useLoadUnits();
@@ -29,7 +29,7 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
     void navigate('/modeling/design');
   };
   const { subject } = r;
-  const needsVerdict = (subject === 'roof' || subject === 'canopy') && !withRoof;
+  const why = v ? null : whyNoVerdict({ r, ...beside });
   // the verdict follows every force to its support; only without one is it shared out by distance
   const followed = !!v && v.doubts.length === 0;
   const step = r.spacing;
@@ -61,7 +61,7 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
     <Section
       title={
         <>
-          {t(`subject.${subject}`)}{' '}
+          {t(`subject.${r.surface.use === 'loft' ? 'ceiling' : subject}`)}{' '}
           <span className="font-normal text-muted-foreground">
             {[
               u.area(r.area),
@@ -81,7 +81,7 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
     >
       {!known && <p className="text-sm">{t('site.missing')}</p>}
       {v ? <VerdictBlock v={v} notes={doubtful} show={show} /> : known && figures}
-      {known && !needsVerdict && <p className="text-xs text-muted-foreground">{t(withRoof ? 'verdict.withRoof' : 'verdict.onlyRoofs')}</p>}
+      {known && why && <p className="text-xs text-muted-foreground">{t(`verdict.${why}`)}</p>}
       {known && (
         <Fold title={t(v ? 'loadsAndHow' : 'details')}>
           {v && figures}
@@ -150,6 +150,15 @@ export function SurfaceCard({ r, report, v, withRoof }: Judged) {
       )}
     </Section>
   );
+}
+
+/** Why there are loads only; null for a roof, whose loads are not known then either. */
+function whyNoVerdict({ r, withRoof, withFloor, onSlab }: Pick<Judged, 'r' | 'withRoof' | 'withFloor' | 'onSlab'>) {
+  if (withRoof) return 'withRoof';
+  if (withFloor) return 'withFloor';
+  if (r.subject === 'roof' || r.subject === 'canopy') return null;
+  if (r.subject !== 'floor') return 'onlyRoofs';
+  return onSlab ? 'onSlab' : r.bearers.length ? 'needsSite' : 'noJoists';
 }
 
 function Figure({ name, value, more }: { name: string; value: string; more: string }) {

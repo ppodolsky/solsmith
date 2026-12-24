@@ -156,7 +156,7 @@ export const QUERIES = {
       ),
   },
   check: {
-    says: 'whether roofs hold, for each: state "go", "no" or "unclear", how much of what is allowed each part uses (above 1 fails), what would do instead, what is in doubt, and what the site still has to tell',
+    says: 'whether roofs, floors and ceilings hold, for each: state "go", "no" or "unclear", how much of what is allowed each part uses (above 1 fails), what would do instead, what is in doubt, and what the site still has to tell',
     takes: '',
     example: 'check()[0].state',
     answer: ({ model }) => {
@@ -168,7 +168,7 @@ export const QUERIES = {
           v
             ? [
                 {
-                  surface: r.subject,
+                  surface: r.surface.use === 'loft' ? 'ceiling' : r.subject,
                   state: v.state,
                   parts: v.parts.map((x) => ({
                     role: x.kind,

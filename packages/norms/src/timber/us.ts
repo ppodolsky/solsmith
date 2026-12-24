@@ -35,12 +35,12 @@ function valuesOf({ width, height }: Section, grade: string): Values | null {
 const doc = 'nds2018';
 export const us: TimberCode = {
   grades: Object.entries(GRADES).map(([id, s]) => ({ id, name: s.name })),
-  resist(s, grade, deadShare) {
+  resist(s, grade, deadShare, lasts = 'snow') {
     const v = valuesOf(s, grade);
     if (!v) return null;
     const [fb, fv, fc, , eMin] = v.row;
     const { bending, shear, column, stiffness } = NDS2018.toStrength.value;
-    const time = Math.min(NDS2018.lasting.value.snow, NDS2018.lasting.value.dead / Math.max(deadShare, 0.01));
+    const time = Math.min(NDS2018.lasting.value[lasts], NDS2018.lasting.value.dead / Math.max(deadShare, 0.01));
     const cr = s.shared && v.light ? NDS2018.shared.value : 1;
     const size = (c: number) => (c === 1 ? '' : ` × ${n(c)}`);
     return {
@@ -68,8 +68,9 @@ export const us: TimberCode = {
       },
     };
   },
+  e: (s, grade) => (valuesOf(s, grade)?.row[3] ?? 0) * PSI,
   sag(s, grade, q) {
-    const e = (valuesOf(s, grade)?.row[3] ?? 0) * PSI;
+    const e = us.e(s, grade);
     const { snow: underSnow, all, ofSnow } = IBC2024.sag.value;
     const ref = { doc: 'ibc2024', clause: IBC2024.sag.clause } as const;
     // snow of ASCE 7-22 is at strength level (footnote j)

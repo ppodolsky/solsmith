@@ -82,7 +82,8 @@ export const barsOf = (model: Part, find: Find, fits: (m: Member) => boolean): B
     .filter((s) => !isUpright(s.m) && fits(s.m))
     .map(barOf);
 
-export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find): Bodies {
+/** `floors`: joists hang between rims, and `strips` are what lies on a foundation all along. */
+export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find, floors?: Bodies['floors']): Bodies {
   const sticks = sticksOf(model, find);
   return {
     bars: [...sticks.filter((s) => !isUpright(s.m)).map(barOf), ...solidsOf(model, find).map((s) => s.bar)],
@@ -93,5 +94,6 @@ export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find
       return [{ id: i.id, min: o, max: { x: o.x + size.x, y: o.y + size.y, z: o.z + size.z }, rail: RAIL }];
     }),
     ground: groundOf(model),
+    ...(floors && { floors }),
   };
 }

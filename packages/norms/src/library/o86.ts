@@ -48,7 +48,13 @@ export const O86 = {
     [Infinity, 0.8, 0.9, 0.9],
   ]),
   phi: entry('6.5', 'φ: bending and shear, compression, joints', { bending: 0.9, along: 0.8, joints: 0.6 }),
-  lasting: entry('5.3.2', 'KD: under snow, and under own weight alone', { snow: 1, dead: 0.65 }),
+  lasting: entry('5.3.2', 'KD: under snow, people and things kept, own weight alone; wind with any of them is taken no better', {
+    snow: 1,
+    live: 1,
+    stored: 1,
+    dead: 0.65,
+    wind: 1,
+  }),
   shared: entry('6.4.4', 'KH of three or more alike next to each other', 1.1),
   column: entry('6.5.6', 'KZc = a (d L)^b, at most; KC with 35 E05; the most slender post', {
     a: 6.3,

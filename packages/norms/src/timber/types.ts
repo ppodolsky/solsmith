@@ -32,6 +32,9 @@ export interface Sag {
   readonly ref: Ref;
 }
 
+/** What acts for the shortest time of all that acts: wood bears more for a short while. */
+export type Lasts = 'snow' | 'live' | 'stored' | 'wind';
+
 export interface TimberCode {
   /** Grades that shops sell, the usual one first. */
   readonly grades: readonly { readonly id: string; readonly name: string }[];
@@ -39,6 +42,8 @@ export interface TimberCode {
    * What a stick of a grade bears; null for sections the code's tables do not cover. `deadShare`:
    * the part of the design load that never leaves, 0–1, for timber tires under it.
    */
-  resist(s: Section, grade: string, deadShare: number): Resistance | null;
+  resist(s: Section, grade: string, deadShare: number, lasts?: Lasts): Resistance | null;
+  /** Modulus of elasticity to reckon with, MPa; 0 for what the tables do not cover. */
+  e(s: Section, grade: string): number;
   sag(s: Section, grade: string, q: Service): readonly Sag[];
 }

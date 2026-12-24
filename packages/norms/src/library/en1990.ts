@@ -9,4 +9,11 @@ export const EN1990 = {
     snow: 0.7,
     wind: 0.6,
   }),
+  live: entry('T A1.1', 'ψ0 of people on floors, and of things kept there', { people: 0.7, stored: 1 }),
+  lasts: entry('T A1.1', 'ψ2: the part that is always there of people, of a crowd, of things kept, and of snow', {
+    people: 0.3,
+    crowd: 0.6,
+    stored: 0.8,
+    snow: 0.2,
+  }),
 };

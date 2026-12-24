@@ -1,5 +1,17 @@
-import { crushing, steel, TIMBER, type Allowed, type CodeId, type Sag, type Service } from '@buildkit/norms';
-import { shapeOf, type Loaded } from '@buildkit/physics';
+import {
+  crushing,
+  shakes,
+  steel,
+  TIMBER,
+  type Allowed,
+  type CodeId,
+  type Lasts,
+  type Ref,
+  type Sag,
+  type Service,
+  type Springy,
+} from '@buildkit/norms';
+import { shapeOf, type BeamResult, type Loaded } from '@buildkit/physics';
 import { isWood, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { most, worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 
@@ -12,13 +24,29 @@ export interface Brought {
 }
 
 /** A stick with what a load does to it. */
-export interface Piece extends Loaded {
+export interface Piece extends Omit<Loaded, 'kind'> {
+  readonly kind: Loaded['kind'] | 'joist' | 'rim';
   readonly mat: StickMaterial;
   /** Only bent by wind on a wall: how it sags is not checked. */
   readonly stiff?: boolean;
+  /** Of a floor: how the wood tires under what it carries; left out where that goes by the roofs over it. */
+  readonly tires?: { readonly deadShare: number; readonly lasts: Lasts };
+  /** Of a floor: how it bends under everyday loads, each with how far it may. */
+  readonly serving?: readonly Bends[];
+  /** Of a joist that people walk on. */
+  readonly springy?: Omit<Springy, 'width' | 'height' | 'e'>;
+}
+export interface Bends {
+  readonly beam: BeamResult;
+  limit(span: number): number;
+  readonly how: string;
+  readonly ref: Ref;
 }
 /** One stick under every way the load can act; the first is the one that presses. */
 export type Cases = readonly Piece[];
+
+/** Kept from falling over by what lies on them or is nailed to them. */
+const HELD: readonly Piece['kind'][] = ['rafter', 'stud', 'joist', 'rim'];
 
 export class StickChecks {
   private readonly crush: Allowed;
@@ -50,7 +78,8 @@ export class StickChecks {
     const [width, height] = x.turned ? [mat.height, mat.width] : [mat.width, mat.height];
     const s = { width, height, shared: x.shared };
     const from = [...x.from].map((id) => this.roofs.get(id)!);
-    const timber = wood ? code.resist(s, this.grade, Math.max(...from.map((r) => r.deadShare))) : null;
+    const { deadShare, lasts } = x.tires ?? { deadShare: Math.max(...from.map((r) => r.deadShare)), lasts: 'snow' };
+    const timber = wood ? code.resist(s, this.grade, deadShare, lasts) : null;
     if (wood && !timber) return null;
     const can = timber ?? metal;
     const shape = shapeOf(mat, x.turned);
@@ -71,7 +100,21 @@ export class StickChecks {
     const squeeze = push ? push / shape.area / column(span / x.cos, false).value : 0;
     stress('bending', x.beam.moment / shape.W, can.bending, squeeze);
     stress('shear', (x.beam.shear * x.cos) / (wood ? shape.area / 1.5 : shape.web), can.shear);
-    if (!sags || x.stiff) return out;
+    const e = wood ? code.e(s, this.grade) : metal.e;
+    if (x.springy && wood) {
+      const shake = shakes(this.code, { ...x.springy, width, height, e });
+      if (shake) out.push({ kind: 'shake', use: shake.use, value: shake.is, allowed: shake.value, unit: shake.unit, how: shake.how, ref: shake.ref }); // prettier-ignore
+    }
+    if (x.serving) {
+      const bent = x.serving.flatMap(({ beam, limit, how, ref }) =>
+        beam.spans.map((p): Check => {
+          const part = p.bend / (e * shape.I) / p.span;
+          return { kind: 'sag', use: part * limit(p.span), value: 1 / part, allowed: limit(p.span), how, ref };
+        }),
+      );
+      out.push(most(bent, (c) => c.use));
+    }
+    if (!sags || x.stiff || x.tires) return out;
     // of several roofs, the one with the most everyday load for its design load speaks for all
     const all = from.map((r) => code.sag(s, this.grade, r.service).map((c) => ({ c, share: c.load / r.q })));
     const each = all[0]!.map((_, k) => most(all.map((l) => l[k]!), (l) => l.share)); // prettier-ignore
@@ -125,7 +168,7 @@ export class StickChecks {
       .filter((m) => {
         if (!isWood(m)) return true;
         if (x.kind === 'batten') return m.width <= 100 && m.height <= 100;
-        return m.width >= 38 && (x.kind === 'rafter' || x.kind === 'stud' ? m.height >= x.mat.height : m.height <= 3.5 * m.width);
+        return m.width >= 38 && (HELD.includes(x.kind) ? m.height >= x.mat.height : m.height <= 3.5 * m.width);
       })
       .sort((a, b) => a.width * a.height - b.width * b.height);
     const enough = fits.find((m) => {
@@ -138,8 +181,12 @@ export class StickChecks {
 
 /** Halving the strip of a rafter halves everything; bending goes with the square of a span, sag with its cube. */
 function closer(x: Piece, checks: readonly Check[], span: number, spacing: number | null): { closer?: number } {
-  if (x.kind === 'rafter') return spacing ? { closer: spacing / worstOf(checks) } : {};
-  if (x.kind !== 'beam') return {};
+  if (x.kind === 'rafter' || x.kind === 'joist') {
+    // how springy a floor is does not go by the step alone
+    const even = checks.every((c) => c.kind !== 'shake' || c.use <= 1);
+    return spacing && even ? { closer: spacing / worstOf(checks) } : {};
+  }
+  if (x.kind !== 'beam' && x.kind !== 'rim') return {};
   const power: Partial<Record<CheckKind, number>> = { bending: 1 / 2, sag: 1 / 3 };
   return { closer: span / Math.max(1, ...checks.map((c) => c.use ** (power[c.kind] ?? 1))) };
 }

@@ -5,12 +5,12 @@ import type { TimberCode } from './types';
 const doc = 'sp64';
 export const ru: TimberCode = {
   grades: (['2', '1', '3'] as const).map((id) => ({ id, name: id })),
-  resist({ width: b, height: h }, grade, deadShare) {
+  resist({ width: b, height: h }, grade, deadShare, lasts = 'snow') {
     const r = Object.entries(SP64.strength.value).find(([id]) => id === grade)?.[1];
     if (!r || h > 500) return null;
     // the row wants both sides above its bounds
     const along = b > 130 && h > 130 ? r.thick : b >= 110 && h >= 110 ? r.mid : r.any;
-    const m = deadShare > 0.8 ? SP64.lasting.value.dead : SP64.lasting.value.snow;
+    const m = deadShare > 0.8 ? SP64.lasting.value.dead : SP64.lasting.value[lasts];
     return {
       bending: { value: along * m, how: `${n(along)} × ${m}`, ref: { doc, clause: '7.9, T 3, T 4' } },
       shear: { value: r.shear * m, how: `${n(r.shear)} × ${m}`, ref: { doc, clause: '7.10, T 3, T 4' } },
@@ -22,10 +22,11 @@ export const ru: TimberCode = {
       },
     };
   },
-  sag: (_s, _grade, q) => [
+  e: () => SP64.e.value.mean * SP64.e.value.left,
+  sag: (s, grade, q) => [
     {
       load: q.dead + 0.5 * q.snow,
-      e: SP64.e.value.mean * SP64.e.value.left,
+      e: ru.e(s, grade),
       limit: (span) => interpolate(SP20.sag.value, span / 1000),
       how: `${n(q.dead)} + 0.5 × ${n(q.snow)}`,
       ref: { doc: 'sp20', clause: SP20.sag.clause },

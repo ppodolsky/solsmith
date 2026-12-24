@@ -61,6 +61,14 @@ export interface Bodies {
   readonly bars: readonly Bar[];
   readonly posts: readonly Post[];
   readonly blocks: readonly Block[];
+  /**
+   * Floors: level sticks may also hang on the side of others that they end at, those side by side
+   * share what comes to them, and piles hold whatever is over their heads.
+   */
+  readonly floors?: {
+    /** What lies on a foundation all along, by ids. */
+    readonly strips: ReadonlySet<string>;
+  };
   /** Level of the ground at a place, mm. */
   readonly ground: (x: number, y: number) => number;
 }

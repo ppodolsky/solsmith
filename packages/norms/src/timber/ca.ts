@@ -17,12 +17,12 @@ function valuesOf({ width, height }: Section, grade: string) {
 const doc = 'o86';
 export const ca: TimberCode = {
   grades: Object.entries(GRADES).map(([id, s]) => ({ id, name: s.name })),
-  resist(s, grade, deadShare) {
+  resist(s, grade, deadShare, lasts = 'snow') {
     const v = valuesOf(s, grade);
     if (!v) return null;
     const [fb, fv, fc, , e05] = v.row;
     const phi = O86.phi.value;
-    const kd = Math.min(O86.lasting.value.snow, O86.lasting.value.dead / Math.max(deadShare, 0.01));
+    const kd = Math.min(O86.lasting.value[lasts], O86.lasting.value.dead / Math.max(deadShare, 0.01));
     const kh = s.shared && !v.heavy ? O86.shared.value : 1;
     const more = (k: number) => (k === 1 ? '' : ` × ${n(k)}`);
     return {
@@ -49,12 +49,13 @@ export const ca: TimberCode = {
       },
     };
   },
+  e: (s, grade) => valuesOf(s, grade)?.row[3] ?? 0,
   sag(s, grade, q) {
     const { limit, ofSnow } = NBC2020.sag.value;
     return [
       {
         load: q.dead + ofSnow * q.snow,
-        e: valuesOf(s, grade)?.row[3] ?? 0,
+        e: ca.e(s, grade),
         limit: () => limit,
         how: `${n(q.dead)} + ${ofSnow} × ${n(q.snow)}`,
         ref: { doc: 'nbc2020', clause: NBC2020.sag.clause },

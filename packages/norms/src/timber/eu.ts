@@ -8,11 +8,11 @@ const gradeOf = (id: string) => (id in EN338.grades.value ? EN338.grades.value[i
 const doc = 'en1995';
 export const eu: TimberCode = {
   grades: (['C24', 'C16', 'C18', 'C30'] as const).map((id) => ({ id, name: id })),
-  resist({ height: h }, grade, deadShare) {
+  resist({ height: h }, grade, deadShare, lasts = 'snow') {
     const c = gradeOf(grade);
     if (!c) return null;
     const [gamma, kcr, lasting, depth] = [EN1995.gamma.value, EN1995.cracks.value, EN1995.lasting.value, EN1995.depth.value];
-    const kmod = Math.min(lasting.snow, lasting.dead / Math.max(deadShare, 0.01));
+    const kmod = Math.min(lasting[lasts], lasting.dead / Math.max(deadShare, 0.01));
     const kh = h < depth.to ? Math.min(depth.most, (depth.to / h) ** depth.power) : 1;
     const rest = `${n(kmod)} / ${gamma}`;
     return {
@@ -35,8 +35,9 @@ export const eu: TimberCode = {
       },
     };
   },
-  sag(_s, grade, q) {
-    const e = gradeOf(grade)?.e ?? 0;
+  e: (_s, grade) => gradeOf(grade)?.e ?? 0,
+  sag(s, grade, q) {
+    const e = eu.e(s, grade);
     const [creep, { now, end }] = [EN1995.creep.value, EN1995.sag.value];
     const ref = { doc, clause: '2.2.3, T 3.2, T 7.2' } as const;
     return [

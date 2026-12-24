@@ -26,4 +26,17 @@ export const NBC9 = {
     wide: 184,
     wideCount: 3,
   }),
+  shake: entry(
+    'A-9.23.4.2.(2)',
+    'ln K = A − B ln(S / S184): mm of 1 kN on one joist; B; A by the boards on it, mm, and the joists apart, mm; K no more than gives',
+    {
+      sag: 2,
+      b: 0.33,
+      apart: [300, 400, 600],
+      thin: { boards: 15.5, a: [0.3, 0.25, 0.2] },
+      thick: { boards: 19, a: [0.36, 0.3, 0.24] },
+      least: 3000,
+      depth: 184,
+    },
+  ),
 } as const;

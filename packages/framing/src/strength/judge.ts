@@ -1,17 +1,19 @@
-import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type Report } from '@buildkit/norms';
-import { Contacts, type Bar, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
+import { gradeOf, loadsOn, neverThaws, windFactor, type Report } from '@buildkit/norms';
+import { Contacts, type Bar, follow, G, type Flow, type Loaded, type Pressed } from '@buildkit/physics';
 import { firmGroundOf } from '../model/ground';
 import { containerKind } from '../materials/iso-container';
 import type { Material, StickMaterial } from '../materials/materials';
 import type { Box, FramingModel, LoadSite } from '../model/model';
 import { regulated, type Regulated } from './regulated';
-import { RUB, UNEVEN } from './assumed';
+import { UNEVEN, WALL_WEIGHT } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import { cornerPiles, type OnBox } from './corners';
+import { Floors, isOnSlab, pushOf, type Shared, type Surfaced } from './floors';
 import { containerPart, needsOf } from './needs';
-import { checkPile, type PileLoad, type PileSite } from './piles';
+import type { PileLoad, PileSite } from './piles';
+import { alike, asking, cargoOf, frostAt, judgePiles, marginOf, soilOf, stressName, Uses, wantsOf, worstUse } from './supports';
 import { StickChecks, type Brought, type Cases as Stressed, type Piece } from './sticks';
-import { most, worstOf, type Ask, type Check, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
+import { most, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
 import { isSolid, racking, solids, studs, wallLines } from './walls';
 
 type Model = Pick<FramingModel, 'items' | 'land'>;
@@ -23,16 +25,13 @@ export interface Judged {
   readonly v: Verdict | null;
   /** Its verdict is with that of a roof: walls under it, or another roof on the same posts. */
   readonly withRoof: boolean;
+  /** The same with that of another floor on the same rims, posts or piles. */
+  readonly withFloor: boolean;
+  /** A floor on a slab, which has no joists to check. */
+  readonly onSlab: boolean;
 }
 
-interface Roof {
-  readonly r: Regulated;
-  readonly report: Report;
-}
-
-/** Depth of frost for the pile and footing checks, m: what the user typed, else that of the town; null when neither is known. */
-export const frostAt = (site: LoadSite): number | null =>
-  site.soil === 'gravel' ? 0 : (site.frost ?? (site.soil ? (frostDepth(site.code, site.place, site.soil)?.depth ?? null) : null));
+type Roof = Surfaced;
 
 /** Every regulated surface with its loads, and for roofs whether what carries them holds. */
 export const judge = (
@@ -58,16 +57,6 @@ export interface Trial {
   /** Of some sticks or piles, one for each way that they are loaded: most are alike. */
   distinct(ids: readonly string[]): readonly string[];
 }
-interface Use {
-  readonly of: (mat: StickMaterial, length?: number, alone?: boolean) => number | null;
-  /** The same for all that bear the same. */
-  readonly load: string;
-}
-/** Numbers as a name, near ones the same. */
-const loadName = (...numbers: readonly number[]) => numbers.map((v) => v.toPrecision(5)).join();
-const stressName = (x: Piece) =>
-  `${x.kind} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
-
 export function tried(
   model: Model,
   site: LoadSite,
@@ -89,9 +78,12 @@ export function tried(
   const contacts = new Contacts(bodiesOf(model, find));
   const verdicts = new Map<Roof, Verdict>();
   const later = new Set<Roof>();
-  const uses = new Map<string, Use>();
+  const uses = new Uses();
+  const floors = Floors.of(all, { model, site, find, catalogue, wallWind });
+  const ofFloors = floors?.verdicts(uses);
+  const covered = new Set([...(ofFloors?.values() ?? [])].flatMap((x) => x.also));
   for (const together of structures(roofs, contacts)) {
-    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind).verdict(uses));
+    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind, floors).verdict(uses));
     together.slice(1).forEach((x) => later.add(x));
   }
   const under = new Set([...verdicts.values()].flatMap((v) => v.parts.flatMap((p) => (p.kind === 'box' ? [p.id] : []))));
@@ -100,7 +92,17 @@ export function tried(
   );
   const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
   return {
-    judged: all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) })),
+    judged: all.map((x) => {
+      const beside = later.has(x) ? 'roof' : covered.has(x.r) ? 'floor' : x.r.subject === 'wall' && walls ? 'roof' : null;
+      const onSlab = x.r.subject === 'floor' && !x.r.bearers.length && isOnSlab(model, x.r);
+      return {
+        ...x,
+        v: verdicts.get(x) ?? ofFloors?.get(x.r)?.v ?? null,
+        withRoof: beside === 'roof',
+        withFloor: beside === 'floor',
+        onSlab,
+      };
+    }),
     loose,
     use: (id, mat, length, alone) => uses.get(id)?.of(mat, length, alone),
     distinct: (ids) => {
@@ -113,22 +115,6 @@ export function tried(
   };
 }
 
-/** What `site` says of the soil, or null when nobody knows it or no pile holds in it. */
-const soilOf = (site: LoadSite): KnownSoil | null => (site.soil && site.soil !== 'bad' ? site.soil : null);
-const marginOf = (site: LoadSite) => 1 + (site.margin ?? 0);
-const cargoOf = (site: LoadSite) => site.cargo ?? ISO1496.rating.value;
-
-/** Judges piles, and leaves in `uses` what others would bear in their place. */
-function judgePiles(piles: readonly PileLoad[], ground: PileSite, catalogue: readonly Material[], uses: Map<string, Use>) {
-  const found = checkPile(piles, ground, catalogue);
-  for (const p of piles) {
-    const head = Math.max(p.m.start.z, p.m.end.z) - p.ground;
-    const load = loadName(p.down, p.up, p.weight, p.rests, head, ground.side);
-    uses.set(p.m.id, { of: (mat, length) => worstUse(found.other(p, mat, length)), load });
-  }
-  return found;
-}
-
 interface Where {
   readonly model: Model;
   readonly site: LoadSite;
@@ -139,25 +125,12 @@ interface Where {
  * The piles under the corners of a container, with the roof on it if there is one; `side`: kN on one of
  * them. None until somebody says what is in it: few piles would hold all that a container may weigh.
  */
-function pilesOfBox(box: Box, { model, site, find, catalogue }: Where, uses: Map<string, Use>, roof?: OnBox, side = 0): PartVerdict[] {
+function pilesOfBox(box: Box, { model, site, find, catalogue }: Where, uses: Uses, roof?: OnBox, side = 0): PartVerdict[] {
   const [soil, { cargo }] = [soilOf(site), site];
   const margin = marginOf(site);
   const piles = soil && cargo != null ? cornerPiles(model, find, box, { cargo, margin }, roof) : [];
   if (!soil || !piles.length) return [];
   return judgePiles(piles, { code: site.code, soil, frost: frostAt(site), side, margin }, catalogue, uses).parts;
-}
-
-const worstUse = (checks: readonly Check[] | null, alone = false) =>
-  checks && worstOf(alone ? checks.filter((c) => c.kind !== 'crushing') : checks);
-
-/** Walls of one material as one line, by the worst of them. */
-function alike(parts: readonly PartVerdict[]): PartVerdict[] {
-  const by = new Map<string, PartVerdict>();
-  for (const p of parts) {
-    const old = by.get(p.material);
-    by.set(p.material, { ...(old && old.use >= p.use ? old : p), count: (old?.count ?? 0) + 1 });
-  }
-  return [...by.values()];
 }
 
 const pressedBy = ({ id, bearers, spacing }: Regulated, q: number): Pressed => ({ id, bearers, spacing, q });
@@ -214,6 +187,8 @@ class Structure {
     private readonly catalogue: readonly Material[],
     /** Wind on the walls of the building, kPa, safety factors included. */
     private readonly wallWind: number,
+    /** What floors bring to the same sticks and piles. */
+    private readonly floors: Shared | null,
   ) {
     this.margin = marginOf(site);
     this.sticks = new Map(sticksOf(model, find).map((s) => [s.m.id, s]));
@@ -233,16 +208,13 @@ class Structure {
     // the windward edge gets more of the wind than an even share
     const windy = 1 + (report.uneven - 1) * Math.min(1, (wind * load('windDown')) / down);
     const service = { dead: load('dead') * margin, snow: Math.max(load('snow'), load('drift')) * margin };
-    const slope = r.surface.slope * RAD;
-    // what of the wind on the roof is level, and a little for rubbing along it
-    const level = (Math.sin(slope) + RUB) / Math.cos(slope);
     return {
       q: down * windy,
       up: up < 0 ? up * report.uneven : up,
       rests: 0.9 * load('dead'),
       service,
       deadShare: Math.min(1, (1.4 * service.dead) / down),
-      sideways: wind * Math.max(load('windDown'), load('windUp')) * r.plan * level,
+      sideways: pushOf({ r, report }, wind),
     };
   }
 
@@ -285,7 +257,7 @@ class Structure {
   }
 
   /** Leaves in `uses` what every stick and pile would bear if it were another one. */
-  verdict(uses: Map<string, Use>): Verdict {
+  verdict(uses: Uses): Verdict {
     const { site, model, find, margin, flows, sideways, roofs, catalogue } = this;
     const [pressing, lifting] = flows;
     if (roofs.every(({ r }) => !r.bearers.length))
@@ -303,10 +275,13 @@ class Structure {
     const [firm, framed] = [lines.filter(isSolid), lines.filter((l) => !isSolid(l))];
     const wall = studs(model, find, framed, wallWind);
     wall.doubts.forEach((d) => doubt(d.code, d.id));
-    const sticks: Stressed[] = [...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!)]), ...wall.sticks];
+    const sticks: Stressed[] = [
+      ...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!), ...(this.floors?.cases(x.id) ?? [])]),
+      ...wall.sticks,
+    ];
     const { parts, unknown } = checks.parts(sticks, spacing);
     for (const cases of sticks)
-      uses.set(cases[0]!.id, { of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone), load: cases.map(stressName).join(' / ') });
+      uses.add(cases[0]!.id, { of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone), load: cases.map(stressName).join(' / ') });
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
     unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
     const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin }) : null;
@@ -338,13 +313,16 @@ class Structure {
     parts.push(...byBox.flatMap((x) => x.piles));
     const footed = byBox.flatMap(({ b, piles: own }) => (own.length ? [] : [b]));
 
-    const walls = lines.length
+    // walls on a floor have its rims under them, and what those need is in the verdict of the floor
+    const footless = lines.length > 0 && !lines.every((l) => l.plates.some((p) => this.floors?.carries(p.id)));
+    const walls = footless
       ? {
           ...this.force((f) => f.ends.reduce((s, e) => s + (e.on === 'wall' ? e.force : 0), 0)),
           run: lines.reduce((s, l) => s + l.run, 0) / 1000,
+          weight: WALL_WEIGHT * 1.1 * margin,
         }
       : null;
-    const stands = piles.length > 0 || feet.length > 0 || boxes.length > 0 || !!walls;
+    const stands = piles.length > 0 || feet.length > 0 || boxes.length > 0 || lines.length > 0;
     if (site.soil === 'bad' && stands) doubt('soil');
     if (site.frost == null && stands && neverThaws(site.code, site.place)) doubt('permafrost');
     if (roofs.some((x) => x.report.notes.includes('valley'))) doubt('valley');
@@ -375,23 +353,19 @@ class Structure {
       { code: site.code, grade, soil, frost, cargo, margin },
     );
     if (heavy?.dowels) needs.unshift(heavy.dowels);
-    const asks: Ask[] = [];
-    const ask = (kind: Ask['kind'], list: readonly Force[]) => {
-      if (!list.length) return;
-      const { down } = most(list, (f) => f.down);
-      asks.push({ kind, count: list.length, down, up: Math.max(...list.map((f) => f.up)) });
-    };
-    ask('pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))); // prettier-ignore
-    if (!soil) {
-      ask('ground', feet);
-      ask('wall', walls ? [walls] : []);
-    }
-    ask('box', boxEnds.filter((e) => !soil || !boxes.some((b) => b.id === e.id))); // prettier-ignore
+    const asks = asking([
+      ['pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))],
+      ...(soil
+        ? []
+        : ([
+            ['ground', feet],
+            ['wall', walls ? [walls] : []],
+          ] as const)),
+      ['box', boxEnds.filter((e) => !soil || !boxes.some((b) => b.id === e.id))],
+    ]);
 
     const screwed = piles.some((p) => p.mat.pile?.helix);
-    const asksSoil = screwed || feet.length > 0 || !!walls || boxes.length > 0;
-    const wants: Verdict['wants'][number][] =
-      !asksSoil || site.soil === 'bad' ? [] : !site.soil ? ['soil'] : frost === null ? ['frost'] : [];
+    const wants = wantsOf(site, screwed || feet.length > 0 || !!lines.length || boxes.length > 0);
     const isOnPiles = ({ box }: { readonly box: Box }) => cornerPiles(model, find, box, { cargo, margin }).length > 0;
     if (site.cargo == null && boxes.some(isOnPiles)) wants.push('cargo');
     parts.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.use - a.use);
@@ -412,7 +386,10 @@ class Structure {
     return this.ends('pile').flatMap((e): PileLoad[] => {
       const own = this.sticks.get(e.id);
       const weight = ((this.flows[0].standing.get(e.id) ?? 0) * G) / 1000;
-      return own ? [{ ...own, down: e.down, up: e.up, rests: e.rests, weight, ground: ground(own.m.start.x, own.m.start.y) }] : [];
+      const all = this.floors?.pile(e.id);
+      const force = all ? { down: Math.max(e.down, all.down), up: Math.max(e.up, all.up), rests: Math.max(e.rests, all.rests) } : e;
+      const { down, up, rests } = force;
+      return own ? [{ ...own, down, up, rests, weight, ground: ground(own.m.start.x, own.m.start.y) }] : [];
     });
   }
 }

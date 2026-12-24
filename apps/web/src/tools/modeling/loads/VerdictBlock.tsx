@@ -16,7 +16,7 @@ export const VERDICT_LOOK = {
   unclear: { Icon: CircleHelp, text: 'text-warn', box: 'border-warn/50 bg-warn/10', bar: 'bg-warn' },
 } as const;
 
-/** Go or no-go for the timber of a roof, one line for each kind of part, and what somebody else has to confirm. */
+/** Go or no-go for the timber of a roof or a floor, one line for each kind of part, and what somebody else has to confirm. */
 export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
   const { t } = useTranslation('loads');
   const u = useUnits();
@@ -83,7 +83,7 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
   );
 }
 
-/** Everything under the roof has been checked, down to the ground. */
+/** Everything under it has been checked, down to the ground. */
 const complete = (v: Verdict) => v.state === 'go' && !v.wants.length && !v.asks.length;
 /** A yes says when it is about the frame alone. */
 const titleOf = (v: Verdict) => (complete(v) ? 'verdict.all' : (`verdict.${v.state}` as const));
@@ -108,8 +108,8 @@ export function VerdictLink() {
   const { t } = useTranslation('loads');
   const surfaces = useRegulated();
   const judged = useJudged();
-  if (!surfaces.some((r) => r.subject === 'roof' || r.subject === 'canopy')) return null;
   const v = (['no', 'unclear', 'go'] as const).flatMap((s) => judged.flatMap((j) => (j.v?.state === s ? [j.v] : [])))[0];
+  if (!v && !surfaces.some((r) => r.subject === 'roof' || r.subject === 'canopy')) return null;
   const state = v?.state;
   const { Icon, text, box } = VERDICT_LOOK[state ?? 'unclear'];
   return (
@@ -187,7 +187,8 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
                 ]
               : [
                   p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
-                  p.closer && t(`verdict.closer.${p.kind === 'rafter' ? 'rafter' : 'beam'}`, { value: u.atMost(p.closer) }),
+                  p.closer &&
+                    t(`verdict.closer.${p.kind === 'rafter' || p.kind === 'joist' ? p.kind : 'beam'}`, { value: u.atMost(p.closer) }),
                 ]
           )
             .filter(Boolean)
@@ -220,13 +221,20 @@ function CheckLine({ c }: { c: Check }) {
           ? t('verdict.sagLine', { value: part(c.value), allowed: part(c.allowed) })
           : c.kind === 'depth' || c.kind === 'frost'
             ? t('verdict.depthLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
-            : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
+            : c.unit
+              ? t(
+                  `verdict.shakeLine.${c.unit}`,
+                  c.unit === 'span'
+                    ? { value: u.len(c.value), allowed: u.len(c.allowed) }
+                    : { value: fmt(c.value, 1), allowed: fmt(c.allowed, 1) },
+                )
+              : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
         <br />
         {c.how && (
           <>
             <span className="font-mono">
               {c.kind === 'sag' ? t('verdict.under') : ''} {l.formula(c.how)}
-              {/[a-z]$/.test(c.how) || STRESS.includes(c.kind) || PER_LENGTH.includes(c.kind)
+              {c.unit || /[a-z]$/.test(c.how) || STRESS.includes(c.kind) || PER_LENGTH.includes(c.kind)
                 ? ''
                 : ` ${tu(c.kind === 'sag' ? 'kPa' : 'kN')}`}
             </span>

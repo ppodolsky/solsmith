@@ -121,3 +121,48 @@ describe('a block', () => {
     expect(lying(1200)).toBeNull();
   });
 });
+
+describe('floors', () => {
+  const floors = { strips: new Set<string>() };
+  /** Two rims 4 m long on posts at their ends, and a joist that ends at their sides. */
+  const rims = [0, 3000].map((y) => bar(`rim${y}`, vec(0, y, 2100), vec(4000, y, 2100)));
+  const joist = bar('joist', vec(2000, 50, 2100), vec(2000, 2950, 2100));
+  const posts = [0, 3000].flatMap((y) => [post(`a${y}`, 50, y, 2000), post(`b${y}`, 3950, y, 2000)]);
+  const floor = { ...under('joist'), walkedOn: true };
+
+  it('hang joists between rims, where a roof would find nothing under them', () => {
+    const parts = { bars: [...rims, joist], posts };
+    expect(world(parts).below(joist)).toEqual([]);
+    const flow = follow(world({ ...parts, floors }), [floor]);
+    expect(flow.unclear).toEqual([]);
+    for (const id of ['a0', 'b0', 'a3000', 'b3000']) expect(on(flow, id)).toBeCloseTo(725); // 2.9 m × 1 m × 1 kPa / 4
+    expect(flow.meetings.filter((m) => m.hung).map((m) => [m.upper, m.lower])).toEqual([
+      ['joist', 'rim0'],
+      ['joist', 'rim3000'],
+    ]);
+    // it does not lie on them, so nothing is crushed there
+    expect(flow.sticks.find((s) => s.id === 'joist')!.pressed).toBe(0);
+  });
+
+  it('share what comes to boards side by side', () => {
+    const plies = [bar('inner', vec(0, 0, 2100), vec(4000, 0, 2100)), bar('outer', vec(0, -100, 2100), vec(4000, -100, 2100)), rims[1]!];
+    const heads = [post('p', 50, -50, 2000, 0, 'pile'), post('q', 3950, -50, 2000, 0, 'pile'), ...posts.slice(2)];
+    const flow = follow(world({ bars: [...plies, joist], posts: heads, floors }), [floor]);
+    const moment = (id: string) => flow.sticks.find((s) => s.id === id)!.beam!.moment;
+    expect(moment('inner')).toBeCloseTo((1450 / 2) * (3900 / 4), 0);
+    expect(moment('outer')).toBeCloseTo(moment('inner'), 6);
+    expect(on(flow, 'p')).toBeCloseTo(725);
+  });
+
+  it('take what stands on them, and pass it on where they lie on a foundation', () => {
+    const wall = [{ id: 'rim0', at: 2000, force: 1000, from: new Set(['roof']) }];
+    const flow = follow(world({ bars: [...rims, joist], posts, floors }), [floor], 0, wall);
+    expect(on(flow, 'a0')).toBeCloseTo(725 + 500);
+    expect([...flow.sticks.find((s) => s.id === 'rim0')!.from]).toEqual(['roof']);
+    const strips = follow(world({ bars: [...rims, joist], floors: { strips: new Set(['rim0', 'rim3000']) } }), [floor], 0, wall);
+    expect(strips.ends.map((e) => [e.id, e.on, Math.round(e.force)])).toEqual([
+      ['rim0', 'strip', 2450],
+      ['rim3000', 'strip', 1450],
+    ]);
+  });
+});

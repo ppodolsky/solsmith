@@ -5,6 +5,7 @@ import { areaVector, isUpright, itemPoints, memberLength, panelArea, boundsOf, t
 import type { Material } from '../materials/materials';
 import type { Box, FramingModel, Item, Member, Panel } from '../model/model';
 import { itemMass } from '../materials/weight';
+import { most } from './types';
 
 /**
  * What of a model building codes regulate, and as what: panels that make one surface become one
@@ -144,11 +145,11 @@ function face(c: Cluster): Panel[] {
   return [...levels.values()].reduce((a, b) => (area(b) > area(a) + 1 ? b : a));
 }
 
+const level = (normal: Vec3) => Math.abs(normal.z) > 0.9999;
 /** Level direction along the surface, and the horizontal direction it climbs in. */
 function axes(normal: Vec3): { along: Vec3; up: Vec3 } {
   const up = unit(vec(-normal.x, -normal.y, 0)) ?? vec(0, 1, 0);
-  const level = Math.abs(normal.z) > 0.9999;
-  return level ? { along: vec(1, 0, 0), up: vec(0, 1, 0) } : { along: vec(up.y, -up.x, 0), up };
+  return level(normal) ? { along: vec(1, 0, 0), up: vec(0, 1, 0) } : { along: vec(up.y, -up.x, 0), up };
 }
 const extent = (points: readonly Vec3[], axis: Vec3): number => {
   const v = points.map((p) => dot(p, axis));
@@ -185,26 +186,28 @@ export function regulated(model: Part, find: Find): Regulated[] {
     if (i.kind === 'member' && (i.role === 'post' || i.role === 'pile')) continue;
     const b = boundsOf(itemPoints(i, find))!;
     const at = middle(b);
-    let best: { c: Cluster; far: number } | null = null;
+    type Near = { readonly c: Cluster; readonly far: number };
+    let [best, floor]: [Near | null, Near | null] = [null, null];
     for (const c of all) {
       if (i.kind === 'member' && isUpright(i) && Math.abs(c.normal.z) > STEEP) continue;
       const far = Math.abs(dot(sub(at, c.panels[0]!.points[0]!), c.normal));
       if (far > NEAR || gap(c.bounds, { min: at, max: at }) > NEAR / 2) continue;
       if (!best || far < best.far) best = { c, far };
+      if (c.subject === 'floor' && (!floor || far < floor.far)) floor = { c, far };
     }
+    // the outer joists of a floor are right under its walls, and still carry the floor
+    if (best?.c.subject === 'wall' && i.kind === 'member' && i.role === 'joist') best = floor ?? best;
     if (best) carried.get(best.c)!.push(i);
   }
 
   const boxes = model.items.filter((i): i is Box => i.kind === 'box');
-  const boxBounds = (b: Box): Bounds => ({ min: b.origin, max: vec(b.origin.x + b.size.x, b.origin.y + b.size.y, b.origin.z + b.size.z) });
   const used = new Set<Cluster>();
   const result: Regulated[] = [];
   for (const c of all) {
     if (used.has(c)) continue;
     used.add(c);
-    const flat = Math.abs(c.normal.z) > STEEP;
-    const slope = (Math.acos(Math.min(1, Math.abs(c.normal.z))) * 180) / Math.PI;
-    const { along, up } = axes(c.normal);
+    const slope = slopeOf(c);
+    const { up } = axes(c.normal);
     const parts = [c];
     let shape: Surface['shape'] = 'mono';
     if (c.subject === 'roof' || c.subject === 'canopy') {
@@ -232,80 +235,149 @@ export function regulated(model: Part, find: Find): Regulated[] {
         }
     }
 
-    const faces = parts.map(face);
-    const panels = faces.flat();
-    const points = panels.flatMap((p) => p.points);
-    const area = panels.reduce((s, p) => s + panelArea(p), 0) / 1e6;
-    const things = parts.flatMap((p) => carried.get(p)!);
-    const kg = things.map((i) => itemMass(i, find));
-    const kPa = (of: 'steel' | 'wood' | 'other') => (kg.reduce((s, m) => s + m[of], 0) * 9.81) / 1000 / area;
-    const bounds = parts.map((p) => p.bounds).reduce(joined);
-    const sizes = parts.map((p, k) => extent(faces[k]!.flatMap((q) => q.points), axes(p.normal).along)); // prettier-ignore
-    const [top, bottom] = [Math.max(...points.map((p) => p.z)), Math.min(...points.map((p) => p.z))];
-    // wind grows with the height: it counts from the lowest ground under the surface
-    const base = lowestGround(model, bounds);
-    const bearers = things.filter((i): i is Member => i.kind === 'member' && BEARERS.includes(i.role));
-    const across = (m: Member) => {
-      const d = unit(sub(m.end, m.start))!;
-      return flat ? !isUpright(m) && Math.abs(d.x * along.x + d.y * along.y) < 0.1 : isUpright(m);
-    };
-    const steps: number[] = [];
-    const strips = parts.flatMap((p, k) => {
-      const line = axes(p.normal).along;
-      const own = new Set(carried.get(p));
-      const mine = bearers.filter((m) => own.has(m) && across(m) && lies(m, p.normal)).map((m) => ({ m, at: dot(m.start, line) }));
-      const rows: (typeof mine)[] = [];
-      for (const b of mine.sort((x, y) => x.at - y.at)) {
-        const last = rows.at(-1);
-        if (last && b.at - last.at(-1)!.at <= 60) last.push(b);
-        else rows.push([b]);
-      }
-      const at = rows.map((row) => row.reduce((s, b) => s + b.at, 0) / row.length);
-      steps.push(...at.slice(1).map((x, i) => x - at[i]!));
-      const v = faces[k]!.flatMap((q) => q.points).map((q) => dot(q, line));
-      const edges = [Math.min(...v), ...at.slice(1).map((x, i) => (x + at[i]!) / 2), Math.max(...v)];
-      return rows.flatMap((row, i) =>
-        row.map(({ m }) => {
-          // sticks side by side share a strip, one after another each carry all of it
-          const beside = row.filter((o) => overlap(o.m, m) > 0.5 * memberLength(m)).length;
-          return { id: m.id, width: Math.max(0, edges[i + 1]! - edges[i]!) / beside };
-        }),
-      );
-    });
-    const plan = flat ? area * Math.abs(c.normal.z) : 0;
-    const roof = c.subject === 'roof' || c.subject === 'canopy';
-    let supports: readonly Support[] | undefined;
-    result.push({
-      id: panels.map((p) => p.id).sort()[0]!, // prettier-ignore
-      subject: c.subject,
-      ids: parts.flatMap((p) => p.panels.map((q) => q.id)),
-      area,
-      plan,
-      spacing: median(steps),
-      bearers: strips,
-      // only shown, and slow to find: not before somebody asks
-      get supports() {
-        return (supports ??= roof ? supportsOf(model, panels, bounds, boxes, plan) : []);
-      },
-      surface: {
-        subject: c.subject,
-        use: c.use,
-        shape,
-        slope: flat ? slope : 90,
-        top: Math.max(0.1, (top - base) / 1000),
-        mid: Math.max(0.1, (top + bottom - 2 * base) / 2000),
-        length: Math.min(...sizes) / 1000,
-        depth: flat ? extent(points, up) / 1000 : 0,
-        blocked: boxes.some((b) => {
-          const own = boxBounds(b);
-          return own.max.z < top && over(own, bounds) > 0.2 * extent(points, vec(1, 0, 0)) * extent(points, vec(0, 1, 0));
-        }),
-        weight: { steel: kPa('steel'), wood: kPa('wood'), other: kPa('other') },
-      },
-    });
+    result.push(described(model, find, boxes, parts, shape, (p) => carried.get(p)!));
   }
+  result.push(...ceilings(model, find, new Set(result.flatMap((r) => (r.subject === 'wall' ? [] : r.bearers.map((x) => x.id))))).map(({ c, things }) => described(model, find, boxes, [c], 'mono', () => things))); // prettier-ignore
   const order: readonly Subject[] = ['roof', 'canopy', 'wall', 'floor', 'fence'];
   return result.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject) || b.area - a.area);
+}
+
+const boxBounds = (b: Box): Bounds => ({ min: b.origin, max: vec(b.origin.x + b.size.x, b.origin.y + b.size.y, b.origin.z + b.size.z) });
+const slopeOf = (c: Cluster) => (Math.acos(Math.min(1, Math.abs(c.normal.z))) * 180) / Math.PI;
+
+/** Joists of a floor may run either way; its strips lie next to each other square to most of them. */
+function alongFloor(bearers: readonly Member[]): Vec3 {
+  const run = (k: 'x' | 'y') => bearers.filter((m) => !isUpright(m)).reduce((s, m) => s + Math.abs(m.end[k] - m.start[k]), 0);
+  return run('x') > run('y') ? vec(0, 1, 0) : vec(1, 0, 0);
+}
+
+/** One surface made of `parts`, with the things that weigh on each of them. */
+function described(
+  model: Part,
+  find: Find,
+  boxes: readonly Box[],
+  parts: readonly Cluster[],
+  shape: Surface['shape'],
+  carried: (c: Cluster) => readonly Item[],
+): Regulated {
+  const c = parts[0]!;
+  const flat = Math.abs(c.normal.z) > STEEP;
+  const slope = slopeOf(c);
+  const { up } = axes(c.normal);
+  const faces = parts.map(face);
+  const panels = faces.flat();
+  const points = panels.flatMap((p) => p.points);
+  const area = panels.reduce((s, p) => s + panelArea(p), 0) / 1e6;
+  const things = parts.flatMap(carried);
+  const kg = things.map((i) => itemMass(i, find));
+  const kPa = (of: 'steel' | 'wood' | 'other') => (kg.reduce((s, m) => s + m[of], 0) * 9.81) / 1000 / area;
+  const bounds = parts.map((p) => p.bounds).reduce(joined);
+  const sizes = parts.map((p, k) => extent(faces[k]!.flatMap((q) => q.points), axes(p.normal).along)); // prettier-ignore
+  const [top, bottom] = [Math.max(...points.map((p) => p.z)), Math.min(...points.map((p) => p.z))];
+  // wind grows with the height: it counts from the lowest ground under the surface
+  const base = lowestGround(model, bounds);
+  const bearers = things.filter((i): i is Member => i.kind === 'member' && BEARERS.includes(i.role));
+  const ofFloor = c.subject === 'floor' && level(c.normal) ? alongFloor(bearers) : null;
+  const lineOf = (p: Cluster) => ofFloor ?? axes(p.normal).along;
+  const across = (m: Member) => {
+    const d = unit(sub(m.end, m.start))!;
+    const l = lineOf(c);
+    return flat ? !isUpright(m) && Math.abs(d.x * l.x + d.y * l.y) < 0.1 : isUpright(m);
+  };
+  const steps: number[] = [];
+  const strips = parts.flatMap((p, k) => {
+    const line = lineOf(p);
+    const own = new Set(carried(p));
+    const mine = bearers.filter((m) => own.has(m) && across(m) && lies(m, p.normal)).map((m) => ({ m, at: dot(m.start, line) }));
+    const rows: (typeof mine)[] = [];
+    for (const b of mine.sort((x, y) => x.at - y.at)) {
+      const last = rows.at(-1);
+      if (last && b.at - last.at(-1)!.at <= 60) last.push(b);
+      else rows.push([b]);
+    }
+    const at = rows.map((row) => row.reduce((s, b) => s + b.at, 0) / row.length);
+    steps.push(...at.slice(1).map((x, i) => x - at[i]!));
+    const v = faces[k]!.flatMap((q) => q.points).map((q) => dot(q, line));
+    const edges = [Math.min(...v), ...at.slice(1).map((x, i) => (x + at[i]!) / 2), Math.max(...v)];
+    return rows.flatMap((row, i) =>
+      row.map(({ m }) => {
+        // sticks side by side share a strip, one after another each carry all of it
+        const beside = row.filter((o) => overlap(o.m, m) > 0.5 * memberLength(m)).length;
+        return { id: m.id, width: Math.max(0, edges[i + 1]! - edges[i]!) / beside };
+      }),
+    );
+  });
+  const plan = flat ? area * Math.abs(c.normal.z) : 0;
+  const roof = c.subject === 'roof' || c.subject === 'canopy';
+  let supports: readonly Support[] | undefined;
+  return {
+    id: panels.map((p) => p.id).sort()[0]!, // prettier-ignore
+    subject: c.subject,
+    ids: parts.flatMap((p) => p.panels.map((q) => q.id)),
+    area,
+    plan,
+    spacing: median(steps),
+    bearers: strips,
+    // only shown, and slow to find: not before somebody asks
+    get supports() {
+      return (supports ??= roof ? supportsOf(model, panels, bounds, boxes, plan) : []);
+    },
+    surface: {
+      subject: c.subject,
+      use: c.use,
+      shape,
+      slope: flat ? slope : 90,
+      top: Math.max(0.1, (top - base) / 1000),
+      mid: Math.max(0.1, (top + bottom - 2 * base) / 2000),
+      length: Math.min(...sizes) / 1000,
+      depth: flat ? extent(points, up) / 1000 : 0,
+      blocked: boxes.some((b) => {
+        const own = boxBounds(b);
+        return own.max.z < top && over(own, bounds) > 0.2 * extent(points, vec(1, 0, 0)) * extent(points, vec(0, 1, 0));
+      }),
+      weight: { steel: kPa('steel'), wood: kPa('wood'), other: kPa('other') },
+    },
+  };
+}
+
+/**
+ * Joists under a roof with a lining under them or wool between them, and no boards to walk on: an attic
+ * that nobody keeps things in, unless the user says so. What lies on them weighs on them here, and on
+ * the roof next to it as well.
+ */
+function ceilings(model: Part, find: Find, taken: ReadonlySet<string>): { readonly c: Cluster; readonly things: readonly Item[] }[] {
+  const joists = model.items.filter(
+    (i): i is Member => i.kind === 'member' && i.role === 'joist' && !taken.has(i.id) && lies(i, UP) && isHigh(i, model, find),
+  );
+  const rows: { joists: Member[]; bounds: Bounds }[] = [];
+  for (const m of joists) {
+    const bounds = boundsOf(itemPoints(m, find))!;
+    const row = rows.find((r) => r.joists[0]!.group === m.group && Math.abs(r.joists[0]!.start.z - m.start.z) < 50 && gap(r.bounds, bounds) < 2 * NEAR); // prettier-ignore
+    if (row) {
+      row.joists.push(m);
+      row.bounds = joined(row.bounds, bounds);
+    } else rows.push({ joists: [m], bounds });
+  }
+  return rows.flatMap(({ joists: own, bounds }) => {
+    const layers = model.items.filter((i): i is Panel => {
+      if (i.kind !== 'panel' || i.is || !level(normalOf(i)) || !LAYERS.includes(i.role)) return false;
+      const b = boundsOf(i.points)!;
+      return b.max.z > bounds.min.z - NEAR / 2 && b.min.z < bounds.max.z + NEAR / 2 && inPlan(middle(b), bounds);
+    });
+    if (!layers.length) return [];
+    const alike = [...new Set(layers.map((p) => p.material))].map((id) => layers.filter((p) => p.material === id));
+    const panels = most(alike, (of) => of.reduce((sum, p) => sum + panelArea(p), 0));
+    const c: Cluster = { subject: 'floor', use: layers.find((p) => p.use)?.use ?? 'loft', group: own[0]!.group, normal: UP, panels, bounds }; // prettier-ignore
+    return [{ c, things: [...own, ...layers] }];
+  });
+}
+const UP = vec(0, 0, 1);
+
+/** In the upper half of what it was made with, or with walls under it: not the floor somebody lives on. */
+function isHigh(m: Member, model: Part, find: Find): boolean {
+  const plates = model.items.filter((i) => i.group === m.group && (i.kind === 'panel' ? isWallLike(i) : i.kind === 'member' && (i.role === 'plate' || i.role === 'course'))); // prettier-ignore
+  const b = boundsOf(plates.flatMap((i) => itemPoints(i, find)));
+  return !!b && m.start.z > (b.min.z + b.max.z) / 2;
 }
 
 function lowestGround(model: Part, { min, max }: Bounds): number {

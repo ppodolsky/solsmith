@@ -2,7 +2,7 @@ import { boltPasses, EN1993, ISO1496, screwHolds, SCREWS, underFooting, type Cod
 import { G, type KnownSoil } from '@buildkit/physics';
 import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { Box, FramingModel } from '../model/model';
-import { UNEVEN, WALL_WEIGHT } from './assumed';
+import { UNEVEN } from './assumed';
 import { most, worstOf, type Check, type Force, type Need, type PartVerdict } from './types';
 
 /** Two braces at 45° take a push. */
@@ -18,8 +18,10 @@ export interface Loads {
   readonly tie: { readonly force: number; readonly thinner: number; readonly thicker: number } | null;
   /** On one batten where it crosses a rafter; null without battens. */
   readonly batten: number | null;
-  /** Pressing and lifting a roof sheet, kPa, and how far apart battens hold it, mm. */
-  readonly sheet: Force & { readonly step: number | null };
+  /** Pressing and lifting a roof sheet, kPa, and how far apart battens hold it, mm; null for floors. */
+  readonly sheet: (Force & { readonly step: number | null }) | null;
+  /** The worst end of a joist that hangs on a rim or a wall; null when there are none. */
+  readonly hung?: Force | null;
   /** From the side on all of it. */
   readonly sideways: number;
   /** It stands on nothing but its posts. */
@@ -28,8 +30,8 @@ export interface Loads {
   /** Those with nothing drawn under their corners yet. */
   readonly footed: readonly (Force & { readonly box: Box })[];
   readonly feet: readonly Force[];
-  /** Walls: on all of them, and how long they are, m. */
-  readonly walls: (Force & { readonly run: number }) | null;
+  /** Walls: on all of them, how long they are, m, and what of their own weight is not in that, kN per m. */
+  readonly walls: (Force & { readonly run: number; readonly weight: number }) | null;
 }
 
 interface On {
@@ -56,6 +58,7 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
   const bolt = (a: number, b: number) => boltPasses(a, b).value;
   const needs: Need[] = [];
   if (l.rafter) needs.push({ kind: 'screws', ...l.rafter, pieces: pieces(l.rafter.up, screwHolds(code, grade, SCREWS.frame).value, 2) });
+  if (l.hung) needs.push({ kind: 'hangers', ...l.hung });
   if (l.beam && l.beam.up > 0) needs.push({ kind: 'straps', ...l.beam, pieces: pieces(l.beam.up, 2 * bolt(l.strapped, l.strapped), 1) });
   if (l.tie) needs.push({ kind: 'ties', down: l.tie.force, up: 0, pieces: pieces(l.tie.force, bolt(l.tie.thinner, l.tie.thicker), 2) });
   if (l.batten !== null) needs.push({ kind: 'battens', down: 0, up: l.batten, pieces: pieces(l.batten, screwHolds(code, grade, SCREWS.batten).value, 1) }); // prettier-ignore
@@ -80,7 +83,7 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
       needs.push({ kind: 'footing', down, up: Math.max(...l.feet.map((f) => f.up)), size: square(down), ...deep });
     }
     if (l.walls) {
-      const down = (l.walls.down / l.walls.run) * UNEVEN + WALL_WEIGHT * 1.1 * margin;
+      const down = (l.walls.down / l.walls.run) * UNEVEN + l.walls.weight;
       needs.push({ kind: 'strip', down, up: l.walls.up / l.walls.run, size: Math.max(200, roundUp((down / bears.kPa) * 1000)), ...deep });
     }
     if (l.footed.length) {
@@ -88,7 +91,7 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
       needs.push({ kind: 'corner', down: corner, up: 0, size: square(corner), ...deep });
     }
   }
-  needs.push({ kind: 'sheet', down: l.sheet.down, up: l.sheet.up, ...(l.sheet.step ? { size: l.sheet.step } : {}) });
+  if (l.sheet) needs.push({ kind: 'sheet', down: l.sheet.down, up: l.sheet.up, ...(l.sheet.step ? { size: l.sheet.step } : {}) });
   return needs;
 }
 

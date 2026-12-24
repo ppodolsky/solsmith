@@ -4,8 +4,8 @@ import type { DocId } from './library/docs';
 export const SUBJECTS = ['roof', 'canopy', 'wall', 'floor', 'fence'] as const;
 export type Subject = (typeof SUBJECTS)[number];
 
-/** What people do on a floor. */
-export const FLOOR_USES = ['home', 'office', 'crowd', 'balcony', 'attic'] as const;
+/** What people do on a floor. `attic`: things are kept there; `loft`: nobody goes there but to look at the roof. */
+export const FLOOR_USES = ['home', 'office', 'crowd', 'balcony', 'attic', 'loft'] as const;
 export type FloorUse = (typeof FLOOR_USES)[number];
 
 export type CodeId = 'ru' | 'eu' | 'us' | 'ca';

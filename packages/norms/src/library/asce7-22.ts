@@ -148,5 +148,7 @@ export const ASCE7 = {
     live: 1.6,
     second: 0.5,
     snowSecond: 0.3,
+    crowdSecond: 1,
   }),
+  both: entry('2.4.1', 'of people and of snow when both bend something; from memory', 0.75),
 };

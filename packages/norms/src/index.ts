@@ -22,6 +22,8 @@ export * from './warm';
 export * from './steel';
 export * from './joints';
 export * from './masonry';
+export * from './combine';
+export * from './shake';
 export * from './earth';
 
 export const CODES: Readonly<Record<CodeId, Code>> = { ru, eu, us, ca };

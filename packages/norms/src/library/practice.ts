@@ -54,4 +54,9 @@ export const PRACTICE = {
   spare: entry('own estimate', 'share of paint and preservative that stays in cans and on brushes', 0.1),
   grooves: entry('own estimate', 'how much more there is to paint on boards with profiles than the wall they cover', 1.1),
   canSize: entry('own estimate', 'what a can costs grows as its litres to this power, so large ones are cheaper by the litre', 0.7),
+  boards: entry(
+    'own estimate, taken low',
+    'E of boards across the joists they lie on, MPa: they share a step out between the joists',
+    2000,
+  ),
 } as const;

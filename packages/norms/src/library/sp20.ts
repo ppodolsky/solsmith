@@ -143,6 +143,7 @@ export const SP20 = {
     crowd: 4,
     balcony: 4,
     attic: 0.7,
+    loft: 0.7,
   }),
   roofLive: entry('T 8.3 (9в)', 'people on a roof, kPa', 0.7),
   floorFactor: entry('8.2.7', 'safety factor of people on floors: below 2 kPa, and from there', { light: 1.3, heavy: 1.2 }),
@@ -155,6 +156,7 @@ export const SP20 = {
   snowFactor: entry('10.12', 'safety factor of snow', 1.4),
   windFactor: entry('11.4', 'safety factor of wind', 1.4),
   second: entry('6.4', 'of the second short-term load', 0.9),
+  third: entry('6.4', 'of the third short-term load and the rest', 0.7),
   snowMelts: entry('T Б.1', 'no snow from this slope on, all of it up to the other, °', { none: 60, all: 30 }),
   drift: entry('Б.1', 'snow blown to one slope of a gable, and at which slopes, °', { mu: 1.25, from: 15, to: 40 }),
   sag: entry<Line>('T Д.1', 'span in m, and what part of it the sag may be: 1 / n', [
@@ -164,4 +166,18 @@ export const SP20 = {
     [12, 250],
     [24, 300],
   ]),
+  sagFloor: entry('T Д.1', 'how much of the people on a floor, and of the snow, bends it', { live: 0.35, snow: 0.5 }),
+  shake: entry(
+    'Д.2.2, T Д.2',
+    'floors that people feel: p by use, kPa; part of the live load; steps a second; weight of a person, kN; b = k √(Q / pal)',
+    {
+      people: 0.25,
+      crowd: 0.5,
+      live: 0.35,
+      steps: 1.5,
+      person: 0.8,
+      k: 125,
+      sag: 30,
+    },
+  ),
 };

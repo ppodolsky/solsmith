@@ -329,7 +329,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     use: 'read',
     clauses: [
       { about: 'timber', clause: 'T 2.3, T 3.1, 3.2, 6.1, 6.3.2' },
-      { about: 'sag', clause: 'T 3.2, T 7.2' },
+      { about: 'sag', clause: 'T 3.2, T 7.2, 7.3.3' },
     ],
   },
   en1997: {
@@ -523,7 +523,10 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://free.bcpublications.ca/civix/document/id/public/bcbc2018/bcbc_2018dbp9s923',
     free: true,
     use: 'excerpts',
-    clauses: [{ about: 'joints', clause: 'T 9.23.3.1, T 9.23.3.4, T 9.23.3.5.-A' }],
+    clauses: [
+      { about: 'joints', clause: 'T 9.23.3.1, T 9.23.3.4, T 9.23.3.5.-A' },
+      { about: 'sag', clause: 'A-9.23.4.2.(2)' },
+    ],
   },
   irc: {
     id: 'irc',
