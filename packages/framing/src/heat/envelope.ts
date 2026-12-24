@@ -2,7 +2,9 @@ import { add, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/v
 import { areaVector, boundsOf, panelArea, panelExtent, panelFrame } from '../model/geometry';
 import type { Material, UnitMaterial } from '../materials/materials';
 import type { FramingModel, Group, Item, Panel, Role } from '../model/model';
+import { ownWay } from '../model/pose';
 import { coatsThickness } from '../generate/coats';
+import { facingOf } from '../generate/place';
 import { courseOf, type HouseSpec, type WallSide } from '../generate/walls';
 import { lookAt, type Slice } from './stack';
 
@@ -61,6 +63,7 @@ export type HouseGroup = Group & { readonly footprint: NonNullable<Group['footpr
 export const housesOf = (model: Pick<FramingModel, 'groups'>): readonly HouseGroup[] =>
   model.groups.filter((g): g is HouseGroup => g.made?.by === 'house' && !!g.footprint);
 
+const sideOf = ({ x, y }: Vec3): WallSide => (Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'back' : 'front');
 const LOOKS: Readonly<Record<WallSide, number>> = { back: 0, right: 90, front: 180, left: 270 };
 const UP = vec(0, 0, 1);
 /** Roles of layers a slope of a roof can be told by. */
@@ -81,6 +84,8 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
   let open = 0;
 
   // ---- walls: seen between the corners, counted from corner to corner
+  // named as the house has them, however it stands in the drawing
+  const facing = facingOf(spec.place);
   const planes: { side: WallSide; at: Vec3; u: Vec3; out: Vec3; run: number }[] = [
     { side: 'front', at: vec(o.x, o.y, floor), u: vec(1, 0, 0), out: vec(0, -1, 0), run: L },
     { side: 'right', at: vec(o.x + L, o.y, floor), u: vec(0, 1, 0), out: vec(1, 0, 0), run: W },
@@ -89,6 +94,7 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
   ];
   const roof = spec.ceiling ? null : roofOver(model, house, find);
   for (const p of planes) {
+    const side = sideOf(ownWay(facing, p.out));
     const seen = lookAt(items, { ...p, v: UP, from: [depth, 0], to: [p.run - depth, lid - floor], deep: [-depth - skin - 1, 1000] }, find);
     const mine = items.flatMap((i): Unit[] => {
       if (i.kind !== 'panel' || (i.role !== 'window' && i.role !== 'door')) return [];
@@ -96,9 +102,7 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
       const n = unit(areaVector(i.points));
       if (m?.kind !== 'unit' || !n || dot(n, p.out) < 0.99) return [];
       const { across, along } = panelExtent(i);
-      return [
-        { id: i.id, kind: i.role, side: p.side, material: m, area: panelArea(i) / 1e6, width: across, height: along, looks: LOOKS[p.side] },
-      ];
+      return [{ id: i.id, kind: i.role, side, material: m, area: panelArea(i) / 1e6, width: across, height: along, looks: LOOKS[p.side] }];
     });
     units.push(...mine);
     const gross = (p.run * (lid - floor)) / 1e6;
@@ -111,9 +115,9 @@ export function envelopeOf(model: Pick<FramingModel, 'items' | 'groups'>, house:
       continue;
     }
     faces.push({
-      id: p.side,
+      id: side,
       kind: 'wall',
-      side: p.side,
+      side,
       area: Math.max(0, gross - holes - empty) + above,
       above,
       looks: LOOKS[p.side],

@@ -117,14 +117,14 @@ function keyOf(wish: Wish, { around }: Plan<Choice>, looking?: Looking): string 
   const { by, auto, base, instead } = wish;
   const { origin, on: _, under: __, ...choice } = wish.choice;
   const { items, groups, heat: ___, protect: ____, ...rest } = around;
-  const from = around.land ? { x: 0, y: 0 } : ((base?.footprint ?? origin ?? { x: 0, y: 0 }) as { x: number; y: number });
+  const from = around.land ? { x: 0, y: 0 } : ((base?.footprint.origin ?? origin ?? { x: 0, y: 0 }) as { x: number; y: number });
   const { site } = around;
   const safe = new Map(groups.map((g) => [g.id, safetyAsked(site, g.made?.with.safety)]));
   const things = items.map(({ id: _id, group, ...i }) => ({ ...i, name: '', safe: (group && safe.get(group)) || 0 }));
   const roof = groups.find((g) => g.made?.by === 'roof' && g.made.with.on === instead)?.made?.with;
   const { key: _key, name: _called, ...under } = base ?? { key: '', name: '' };
-  return JSON.stringify([by, choice, origin, auto, under, roof && { ...roof, on: null }, looking, things, rest], (_k, v: unknown) =>
-    isPlace(v) ? { ...v, x: near(v.x - from.x), y: near(v.y - from.y) } : typeof v === 'number' ? near(v) : v,
+  return JSON.stringify([by, choice, origin, auto, under, roof && { ...roof, on: null }, looking, things, rest], (k, v: unknown) =>
+    k !== 'size' && isPlace(v) ? { ...v, x: near(v.x - from.x), y: near(v.y - from.y) } : typeof v === 'number' ? near(v) : v,
   );
 }
 const isPlace = (v: unknown): v is { x: number; y: number } =>

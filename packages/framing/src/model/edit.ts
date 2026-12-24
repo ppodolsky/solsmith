@@ -1,9 +1,8 @@
 import { add, dist, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { boundsOf, itemPoints, memberFrame, rollFor } from './geometry';
+import { boundsOf, itemPoints } from './geometry';
 import { fittingPoints } from '../materials/iso-container';
 import type { Material } from '../materials/materials';
-import type { FramingModel, Item, Made, Member } from './model';
-import { turnBy } from '../materials/parts';
+import type { FramingModel, Group, Item, Made, Member } from './model';
 
 /** The item with every point passed through `f`. */
 function mapPoints(item: Item, f: (p: Vec3) => Vec3): Item {
@@ -53,58 +52,30 @@ export function copyItems(
   });
   const copies = Array.from({ length: count }, (_, k) => {
     const by = scale(step, k + 1);
-    const groups = new Map(
-      whole.map(({ id, name, footprint: f, made }) => [
-        id,
-        {
-          id: newId(),
-          name,
-          ...(f && { footprint: { ...f, origin: add(f.origin, by), top: f.top + by.z } }),
-          // a roof belongs to the one thing it was made on
-          ...(made && made.by !== 'roof' && { made: madeAt(made, (p) => add(p, by)) }),
-        },
-      ]),
-    );
-    const items = picked.map((i) => ({ ...moveItem(i, by), id: newId(), group: i.group && groups.get(i.group)?.id }));
-    return { items, groups: [...groups.values()] };
+    const names = new Map(whole.map(({ id }) => [id, newId()]));
+    const items = picked.map((i) => {
+      const id = newId();
+      names.set(i.id, id);
+      return { ...moveItem(i, by), id, group: i.group && names.get(i.group) };
+    });
+    const groups = whole.map(({ id, name, footprint: f, made }): Group => {
+      const again =
+        made &&
+        renamedMade(
+          madeAt(made, (p) => add(p, by)),
+          names,
+        );
+      return {
+        id: names.get(id)!,
+        name,
+        ...(f && { footprint: { ...f, origin: add(f.origin, by), top: f.top + by.z } }),
+        ...(again && { made: again }),
+      };
+    });
+    return { items, groups };
   });
   return { items: copies.flatMap((c) => c.items), groups: copies.flatMap((c) => c.groups) };
 }
-
-/** A quarter turn of a point about the vertical through `pivot`. */
-export const turnAbout =
-  (pivot: Vec3) =>
-  (p: Vec3): Vec3 =>
-    vec(pivot.x - (p.y - pivot.y), pivot.y + (p.x - pivot.x), p.z);
-
-/** Turns items by 90° about the vertical through `pivot`. */
-export function quarterTurn(items: readonly Item[], ids: ReadonlySet<string>, pivot: Vec3): Item[] {
-  const turn = turnAbout(pivot);
-  return items.map((i) => {
-    if (!ids.has(i.id)) return i;
-    if (i.kind === 'box') {
-      const corner = turn(add(i.origin, vec(0, i.size.y, 0)));
-      return { ...i, origin: { ...corner, z: i.origin.z }, size: vec(i.size.y, i.size.x, i.size.z) };
-    }
-    if (i.kind === 'part') return { ...i, at: turn(i.at), turn: turnBy(i.turn, 1) };
-    const moved = mapPoints(i, turn);
-    if (moved.kind !== 'member' || i.kind !== 'member') return moved;
-    // upright sticks have no level reference of their own, so their section has to be turned along
-    const up = memberFrame(i).up;
-    return { ...moved, roll: tidy(rollFor(sub(moved.end, moved.start), vec(-up.y, up.x, up.z))) };
-  });
-}
-
-/** Turns items by 180° about the vertical through `pivot`. */
-export const halfTurn = (items: readonly Item[], pivot: Vec3): Item[] => {
-  const all = new Set(items.map((i) => i.id));
-  return quarterTurn(quarterTurn(items, all, pivot), all, pivot);
-};
-
-const tidy = (deg: number) => {
-  const r = Math.round(deg * 1e6) / 1e6;
-  return Object.is(r, -0) ? 0 : r;
-};
 
 /** Cuts a member in two at `t` (0–1) of its length, square. */
 export function splitMember(m: Member, t: number, newId: () => string): [Member, Member] {
@@ -127,27 +98,12 @@ export function lowestCorner(items: readonly Item[], find: (id: string) => Mater
   return boundsOf(items.flatMap((i) => [...itemPoints(i, find)]))?.min ?? null;
 }
 
-/**
- * Groups whose items all moved by the same `move` take their footprint along, so that a roof can
- * still find the house. `move` maps a point; a quarter turn swaps length and width.
- */
-export function carryFootprints(
-  model: FramingModel,
-  ids: ReadonlySet<string>,
-  move: (corner: Vec3) => Vec3,
-  turned = false,
-): FramingModel['groups'] {
-  return model.groups.map((g) => {
-    if (!(g.footprint || g.made) || !model.items.every((i) => i.group !== g.id || ids.has(i.id))) return g;
-    const { made, ...rest } = g;
-    const next = { ...rest, ...(made && !turned && { made: madeAt(made, move) }) };
-    if (!g.footprint) return next;
-    const { origin, length, width, top, ...lines } = g.footprint;
-    const corner = move(turned ? add(origin, vec(0, width, 0)) : origin);
-    // roofs and piles are laid out along X: what was along the house runs across them after a turn
-    const size = turned ? { length: width, width: length } : { length, width, ...lines };
-    return { ...next, footprint: { ...size, origin: corner, top: top + corner.z - origin.z } };
-  });
+/** A roof belongs to the one thing it was made on, and so do piles: a copy to the copy of that, if there is one. */
+export function renamedMade(made: Made, names: ReadonlyMap<string, string>): Made | undefined {
+  const { on, under, ...choice } = made.with;
+  const [over, below] = [on, under].map((key) => names.get(String(key)));
+  if (on !== undefined && over === undefined) return undefined;
+  return { ...made, with: { ...choice, ...(over && { on: over }), ...(below && { under: below }) } };
 }
 
 /** The same choices for another place; a roof has none of its own, it is where what it stands on is. */

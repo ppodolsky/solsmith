@@ -2,9 +2,20 @@ import { SOILS } from '@buildkit/physics';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
-import { IN_SI, WORKED_OUT, readJoints, readMaterial, readPreset, readSettings, readSite, siteInSi } from '../file/file';
+import {
+  IN_SI,
+  PLACED,
+  sideAsPlace,
+  WORKED_OUT,
+  readJoints,
+  readMaterial,
+  readPreset,
+  readSettings,
+  readSite,
+  siteInSi,
+} from '../file/file';
 import type { FramingModel, LoadSite, Price } from '../model/model';
-import { PILE_CAP, takesCap } from '../generate/start';
+import { PILE_CAP, takesCap, usualRoof } from '../generate/start';
 import { isBuiltIn, presetOf, usualCode, type BuiltInId, type OwnPreset } from '../materials/presets';
 import { withPreset } from '../model/swap';
 import { modelOf } from '../file/world';
@@ -17,7 +28,7 @@ import { safetyIn } from './worked';
 
 /** A command as older versions recorded it, saying the same today. What it means may depend on the project before it. */
 export const commandNow = (c: Command, before: FramingModel, version: number): Command =>
-  asUsual(version < IN_SI ? inSi(c, before, version) : c, version);
+  asPlaced(asUsual(version < IN_SI ? inSi(c, before, version) : c, version), before, version);
 
 /** What a command is told first, when that is a list of choices; and the command told something else. */
 function choicesOf(c: Command) {
@@ -30,6 +41,35 @@ const HAD_USUAL_SIZES: readonly string[] = ['roof', 'house', 'piles'];
 function asUsual(c: Command, version: number): Command {
   const said = version < WORKED_OUT && HAD_USUAL_SIZES.includes(c.do) ? choicesOf(c) : null;
   return said ? said.now({ safety: null, ...said.o }) : c;
+}
+/** Things stayed where they were when what they were made for went, and a canopy had a side. */
+function asPlaced(c: Command, before: FramingModel, version: number): Command {
+  if (version >= PLACED) return c;
+  const [what = null, by = null, about = null] = c.args;
+  if (c.do === 'move') return { ...c, args: [what, by, { loose: true }] };
+  if (c.do === 'turn') return { ...c, args: [what, by ?? 1, about, { loose: true }] };
+  if (c.do === 'roof') {
+    const said = choicesOf(c);
+    if (said?.o.canopySide === undefined) return c;
+    const { shape, sides } = usualRoof(before, finder(before));
+    const { shape: _, sides: left, ...now } = sideAsPlace({ shape, sides, ...said.o }) as Given;
+    return said.now({ ...now, ...(said.o.shape !== undefined && { shape: said.o.shape }), ...(left !== sides && { sides: left }) });
+  }
+  return c.do === 'remake' ? remadeOnSide(c, before) : c;
+}
+function remadeOnSide(c: Command, before: FramingModel): Command {
+  const [what, given] = c.args;
+  const made = before.groups.find((g) => g.made?.by === 'roof' && (g.id === what || g.name === what))?.made;
+  if (!made || typeof given !== 'object' || given === null || Array.isArray(given)) return c;
+  const { canopySide, ...o } = given as Given;
+  const { place, ...now } = made.with as Given;
+  const wasFront = !!place;
+  if (!wasFront && canopySide !== 'front') return canopySide === undefined ? c : { ...c, args: [what!, o] };
+  // as that version had it, with what was said then
+  const old = wasFront && now.right != null ? { ...now, sides: now.right, right: now.sides } : now;
+  const next = sideAsPlace({ ...old, ...o, canopySide: canopySide ?? 'front' }) as Given;
+  const { sides = null, right = null } = next;
+  return { ...c, args: [what!, { ...o, sides, right, place: next.place ?? null }] };
 }
 /** Snow and wind in SI units, and plates of piles as wide as they were in the USA. */
 function inSi(c: Command, before: FramingModel, version: number): Command {
@@ -144,7 +184,7 @@ export const PROJECT = {
   load: {
     says: 'puts another project in place of this one, in the form `world()` gives',
     takes: 'world',
-    example: 'load({ solsmith: 8, sizes: "ru", things: [] })',
+    example: 'load({ solsmith: 9, sizes: "ru", things: [] })',
     replaces: true,
     run: (_, [world]) => checked(() => modelOf(world)),
   },

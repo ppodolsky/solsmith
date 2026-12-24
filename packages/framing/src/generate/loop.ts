@@ -1,6 +1,7 @@
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material } from '../materials/materials';
 import { Builder, SpecError, type Generated } from './builder';
+import { poseAt, putAt, type PlacedAs } from './place';
 
 /** Pipes in the ground that a heat pump takes its heat from: deep holes, or a field of pipe a little below the frost. */
 export const LOOP_KINDS = ['holes', 'field'] as const;
@@ -11,6 +12,7 @@ export interface LoopSpec {
   readonly pipe: string;
   /** Level ground at its near left corner. */
   readonly origin: Vec3;
+  readonly place?: PlacedAs;
   readonly holes: number;
   /** mm, each. */
   readonly deep: number;
@@ -26,6 +28,10 @@ export interface LoopSpec {
 const LEGS = 80; // mm between the two pipes of a U
 
 export function generateLoop(s: LoopSpec, find: (id: string) => Material | undefined, group: string, name: string): Generated {
+  return putAt(loopAsMade(s, find, group, name), s.origin, poseAt(s.origin, s.place), find);
+}
+
+function loopAsMade(s: LoopSpec, find: (id: string) => Material | undefined, group: string, name: string): Generated {
   const pipe = find(s.pipe);
   if (pipe?.kind !== 'stick') throw new SpecError('needsStick');
   if (!(s.depth >= 300 && s.depth <= 5000)) throw new SpecError('loop');

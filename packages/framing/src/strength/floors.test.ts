@@ -3,7 +3,7 @@ import { SP20, SP64, TIMBER } from '@buildkit/norms';
 import { emptyModel, vec, type Item, type Panel } from '../index';
 import { generateHouse, type HouseSpec } from '../generate/walls';
 import { generateRoof } from '../generate/roof';
-import { roofOn, usualRoof } from '../generate/start';
+import { groupBase, roofOn, usualRoof } from '../generate/start';
 import { itemMass } from '../materials/weight';
 import { warmHouse } from '../generate/pies';
 import { ask, check, codes, deck, finder, judgeAll, need, part, siteOf, stick } from './fixture';
@@ -144,7 +144,7 @@ describe('floors under other things', () => {
   it('carry the walls and the roof: a pile at each corner of a square house gets a quarter of all of it', () => {
     const { items, group } = house();
     const choice = { ...usualRoof(emptyModel('ru'), find), shape: 'gable' as const, pitch: 25 };
-    const roof = generateRoof(roofOn({ key: 'h', name: 'h', footprint: group.footprint! }, choice), find, 'r', 'Roof').items;
+    const roof = generateRoof(roofOn(groupBase(group)!, choice), find, 'r', 'Roof').items;
     const piles = [75, 2325].flatMap((x) => [75, 2325].map((y) => ({ ...stick('pile', 'ru-pile-screw-108x4', vec(x, y, 500), vec(x, y, -2000)), cap: 250 }))); // prettier-ignore
     const all = judgeAll('ru', [...items, ...roof, ...piles], { soil: 'gravel' });
     const { v } = floorOf(all);
@@ -174,7 +174,7 @@ describe('floors under other things', () => {
   it('get a verdict only when the snow on the roof over them is known', () => {
     const { items, group } = house();
     const choice = { ...usualRoof(emptyModel('ru'), find), shape: 'gable' as const, pitch: 25 };
-    const roof = generateRoof(roofOn({ key: 'h', name: 'h', footprint: group.footprint! }, choice), find, 'r', 'Roof').items;
+    const roof = generateRoof(roofOn(groupBase(group)!, choice), find, 'r', 'Roof').items;
     expect(floorOf(judgeAll('ru', [...items, ...roof], { snow: null })).v).toBeNull();
     expect(floorOf(judgeAll('ru', items, { snow: null })).v).not.toBeNull();
   });

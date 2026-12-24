@@ -14,7 +14,7 @@ import { ScriptBox } from './ScriptBox';
 import { history, useProject } from './store';
 
 /** Verbs whose first value says which things. */
-const ABOUT_THINGS: readonly string[] = ['move', 'copy', 'spread', 'turn', 'set', 'split', 'flip', 'ungroup', 'remove', 'remake'];
+const ABOUT_THINGS: readonly string[] = ['move', 'copy', 'spread', 'turn', 'mirror', 'set', 'split', 'flip', 'ungroup', 'remove', 'remake'];
 /** More steps than this are not listed; all of them can be undone. */
 const LISTED = 50;
 

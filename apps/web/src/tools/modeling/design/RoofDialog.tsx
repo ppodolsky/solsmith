@@ -4,6 +4,8 @@ import {
   act,
   baseFor,
   difference,
+  facingOf,
+  mirroredPlace,
   newBases,
   nextBase,
   pileUnder,
@@ -29,6 +31,8 @@ import { AutoChip, WorkedLine } from './WorkedLine';
 import { baseName } from './selection';
 
 type Spec = RoofChoice & Safe & { readonly ground?: number | null };
+
+const OPPOSITE = { back: 'front', front: 'back' } as const;
 
 /** Several things could carry the roof, and none is selected. */
 const UNSAID = '';
@@ -74,12 +78,21 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   }, [model, baseKey, isUnsaid, instead]);
   const w = useWorkedOut('roof', chosen, around, there ? autoOf(there) : kept?.auto, group?.made);
   const spec = w.shown;
-  const right = spec.right ?? spec.sides;
+  const stands = facingOf(spec.place);
+  const isAbout = stands.turn === 2;
+  /** Its back is over the front of what it is on, and its right over the left. */
+  const isFlipped = stands.mirror !== isAbout;
+  const other = spec.right ?? spec.sides;
+  const [left, right] = isAbout ? [other, spec.sides] : [spec.sides, other];
   const put = (patch: Partial<Spec>) => setChosen((s) => ({ ...s, ...patch }));
   /** What somebody chooses stays as it is chosen. */
   const set = (patch: Partial<Spec>) => {
     put(patch);
     w.setAuto(without(w.auto, patch));
+  };
+  const setEdges = (l: number, r: number) => {
+    const [sides, end] = isAbout ? [r, l] : [l, r];
+    set({ sides, right: end === sides ? null : end });
   };
   const chip = (field: string) => <AutoChip w={w} field={field} onFix={set} />;
 
@@ -93,7 +106,11 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   const opened = house && isWarm && house.made!.with.ceiling ? [act('remake', house.id, { ceiling: null })] : [];
   const setWarm = (next: boolean) => put(next ? warmRoof(model) : { inside: [], insulation: usual.insulation });
   const command = group
-    ? act('remake', group.id, { ...difference(group.made!.with, spec), ...w.said })
+    ? act('remake', group.id, {
+        ...difference(group.made!.with, spec),
+        ...(!spec.place && !!group.made!.with.place && { place: null }),
+        ...w.said,
+      })
     : act('roof', { on: base.key, name, ...difference(usual, spec), ...w.said, ...(old && !replace && { keep: true }) });
   const { made, model: next, error } = isUnsaid ? { made: null, model: null, error: t('roof.sayBase') } : tried(...opened, command);
 
@@ -154,12 +171,12 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         )}
         <Num id="r-pitch" label={t('roof.pitch')} value={spec.pitch} min={1} max={60} onValue={(pitch) => set({ pitch })} />
         <Len id="r-raise" label={t('roof.raise')} value={spec.raise ?? 0} max={10_000} onValue={(raise) => set({ raise })} />
-        {canopy && (
+        {canopy && stands.turn % 2 === 0 && (
           <Choice
             id="r-canopy-side"
             label={t('roof.canopySide')}
-            value={spec.canopySide ?? 'back'}
-            onValue={(canopySide) => set({ canopySide })}
+            value={isFlipped ? 'front' : 'back'}
+            onValue={(side) => (side === 'front') !== isFlipped && set({ place: mirroredPlace(spec.place) })}
             options={(['back', 'front'] as const).map((s) => ({ value: s, label: t(`roof.canopySides.${s}`) }))}
           />
         )}
@@ -167,8 +184,8 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           <Choice
             id="r-fall"
             label={t('roof.fall')}
-            value={spec.fall}
-            onValue={(fall) => set({ fall })}
+            value={!canopy && isFlipped ? OPPOSITE[spec.fall] : spec.fall}
+            onValue={(fall) => set({ fall: !canopy && isFlipped ? OPPOSITE[fall] : fall })}
             options={(['back', 'front'] as const).map((f) => ({ value: f, label: t(`roof.falls.${canopy ? 'canopy' : 'mono'}.${f}`) }))}
           />
         )}
@@ -183,6 +200,14 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           />
         )}
       </Part>
+      {(spec.place?.shift || stands.turn % 2 > 0) && (
+        <p className="text-sm text-muted-foreground">
+          {t('roof.moved')}{' '}
+          <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => set({ place: undefined })}>
+            {t('roof.putBack')}
+          </button>
+        </p>
+      )}
       <WorkedLine
         by="roof"
         w={w}
@@ -200,9 +225,9 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           {isWarm && <HeatLine model={next} house={house.id} />}
         </div>
       )}
-      <Part title={t('roof.part.edges')} note={[spec.sides, right, spec.eaves].map((v) => u.len(v)).join(', ')}>
-        <Len id="r-left" label={t('roof.left')} value={spec.sides} max={2000} onValue={(sides) => set({ sides, right })} />
-        <Len id="r-right" label={t('roof.right')} value={right} max={2000} onValue={(v) => set({ right: v === spec.sides ? null : v })} />
+      <Part title={t('roof.part.edges')} note={[left, right, spec.eaves].map((v) => u.len(v)).join(', ')}>
+        <Len id="r-left" label={t('roof.left')} value={left} max={2000} onValue={(v) => setEdges(v, right)} />
+        <Len id="r-right" label={t('roof.right')} value={right} max={2000} onValue={(v) => setEdges(left, v)} />
         <Len id="r-eaves" label={t('roof.eaves')} value={spec.eaves} max={2000} onValue={(eaves) => set({ eaves })} />
       </Part>
       <Part title={t('roof.part.frame')} note={named(spec.rafter)}>

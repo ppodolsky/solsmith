@@ -123,9 +123,9 @@ export interface Footprint {
   readonly width: number;
   /** Level of the bearing surface. */
   readonly top: number;
-  /** Of a house wider than its boards are long: from its near side to the beam along the middle, whose top is level with the walls, mm. */
+  /** Of a house wider than its boards are long: from its front to the beam along the middle, whose top is level with the walls, mm. */
   readonly middle?: number;
-  /** Where piles go under the floor of a house: in so many rows, no further apart along them than `bay`, mm. */
+  /** Where piles go under the floor of a house: in so many rows along its front, no further apart along them than `bay`, mm. */
   readonly piles?: { readonly bay: number; readonly rows: 2 | 3 };
 }
 

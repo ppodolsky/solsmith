@@ -106,7 +106,9 @@ test.describe('3D modeling', () => {
     await expect.poll(xs).toEqual([0]);
   });
 
-  test('a roof is mirrored to the other side from its menu, and back from its window', async ({ page }) => {
+  test('a roof is mirrored to the other side from its menu, stays there when it is moved and changed, and comes back from its window', async ({
+    page,
+  }) => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     const run = (source: string) =>
@@ -118,12 +120,27 @@ test.describe('3D modeling', () => {
     await canvas.scrollIntoViewIfNeeded();
     const box = (await canvas.boundingBox())!;
     await canvas.click({ button: 'right', position: { x: box.width / 2, y: box.height * 0.45 } });
-    await page.getByRole('menuitem', { name: 'Mirror to the other side' }).click();
+    await page.getByRole('menuitem', { name: 'Mirror front to back' }).click();
     await expect.poll(farthest).toBeLessThan(0);
 
     await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
     await page.getByRole('button', { name: 'Change', exact: false }).first().click();
-    await expect(page.getByLabel('Canopy is')).toContainText('At the front');
+    const canopy = page.getByLabel('Canopy is');
+    await expect(canopy).toContainText('At the front');
+    // moved by hand it stays where it is, until somebody puts it back
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    const left = () => run('box("Roof on 20′").min[0]') as Promise<number>;
+    const before = await left();
+    await run('move("Roof on 20′", [150, 0, 0])');
+    await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('button', { name: 'Change', exact: false }).first().click();
+    await page.getByLabel('Pitch, °').fill('12');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect.poll(left).toBeCloseTo(before + 150, 0);
+    await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('button', { name: 'Change', exact: false }).first().click();
+    await page.getByRole('button', { name: 'Put it back' }).click();
+    await expect(canopy).toContainText('At the back');
   });
 
   test('the menu of a post copies it to where the next click is', async ({ page }) => {
@@ -1081,7 +1098,7 @@ test('a project of a US user from before SI units is shown as it was, and lookin
   await snow.blur();
   await expect.poll(async () => (await model(page)).site.snow).toBeCloseTo(33.3 * 0.04788025898, 9);
   await page.reload();
-  await expect(snow).toHaveValue('33.3');
+  await expect(snow).toHaveValue('33.3', WORKED);
   await page.goto('./#/modeling/design');
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.goto('./#/modeling/loads');

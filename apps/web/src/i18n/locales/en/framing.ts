@@ -161,7 +161,7 @@ export const framing = {
     copy: 'Copy',
     only: 'Only this: {{name}}',
     roof: 'Roof over it…',
-    mirror: 'Mirror to the other side',
+    mirror: { frontBack: 'Mirror front to back', leftRight: 'Mirror left to right' },
     piles: 'Piles under it…',
     keep: 'Save as preset…',
     delete: 'Delete',
@@ -246,6 +246,8 @@ export const framing = {
     raise: 'Raise it by',
     canopySide: 'Canopy is',
     canopySides: { back: 'At the back', front: 'At the front' },
+    moved: 'Moved from its usual place.',
+    putBack: 'Put it back',
     fall: 'Runs down',
     falls: {
       canopy: { back: 'Away from the canopy', front: 'Towards the canopy posts' },

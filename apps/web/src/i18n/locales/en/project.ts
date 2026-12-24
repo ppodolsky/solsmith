@@ -112,6 +112,7 @@ export const project = {
       copy: 'Copied',
       spread: 'Respaced',
       turn: 'Turned',
+      mirror: 'Mirrored',
       set: 'Changed',
       split: 'Cut in two',
       flip: 'Turned over',

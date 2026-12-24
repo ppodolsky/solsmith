@@ -1,22 +1,12 @@
 import { DoneWith, ScriptError, type Json } from '@buildkit/script';
-import { add, type Vec3 } from '@buildkit/geometry/vec3';
-import {
-  carryFootprints,
-  copyItems,
-  lowestCorner,
-  moveItems,
-  quarterTurn,
-  splitMember,
-  spreadItems,
-  turnAbout,
-  withClamps,
-  withLength,
-  type Spread,
-} from '../model/edit';
+import { carried, mirrorOf, MIRRORS, withAll } from '../generate/carry';
+import { copyItems, lowestCorner, splitMember, spreadItems, withClamps, withLength, type Spread } from '../model/edit';
+import { turnBy } from '../materials/parts';
+import { facingAbout, moving, type Pose } from '../model/pose';
 import { readItem } from '../file/file';
 import type { FramingModel, Item } from '../model/model';
-import { checked, finder, idsOf, materialIn, numberOf, optionsOf, pointIn, some, type Given } from './read';
-import { change, type Verbs } from './state';
+import { checked, finder, idsOf, materialIn, numberOf, oneOf, optionsOf, pointIn, some, type Given } from './read';
+import { change, type Project, type Verbs } from './state';
 
 /** Verbs that change what stands on the site. */
 
@@ -46,21 +36,19 @@ function withFields(m: FramingModel, i: Item, o: Given): Item {
   return next.kind === 'member' && o.length !== undefined ? withLength(next, numberOf(o.length, 'length')) : next;
 }
 
-/** Quarter turns about a point, and what is on the ground of the turned things along with them. */
-function turned(m: FramingModel, ids: ReadonlySet<string>, pivot: Vec3): FramingModel {
-  return { ...m, items: quarterTurn(m.items, ids, pivot), groups: carryFootprints(m, ids, turnAbout(pivot), true) };
+/** Before version 9 a roof stayed where it was; the commands of that time say so. */
+const isLoose = (how: Json | undefined): boolean => optionsOf(how, ['loose']).loose === true;
+function carry(p: Project, ids: ReadonlySet<string>, move: Pose, loose = false): Project {
+  const all = loose ? withClamps(p.model, ids) : withAll(p.model, ids);
+  return change(p, carried(p.model, all, move, finder(p.model), loose));
 }
 
 export const CHANGE = {
   move: {
-    says: 'moves things by so much, mm',
+    says: 'moves things by so much, mm; a roof and piles go with the house or container they were made for',
     takes: 'what, [x, y, z]',
     example: 'move("Roof", [0, 0, 100])',
-    run: (p, [what, by]) => {
-      const ids = withClamps(p.model, idsOf(some(p.model, what)));
-      const v = pointIn(by, 'how far');
-      return change(p, { items: moveItems(p.model.items, ids, v), groups: carryFootprints(p.model, ids, (c) => add(c, v)) });
-    },
+    run: (p, [what, by, how]) => carry(p, idsOf(some(p.model, what)), moving(pointIn(by, 'how far')), isLoose(how)),
   },
   copy: {
     says: 'copies things, each copy so many mm further than the last; gives the ids of the copies',
@@ -92,14 +80,21 @@ export const CHANGE = {
     says: 'turns things by quarter turns anticlockwise, about their lower corner or a point',
     takes: 'what, times?, about?: [x, y]',
     example: 'turn("House")',
-    run: (p, [what, times, about]) => {
+    run: (p, [what, times, about, how]) => {
       const picked = some(p.model, what);
-      const ids = withClamps(p.model, idsOf(picked));
-      const pivot = about === undefined ? lowestCorner(picked, finder(p.model)) : pointIn(about, 'about');
-      const n = ((numberOf(times, 'quarter turns', 1) % 4) + 4) % 4;
-      let { model } = p;
-      for (let i = 0; pivot && i < n; i++) model = turned(model, ids, pivot);
-      return { ...p, model };
+      const pivot = about == null ? lowestCorner(picked, finder(p.model)) : pointIn(about, 'about');
+      const turn = turnBy(0, numberOf(times, 'quarter turns', 1));
+      return pivot && turn ? carry(p, idsOf(picked), facingAbout(pivot, { mirror: false, turn }), isLoose(how)) : p;
+    },
+  },
+  mirror: {
+    says: 'mirrors things in their middle: their front and back change places, or left and right. A house, a container and what is on it go by their own front; a roof by itself comes to the other side of what it is on',
+    takes: 'what, "frontBack" | "leftRight"',
+    example: 'mirror("Roof", "frontBack")',
+    run: (p, [what, way = 'frontBack']) => {
+      const ids = idsOf(some(p.model, what));
+      const mirror = mirrorOf(p.model, ids, oneOf(way, MIRRORS, 'the mirror'), finder(p.model));
+      return mirror ? carry(p, ids, mirror) : p;
     },
   },
   set: {
@@ -146,7 +141,7 @@ export const CHANGE = {
     },
   },
   remove: {
-    says: 'takes things away; a container goes with the clamps in its corner fittings, here and in move, copy and turn',
+    says: 'takes things away; a container goes with the clamps in its corner fittings, here and in move, copy, turn and mirror',
     takes: 'what',
     example: 'remove("batten")',
     run: (p, [what]) => {

@@ -1,4 +1,5 @@
-import { roofOn, usualPiles, usualRoof, type RoofBase, type RoofChoice } from '../generate/start';
+import { ZERO } from '@buildkit/geometry/vec3';
+import { groupBase, roofOn, usualPiles, usualRoof, type RoofBase, type RoofChoice } from '../generate/start';
 import { warmRoof } from '../generate/pies';
 import { spread } from '../generate/layout';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
@@ -7,6 +8,8 @@ import { generateHouse, type HouseSpec } from '../generate/walls';
 import { isWood, type StickMaterial } from '../materials/materials';
 import { presetOf } from '../materials/presets';
 import type { Group, Item, Member } from '../model/model';
+import { poseAt } from '../generate/place';
+import { posedPlan } from '../model/pose';
 import { regionOf } from '../prices';
 import { distinct } from './distinct';
 import { family, nearby, sizes, type OnSite } from './roof';
@@ -117,14 +120,14 @@ export function housePlan(on: OnSite, first: HouseSpec, instead: string | null, 
     around: nearby(
       model,
       find,
-      { x: start.origin.x, y: start.origin.y, length: start.length, width: start.width },
+      posedPlan(poseAt(start.origin, start.place), { origin: ZERO, length: start.length, width: start.width, top: 0 }),
       new Set([...without, ...own, ...(piles?.group ? [piles.group] : [])]),
     ),
     steps,
     parts,
     build: (c) => {
       const house = generateHouse(c, find, ID, ID);
-      const base: RoofBase = { key: ID, name: ID, footprint: house.group.footprint! };
+      const base = groupBase({ ...house.group, made: { by: 'house', with: { ...c } } })!;
       const others = [generateRoof(roofOn(base, roof.choice, roof.ground), find, ROOF, ROOF), ...(piles ? [piles.under(base)] : [])];
       above.set(house.items, others.flatMap((g) => g.items)); // prettier-ignore
       return house;

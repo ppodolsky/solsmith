@@ -1,9 +1,12 @@
+import { ZERO } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
+import { posedPlan } from '../model/pose';
 import { offered } from '../model/swap';
-import type { FramingModel, Item, Member } from '../model/model';
+import type { Footprint, FramingModel, Item, Member } from '../model/model';
 import { SpecError } from '../generate/builder';
 import { fixingPlaces, MIN_POST_WIDTH } from '../generate/fixings';
 import { generateRoof } from '../generate/roof';
+import { standingOn } from '../generate/place';
 import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofBase, type RoofChoice } from '../generate/start';
 import { isWood, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf } from '../materials/presets';
@@ -85,12 +88,12 @@ const NEAR = 3000; // mm: what stands further off has no part in the snow or the
 export function nearby(
   model: FramingModel,
   find: Find,
-  at: { x: number; y: number; length: number; width: number },
+  { origin: at, length, width }: Pick<Footprint, 'origin' | 'length' | 'width'>,
   without: ReadonlySet<string>,
 ): FramingModel {
   const isNear = (items: readonly Item[]) => {
     const b = boundsOf(items.flatMap((i) => [...itemPoints(i, find)]));
-    return !!b && b.min.x < at.x + at.length + NEAR && b.max.x > at.x - NEAR && b.min.y < at.y + at.width + NEAR && b.max.y > at.y - NEAR;
+    return !!b && b.min.x < at.x + length + NEAR && b.max.x > at.x - NEAR && b.min.y < at.y + width + NEAR && b.max.y > at.y - NEAR;
   };
   const by = new Map<string, Item[]>();
   for (const i of model.items) {
@@ -108,7 +111,7 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
   const { model, find, fixed } = on;
   const { ground, ...plain } = start;
   const open = (field: string) => !fixed.has(field);
-  const { footprint: f } = base;
+  const { standing } = base;
   const onHouse = !base.isBox;
   /** Clamped to the sides of a container on posts from the ground, which are the beams' only posts then. */
   const isBeside = !!base.clampable && plain.mountBy === 'posts';
@@ -138,7 +141,7 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
     const fits = POST_STEPS[units].filter((s) => s >= least && s <= (base.clampable ? HABITS.fixings.value : most));
     // the widest that gives as many, the closest first
     return distinct([...fits].reverse(), (s) =>
-      base.clampable ? fixingPlaces(f.length, s, 0).length : Math.ceil((f.length - 100) / s),
+      base.clampable ? fixingPlaces(standing.length, s, 0).length : Math.ceil((standing.length - 100) / s),
     ).reverse();
   };
   const build = ({ ground: level = ground, ...c }: RoofWish) => generateRoof(roofOn(base, c, level), find, ID, ID);
@@ -226,11 +229,10 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
       options: () => (start.piles ? pileOptions<RoofWish>(on, start.piles.material, 0, (c, piles) => ({ ...c, piles })) : []),
     },
   ];
-  const wide = f.width + start.canopySpan;
-  const y = start.canopySide === 'front' ? f.origin.y - start.canopySpan : f.origin.y;
+  const plan = { origin: ZERO, length: standing.length, width: standing.width + start.canopySpan, top: 0 };
   return {
     start,
-    around: nearby(model, find, { x: f.origin.x, y, length: f.length, width: wide }, without),
+    around: nearby(model, find, posedPlan(standingOn(standing, start.place), plan), without),
     steps: [...step('rafterSpacing', rafterSteps), ...(hasPosts ? step('postSpacing', postSteps) : [])],
     parts: parts.filter((p) => open(p.field)),
     build,

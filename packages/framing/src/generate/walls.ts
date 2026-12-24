@@ -19,8 +19,9 @@ import {
   type WallPlane,
 } from './coats';
 import { baysOf, onModule, pliesOf, splitRun, type Run } from './layout';
+import { poseAt, putAt, type PlacedAs } from './place';
 
-/** Walls by where they stand: front is y = 0, then right, back, left. */
+/** Walls by where they stand in the axes of the house: front is y = 0, then right, back, left. */
 export const WALLS = ['front', 'right', 'back', 'left'] as const;
 export type WallSide = (typeof WALLS)[number];
 
@@ -52,7 +53,9 @@ export interface CeilingSpec {
 
 /** A house without partitions: its walls layer by layer, its floor or foundation, and its ceiling. */
 export interface HouseSpec {
+  /** Corner of its front and its left, in its own axes. */
   readonly origin: Vec3;
+  readonly place?: PlacedAs;
   readonly length: number;
   readonly width: number;
   /** Height of the walls, from the floor to what the roof lies on. */
@@ -133,6 +136,10 @@ type Find = (id: string) => Material | undefined;
 
 /** Ordinary sticks and surfaces of a house; its footprint can carry a roof. */
 export function generateHouse(spec: HouseSpec, find: Find, group: string, name: string): Generated {
+  return putAt(houseAsMade(spec, find, group, name), spec.origin, poseAt(spec.origin, spec.place), find);
+}
+
+function houseAsMade(spec: HouseSpec, find: Find, group: string, name: string): Generated {
   const kind = spec.wall ?? 'frame';
   const stick = (id: string | undefined): StickMaterial => {
     const m = id ? find(id) : undefined;

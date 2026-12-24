@@ -1,0 +1,381 @@
+[
+  {
+    "name": "a house, its roof and its piles go about",
+    "sizes": "ru",
+    "site": {
+      "code": "ru",
+      "snow": 1.5,
+      "wind": 0.23,
+      "soil": "firm",
+      "frost": 1.4
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "length": 7000,
+            "width": 8400,
+            "middle": true,
+            "joist": "ru-50x200",
+            "safety": null,
+            "name": "House"
+          }
+        ],
+        "items": 159,
+        "digest": "e3edd76f23afb05a"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "safety": null
+          }
+        ],
+        "items": 174,
+        "digest": "ec8f713ce8172a30"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "pitch": 30,
+            "safety": null
+          }
+        ],
+        "items": 352,
+        "digest": "6f13b2ef38d34154"
+      },
+      {
+        "do": "move",
+        "args": ["House", [500, -300, 200]],
+        "items": 352,
+        "digest": "c3f25ecaf408cb24"
+      },
+      {
+        "do": "move",
+        "args": ["Roof", [500, -300, 200]],
+        "items": 352,
+        "digest": "a64cf0756514b6da"
+      },
+      {
+        "do": "move",
+        "args": ["Piles", [500, -300, 200]],
+        "items": 352,
+        "digest": "e4ef6823158fffc1"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "height": 2900
+          }
+        ],
+        "items": 352,
+        "digest": "c674ffd2658e9d15"
+      },
+      {
+        "do": "move",
+        "args": ["Roof", [0, 250, 0]],
+        "items": 352,
+        "digest": "da2966745bba0b6e"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 35
+          }
+        ],
+        "items": 356,
+        "digest": "705411a6a2e2b9b1"
+      },
+      {
+        "do": "turn",
+        "args": ["Piles"],
+        "items": 356,
+        "digest": "5470b2681f37a236"
+      },
+      {
+        "do": "turn",
+        "args": ["House", 1, [0, 0]],
+        "items": 356,
+        "digest": "3c4c3913e134ab46"
+      },
+      {
+        "do": "turn",
+        "args": ["Roof", 3],
+        "items": 356,
+        "digest": "4a550aeb8aba082d"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Another",
+            "shape": "mono",
+            "safety": null
+          }
+        ],
+        "items": 315,
+        "digest": "291526cbabf63a8c"
+      }
+    ]
+  },
+  {
+    "name": "canopies on either side of a container",
+    "sizes": "ru",
+    "site": {
+      "code": "ru",
+      "snow": 1.5,
+      "wind": 0.23,
+      "soil": "firm",
+      "frost": 1.4
+    },
+    "steps": [
+      {
+        "do": "container",
+        "args": [
+          {
+            "size": "20",
+            "at": [1000, 500, 300],
+            "clamps": "all"
+          }
+        ],
+        "items": 9,
+        "digest": "dbf2084cc6322949"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "name": "Roof",
+            "canopySide": "front",
+            "right": 700,
+            "safety": null
+          }
+        ],
+        "items": 143,
+        "digest": "e8255a6505358661"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 12
+          }
+        ],
+        "items": 143,
+        "digest": "7f437f0bdfa86011"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "sides": 200
+          }
+        ],
+        "items": 143,
+        "digest": "32d682a4d2694945"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "canopySide": "back"
+          }
+        ],
+        "items": 143,
+        "digest": "30b096737f4e5fe0"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "canopySide": "front",
+            "right": null
+          }
+        ],
+        "items": 141,
+        "digest": "fd4ba176db41ad34"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "shape": "mono"
+          }
+        ],
+        "items": 117,
+        "digest": "fdb51b2ce1591c4f"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "shape": "canopy",
+            "canopySide": "front",
+            "right": 450,
+            "sides": 100
+          }
+        ],
+        "items": 141,
+        "digest": "1f01839a30d75eb9"
+      },
+      {
+        "do": "move",
+        "args": ["20′", [0, 1000, 0]],
+        "items": 141,
+        "digest": "97b122b634724158"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "eaves": 250
+          }
+        ],
+        "items": 141,
+        "digest": "5d33b6690c9b78c8"
+      },
+      {
+        "do": "move",
+        "args": ["Roof", [100, 0, 0]],
+        "items": 141,
+        "digest": "4f37b586e26bf4c8"
+      },
+      {
+        "do": "turn",
+        "args": ["Roof", 2],
+        "items": 141,
+        "digest": "42b3a4573a3f2270"
+      },
+      {
+        "do": "turn",
+        "args": ["20′"],
+        "items": 141,
+        "digest": "096968c5f4b2042c"
+      }
+    ]
+  },
+  {
+    "name": "a canopy in front, worked out",
+    "sizes": "us",
+    "site": {
+      "code": "us",
+      "snow": 1.2,
+      "wind": 40,
+      "soil": "firm",
+      "frost": 0.9
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "name": "House",
+            "safety": null
+          }
+        ],
+        "items": 95,
+        "digest": "6a7b07affb6a3579"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "canopySide": "front",
+            "sides": 200,
+            "right": 500,
+            "rafter": "na-2x8",
+            "rafterSpacing": 609.6,
+            "beam": "na-4x4",
+            "post": "na-4x4",
+            "longPost": "na-6x6",
+            "postSpacing": 5943.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 1524,
+              "cap": 254
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 201,
+        "digest": "f9344f4447640048"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "canopySpan": 2000,
+            "rafter": "na-2x8",
+            "rafterSpacing": 609.6,
+            "beam": "na-4x4",
+            "post": "na-4x4",
+            "longPost": "na-6x6",
+            "postSpacing": 5943.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 1524,
+              "cap": 254
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 199,
+        "digest": "f4d3fe550f6a4d37"
+      },
+      {
+        "do": "copy",
+        "args": ["House", [12000, 0, 0]],
+        "items": 294,
+        "digest": "c8f34a783110b512"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "safety": 1.5,
+            "rafter": "na-2x8",
+            "rafterSpacing": 609.6,
+            "beam": "na-4x4",
+            "post": "na-4x4",
+            "longPost": "na-6x6",
+            "postSpacing": 5943.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 1524,
+              "cap": 254
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 294,
+        "digest": "9ca1bd574e0b6070"
+      }
+    ]
+  }
+]

@@ -111,8 +111,9 @@ describe('the language of the building site', () => {
     expect(run('remake("Roof", { rafterSpacing: 300 }); count("rafter")', HOUSE, 2).value).toBeGreaterThan(run('count("rafter")', HOUSE).value as number); // prettier-ignore
     expect(says('remake("Barn", {})', HOUSE)).toContain('"House", "Roof"');
     expect(says('remake("Roof", { rafterSpacing: "wide" })', HOUSE)).toContain('number');
-    // turned, it is no longer what the choices would make
-    expect(says('turn("House"); remake("House", {})', HOUSE)).toContain('"Roof"');
+    // turned, it is still the same house, as long along its front
+    const turned = run('turn("House"); remake("House", { length: 7000 }); box("House")', HOUSE, 4).value as unknown as { size: number[] };
+    expect(turned.size[1]).toBeGreaterThan(6900);
   });
 
   it('says what is wrong in words that help', () => {

@@ -1,4 +1,4 @@
-import { AXES, at, memberFrame, v3, vec, whatOf, type Member, type Vec3 } from '@buildkit/framing';
+import { AXES, at, memberFrame, v3, vec, whatOf, type Member, type Mirror, type Vec3 } from '@buildkit/framing';
 import { useEditor } from './editor';
 import { doing, find, useProject } from '@/project/store';
 
@@ -49,6 +49,7 @@ export function deleteSelection(): void {
 }
 
 export const turnSelection = () => void doing.now('turn', named(selected()));
+export const mirrorSelection = (way: Mirror) => void doing.now('mirror', named(selected()), way);
 export const splitInHalf = (id: string) => void doing.now('split', id);
 
 /** Changes things to what was typed or chosen; null puts back what is usual. */

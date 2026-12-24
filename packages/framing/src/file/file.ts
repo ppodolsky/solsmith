@@ -47,13 +47,17 @@ export class FileError extends Error {
  * - 5: the words of the world (`world.ts`); before it, 1 to 4 were fields of the model;
  * - 6: everything in SI units. Until then snow and wind of the USA were in psf and mph, as its maps print them;
  * - 7: sizes that nobody says are worked out for the loads. Until then they were the usual ones;
- * - 8: houses may have a line that bears them along their middle, and closer nails in their walls. What was said before says the same.
+ * - 8: houses may have a line that bears them along their middle, and closer nails in their walls. What was said before says the same;
+ * - 9: whatever was made has a place of its own, `place`, which moving, turning and mirroring change. Until then a canopy had a
+ *   side, a moved roof went back when it was made again, and what stood on a thing or under it stayed when that went.
  */
-export const WORLD_VERSION = 8;
+export const WORLD_VERSION = 9;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
 /** The first that works sizes out. */
 export const WORKED_OUT = 7;
+/** The first in which things have a place. */
+export const PLACED = 9;
 export const versionOf = (raw: unknown): number => (isObject(raw) && typeof raw.solsmith === 'number' ? raw.solsmith : IN_SI - 1);
 
 /** What was said about a site under a code, in SI units whichever version said it. */
@@ -76,7 +80,7 @@ export function readModel(raw: unknown, version = WORLD_VERSION): FramingModel {
   return {
     preset: isObject(raw.preset) ? readPreset(raw.preset) : (presetFromId(raw.preset ?? raw.region) ?? fail()),
     items,
-    groups: list(raw.groups).map(readGroup),
+    groups: list(raw.groups).map((g) => readGroup(g, version)),
     customMaterials,
     settings: readSettings(raw.settings),
     ...(raw.site == null ? {} : { site: readSite(siteInSi(raw.site, isObject(raw.site) && raw.site.code, version)) }),
@@ -194,21 +198,22 @@ export function readItem(v: unknown): Item {
     material,
     start: point(o.start),
     end: point(o.end),
-    roll: number(o.roll),
+    // the same half turn
+    roll: o.roll === -180 ? 180 : number(o.roll),
     cutStart: cut(o.cutStart),
     cutEnd: cut(o.cutEnd),
     ...(o.cap == null ? {} : { cap: size(o.cap) }),
   };
 }
 
-function readGroup(v: unknown): Group {
+function readGroup(v: unknown, version: number): Group {
   const o = object(v);
   return {
     id: text(o.id),
     name: text(o.name),
     ...(o.footprint == null ? {} : { footprint: readFootprint(object(o.footprint)) }),
     ...(o.plan == null ? {} : { plan: readPlan(o.plan) }),
-    ...(o.made == null ? {} : { made: readMade(object(o.made)) }),
+    ...(o.made == null ? {} : { made: readMade(object(o.made), version) }),
   };
 }
 
@@ -223,7 +228,17 @@ const readFootprint = (o: Raw): Footprint => ({
 const readRows = (o: Raw): NonNullable<Footprint['piles']> => ({ bay: size(o.bay), rows: o.rows === 3 ? 3 : 2 });
 
 /** The choices themselves are checked when something is made of them. */
-const readMade = (o: Raw): Made => ({ by: MAKERS.find((m) => m === o.by) ?? fail(), with: object(o.with) });
+const readMade = (o: Raw, version: number): Made => {
+  const [by, choice] = [MAKERS.find((m) => m === o.by) ?? fail(), object(o.with)];
+  return { by, with: by === 'roof' && version < PLACED ? sideAsPlace(choice) : choice };
+};
+
+/** A canopy on the front was the roof turned about, with its left still on the left. */
+export function sideAsPlace({ canopySide, ...choice }: Raw): Raw {
+  if (canopySide !== 'front' || choice.shape !== 'canopy') return choice;
+  const { sides, right } = choice;
+  return { ...choice, place: { turn: 2 }, ...(right != null && { sides: right, right: sides }) };
+}
 
 function readPlan(v: unknown): PlanLink {
   const o = object(v);

@@ -4,6 +4,7 @@ import {
   BoxSelect,
   Copy,
   FlipHorizontal2,
+  FlipVertical2,
   Layers2,
   Move3d,
   RotateCw,
@@ -13,7 +14,7 @@ import {
   Triangle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { baseAmong, isPileMaterial, otherSide } from '@buildkit/framing';
+import { baseAmong, isPileMaterial, MIRRORS, type Mirror } from '@buildkit/framing';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,12 +24,15 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { deleteSelection, splitInHalf, turnSelection } from '../model/actions';
+import { deleteSelection, mirrorSelection, splitInHalf, turnSelection } from '../model/actions';
 import { useEditor } from '../model/editor';
 import { kitHere, usePresetDialog } from '@/project/presets/open';
-import { doing, findIn, useProject } from '@/project/store';
+import { findIn, useProject } from '@/project/store';
 import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 import { TOOL_KEYS } from './tools';
+
+/** By their looks: lucide names them after the line in the middle. */
+const MIRROR_ICONS = { frontBack: FlipHorizontal2, leftRight: FlipVertical2 } as const;
 
 /** What can be done with a thing, where it was right-clicked (or pressed and held). */
 export function ItemMenu({
@@ -57,13 +61,12 @@ export function ItemMenu({
   const whole = wholeOf(items, model);
   // on a container or a house, not on the roof over it
   const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
-  const roof = model.groups.find((g) => g.id === one.group);
-  const mirrored = roof?.made && otherSide(roof.made);
   const alike = alikeIn(model.items, one);
   const canSplit = items.length === 1 && one.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
-  const mirror = (id: string, choice: object) => {
-    doing.now('remake', id, choice);
-    select([]);
+  // one rafter in a mirror is hardly what anybody means: it is the roof
+  const mirror = (way: Mirror) => {
+    if (whole && !whole.plan) select(whole.ids);
+    mirrorSelection(way);
   };
   const keep = () => {
     const kit = kitHere('3d', true);
@@ -90,11 +93,14 @@ export function ItemMenu({
         <DropdownMenuItem onSelect={turnSelection}>
           <RotateCw /> {t('inspect.turn')}
         </DropdownMenuItem>
-        {mirrored && (
-          <DropdownMenuItem onSelect={() => mirror(roof.id, mirrored)}>
-            <FlipHorizontal2 /> {t('menu.mirror')}
-          </DropdownMenuItem>
-        )}
+        {MIRRORS.map((way) => {
+          const Icon = MIRROR_ICONS[way];
+          return (
+            <DropdownMenuItem key={way} onSelect={() => mirror(way)}>
+              <Icon /> {t(`menu.mirror.${way}`)}
+            </DropdownMenuItem>
+          );
+        })}
         {canSplit && (
           <DropdownMenuItem onSelect={() => splitInHalf(one.id)}>
             <Scissors /> {t('inspect.split')}

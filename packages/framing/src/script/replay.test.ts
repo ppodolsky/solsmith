@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { emptyModel, type FramingModel, type LoadSite } from '../model/model';
 import type { BuiltInId } from '../materials/presets';
 import { BUILDING, commandNow, type Project } from './index';
-import recorded from './recorded-7.json';
+import of7 from './recorded-7.json';
+import of8 from './recorded-8.json';
 
 /**
- * Histories as version 7 kept them (the published commit 55be9aa), with how many things there were
- * after each command and a digest of all of them: they have to come out the same for ever.
+ * Histories as versions 7 and 8 kept them (the published commits 55be9aa and 3dc9f5a), with how many
+ * things there were after each command and a digest of all of them: they have to come out the same for
+ * ever. Those of 8 are about moving, turning and the side of a canopy, and what its choices are called
+ * is not in the digest.
  */
 interface Recorded {
   readonly name: string;
@@ -29,23 +32,32 @@ const tidy = (v: unknown): unknown => {
   const fields = Object.entries(v).filter(([, x]) => x !== undefined);
   return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, tidy(x)]));
 };
-const digest = ({ items, groups }: FramingModel) =>
+const digest = (what: Pick<FramingModel, 'items'> & { readonly groups: readonly object[] }) =>
   createHash('sha256')
-    .update(JSON.stringify(tidy({ items, groups })))
+    .update(JSON.stringify(tidy(what)))
     .digest('hex')
     .slice(0, 16);
 
-describe('histories of version 7', () => {
+const whole = ({ items, groups }: FramingModel) => ({ items, groups });
+const stood = ({ items, groups }: FramingModel) => ({
+  items,
+  groups: groups.map(({ id, name, footprint = null }) => ({ id, name, footprint })),
+});
+
+describe.each([
+  [7, of7, whole],
+  [8, of8, stood],
+])('histories of version %i', (version, recorded, seen) => {
   it.each(recorded as unknown as readonly Recorded[])('come out the same: $name', ({ sizes, site, steps }) => {
     const timeline = new Timeline(BUILDING);
     const start: Project = { name: 'Old', model: { ...emptyModel(sizes), site: { ...emptySite(site.code), ...site } } };
     let log = timeline.begin(start);
     steps.forEach(({ do: verb, args, items, digest: was }, i) => {
-      const said = commandNow({ do: verb, args }, timeline.at(log).model, 7);
+      const said = commandNow({ do: verb, args }, timeline.at(log).model, version);
       const done = timeline.do(log, [said]);
       log = done.log;
       expect(done.state.model.items, `${i + 1}: ${verb}`).toHaveLength(items);
-      expect(digest(done.state.model), `${i + 1}: ${verb}`).toBe(was);
+      expect(digest(seen(done.state.model)), `${i + 1}: ${verb}`).toBe(was);
     });
   });
 });

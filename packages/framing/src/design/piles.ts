@@ -1,6 +1,9 @@
+import { ZERO } from '@buildkit/geometry/vec3';
 import { spread } from '../generate/layout';
 import type { RoofBase } from '../generate/start';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
+import { poseAt } from '../generate/place';
+import { posedPlan } from '../model/pose';
 import { groundOf } from '../model/ground';
 import type { Member } from '../model/model';
 import { nearby, pileOptions, type OnSite } from './roof';
@@ -24,9 +27,10 @@ export function pilesPlan(on: OnSite, start: PileFieldSpec, base: RoofBase | und
   const isOpen = (f: string) => !fixed.has(f);
   const { x, y, z } = start.origin;
   const above = Math.max(0, z - groundOf(model)(x, y));
+  const plan = { origin: ZERO, length: long, width: (start.rows - 1) * start.stepY, top: 0 };
   return {
     start: first,
-    around: nearby(model, find, { x, y, length: long, width: (start.rows - 1) * start.stepY }, without),
+    around: nearby(model, find, posedPlan(poseAt(start.origin, start.place), plan), without),
     steps:
       bays && isOpen('columns')
         ? [{ field: 'columns', values: [3, 2, 1].map((n) => n * bays + 1), take: (c, columns) => ({ ...c, columns: columns as number, stepX: long / (Number(columns) - 1) }) }] // prettier-ignore

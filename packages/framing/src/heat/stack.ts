@@ -134,6 +134,26 @@ function stickPiece(s: Member, w: View, flat: (q: Vec3) => Flat, find: Find): Pi
 /** Area of a log between its grooves over the height of a course and its diameter, see `LOG_COURSE`. */
 const LOG_MEAN = (Math.PI / 4 - (Math.PI / 3 - Math.sqrt(3) / 2) / 4) / (Math.sqrt(3) / 2);
 
+/** Fields a surface is parted in, along `u` and `v`, so that at a place only what is near is looked at. */
+const FIELDS = [32, 16] as const;
+/** What there is at a place of a view, in the order it was given. */
+function piecesAt(pieces: readonly Piece[], { from, to }: View): (u: number, v: number) => Piece[] {
+  const fields = Array.from({ length: FIELDS[0] * FIELDS[1] }, (): Piece[] => []);
+  const field = (at: number, k: 0 | 1) => {
+    const n = Math.floor(((at - from[k]) / (to[k] - from[k])) * FIELDS[k]);
+    return Math.min(FIELDS[k] - 1, Math.max(0, n));
+  };
+  for (const p of pieces) {
+    const [u0, u1, v0, v1] = p.box;
+    for (let i = field(u0, 0); i <= field(u1, 0); i++)
+      for (let k = field(v0, 1); k <= field(v1, 1); k++) fields[i * FIELDS[1] + k]!.push(p);
+  }
+  return (u, v) =>
+    fields[field(u, 0) * FIELDS[1] + field(v, 1)]!.filter(
+      ({ box, covers }) => u > box[0] && u < box[1] && v > box[2] && v < box[3] && covers(u, v),
+    );
+}
+
 /** Looks at a surface; null when there is nothing in it. */
 export function lookAt(items: readonly Item[], w: View, find: Find): Looked | null {
   const flat = (q: Vec3): Flat => {
@@ -145,6 +165,7 @@ export function lookAt(items: readonly Item[], w: View, find: Find): Looked | nu
     const p = i.kind === 'panel' ? panelPiece(i, w, flat, find) : stickPiece(i, w, flat, find);
     return p && p.to > w.deep[0] && p.from < w.deep[1] ? [p] : [];
   });
+  const there = piecesAt(pieces, w);
   const columns: Piece[][] = [];
   let [counted, open] = [0, 0];
   for (let i = 1; i <= LOOKS; i++) {
@@ -154,7 +175,7 @@ export function lookAt(items: readonly Item[], w: View, find: Find): Looked | nu
       if (!w.fits({ x: w.at.x + a.x + b.x, y: w.at.y + a.y + b.y, z: w.at.z + a.z + b.z })) continue;
     }
     counted++;
-    const here = pieces.filter(({ box, covers }) => u > box[0] && u < box[1] && v > box[2] && v < box[3] && covers(u, v));
+    const here = there(u, v);
     if (!here.length) open++;
     else if (!here.some((p) => p.role === 'window' || p.role === 'door')) columns.push(here);
   }

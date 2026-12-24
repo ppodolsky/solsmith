@@ -3,10 +3,11 @@ import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { inches } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
+import { after, moving } from '../model/pose';
 import { groundOf } from '../model/ground';
 import { containerKind, FITTING } from '../materials/iso-container';
 import { isPileMaterial, isWood, stuffOf, substanceOf, type Material, type SheetMaterial } from '../materials/materials';
-import type { Box, Footprint, FramingModel, Item, Made } from '../model/model';
+import type { Box, Footprint, FramingModel, Group, Item } from '../model/model';
 import { presetOf } from '../materials/presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../materials/units';
@@ -14,6 +15,7 @@ import { containerBox, footprintOf, type ContainerHeight } from './container';
 import { MIN_POST_WIDTH, type PileUnder } from './fixings';
 import { PILE_EDGE, spread } from './layout';
 import type { PileFieldSpec } from './piles';
+import { asMade, choicesAt, poseAt, standingOn, type PlacedAs, type Standing } from './place';
 import type { RoofSpec } from './roof';
 import type { HouseSpec, Opening } from './walls';
 
@@ -71,7 +73,9 @@ function longPost(materials: readonly Material[], usual: string): string {
 }
 
 /** What is chosen about a roof; what it stands on, and how it fits there, comes from `roofOn`. */
-export type RoofChoice = Omit<RoofSpec, 'base' | 'ground' | 'mount'> & {
+export type RoofChoice = Omit<RoofSpec, 'base' | 'pose' | 'ground' | 'mount'> & {
+  /** Where on the base, when not in its middle as it is made. */
+  readonly place?: PlacedAs;
   /** How a roof is held to a container, and the posts beside it. */
   readonly mountBy: 'posts' | 'top';
   readonly longPost: string;
@@ -117,19 +121,33 @@ export interface RoofBase {
   /** Id of the container or of the group. */
   readonly key: string;
   readonly name: string;
+  /** In the drawing. */
   readonly footprint: Footprint;
+  /** In its own axes. */
+  readonly standing: Standing;
   readonly isBox?: boolean;
-  /** An ISO container along X: its corner fittings take clamps. */
+  /** An ISO container: its corner fittings take clamps. */
   readonly clampable?: boolean;
 }
 
-const boxBase = (b: Box): RoofBase => ({
-  key: b.id,
-  name: b.name,
-  isBox: true,
-  footprint: footprintOf(b),
-  clampable: containerKind(b)?.turned === false,
-});
+function boxBase(b: Box): RoofBase {
+  const kind = containerKind(b);
+  const { origin: o, size } = b;
+  // a container is as long as it is, whichever way it lies
+  const standing = kind?.turned
+    ? { pose: { mirror: false, turn: 1, by: vec(o.x + size.x, o.y, o.z) } as const, length: size.y, width: size.x }
+    : { pose: asMade(o), length: size.x, width: size.y };
+  return { key: b.id, name: b.name, isBox: true, footprint: footprintOf(b), standing, clampable: !!kind };
+}
+/** What was built as a whole and has a top to build on. */
+export function groupBase({ id, name, footprint, made }: Group): RoofBase | null {
+  if (!footprint) return null;
+  const { origin, length, width } = footprint;
+  const as = made?.with as { readonly origin?: Vec3; readonly place?: PlacedAs } | undefined;
+  const pose = as?.origin && as.place ? poseAt(as.origin, as.place) : asMade(origin);
+  const standing = pose.turn % 2 ? { pose, length: width, width: length } : { pose, length, width };
+  return { key: id, name, footprint, standing };
+}
 
 /** What of a model can carry a roof; things of one name are numbered. */
 export function roofBases(model: Pick<FramingModel, 'items' | 'groups'>): RoofBase[] {
@@ -140,7 +158,7 @@ export function roofBases(model: Pick<FramingModel, 'items' | 'groups'>): RoofBa
     count.set(i.name, n);
     return [{ ...boxBase(i), name: n > 1 ? `${i.name} (${n})` : i.name }];
   });
-  return [...boxes, ...model.groups.flatMap((g) => (g.footprint ? [{ key: g.id, name: g.name, footprint: g.footprint }] : []))];
+  return [...boxes, ...model.groups.flatMap((g) => groupBase(g) ?? [])];
 }
 
 /** The one container or house that picked things are, or belong to, or stand on as its roof; null when it is not clear. */
@@ -198,12 +216,15 @@ export function baseFor(
 
 /** The roof as chosen, on something; `ground`: where its posts end, the usual place when left out. */
 export function roofOn(base: RoofBase, choice: RoofChoice, ground?: number | null): RoofSpec {
-  const { mountBy: by, longPost: long, ...plain } = choice;
-  const bottom = base.footprint.origin.z;
+  const { mountBy: by, longPost: long, place, ...plain } = choice;
+  const { footprint, standing } = base;
+  const { length, width, pose } = standing;
+  const bottom = footprint.origin.z;
   const beside = !!base.clampable && by === 'posts';
   return {
     ...plain,
-    base: base.footprint,
+    base: { ...footprint, origin: pose.by, length, width },
+    pose: standingOn(standing, place),
     // a container set up on piles stands above the ground
     ground: ground ?? (base.clampable ? Math.min(0, bottom) : bottom),
     ...(base.clampable ? { mount: { by, bottom }, beam: choice.beam ?? long } : {}),
@@ -284,14 +305,22 @@ export function usualPiles(
   const round = roundFor(units);
   const ground = groundOf(model);
   if (under) {
-    const { origin: o, length, width } = under.footprint;
+    const { origin: o } = under.footprint;
+    const { pose, length, width } = under.standing;
     // a container bears at its corner fittings, a house at its edges
     const [x, y] = [under.clampable ? FITTING.x : PILE_EDGE, under.clampable ? FITTING.y : PILE_EDGE];
     const { piles } = under.footprint;
     const [stepX, columns] = spread(length - 2 * x, piles?.bay ?? PILE_STEP);
     const [stepY, rows] = piles ? [(width - 2 * y) / (piles.rows - 1), piles.rows] : spread(width - 2 * y, PILE_STEP);
     const above = Math.max(0, o.z - ground(o.x, o.y));
-    return { ...pileUnder(model, find, defaults.pile, above), columns, rows, stepX, stepY, origin: vec(o.x + x, o.y + y, o.z) };
+    return {
+      ...pileUnder(model, find, defaults.pile, above),
+      columns,
+      rows,
+      stepX,
+      stepY,
+      ...choicesAt(after(pose, moving(vec(x, y, 0)))),
+    };
   }
   const spot = freeSpot(model.items, find);
   const above = round(300);
@@ -306,10 +335,3 @@ export function usualPiles(
 }
 /** The furthest that piles stand apart, mm. */
 const PILE_STEP = 3000;
-
-/** What makes a single slope lie the other way about, a canopy on the other side; null for what has no other side. */
-export function otherSide({ by, with: w }: Made): Pick<Partial<RoofChoice>, 'canopySide' | 'fall'> | null {
-  if (by !== 'roof' || w.shape === 'gable') return null;
-  if (w.shape === 'mono') return { fall: w.fall === 'front' ? 'back' : 'front' };
-  return { canopySide: w.canopySide === 'front' ? 'back' : 'front' };
-}

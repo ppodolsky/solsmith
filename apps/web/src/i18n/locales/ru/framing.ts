@@ -172,7 +172,7 @@ export const framing: Translation<typeof en> = {
     copy: 'Копировать',
     only: 'Только это: {{name}}',
     roof: 'Крыша над ним…',
-    mirror: 'Отразить на другую сторону',
+    mirror: { frontBack: 'Отразить спереди назад', leftRight: 'Отразить слева направо' },
     piles: 'Сваи под ним…',
     keep: 'Сохранить как заготовку…',
     delete: 'Удалить',
@@ -261,6 +261,8 @@ export const framing: Translation<typeof en> = {
     raise: 'Поднять на',
     canopySide: 'Навес',
     canopySides: { back: 'Сзади', front: 'Спереди' },
+    moved: 'Сдвинута со своего обычного места.',
+    putBack: 'Вернуть',
     fall: 'Скат вниз',
     falls: {
       canopy: { back: 'От навеса', front: 'К столбам навеса' },

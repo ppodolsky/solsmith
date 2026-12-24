@@ -201,6 +201,9 @@ apps/web/                     the React app
 relations and field measurements that only a drawing has. Piles and containers are in both; `language.ts` brings the
 other side in step after every command (`above.ts` says how a drawing maps to the model and back).
 
+- **Everything has a pose** — generators build in axes of their own; `model/pose.ts` mirrors, turns and moves the result.
+  Whatever was made keeps where it stands as `place` among its choices, so it stays there when it is made again, and
+  `generate/carry.ts` is the one way to move, turn and mirror things: a roof and piles go with what they were made for.
 - **Every change is a command** — `store.do([act('move', …)])`. `tools/*/model/actions.ts` turn what hands do into
   commands; the verbs are in `packages/framing/src/script` (building) and `project/drawing.ts` (drawing, field work).
 - **Undo goes along the log** (`packages/script`, `Timeline`): the state at any step is made again from the

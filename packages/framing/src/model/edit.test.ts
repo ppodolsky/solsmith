@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { findMaterial } from '../materials/presets';
-import { copyItems, carryFootprints, moveItems, quarterTurn, splitMember, turnAbout, withLength, madeTogether } from './edit';
-import { memberCorners, memberFrame } from './geometry';
+import { copyItems, moveItems, splitMember, withLength, madeTogether } from './edit';
 import { alongAxis, anchors, dragFrom, pick, type PickInput } from './infer';
 import { type FileError, readModel } from '../file/file';
 import { fromFile, toFile } from '../file/world';
-import type { StickMaterial } from '../materials/materials';
 import { emptyModel, type FramingModel, type Member } from './model';
 
 const find = (id: string) => findMaterial(id);
@@ -41,35 +39,10 @@ describe('edits', () => {
     expect(new Set(all.items.map((i) => i.group))).toEqual(new Set([all.groups[0]!.id]));
   });
 
-  it('turns a flat upright stud with its section, four turns are none', () => {
-    const post: Member = { ...m, end: vec(0, 0, 3000), roll: 0 };
-    const once = quarterTurn([post], ids, vec(0, 0, 0))[0] as Member;
-    expect(Math.abs(memberFrame(once).up.x)).toBeCloseTo(1);
-    let items = quarterTurn([post], ids, vec(100, 50, 0));
-    for (let i = 0; i < 3; i++) items = quarterTurn(items, ids, vec(100, 50, 0));
-    const [a, b] = [post, items[0] as Member].map((x) => memberCorners(x, find(x.material) as StickMaterial));
-    a!.forEach((p, i) => (['x', 'y', 'z'] as const).forEach((k) => expect(b![i]![k]).toBeCloseTo(p[k], 6)));
-  });
-
   it('knows what was made together', () => {
     const items = [m, { ...m, id: 'n' }, { ...m, id: 'alone', group: undefined }];
     expect(madeTogether(items, 'n')).toEqual([m.id, 'n']);
     expect(madeTogether(items, 'alone')).toEqual(['alone']);
-  });
-
-  it('takes the footprint along when the whole group moves or turns', () => {
-    const footprint = { origin: vec(0, 0, 0), length: 6000, width: 4000, top: 2700 };
-    const model: FramingModel = { ...emptyModel(), items: [m], groups: [{ id: 'g', name: '', footprint }] };
-    const moved = carryFootprints(model, ids, (p) => ({ ...p, x: p.x + 500, z: p.z + 100 }));
-    expect(moved[0]!.footprint).toEqual({ ...footprint, origin: vec(500, 0, 100), top: 2800 });
-    // about the origin the house lands on the other side of Y
-    expect(carryFootprints(model, ids, turnAbout(vec(0, 0, 0)), true)[0]!.footprint).toEqual({
-      origin: vec(-4000, 0, 0),
-      length: 4000,
-      width: 6000,
-      top: 2700,
-    });
-    expect(carryFootprints(model, new Set(), (p) => p)).toEqual(model.groups);
   });
 
   it('splits and stretches', () => {

@@ -1,12 +1,13 @@
 import { RAD, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { evenly, splitRun } from './layout';
 import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
-import { halfTurn } from '../model/edit';
 import type { Footprint, Role } from '../model/model';
 import { CLAMP } from '../materials/parts';
 import { ROOF_DROP } from '../materials/iso-container';
 import { Builder, limit, SpecError, type Generated } from './builder';
 import { coatRole, knownCoat, type Coat } from './coats';
+import type { Pose } from '../model/pose';
+import { asMade, putAt } from './place';
 import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
 
 /** From a bolt to the side of a timber post, mm: three times its Ø. */
@@ -20,17 +21,18 @@ export type RoofShape = 'mono' | 'gable' | 'canopy';
 
 export interface RoofSpec {
   readonly shape: RoofShape;
+  /** What it goes on, in the axes of that: its length along X. */
   readonly base: Footprint;
+  /** How the corner of the base stands in the drawing, with the roof; as it is given when left out. */
+  readonly pose?: Pose;
   /** Level the canopy posts stand on. */
   readonly ground: number;
   /** Degrees. */
   readonly pitch: number;
   /** How much higher than it could lie, mm: posts fill the gap. */
   readonly raise?: number;
-  /** Which way a single slope runs down: `back` to support line A, away from a canopy; `front` to line B, towards it. */
+  /** Which way a single slope runs down: `back` to support line A at the front of the base, away from a canopy; `front` to line B at its back. */
   readonly fall: 'back' | 'front';
-  /** The side of the base a canopy is on, named like the walls of a house; `back` when left out. */
-  readonly canopySide?: 'back' | 'front';
   /** From support line B to the row of posts, centre to centre. */
   readonly canopySpan: number;
   /** From the edge of the base to the centre of the beam on it; null sets the beam flush. */
@@ -98,15 +100,11 @@ const SPLICE = 1200;
 
 /** Ordinary sticks and surfaces of a roof over `spec.base`. */
 export function generateRoof(spec: RoofSpec, find: Find, group: string, name: string): Generated {
-  if (spec.shape !== 'canopy' || spec.canopySide !== 'front') return overBack(spec, find, group, name);
-  // the same roof turned about the middle of its base, where left and right change places
-  const { origin: o, length, width } = spec.base;
-  const made = overBack({ ...spec, sides: spec.right ?? spec.sides, right: spec.sides }, find, group, name);
-  return { ...made, items: halfTurn(made.items, vec(o.x + length / 2, o.y + width / 2, 0)) };
+  const { base, pose = asMade(base.origin) } = spec;
+  return putAt(roofAsMade(spec, find, group, name), base.origin, pose, find);
 }
 
-/** A roof whose canopy, if it has one, is on the back. */
-function overBack(spec: RoofSpec, find: Find, group: string, name: string): Generated {
+function roofAsMade(spec: RoofSpec, find: Find, group: string, name: string): Generated {
   const stick = (id: string): StickMaterial => {
     const m = find(id);
     if (m?.kind !== 'stick') throw new SpecError('needsStick');

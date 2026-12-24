@@ -1,11 +1,13 @@
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material } from '../materials/materials';
 import { Builder, SpecError, type Generated } from './builder';
+import { poseAt, putAt, type PlacedAs } from './place';
 import { drivePile, type PileUnder } from './fixings';
 
 export interface PileFieldSpec extends PileUnder {
   /** Head of the first pile. */
   readonly origin: Vec3;
+  readonly place?: PlacedAs;
   readonly columns: number;
   readonly rows: number;
   /** Between centres, mm. */
@@ -15,6 +17,10 @@ export interface PileFieldSpec extends PileUnder {
 
 /** Piles in rows, their heads level. */
 export function generatePiles(s: PileFieldSpec, find: (id: string) => Material | undefined, group: string, name: string): Generated {
+  return putAt(pilesAsMade(s, find, group, name), s.origin, poseAt(s.origin, s.place), find);
+}
+
+function pilesAsMade(s: PileFieldSpec, find: (id: string) => Material | undefined, group: string, name: string): Generated {
   const material = find(s.material);
   if (material?.kind !== 'stick') throw new SpecError('needsPile');
   const whole = (n: number) => Number.isInteger(n) && n >= 1 && n <= 100;

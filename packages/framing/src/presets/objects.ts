@@ -4,7 +4,7 @@ import { FileError, readMaterial, WORLD_VERSION } from '../file/file';
 import { modelOf, thingOf, type Thing, type World } from '../file/world';
 import type { Material } from '../materials/materials';
 import { findMaterial } from '../materials/presets';
-import { madeAt, moveItem, withClamps } from '../model/edit';
+import { madeAt, moveItem, renamedMade, withClamps } from '../model/edit';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
 import type { FramingModel, Group, Item, Made } from '../model/model';
@@ -113,9 +113,7 @@ export function putObjects(model: FramingModel, kit: Kit, at: Vec3, newId: () =>
     if (!made || (isOnly(g) && names.get(g.id) !== g.id)) return undefined;
     const moved = madeAt(made, (p) => add(p, at));
     const choices = renamedIn(moved.with, renamed) as Made['with'];
-    if (made.by !== 'roof') return { ...moved, with: choices };
-    const on = names.get(standsOn(made));
-    return on === undefined ? undefined : { ...moved, with: { ...choices, on } };
+    return renamedMade({ ...moved, with: choices }, names);
   };
   const groups = kit.groups.map((g): Group => {
     const { made: _, ...rest } = g;

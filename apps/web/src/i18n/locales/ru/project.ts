@@ -127,6 +127,7 @@ export const project: Translation<typeof en> = {
       copy: 'Скопировано',
       spread: 'Новый шаг',
       turn: 'Повёрнуто',
+      mirror: 'Отражено',
       set: 'Изменено',
       split: 'Разрезано пополам',
       flip: 'Перевёрнуто',
