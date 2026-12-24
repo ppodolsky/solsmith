@@ -85,7 +85,10 @@ export function PresetsCard({ view, selected, selectedName = '', forms = NO_FORM
   const use = (id: string, instead = false) => {
     setProblem(null);
     const preset = loadPreset(id);
-    if (!preset) return setProblem(t('presets.unreadable'));
+    if (!preset) {
+      setProblem(t('presets.unreadable'));
+      return;
+    }
     if (preset.makes.kind === 'objects') putObjectsIn(preset.makes.objects, instead);
     else show({ do: 'make', id });
   };

@@ -112,7 +112,7 @@ function About({ p }: { p: Part }) {
     <>
       {damp && state && (
         <p className={cn(state === 'wet' && 'font-medium text-err')}>
-          {t(`losses.damp.${state}`, { value: u.damp((wettest.damp?.most?.most ?? 0) * GRAMS) })}
+          {t(`losses.damp.${state}`, { value: u.damp((wettest.damp.most?.most ?? 0) * GRAMS) })}
         </p>
       )}
       <Source want={want} />

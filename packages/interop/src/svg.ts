@@ -117,11 +117,9 @@ export function exportSVG(doc: InteropDocument, opts: SvgOptions = {}): ExportRe
   const title = doc.name ? `<title>${esc(doc.name)}</title>\n` : '';
   const output =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}" data-scale="${n}">\n` +
-    title +
-    `<style>${opts.css ?? DEFAULT_SVG_CSS}</style>\n` +
-    body +
-    `</svg>\n`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}" data-scale="${n}">\n${
+      title
+    }<style>${opts.css ?? DEFAULT_SVG_CSS}</style>\n${body}</svg>\n`;
   return { output, warnings };
 }
 

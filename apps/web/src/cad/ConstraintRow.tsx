@@ -54,7 +54,7 @@ export function ConstraintRow({
           <Trash2 className="size-3.5" />
         </button>
       </div>
-      {(value || c.kind === 'angle' || c.kind === 'fix') && (
+      {(!!value || c.kind === 'angle' || c.kind === 'fix') && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-5.5">
           {value && (
             <>

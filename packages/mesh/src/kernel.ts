@@ -19,9 +19,9 @@ export class KernelError extends Error {
 
 export interface Kernel {
   /** The first body with every other one added, taken away or kept in common. */
-  boolean(op: BooleanOp, bodies: readonly Mesh[]): Mesh;
+  boolean: (op: BooleanOp, bodies: readonly Mesh[]) => Mesh;
   /** Both sides of a plane, `above` being where the normal points; a side can be empty. */
-  cut(mesh: Mesh, normal: Triple, offset: number): { above: Mesh; below: Mesh };
+  cut: (mesh: Mesh, normal: Triple, offset: number) => { above: Mesh; below: Mesh };
 }
 
 /** `wasmUrl`: where the app serves manifold.wasm; left out in Node, which finds it by itself. */
@@ -53,7 +53,7 @@ function kernel(lib: ManifoldToplevel): Kernel {
     for (let i = 0; i < positions.length / 3; i++) for (let k = 0; k < 3; k++) positions[i * 3 + k] = m.vertProperties[i * m.numProp + k]!;
     // points split for their properties are one point again
     const to = new Map<number, number>();
-    m.mergeFromVert?.forEach((v, i) => to.set(v, m.mergeToVert[i]!));
+    (m.mergeFromVert as Uint32Array | undefined)?.forEach((v, i) => to.set(v, m.mergeToVert[i]!));
     const triangles = Uint32Array.from(m.triVerts, (v) => to.get(v) ?? v);
     return compact(positions, triangles);
   };
@@ -79,8 +79,8 @@ function kernel(lib: ManifoldToplevel): Kernel {
         const all = bodies.map((b) => keep(solid(b)));
         if (op === 'subtract' && !all.slice(1).some((b) => !keep(lib.Manifold.intersection(all[0]!, b)).isEmpty()))
           throw new KernelError('apart', 'the bodies do not overlap');
-        const call = { union: lib.Manifold.union, subtract: lib.Manifold.difference, intersect: lib.Manifold.intersection }[op];
-        const out = keep(call(all));
+        const name = ({ union: 'union', subtract: 'difference', intersect: 'intersection' } as const)[op];
+        const out = keep(lib.Manifold[name](all));
         if (out.status() !== 'NoError') throw new KernelError('failed', out.status());
         if (out.isEmpty()) throw new KernelError('empty', 'nothing is left');
         return back(out);

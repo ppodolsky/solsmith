@@ -169,7 +169,7 @@ function LayerRow({ l, u, r }: { l: WarmLayer; u: ReturnType<typeof useUnits>; r
         {m ? u.name(m) : t('losses.gap')}
         {across && (
           <span className="block text-xs text-muted-foreground">
-            {t('losses.studs', { name: u.name(across), share: fmt(l.crossedBy!.share * 100, 0) })}
+            {t('losses.studs', { name: u.name(across), share: fmt(l.crossedBy.share * 100, 0) })}
           </span>
         )}
       </span>

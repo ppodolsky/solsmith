@@ -5,7 +5,7 @@ import { generateHouse, type HouseSpec } from '../generate/walls';
 import { generateRoof } from '../generate/roof';
 import { groupBase } from '../generate/bases';
 import { roofOn, usualRoof } from '../generate/start';
-import { itemMass } from '../materials/weight';
+import { massOf } from '../materials/weight';
 import { warmHouse } from '../generate/pies';
 import { ask, check, codes, deck, finder, judgeAll, need, part, siteOf, stick } from './fixture';
 import type { Judged } from './judge';
@@ -32,7 +32,7 @@ const platform = (pile = 'ru-pile-screw-108x4', patch: Partial<Panel> = {}): Ite
   ...[75, 4725].flatMap((x) => [75, 2925].map((y) => ({ ...stick('pile', pile, vec(x, y, 600), vec(x, y, -1900)), cap: 250 }))),
 ];
 const floorOf = (all: readonly Judged[], use = 'home') => all.find((x) => x.r.subject === 'floor' && x.r.surface.use === use)!;
-const kg = (items: readonly Item[]) => items.reduce((s, i) => s + Object.values(itemMass(i, find)).reduce((a, b) => a + b, 0), 0);
+const kg = (items: readonly Item[]) => items.reduce((s, i) => s + massOf(i, find), 0);
 const strong = (shared: boolean, deadShare: number) =>
   // it stands outside: 0.9 of dry wood, SP 64, T 9
   TIMBER.ru.resist({ width: 50, height: 200, shared }, siteOf('ru').timber ?? TIMBER.ru.grades[0]!.id, deadShare, 'live', 'sheltered')!;
@@ -57,7 +57,7 @@ describe('a floor on piles', () => {
     expect(check(v, 'joist', 'bending').allowed).toBeCloseTo(strong(true, (1.1 * dead) / q).bending.value, 6);
     // an inner joist brings its strip × 1.5 m to the rim; the outer ones lie on the caps of the piles, 4650 apart
     const ends = [[600, 0.5875], ...[1200, 1800, 2400, 3000, 3600].map((x) => [x, 0.6]), [4200, 0.5875]] as const; // prettier-ignore
-    const forces = ends.map(([x, strip]) => ({ at: x! - 75, force: q * strip! * 1.5 * 1000 }));
+    const forces = ends.map(([x, strip]) => ({ at: x - 75, force: q * strip * 1.5 * 1000 }));
     const left = forces.reduce((s, e) => s + (e.force * (4650 - e.at)) / 4650, 0);
     const moment = left * 2325 - forces.filter((e) => e.at < 2325).reduce((s, e) => s + e.force * (2325 - e.at), 0);
     expect(check(v, 'rim', 'bending').value).toBeCloseTo(moment / ((50 * 200 ** 2) / 6), 1);
@@ -181,7 +181,7 @@ describe('floors under other things', () => {
   });
 
   it('lie on a slab with nothing to check', () => {
-    const slab = boards(0, [0, 4000], [0, 4000], { role: 'slab', material: 'ru-concrete', thickness: 100 } as Partial<Panel>);
+    const slab = boards(0, [0, 4000], [0, 4000], { role: 'slab', material: 'ru-concrete', thickness: 100 });
     const all = judgeAll('ru', [slab, boards(100, [0, 4000], [0, 4000], { id: 'floor', role: 'surface' })]);
     expect(floorOf(all)).toMatchObject({ v: null, onSlab: true });
   });

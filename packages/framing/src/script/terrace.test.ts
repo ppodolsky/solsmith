@@ -249,6 +249,7 @@ describe('what comes after it', () => {
     const pieces = [...protectionOf(model, find).pieces.values()];
     const of = (role: Role) => pieces.filter((p) => p.role === role);
     expect(of('decking').every((p) => p.out === 'oil')).toBe(true);
-    expect(of('joist').every((p) => p.base !== null)).toBe(true);
+    expect(of('joist').length).toBeGreaterThan(0);
+    expect(of('joist').every((p) => p.base !== 'none')).toBe(true);
   });
 });

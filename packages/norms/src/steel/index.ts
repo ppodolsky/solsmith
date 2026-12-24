@@ -15,7 +15,7 @@ interface Rules {
   readonly doc: Allowed['ref']['doc'];
   readonly clauses: { readonly bending: string; readonly shear: string; readonly column: string };
   /** Part of the strength left to a column by its slenderness: 1 where it buckles at the yield load. */
-  buckling(slim: number): number;
+  buckling: (slim: number) => number;
 }
 const E = SUBSTANCES.steel.value.e;
 
@@ -72,7 +72,7 @@ export interface SteelResistance {
   readonly bending: Allowed;
   readonly shear: Allowed;
   /** Of a column by its length over its radius of gyration. */
-  compression(slenderness: number): Allowed;
+  compression: (slenderness: number) => Allowed;
   /** MPa, for sag. */
   readonly e: number;
 }

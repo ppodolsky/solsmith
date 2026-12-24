@@ -94,7 +94,7 @@ interface TieDown {
   readonly pack: StickMaterial;
   readonly beam: StickMaterial;
   readonly blocks: number;
-  at(x: number, y: number, z: number): Vec3;
+  at: (x: number, y: number, z: number) => Vec3;
 }
 
 /** Beside a rail bracket, how far its packing stands from it: clear of the screws. */
@@ -122,7 +122,7 @@ export function closePiles(items: readonly Item[], find: (id: string) => Materia
   const piles = items.flatMap((i) => {
     const m = i.kind === 'member' ? find(i.material) : undefined;
     if (i.kind !== 'member' || !isPileMaterial(m)) return [];
-    return [{ id: i.id, at: i.start, r: (m.pile!.helix?.diameter ?? m.width) / 2 }];
+    return [{ id: i.id, at: i.start, r: (m.pile.helix?.diameter ?? m.width) / 2 }];
   });
   return piles.filter((p, n) => piles.some((q, k) => k !== n && Math.hypot(p.at.x - q.at.x, p.at.y - q.at.y) < p.r + q.r)).map((p) => p.id);
 }

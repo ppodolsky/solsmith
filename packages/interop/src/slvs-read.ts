@@ -338,7 +338,10 @@ function commentOn(id: string, text: string, piles: Map<string, InteropPile>, pt
     return;
   }
   const point = pts.at.get(id)!;
-  if (point.label) return twice();
+  if (point.label) {
+    twice();
+    return;
+  }
   point.label = text;
   const pile = piles.get(id);
   if (pile) pile.label = text;

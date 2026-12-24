@@ -151,16 +151,16 @@ export const RENEWAL = {
 /** Wood that needs nothing put on it: how wet a place it stands. */
 export const DURABLE = {
   durable: entry('EN 350, from memory', 'heartwood of durability class 1 to 3: larch, oak, red cedar; its sapwood rots like any', {
-    from: '1' as UseClass,
-    upTo: '3.2' as UseClass,
+    from: '1',
+    upTo: '3.2',
   }),
   modified: entry('makers, from memory', 'thermally modified pine and spruce: not for the ground, nor to carry loads', {
-    from: '1' as UseClass,
-    upTo: '3.2' as UseClass,
+    from: '1',
+    upTo: '3.2',
   }),
   pressure: entry('AWPA U1; EN 335', 'pine treated under pressure for the class it is sold for', {
-    from: '1' as UseClass,
-    upTo: '4' as UseClass,
+    from: '1',
+    upTo: '4',
   }),
 } as const;
 

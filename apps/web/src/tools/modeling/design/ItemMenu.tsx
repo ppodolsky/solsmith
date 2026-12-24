@@ -43,14 +43,15 @@ export function ItemMenu({
   const actions = useItemActions();
   const items = model.items.filter((i) => selection.includes(i.id));
   const title = useTitle(items);
-  const one = model.items.find((i) => i.id === id);
-  if (!one || !items.length) return null;
+  const clicked = model.items.find((i) => i.id === id);
+  if (!clicked || !items.length) return null;
   const whole = wholeOf(items, model);
   // on a container or a house, not on the roof over it
-  const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
+  const base =
+    clicked.kind === 'box' || model.groups.some((g) => g.id === clicked.group && g.footprint) ? baseAmong(model, selection) : null;
   // from the thing that was clicked, whatever was selected before
   const levels = levelsOf(model, [id]);
-  const now = levels.find((l) => l.ids.length === selection.length && l.ids.every((x) => selection.includes(x)));
+  const now = levels.find((l) => l.ids.length === selection.length && l.ids.every((one) => selection.includes(one)));
   const keep = () => {
     const kit = kitHere('3d', true);
     if (kit) show({ do: 'keep', kit, name: whole ? groupName(whole) : '' });

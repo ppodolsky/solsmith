@@ -77,7 +77,7 @@ export function usePartName(): (p: Pick<Part, 'kind' | 'faces'>, all: readonly P
 export interface HeatUnits extends ProjectUnits {
   /** `isR`: more is better; else it is how much goes through. */
   readonly isR: boolean;
-  holds(r: number): string;
+  holds: (r: number) => string;
 }
 export function useHeatUnits(code: CodeId | null): HeatUnits {
   const u = useUnits();

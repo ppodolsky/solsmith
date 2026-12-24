@@ -39,7 +39,8 @@ export const sessionStorageOf = <T>(lighter: (state: T) => readonly T[]): Persis
       let trouble: unknown = null;
       for (const put of [first!, ...others])
         try {
-          return put();
+          put();
+          return;
         } catch (e) {
           trouble ??= e;
         }

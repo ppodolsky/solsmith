@@ -25,7 +25,10 @@ export function NextCard() {
 
   const action = () => {
     if (next.kind === 'done') return;
-    if (next.measurementId) return focusReading(next.measurementId);
+    if (next.measurementId) {
+      focusReading(next.measurementId);
+      return;
+    }
     focusReading(drawing.addMeasurement(next.a, next.b));
   };
 

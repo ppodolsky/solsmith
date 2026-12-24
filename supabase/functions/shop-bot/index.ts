@@ -1,8 +1,8 @@
 import { handle } from './bot.ts';
 
 declare const Deno: {
-  env: { get(name: string): string | undefined };
-  serve(handler: (req: Request) => Promise<Response>): void;
+  env: { get: (name: string) => string | undefined };
+  serve: (handler: (req: Request) => Promise<Response>) => void;
 };
 
 const need = (name: string): string => {

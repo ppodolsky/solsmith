@@ -145,13 +145,13 @@ export function frameAround(s: FrameSpec): Frame {
   let first: Frame | undefined;
   // where a piece is left with one thing to rest on, a little more room beside the holes lets it have two
   for (const more of AROUND.more) {
-    const frame = framed(s, more);
+    const frame = framedWith(s, more);
     if (!frame.loose.length) return frame;
     first ??= frame;
   }
   return first!;
 }
-function framed(s: FrameSpec, more: number): Frame {
+function framedWith(s: FrameSpec, more: number): Frame {
   const isInside = (h: Hole) => h.u1 > 0 && h.u0 < s.length && h.v1 > 0 && h.v0 < s.width;
   let holes = tidied(s.holes.filter(isInside).map((h) => ({ ...h, u0: h.u0 - more, u1: h.u1 + more, v0: h.v0 - more, v1: h.v1 + more })), s); // prettier-ignore
   for (;;) {

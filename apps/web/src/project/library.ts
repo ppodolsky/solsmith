@@ -91,12 +91,22 @@ function save(p: OpenProject): void {
   const there = library.meta(p.id);
   if (!there) {
     // deleted elsewhere; if all was cleared, what is on the screen stays there
-    if (p.from && !p.edited) return library.isBegun() ? showNew() : undefined;
-    return isUntouched(p) ? undefined : put(p);
+    if (p.from && !p.edited) {
+      if (library.isBegun()) showNew();
+      return;
+    }
+    if (!isUntouched(p)) put(p);
+    return;
   }
-  if (there.updatedAt === p.from) return put(p);
+  if (there.updatedAt === p.from) {
+    put(p);
+    return;
+  }
   const stored = library.load(p.id);
-  if (!stored || (stored.name === p.name && sameProject(stored.data, toEntry(p)))) return put(p);
+  if (!stored || (stored.name === p.name && sameProject(stored.data, toEntry(p)))) {
+    put(p);
+    return;
+  }
   if (!p.edited) return void openStored(p.id);
   const copy = { ...p, id: uid('f'), name: i18n.t('project:copyName', { name: p.name || i18n.t('project:untitled') }) };
   put(copy);
@@ -106,7 +116,9 @@ function save(p: OpenProject): void {
 /** Writes the open project to the library, if it changed. False when there is no room. */
 export const saveCurrent = (): boolean => writing('library', () => save(useProject.getState()));
 /** The page is going away: too late to open something else in it. */
-const saveLast = () => void (useProject.getState().edited && saveCurrent());
+const saveLast = () => {
+  if (useProject.getState().edited) saveCurrent();
+};
 
 function show(p: OpenProject): void {
   useProject.getState().load(p);

@@ -76,9 +76,13 @@ export function CadCanvas<E extends Element>({
     if (tool === 'text') {
       const id = ops.addText(c, t('newText'), textHeightFor(scale));
       setTool('select');
-      return select([{ kind: 'point', id }]);
+      select([{ kind: 'point', id }]);
+      return;
     }
-    if (!corner) return setCorner(c);
+    if (!corner) {
+      setCorner(c);
+      return;
+    }
     if (tool === 'rect') {
       if (ops.addRectangle(corner, c)) setCorner(null);
       return;
@@ -94,11 +98,13 @@ export function CadCanvas<E extends Element>({
     if (drawsLines) {
       const closes = id === lineFirst && lineStart !== id;
       if (lineStart && lineStart !== id && !joined(lineStart, id)) ops.addLine(lineStart, id, tool === 'axis');
-      return setLineStart(closes ? null : id);
+      setLineStart(closes ? null : id);
+      return;
     }
     if (twoClicks || tool === 'text') {
       const p = doc.points.find((q) => q.id === id)!;
-      return clickCorner({ at: { x: p.x, y: p.y }, point: id }, p, scale, true);
+      clickCorner({ at: { x: p.x, y: p.y }, point: id }, p, scale, true);
+      return;
     }
     select([{ kind: 'point', id }]);
   };
@@ -123,14 +129,19 @@ export function CadCanvas<E extends Element>({
             return;
           }
           const s = snapPoint(p, { points: doc.points, lines: doc.lines, scale: v.s, anchor, reference });
-          if (s.point) return pickPoint(s.point, v.s);
-          if (twoClicks || tool === 'text')
-            return clickCorner(
+          if (s.point) {
+            pickPoint(s.point, v.s);
+            return;
+          }
+          if (twoClicks || tool === 'text') {
+            clickCorner(
               { at: s.at, infer: s.infer },
               p,
               v.s,
               s.guides.some((g) => g.kind === 'point'),
             );
+            return;
+          }
           const id = ops.place(drawsLines ? 'point' : tool, s.at, s.infer);
           if (drawsLines) {
             if (lineStart) ops.addLine(lineStart, id, tool === 'axis');

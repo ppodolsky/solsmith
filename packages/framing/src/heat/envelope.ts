@@ -207,7 +207,7 @@ interface Slope {
   readonly tilt: number;
   readonly slices: readonly Slice[];
   /** Level of its inner face at a place. */
-  level(x: number, y: number): number;
+  level: (x: number, y: number) => number;
 }
 
 /** The slopes of the roof on a house, as far as they are over it. */

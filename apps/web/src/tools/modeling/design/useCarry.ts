@@ -74,7 +74,7 @@ export function useCarry(place: (to: Vec3) => void) {
         useEditor.getState().setTool('select');
         return true;
       },
-      onGrab(e: TapEvent, stage: Stage): boolean {
+      onGrab: (e: TapEvent, stage: Stage): boolean => {
         const s = useEditor.getState();
         if (hanging() || !isCarrying(s.tool) || s.picked.length) return false;
         const hit = stage.hit(e.clientX, e.clientY, reachOf(e));
@@ -86,7 +86,7 @@ export function useCarry(place: (to: Vec3) => void) {
         };
         return !!hit;
       },
-      onDrag(e: TapEvent, stage: Stage): void {
+      onDrag: (e: TapEvent, stage: Stage): void => {
         const h = held.current;
         if (!h) return;
         if (h.pick) {

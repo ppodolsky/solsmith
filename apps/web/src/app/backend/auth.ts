@@ -12,12 +12,12 @@ interface AuthState {
   /** False until the saved session has been checked. */
   ready: boolean;
   account: Account | null;
-  signIn(email: string, password: string): Promise<string | null>;
-  signUp(email: string, password: string): Promise<{ error: string | null; confirm: boolean }>;
-  sendMagicLink(email: string): Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signUp: (email: string, password: string) => Promise<{ error: string | null; confirm: boolean }>;
+  sendMagicLink: (email: string) => Promise<string | null>;
   /** Redirects to the provider and back (the session is picked up on return). */
-  signInWith(provider: OAuthProvider): Promise<string | null>;
-  signOut(): Promise<void>;
+  signInWith: (provider: OAuthProvider) => Promise<string | null>;
+  signOut: () => Promise<void>;
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));

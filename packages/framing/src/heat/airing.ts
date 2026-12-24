@@ -155,19 +155,19 @@ export function airingOf(
         saturation(house.inside),
     );
   const winterOf = (kind: RecuperatorKind, r: Recuperator): Winter => {
-    const cold = months.filter(({ t }) => t < HEATED);
-    const sum = (of: (x: { t: number; hours: number }) => number) => cold.reduce((s, x) => s + (of(x) * x.hours) / 1000, 0);
+    const heated = months.filter(({ t }) => t < HEATED);
+    const sum = (of: (x: { t: number; hours: number }) => number) => heated.reduce((s, x) => s + (of(x) * x.hours) / 1000, 0);
     const heater = sum(({ t }) => airHeat(always) * below(r.ice, t, spread));
     const gives = r.back * (sum(({ t }) => airHeat(always) * (house.inside - t)) - heater);
     const fans = sum(() => always * r.power);
-    const need = sum(({ t }) => airHeat(always) * (house.inside - t));
+    const lost = sum(({ t }) => airHeat(always) * (house.inside - t));
     return {
       kind,
       back: r.back,
       gives,
       heater,
       fans,
-      net: need ? (gives - fans) / need : 0,
+      net: lost ? (gives - fans) / lost : 0,
       factor: fans + heater ? (gives + heater) / (fans + heater) : 0,
       humidity: humidity(r.moisture),
     };

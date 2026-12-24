@@ -6,7 +6,7 @@ export function lastOf<T>(parts: (m: FramingModel) => readonly unknown[], work: 
   let last: { readonly parts: readonly unknown[]; readonly value: T } | null = null;
   return (m) => {
     const now = parts(m);
-    if (!last || last.parts.length !== now.length || last.parts.some((p, i) => p !== now[i])) last = { parts: now, value: work(m) };
+    if (last?.parts.length !== now.length || last.parts.some((p, i) => p !== now[i])) last = { parts: now, value: work(m) };
     return last.value;
   };
 }

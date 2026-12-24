@@ -211,10 +211,10 @@ class WayDown {
   /** Every bar and post after all that rest on it. */
   toTheGround(): Flow {
     /** How many of those still waiting rest on each. */
-    const over = new Map<Bar | Post, number>();
+    const above = new Map<Bar | Post, number>();
     const waiting = new Set<Bar | Post>();
     const met = new Set<Bar | Post>();
-    const count = (x: Bar | Post, by: number) => this.contacts.under(x).forEach((o) => over.set(o, (over.get(o) ?? 0) + by));
+    const count = (x: Bar | Post, by: number) => this.contacts.under(x).forEach((o) => above.set(o, (above.get(o) ?? 0) + by));
     for (;;) {
       for (const x of this.onSticks.keys())
         if (!met.has(x)) {
@@ -227,7 +227,7 @@ class WayDown {
       let x = first;
       // things that hold each other up in a circle: any of them, or there would be no end
       for (const o of waiting)
-        if (!over.get(o)) {
+        if (!above.get(o)) {
           x = o;
           break;
         }
@@ -268,10 +268,14 @@ class WayDown {
     if (leans) rests.push({ t: bar.run, rest: { on: 'peak' } });
     const places = rests.map((c) => c.t);
     const beam = solveBeam(bar.run, places, { even, points: [] });
-    if (!beam) return this.doubt('loose', bar);
+    if (!beam) {
+      this.doubt('loose', bar);
+      return;
+    }
     if (!leans) {
       this.hands('rafter', bar, rests, beam.reactions, from);
-      return this.bends('rafter', bar, beam, from, shared);
+      this.bends('rafter', bar, beam, from, shared);
+      return;
     }
     // the ridge only passes a push, all the weight goes down at the lower end
     const lift = beam.reactions.at(-1)!;
@@ -314,7 +318,10 @@ class WayDown {
     if (this.isBedded('beam', bar, come)) return;
     const rests = this.contacts.below(bar);
     const beam = solveBeam(bar.run, rests.map((c) => c.t), { even: come.even, points: come.points }); // prettier-ignore
-    if (!beam) return this.doubt('loose', bar);
+    if (!beam) {
+      this.doubt('loose', bar);
+      return;
+    }
     this.hands('beam', bar, rests, beam.reactions, come.from);
     this.bends('beam', bar, beam, come.from);
   }

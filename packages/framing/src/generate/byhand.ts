@@ -44,11 +44,11 @@ const isThere = (a: Item, b: Item): boolean => {
   const [p, q] = [pointsOf(a), pointsOf(b)];
   return p.length === q.length && p.every((x, k) => dist(x, q[k]!) < DUST);
 };
+const PLACE = ['start', 'end', 'points', 'holes', 'at', 'origin', 'size'];
 /** Everything about a thing but where it is and what it is called. */
 const plainOf = (i: Item): Readonly<Record<string, unknown>> => {
   const { id: _, group: __, ...own } = i as unknown as Record<string, unknown>;
-  for (const k of ['start', 'end', 'points', 'holes', 'at', 'origin', 'size']) delete own[k];
-  return own;
+  return Object.fromEntries(Object.entries(own).filter(([k]) => !PLACE.includes(k)));
 };
 const isSame = (a: unknown, b: unknown) =>
   a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(((((a - b) % 360) + 540) % 360) - 180) < DUST);
@@ -66,7 +66,7 @@ export function byHand(made: readonly Item[], now: readonly Item[], isSure = fal
   const there = new Map(now.map((i) => [i.id, i]));
   const changes = made.flatMap((was): Change[] => {
     const own = there.get(was.id) ?? null;
-    return own && own.kind === was.kind && isThere(was, own) && !changedIn(was, own).length ? [] : [{ was, now: own }];
+    return own?.kind === was.kind && isThere(was, own) && !changedIn(was, own).length ? [] : [{ was, now: own }];
   });
   const known = new Set(made.map((i) => i.id));
   const isMoved = changes.filter(({ was, now: n }) => !n || !isThere(was, n)).length;
@@ -108,12 +108,12 @@ export function withByHand(
   let lost = 0;
 
   for (const [lot, items] of old) {
-    const own = items.flatMap((was) => byId.get(was.id) ?? []);
-    if (!own.length) continue;
+    const still = items.flatMap((was) => byId.get(was.id) ?? []);
+    if (!still.length) continue;
     // the same done to all of them is done to all there are now, however many
-    const same = own.length === items.length && items.length > 1 ? sameInAll(own) : null;
-    if (same) for (const i of next.get(lot) ?? []) out.set(i.id, patched(i, own[0]!.was, own[0]!.now!, same));
-    else rest.push(...own.map(({ was, now }) => ({ was: ownBefore(was), now: now && ownBefore(now) })));
+    const same = still.length === items.length && items.length > 1 ? sameInAll(still) : null;
+    if (same) for (const i of next.get(lot) ?? []) out.set(i.id, patched(i, still[0]!.was, still[0]!.now!, same));
+    else rest.push(...still.map(({ was, now }) => ({ was: ownBefore(was), now: now && ownBefore(now) })));
   }
   const spot = new Spots(old, next);
   for (const { was, now } of rest) {
@@ -132,11 +132,11 @@ export function withByHand(
   }
   const drawn = (i: Item) => posedItem(i, after.pose, find);
   const items = after.items.flatMap((i) => {
-    const own = out.get(i.id);
-    return own === undefined ? [i] : own ? [{ ...drawn(own), id: i.id, group: i.group } as Item] : [];
+    const mine = out.get(i.id);
+    return mine === undefined ? [i] : mine ? [{ ...drawn(mine), id: i.id, group: i.group }] : [];
   });
   const group = after.items[0]?.group;
-  return { items: [...items, ...added.map((i) => ({ ...drawn(i), group }) as Item)], lost };
+  return { items: [...items, ...added.map((i) => ({ ...drawn(i), group }))], lost };
 }
 
 function nearest(item: Item, among: readonly Item[]): Item | null {

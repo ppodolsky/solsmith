@@ -20,7 +20,7 @@ const F = ASCE7.combine.value;
 export const velocityPressure = (speed: number, exposure: string, height: number): number =>
   ASCE7.pressure.value *
   PSF *
-  interpolate(ASCE7.byHeight.value[exposure as Exposure] ?? ASCE7.byHeight.value.D, height / FT) *
+  interpolate(ASCE7.byHeight.value[exposure in ASCE7.byHeight.value ? (exposure as Exposure) : 'D'], height / FT) *
   (speed / MPH) ** 2;
 
 /** As the tables and formulas of ASCE 7 are written, so that they can be checked against them. */
@@ -49,7 +49,7 @@ function halves(s: Surface): { down: number; up: number; uneven: number } {
       const means = s.shape === 'mono' || s.slope < 7.5 ? [(pair[0] + pair[1]) / 2] : pair;
       down = Math.max(down, ...means);
       up = Math.min(up, ...means);
-      if (s.shape === 'mono' && Math.abs(means[0]!) > 0.3) uneven = Math.max(uneven, share(pair));
+      if (s.shape === 'mono' && Math.abs(means[0]) > 0.3) uneven = Math.max(uneven, share(pair));
     }
   }
   const along = ASCE7.openAlong.value[s.blocked ? 'blocked' : 'clear'];

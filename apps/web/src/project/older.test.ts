@@ -42,7 +42,7 @@ describe.each([
     const { site, ...rest } = now.model!;
     const { site: old, ...was } = before.session.model;
     expect(rest).toEqual(was);
-    expect(site).toEqual(inSi(old!));
+    expect(site).toEqual(inSi(old));
     // so is one stored without its history
     const { log: _, ...plain } = before.session;
     expect(restored(again(plain))!.model).toEqual(now.model);

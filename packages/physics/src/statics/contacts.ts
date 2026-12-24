@@ -28,7 +28,11 @@ const touches = (gap: number) => gap > -TOUCH.over && gap < TOUCH.under;
 const clamp = (t: number, b: Bar) => Math.min(b.run, Math.max(0, t));
 
 /** What was found before, else what `find` finds. */
-export function known<K, V>(all: { has(k: K): boolean; get(k: K): V | undefined; set(k: K, v: V): unknown }, key: K, find: () => V): V {
+export function known<K, V>(
+  all: { has: (k: K) => boolean; get: (k: K) => V | undefined; set: (k: K, v: V) => unknown },
+  key: K,
+  find: () => V,
+): V {
   if (!all.has(key)) all.set(key, find());
   return all.get(key)!;
 }

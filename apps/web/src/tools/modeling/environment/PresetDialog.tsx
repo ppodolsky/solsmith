@@ -68,7 +68,7 @@ export function PresetDialog({ initial, onClose, onSave }: { initial: OwnPreset;
             id="p-price"
             label={t('preset.dialog.priceUnit')}
             value={p.priceUnit}
-            onValue={(priceUnit) => set({ priceUnit })}
+            onValue={(unit) => set({ priceUnit: unit })}
             options={PRICED_BY.stick.map((u) => ({ value: u, label: priceUnit(u) }))}
           />
           <Field label={t('preset.dialog.grade')} htmlFor="p-grade">

@@ -161,7 +161,7 @@ export function mergeDocuments<E extends Element>(
       Object.entries(c).map(([k, v]) => [k, REF_KEYS.has(k) && typeof v === 'string' ? P(v) : v]),
     ) as CadConstraint;
     const shifted = moved.kind === 'fix' ? { ...moved, x: moved.x + offset.x, y: moved.y + offset.y } : moved;
-    return { ...shifted, id: newId('k'), ...(c.via ? { via: c.via.map((v) => lid.get(v) ?? v) } : {}) } as CadConstraint;
+    return { ...shifted, id: newId('k'), ...(c.via ? { via: c.via.map((v) => lid.get(v) ?? v) } : {}) };
   });
   return {
     points: [...target.points, ...incoming.points.map((p) => ({ ...p, id: P(p.id), x: p.x + offset.x, y: p.y + offset.y }))],

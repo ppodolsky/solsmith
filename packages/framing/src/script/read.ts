@@ -23,6 +23,8 @@ export function textOf(v: Json | undefined, what: string, usual?: string): strin
   return v;
 }
 /** `[x, y, z]`; z may be left out. */
+/** A point as scripts write it. */
+export const asPoint = ({ x, y, z }: Vec3): readonly number[] => [x, y, z];
 export function pointIn(v: Json | undefined, what: string): Vec3 {
   if (!Array.isArray(v) || v.length < 2 || v.length > 3) throw new ScriptError(`${what} has to be [x, y, z] in mm`);
   const [x, y, z = 0] = v as readonly Json[];

@@ -28,7 +28,7 @@ export interface WorkedOut<S> {
   /** What it came to; undefined until it is there. */
   readonly best: Design<Choice> | null | undefined;
   /** Which fields are to be worked out from now on. */
-  setAuto(auto: readonly string[]): void;
+  setAuto: (auto: readonly string[]) => void;
   /** What a command has to say beside the choices of the user, so that it does not work anything out itself. */
   readonly said: Choice;
 }
@@ -62,10 +62,10 @@ export function useWorkedOut<S extends object>(
     if (!key || !around) return;
     let isOver = false;
     const work = async () => {
-      const { model, base, instead } = around;
+      const { model: there, base, instead } = around;
       const wish = { by, choice, auto, ...(base && { base }), ...(instead && { instead }) };
-      const out = await inTurns(worked(wish, model, findIn(model)), () => isOver);
-      if (!isOver) setFound({ key, model, best: out?.best ?? null });
+      const out = await inTurns(worked(wish, there, findIn(there)), () => isOver);
+      if (!isOver) setFound({ key, model: there, best: out?.best ?? null });
     };
     const timer = setTimeout(() => void work(), found ? PAUSE : 0);
     return () => {
@@ -95,7 +95,7 @@ export interface Safe {
   readonly safety?: number | undefined;
 }
 /** What was chosen for it, without the words about how. */
-export function choiceOf<S extends object>(made: Made): S {
+export function choiceOf(made: Made): object {
   const { on: _on, under: _under, auto: _auto, ...choice } = made.with;
-  return choice as unknown as S;
+  return choice;
 }

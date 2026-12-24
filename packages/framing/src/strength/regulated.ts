@@ -188,7 +188,10 @@ export function regulated(model: Part, find: Find): Regulated[] {
     if (i.kind === 'member' && (i.role === 'post' || i.role === 'pile' || decks.taken.has(i.id))) continue;
     const b = boundsOf(itemPoints(i, find))!;
     const at = middle(b);
-    type Near = { readonly c: Cluster; readonly far: number };
+    interface Near {
+      readonly c: Cluster;
+      readonly far: number;
+    }
     let [best, floor]: [Near | null, Near | null] = [null, null];
     for (const c of all) {
       if (i.kind === 'member' && isUpright(i) && Math.abs(c.normal.z) > STEEP) continue;
@@ -406,8 +409,8 @@ function supportsOf(model: Part, panels: readonly Panel[], roof: Bounds, boxes: 
   // a post and the pile under it are one support; pieces hung on a container belong to the container
   for (const m of uprights) {
     const h = head(m);
-    const over = places.find((p) => Math.hypot(p.x - h.x, p.y - h.y) < 200);
-    if (over) over.s.ids.push(m.id);
+    const above = places.find((p) => Math.hypot(p.x - h.x, p.y - h.y) < 200);
+    if (above) above.s.ids.push(m.id);
     else places.push({ x: h.x, y: h.y, s: { kind: 'post', ids: [m.id], area: 0 } });
   }
   const lowest = (ids: readonly string[]) => Math.min(...uprights.filter((m) => ids.includes(m.id)).map(foot));

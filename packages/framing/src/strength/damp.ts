@@ -23,8 +23,7 @@ interface Known {
 const known = new WeakMap<Model['items'], Known>();
 function standsIn(model: Model, find: Find, surfaces: readonly Regulated[]): Known['stands'] {
   const old = known.get(model.items);
-  const isSame =
-    old && old.find === find && old.surfaces === surfaces && old.model.land === model.land && old.model.groups === model.groups;
+  const isSame = old?.find === find && old.surfaces === surfaces && old.model.land === model.land && old.model.groups === model.groups;
   if (isSame) return old.stands;
   const beams = sticksOf(model, find).flatMap(({ m, mat }) => (isWood(mat) ? [m] : []));
   const floors = surfaces.filter((r) => r.subject === 'floor');

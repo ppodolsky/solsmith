@@ -16,12 +16,12 @@ export function useSizeChoice() {
   return {
     /** What has to be asked first. */
     asked,
-    choose(to: Sizes) {
+    choose: (to: Sizes) => {
       const changes = sizeChanges(useProject.getState().model, to);
       if (changes.length) setAsked({ to, changes });
       else apply(to, false);
     },
-    answer(swap: boolean) {
+    answer: (swap: boolean) => {
       if (asked) apply(asked.to, swap);
       setAsked(null);
     },

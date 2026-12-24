@@ -108,7 +108,7 @@ export function useLevels(): { readonly levels: readonly Level[]; readonly now: 
 }
 /** The smallest whole that all of these are in, of those that will do. */
 export const wholeAround = (levels: readonly Level[], ids: readonly string[], will: (l: Level) => boolean): Level | undefined =>
-  levels.find((l) => (l.group || l.recipe) && will(l) && isWithin(ids, l.ids));
+  levels.find((l) => !!(l.group ?? l.recipe) && will(l) && isWithin(ids, l.ids));
 
 /** What a step is called. */
 export function useLevelName(): (l: Level) => string {

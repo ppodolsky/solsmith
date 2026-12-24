@@ -68,7 +68,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
   });
   const [kept] = useState(() => (remembered?.preset === preset ? remembered : null));
   const [there] = useState(() => madeOn(baseKey));
-  const [chosen, setChosen] = useState<Spec>(() => (there ? choiceOf<Spec>(there) : { ...usual, ...kept?.said }));
+  const [chosen, setChosen] = useState<Spec>(() => (there ? (choiceOf(there) as Spec) : { ...usual, ...kept?.said }));
   const isUnsaid = baseKey === UNSAID;
   const base = bases.find((b) => b.key === baseKey) ?? bases[0]!;
   const old = group || isUnsaid ? undefined : model.groups.find((g) => g.id === `roof-${base.key}`);
@@ -205,7 +205,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           />
         )}
       </Part>
-      {(spec.place?.shift || stands.turn % 2 > 0) && (
+      {(!!spec.place?.shift || stands.turn % 2 > 0) && (
         <p className="text-sm text-muted-foreground">
           {t('roof.moved')}{' '}
           <button
@@ -414,7 +414,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           none={none}
           onValue={(insulation) => set({ insulation })}
         />
-        {isWarm && <Coats title={t('roof.inside')} coats={spec.inside!} onValue={(inside) => set({ inside })} />}
+        {isWarm && <Coats title={t('roof.inside')} coats={spec.inside} onValue={(inside) => set({ inside })} />}
       </Part>
       {old && (
         <label className="flex items-center gap-2 text-sm">

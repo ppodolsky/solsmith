@@ -48,9 +48,9 @@ function ActionButton({ icon: Icon, label, run, ways, isOff, isDestructive }: Ac
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {ways.map(({ id, icon: WayIcon, label, run }) => (
-          <DropdownMenuItem key={id} onSelect={run}>
-            <WayIcon /> {label}
+        {ways.map(({ id, icon: WayIcon, label: way, run: go }) => (
+          <DropdownMenuItem key={id} onSelect={go}>
+            <WayIcon /> {way}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -31,6 +31,11 @@ export function arealMass(m: PanelMaterial, thickness = panelThickness({}, m)): 
   }
 }
 
+/** kg of a thing, whatever it is made of. */
+export function massOf(i: Item, find: (id: string) => Material | undefined): number {
+  const { steel, wood, other } = itemMass(i, find);
+  return steel + wood + other;
+}
 /** kg of a stick or a surface, by the group codes put it in; nothing for hardware and containers. */
 export function itemMass(i: Item, find: (id: string) => Material | undefined): OwnWeight {
   const none = { steel: 0, wood: 0, other: 0 };

@@ -2,7 +2,7 @@ import { gradeOf } from '@buildkit/norms';
 import type { SpecError } from '../generate/builder';
 import { countFixings, fixedJoints, forcesOf } from '../joints';
 import { isWood, type Material } from '../materials/materials';
-import { itemMass } from '../materials/weight';
+import { massOf } from '../materials/weight';
 import { memberLength } from '../model/geometry';
 import type { FramingModel, Item, Member } from '../model/model';
 import { takeoff, withFixings } from '../order/takeoff';
@@ -157,7 +157,7 @@ export class Measure {
         ...[...weak].map((kind) => ({ code: 'joint', kind }) as const),
       ],
       pieces: sticks.length,
-      mass: sticks.reduce((s, i) => s + Object.values(itemMass(i, find)).reduce((a, b) => a + b, 0), 0),
+      mass: sticks.reduce((s, i) => s + massOf(i, find), 0),
       volume: bought.sticks.reduce((s, t) => s + (isWood(t.material) ? t.boughtVolume : 0), 0),
       aside: 0,
       use: Math.max(0, ...parts.filter((p) => own.has(p.id)).map((p) => p.use)),

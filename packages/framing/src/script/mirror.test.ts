@@ -77,9 +77,9 @@ describe.each(Object.entries(ON))('a roof %s', (_, source) => {
       `mirror("Roof", "${way}"); move("Roof", [0, 90, 0]); turn("Roof");`,
     ]) {
       const put = run(SITE + source + change);
-      expect(seen(run(SITE + source + change + 'remake("Roof", {});')), change).toEqual(seen(put));
+      expect(seen(run(`${SITE + source + change}remake("Roof", {});`)), change).toEqual(seen(put));
     }
-    const back = run(SITE + source + 'move("Roof", [120, 0, 0]); turn("Roof"); remake("Roof", { place: null });');
+    const back = run(`${SITE + source}move("Roof", [120, 0, 0]); turn("Roof"); remake("Roof", { place: null });`);
     expect(seen(back)).toEqual(seen(made));
   });
 
@@ -89,7 +89,7 @@ describe.each(Object.entries(ON))('a roof %s', (_, source) => {
       const put = run(SITE + source + way.replace('W', JSON.stringify(what)));
       const [was, is] = [made, put].map((m) => bounds(m.items.filter(isOfRoof)));
       expect(Math.round(is!.max.z - is!.min.z), way).toBe(Math.round(was!.max.z - was!.min.z));
-      expect(seen(run(SITE + source + way.replace('W', JSON.stringify(what)) + 'remake("Roof", {});')), way).toEqual(seen(put));
+      expect(seen(run(`${SITE + source + way.replace('W', JSON.stringify(what))}remake("Roof", {});`)), way).toEqual(seen(put));
       expect(answers(put).states, way).toEqual(answers(made).states);
     }
   });
@@ -110,9 +110,9 @@ describe('a mirror', () => {
   it('is there for one thing and for things that were not made together', () => {
     const three = 'const a = [0, 100, 400].map((x) => add({ role: "post", material: "50x150", from: [x, 0, 0], to: [x, 0, 2000] }));';
     const at = (m: FramingModel) => m.items.map((i) => (i.kind === 'member' ? Math.round(i.start.x) + 0 : null));
-    expect(at(run(three + 'mirror("post", "leftRight")'))).toEqual([400, 300, 0]);
-    expect(at(run(three + 'mirror(a[1], "leftRight")'))).toEqual([0, 100, 400]);
-    expect(() => run(three + 'mirror("post", "up")')).toThrow('the mirror');
+    expect(at(run(`${three}mirror("post", "leftRight")`))).toEqual([400, 300, 0]);
+    expect(at(run(`${three}mirror(a[1], "leftRight")`))).toEqual([0, 100, 400]);
+    expect(() => run(`${three}mirror("post", "up")`)).toThrow('the mirror');
   });
 });
 
@@ -137,7 +137,7 @@ describe('a house that was turned', () => {
   it('puts new piles under it and a new roof on it as it stands', () => {
     const rest = 'piles({ under: "House", name: "Piles", safety: null }); roof({ on: "House", name: "Roof", safety: null });';
     const bare = 'house({ name: "House", safety: null, length: 7000, width: 8400, middle: true, joist: "50x200" });';
-    const [first, last] = [run(bare + rest + 'turn("House");'), run(bare + 'turn("House");' + rest)];
+    const [first, last] = [run(`${bare + rest}turn("House");`), run(`${bare}turn("House");${rest}`)];
     expect(seen(last)).toEqual(seen(first));
   });
   it('loses as much heat through each of its own walls, but for the sun', () => {

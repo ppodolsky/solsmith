@@ -5,7 +5,8 @@ import { constraintPoints, type Constraint } from '@buildkit/sketch';
 import { toScreen, useView } from '@/drawing';
 import { fmt } from '@/lib/format';
 
-const fractionGlyph = (t: number) => ({ 0.5: '½', 0.25: '¼', 0.75: '¾' })[t as 0.5] ?? `t ${fmt(t, 3)}`;
+const FRACTIONS: Readonly<Partial<Record<number, string>>> = { 0.5: '½', 0.25: '¼', 0.75: '¾' };
+const fractionGlyph = (t: number) => FRACTIONS[t] ?? `t ${fmt(t, 3)}`;
 
 /** Clickable value / symbol tag on the drawing. */
 function Tag({
@@ -80,7 +81,10 @@ export function ConstraintGlyphs({
                 stroke={color}
                 strokeWidth={1.2}
                 fill="none"
-                onPointerDown={(e) => (e.stopPropagation(), pick())}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  pick();
+                }}
                 style={{ cursor: 'pointer' }}
               >
                 <path d={`M${p.x} ${p.y + 8}l-6 9h12z`} fill="var(--draw-bg)" />
@@ -180,7 +184,14 @@ export function ConstraintGlyphs({
           case 'coincident': {
             const p = S(c.a);
             return (
-              <g key={c.id} onPointerDown={(e) => (e.stopPropagation(), pick())} style={{ cursor: 'pointer' }}>
+              <g
+                key={c.id}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  pick();
+                }}
+                style={{ cursor: 'pointer' }}
+              >
                 <circle cx={p.x} cy={p.y} r={9} fill="none" stroke={color} strokeWidth={1.2} />
               </g>
             );
@@ -206,6 +217,9 @@ export function ConstraintGlyphs({
               </g>
             );
           }
+          default:
+            c satisfies never;
+            return null;
         }
       })}
     </g>

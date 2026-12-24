@@ -35,7 +35,7 @@ export function wayTo(s: SunAt, north: number): Vec3 {
 }
 
 interface Shade {
-  stops(from: Vec3, way: Vec3): boolean;
+  stops: (from: Vec3, way: Vec3) => boolean;
 }
 /** Of a flat ring with holes: does a ray meet it? */
 function panelShade(p: Panel): Shade | null {

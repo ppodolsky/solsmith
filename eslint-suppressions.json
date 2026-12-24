@@ -1,0 +1,484 @@
+{
+  "apps/web/src/app/AppShell.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/cad/CadCanvas.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/cad/glyphs.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/drawing/Viewport.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/project/ProjectMenu.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/design/DesignMode.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/design/Inspector.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/fieldwork/MeasurementsCard.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/fieldwork/MoveCard.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/fieldwork/NextCard.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/drawing/fieldwork/PlanCard.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/DesignMode.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/HouseDialog.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/HouseParts.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/PilesDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/RoofDialog.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/TerraceDialog.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/design/ToolOptions.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/environment/MaterialDialog.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/environment/PresetDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/heat/PlanCard.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/loads/SurfaceCard.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/loads/VerdictBlock.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/model/editor.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/order/OrderMode.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/print/BodyCard.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/tools/modeling/print/PrintMode.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/cad/src/snap.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/assembly/guide.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/assembly/steps.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/design/frame.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/design/house.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/design/roof.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/design/search.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/file/file.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/base.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/byhand.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/coats.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/generate/loop.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/roof.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/terrace.fixture.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/generate/walls.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 5
+    }
+  },
+  "packages/framing/src/heat/envelope.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/heat/fit.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/heat/report.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/heat/stack.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/joints/fixing.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/joints/touch.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/materials/iso-container.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/materials/materials.ts": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "packages/framing/src/materials/presets/shell.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/materials/presets/steel.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/model/plan.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/order/order.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/prices/types.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/prices/usual.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/protect/needs.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/script/cheapen.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/script/choices.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/script/made.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/script/play.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/strength/floors.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/strength/judge.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/strength/regulated.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/framing/src/strength/safety.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/framing/src/strength/sticks.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/interop/src/dxf-read.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/interop/src/fcstd.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/interop/src/slvs-read.ts": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "packages/interop/src/slvs-write.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/mesh/src/io/threemf.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/norms/src/codes/ca.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/norms/src/codes/eu.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/norms/src/codes/ru.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/norms/src/codes/us.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/physics/src/heat/sun.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/physics/src/matter/thermal.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/physics/src/mechanics/beam.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/physics/src/statics/contacts.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/pile-field/src/placement.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/script/src/run.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/sketch/src/solve.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "packages/terrain/src/make.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/terrain/src/read/dxf.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/terrain/src/read/grid.ts": {
+    "complexity": {
+      "count": 1
+    }
+  }
+}

@@ -197,32 +197,32 @@ export const QUANTITIES = Object.keys(SHOWN) as Quantity[];
 export interface FieldUnit {
   readonly unit: string;
   readonly digits: number;
-  shown(si: number): number;
-  si(shown: number): number;
+  shown: (si: number) => number;
+  si: (shown: number) => number;
 }
 
 export interface Units extends Readonly<Record<Quantity, (si: number) => string>> {
   readonly units: LengthUnits;
   /** Two of a kind read together, naming their unit once: "40", "30 m" for 40 × 30 m. */
-  pair(q: Quantity, a: number, b: number): readonly [string, string];
+  pair: (q: Quantity, a: number, b: number) => readonly [string, string];
   /** A length in mm, with its unit. */
-  len(mm: number): string;
+  len: (mm: number) => string;
   /** A length without one, for places that name the unit once. */
-  bare(mm: number): string;
+  bare: (mm: number) => string;
   /** A stock length or the size of land, in mm: metres, or feet and inches. */
-  long(mm: number): string;
+  long: (mm: number) => string;
   /** No less than so much of something not bought by the piece, and no more: whole inches, or 10 mm. */
-  atLeast(mm: number): string;
-  atMost(mm: number): string;
+  atLeast: (mm: number) => string;
+  atMost: (mm: number) => string;
   /** A rule of thumb in mm, "about 150": in feet a whole number of inches, or of quarters when it is small. */
-  about(mm: number): string;
+  about: (mm: number) => string;
   /** How thick something is, or its Ø, in mm: tenths matter to a sheet, not to a slab. */
-  thick(mm: number): string;
+  thick: (mm: number) => string;
   /** How well something holds heat, m²·K/W: "R 4.1", "R-23". */
-  resistance(r: number): string;
+  resistance: (r: number) => string;
   /** How much of it goes through, W/(m²·K): "U 0.24", "U-0.043". */
-  conductance(u: number): string;
-  field(q: Quantity): FieldUnit;
+  conductance: (u: number) => string;
+  field: (q: Quantity) => FieldUnit;
 }
 
 /** With a true minus sign. */

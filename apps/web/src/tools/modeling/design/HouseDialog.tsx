@@ -44,7 +44,7 @@ interface Draft {
   readonly spec: HouseChoice;
 }
 const wallOf = (h: HouseChoice): WallKind => h.wall ?? 'frame';
-const isWarm = (h: HouseChoice): boolean => !!(h.ceiling || h.base || h.fit || h.outside?.length || h.inside?.length);
+const isWarm = (h: HouseChoice): boolean => !!(h.ceiling ?? h.base) || !!(h.fit || h.outside?.length || h.inside?.length);
 
 /** With the line along the middle, which is only there when the house is wide. */
 const lined = (model: FramingModel, h: HouseChoice): HouseChoice => ({ ...h, ...withLines(model, find, h) });
@@ -86,7 +86,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const { units } = presetOf(preset);
   const [kept] = useState(() => (remembered?.preset === preset && remembered.place === model.site?.place ? remembered : null));
   const [{ warm, spec: chosen }, setDraft] = useState<Draft>(() => {
-    const old = group && choiceOf<HouseChoice>(group.made!);
+    const old = group && (choiceOf(group.made!) as HouseChoice);
     if (old) return { warm: isWarm(old), spec: old };
     return kept?.draft ?? { warm: true, spec: roundHouse(lined(model, warmHouse(model, find)), units) };
   });

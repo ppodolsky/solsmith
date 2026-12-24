@@ -80,7 +80,7 @@ export const frostOf = (site: LoadSite): Frost | null => (site.soil ? frostDepth
 let last: { items: unknown; land: unknown; custom: unknown; preset: unknown; value: Regulated[] } | null = null;
 /** Surfaces under the codes, worked out once per change however many components ask. */
 function regulatedIn(m: FramingModel): readonly Regulated[] {
-  if (!last || last.items !== m.items || last.land !== m.land || last.custom !== m.customMaterials || last.preset !== m.preset)
+  if (last?.items !== m.items || last.land !== m.land || last.custom !== m.customMaterials || last.preset !== m.preset)
     last = { items: m.items, land: m.land, custom: m.customMaterials, preset: m.preset, value: regulated(m, findIn(m)) };
   return last.value;
 }
@@ -106,9 +106,9 @@ export function useHeldTo(v: Verdict): number {
 /** Quantities as everywhere, and what only a check of loads writes. */
 export interface LoadUnits extends ProjectUnits {
   /** Numbers inside a formula, written the way the language does; it is in the units of its standard, to be checked against it. */
-  formula(text: string): string;
+  formula: (text: string) => string;
   /** "T 8.3" as "table 8.3". */
-  clause(text: string): string;
+  clause: (text: string) => string;
 }
 
 export function useLoadUnits(): LoadUnits {

@@ -7,40 +7,30 @@ import {
   difference,
   newBases,
   nextBase,
-  pileUnder,
   placeTerrace,
   roofBases,
-  SIDES,
   SpecError,
   usualTerrace,
   vec,
   wantsOf,
   type FramingModel,
   type Group,
-  type Material,
   type Base,
-  type Side,
-  type TerraceChoice,
 } from '@buildkit/framing';
-import { Field } from '@/components/field';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { find, useProject } from '@/project/store';
-import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { useTrial } from './attempt';
 import { useByHand } from './byhand';
 import { ByHandLine } from './ByHandLine';
-import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
+import { Choice, FormDialog } from './form';
 import { baseName, selectMade, useGroupName, wholeOf } from './selection';
-import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
-import { AutoChip, Chip, WorkedLine } from './WorkedLine';
-
-type Spec = TerraceChoice & Safe;
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { TerraceFrame, TerraceMore, TerracePiles, TerracePlace, type TerraceSpec as Spec } from './TerraceParts';
+import { WorkedLine } from './WorkedLine';
 
 /** Beside nothing. */
 const ALONE = '';
 const NEW = 'new:20-standard';
-const isBoard = (m: Material) => m.kind === 'stick' && !!m.deck;
 
 /** How high its boards come out over the ground, if they can be anywhere. */
 function heightOf(model: FramingModel, base: Base | null, spec: Spec, id: string): number | null {
@@ -52,11 +42,9 @@ function heightOf(model: FramingModel, base: Base | null, spec: Spec, id: string
   }
 }
 
-/** A new terrace, by itself or beside something, or with `group` another one in place of one made here. */
-export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
+/** What it is beside: what is selected at first, or another choice. */
+function useSpot(group: Group | undefined) {
   const { t } = useTranslation('framing');
-  const u = useUnits();
-  const tried = useTrial();
   const groupName = useGroupName();
   const model = useProject((s) => s.model);
   const [picked] = useState(() => {
@@ -84,9 +72,18 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
     const at = there ? { model, base: there } : baseFor(model, find, baseKey, () => 'new');
     return at && { ...at, ...instead };
   }, [model, baseKey, group]);
+  return { baseKey, setBaseKey, bases, around };
+}
+
+/** A new terrace, by itself or beside something, or with `group` another one in place of one made here. */
+export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
+  const { t } = useTranslation('framing');
+  const tried = useTrial();
+  const model = useProject((s) => s.model);
+  const { baseKey, setBaseKey, bases, around } = useSpot(group);
   const base = around?.base ?? null;
   const usual = useMemo(() => usualTerrace(model, find, !!base), [model, base]);
-  const [said, setSaid] = useState<Partial<Spec>>(() => (group ? choiceOf<Spec>(group.made!) : {}));
+  const [said, setSaid] = useState<Partial<Spec>>(() => (group ? choiceOf(group.made!) : {}));
   const chosen: Spec = { ...usual, ...said };
   const w = useWorkedOut('terrace', chosen, around, group && autoOf(group.made), group?.made);
   const byHand = useByHand(group);
@@ -97,7 +94,6 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
     put(patch);
     w.setAuto(without(w.auto, patch));
   };
-  const chip = (field: string) => <AutoChip w={w} field={field} onFix={set} />;
 
   const options = { ...difference(usual, spec), ...w.said };
   const command = group
@@ -117,12 +113,8 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
     onClose();
   };
 
-  // the doorstep says how high it is, unless somebody does
   const wants = base && around ? wantsOf(around.model, find, base) : null;
-  const isAtDoor = spec.height === null;
   const height = spec.height ?? (around && heightOf(around.model, base, spec, group?.id ?? 'terrace')) ?? 0;
-  const name = (id: string) => u.name(find(id)!);
-  const { piles, railing, steps } = spec;
   return (
     <FormDialog
       title={group ? group.name : t('terrace.title')}
@@ -133,69 +125,9 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
       onSubmit={create}
       onClose={onClose}
     >
-      <Part title={t('terrace.place')}>
+      <TerracePlace spec={spec} onValue={put} wants={wants} height={height}>
         {!group && <Choice id="t-around" label={t('terrace.around')} value={baseKey} onValue={setBaseKey} options={bases} />}
-        {base ? (
-          <Field label={t('terrace.sides')}>
-            <ToggleGroup
-              type="multiple"
-              variant="outline"
-              className="w-full"
-              aria-label={t('terrace.sides')}
-              value={[...spec.sides]}
-              onValueChange={(on) => put({ sides: SIDES.filter((s) => on.includes(s)) })}
-            >
-              {SIDES.map((s: Side) => (
-                <ToggleGroupItem key={s} value={s} className="min-w-0 flex-1 flex-col gap-0 px-1 leading-tight">
-                  {t(`terrace.side.${s}`)}
-                  {s === 'right' && !!wants?.free.length && (
-                    <span className="text-[0.625rem] font-normal text-muted-foreground">{t('terrace.doors')}</span>
-                  )}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </Field>
-        ) : (
-          !spec.outline && (
-            <Len
-              id="t-length"
-              label={t('terrace.length')}
-              value={spec.length}
-              min={600}
-              max={60_000}
-              onValue={(length) => put({ length })}
-            />
-          )
-        )}
-        {!(spec.outline && !base) && (
-          <Len id="t-width" label={t('terrace.width')} value={spec.width} min={600} max={20_000} onValue={(width) => put({ width })} />
-        )}
-        <Len
-          id="t-height"
-          label={t('terrace.height')}
-          value={height}
-          min={100}
-          max={6000}
-          onValue={(v) => Math.abs(v - height) > 0.5 && put({ height: v })}
-          aside={
-            wants?.level !== undefined && (
-              <Chip
-                isOn={isAtDoor}
-                title={t(isAtDoor ? 'terrace.isLevel' : 'terrace.makeLevel')}
-                onToggle={() => put({ height: isAtDoor ? height : null })}
-              />
-            )
-          }
-        />
-        <Mat
-          id="t-decking"
-          label={t('terrace.decking')}
-          kinds={['stick']}
-          only={isBoard}
-          value={spec.decking}
-          onValue={(decking) => decking && put({ decking })}
-        />
-      </Part>
+      </TerracePlace>
       <WorkedLine
         by="terrace"
         w={w}
@@ -205,104 +137,9 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
         onTake={(choice) => set(pickFree(choice, w.auto))}
       />
       <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
-      <Part
-        title={t('terrace.more')}
-        note={[t(`terrace.railings.${railing === null ? 'auto' : railing ? 'yes' : 'no'}`), typeof steps === 'string' ? t(`terrace.side.${steps}`) : t(`terrace.stairs.${steps === false ? 'no' : 'auto'}`)].join(' · ')} // prettier-ignore
-      >
-        <Choice
-          id="t-railing"
-          label={t('terrace.railing')}
-          value={railing === null ? 'auto' : railing ? 'yes' : 'no'}
-          onValue={(v) => put({ railing: v === 'auto' ? null : v === 'yes' })}
-          options={(['auto', 'yes', 'no'] as const).map((v) => ({ value: v, label: t(`terrace.railings.${v}`) }))}
-        />
-        <Choice<Side | 'auto' | 'no'>
-          id="t-steps"
-          label={t('terrace.steps')}
-          value={typeof steps === 'string' ? steps : steps === false ? 'no' : 'auto'}
-          onValue={(v) => put({ steps: v === 'auto' ? null : v === 'no' ? false : v })}
-          options={[
-            { value: 'auto', label: t('terrace.stairs.auto') },
-            ...SIDES.map((s) => ({ value: s, label: t(`terrace.side.${s}`) })),
-            { value: 'no', label: t('terrace.stairs.no') },
-          ]}
-        />
-      </Part>
-      <Part title={t('terrace.frame')} note={name(spec.joist)}>
-        <Mat
-          id="t-joist"
-          label={t('terrace.joist')}
-          kinds={['stick']}
-          value={spec.joist}
-          onValue={(v) => v && set({ joist: v })}
-          aside={chip('joist')}
-        />
-        <Len
-          id="t-joist-step"
-          label={t('terrace.joistSpacing')}
-          value={spec.joistSpacing}
-          min={100}
-          max={1000}
-          onValue={(joistSpacing) => set({ joistSpacing })}
-          aside={chip('joistSpacing')}
-        />
-        <Mat
-          id="t-beam"
-          label={t('terrace.beam')}
-          kinds={['stick']}
-          value={spec.beam}
-          onValue={(v) => v && set({ beam: v })}
-          aside={chip('beam')}
-        />
-        <Num
-          id="t-plies"
-          label={t('terrace.plies')}
-          value={spec.plies}
-          min={1}
-          max={4}
-          digits={0}
-          onValue={(plies) => set({ plies })}
-          aside={chip('plies')}
-        />
-        <Num
-          id="t-beams"
-          label={t('terrace.beams')}
-          value={spec.beams}
-          min={2}
-          max={40}
-          digits={0}
-          onValue={(beams) => set({ beams })}
-          aside={chip('beams')}
-        />
-        <Len
-          id="t-bay"
-          label={t('terrace.bay')}
-          value={spec.bay}
-          min={300}
-          max={6000}
-          onValue={(bay) => set({ bay })}
-          aside={chip('bay')}
-        />
-      </Part>
-      <Part title={t('terrace.pile')} note={name(piles.material)}>
-        <Mat
-          id="t-pile"
-          label={t('terrace.pile')}
-          kinds={['stick']}
-          piles
-          value={piles.material}
-          onValue={(id) => id && set({ piles: pileUnder(model, find, id, height) })}
-          aside={chip('piles')}
-        />
-        <Len
-          id="t-pile-length"
-          label={t('terrace.pileLength')}
-          value={piles.length}
-          min={300}
-          max={60_000}
-          onValue={(length) => set({ piles: { ...piles, length } })}
-        />
-      </Part>
+      <TerraceMore spec={spec} onValue={put} />
+      <TerraceFrame spec={spec} onValue={set} w={w} />
+      <TerracePiles spec={spec} onValue={set} w={w} height={height} />
     </FormDialog>
   );
 }

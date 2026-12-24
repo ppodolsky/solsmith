@@ -126,12 +126,15 @@ export function exportDesign(doc: PileDesign, name: string, format: FormatId): E
   }
 }
 
-export type ImportedDesign = { readonly doc: PileDesign; readonly warnings: string[] };
+export interface ImportedDesign {
+  readonly doc: PileDesign;
+  readonly warnings: string[];
+}
 
 /** A point list whose unit and column order the user has to confirm. */
 export interface PointList {
   readonly guess: PointsCsvGuess;
-  read(as: PointsCsvGuess): ImportedDesign;
+  read: (as: PointsCsvGuess) => ImportedDesign;
 }
 
 /** Reads a CAD / exchange file into a drawing; null if the format can't be imported. */

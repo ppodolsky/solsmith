@@ -7,7 +7,9 @@ import { ru as shellRu } from './locales/ru';
 const en = { ...shell, ...STRINGS.en };
 const ru = { ...shellRu, ...STRINGS.ru };
 
-type Tree = { readonly [k: string]: string | Tree };
+interface Tree {
+  readonly [k: string]: string | Tree;
+}
 
 function leaves(t: Tree, prefix = ''): string[] {
   return Object.entries(t).flatMap(([k, v]) => (typeof v === 'string' ? [`${prefix}${k}`] : leaves(v, `${prefix}${k}.`)));
@@ -17,10 +19,10 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 const base = (k: string) => k.replace(PLURAL, '');
 
 describe('translations', () => {
-  const source = leaves(en as unknown as Tree);
+  const source = leaves(en);
 
   it('Russian has every English string (and nothing stale)', () => {
-    const target = leaves(ru as unknown as Tree);
+    const target = leaves(ru);
     const missing = source.filter((k) => !PLURAL.test(k) && !target.includes(k));
     const stale = target.filter((k) => !PLURAL.test(k) && !source.includes(k));
     expect(missing).toEqual([]);
@@ -28,7 +30,7 @@ describe('translations', () => {
   });
 
   it('Russian has all four plural forms where English has a plural', () => {
-    const target = new Set(leaves(ru as unknown as Tree));
+    const target = new Set(leaves(ru));
     const plurals = [...new Set(source.filter((k) => PLURAL.test(k)).map(base))];
     const incomplete = plurals.filter((b) => !['one', 'few', 'many', 'other'].every((f) => target.has(`${b}_${f}`)));
     expect(incomplete).toEqual([]);
@@ -39,8 +41,8 @@ describe('translations', () => {
       path.split('.').reduce<string | Tree | undefined>((n, k) => (n && typeof n !== 'string' ? n[k] : undefined), t);
     const vars = (s: string) => [...s.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
     const bad = source.filter((k) => {
-      const e = get(en as unknown as Tree, k);
-      const r = get(ru as unknown as Tree, PLURAL.test(k) ? `${base(k)}_other` : k) ?? get(ru as unknown as Tree, k);
+      const e = get(en, k);
+      const r = get(ru, PLURAL.test(k) ? `${base(k)}_other` : k) ?? get(ru, k);
       return (
         typeof e === 'string' &&
         typeof r === 'string' &&

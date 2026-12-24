@@ -14,7 +14,9 @@ const run = (source: string, on = EMPTY, step = 1) => runScript(source, on, BUIL
 const SITE = 'site({ code: "ru", snow: 1.8, wind: 0.23, soil: "sand", frost: 1 })\n';
 const BOX = 'container({ size: "20" })\n';
 const withOf = (p: Project) => p.model.groups[0]!.made!.with;
-type Told = { readonly design: { readonly holds: boolean; readonly cost: number; readonly about?: boolean } };
+interface Told {
+  readonly design: { readonly holds: boolean; readonly cost: number; readonly about?: boolean };
+}
 
 describe('sizes worked out for a margin of safety', () => {
   const made = run(`${SITE}${BOX}roof({ name: "Roof", beam: "150x150" })`);
@@ -156,7 +158,9 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
 
   // many whole roofs are worked out in each
   describe('of more than the code asks', { timeout: 60_000 }, () => {
-    type Safe = { readonly design: { readonly holds: boolean; readonly cost: number; readonly safety: number } };
+    interface Safe {
+      readonly design: { readonly holds: boolean; readonly cost: number; readonly safety: number };
+    }
     const roof = (safety: string, site = '') => run(`${SITE}${site}${BOX}roof({ name: "Roof", ${safety} })`);
     /** The largest share of what the code allows that any part of the roof uses. */
     const useOf = ({ model }: Project) => {
@@ -240,7 +244,11 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
   }, 8_000);
 
   it('tells what all of it comes to, and who says so', () => {
-    type Bill = { total: number; about?: boolean; lines: { price: string; total?: number; usual?: string }[] };
+    interface Bill {
+      total: number;
+      about?: boolean;
+      lines: { price: string; total?: number; usual?: string }[];
+    }
     const bill = run('cost()', made.state).value as unknown as Bill;
     expect(bill.about).toBe(true);
     expect(bill.lines.reduce((s, l) => s + (l.total ?? 0), 0)).toBeCloseTo(bill.total, -1);

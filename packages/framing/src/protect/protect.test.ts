@@ -157,7 +157,7 @@ describe('protect()', () => {
     expect(
       names
         .filter((n) => n.includes('pressure-treated'))
-        .map((n) => n.match(/UC\w+/)![0])
+        .map((n) => /UC\w+/.exec(n)![0])
         .sort(),
     ).toEqual(['UC3B', 'UC4A']);
   });

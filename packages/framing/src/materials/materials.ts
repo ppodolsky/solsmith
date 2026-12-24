@@ -176,6 +176,7 @@ export function sizeOf(m: Material, units: LengthUnits = 'mm'): string {
           return `Ø${d(m.width)}${by}${thick(m.profile.wall)}`;
         case 'round':
           return `Ø${d(m.width)}`;
+        default: // by its outside
       }
       if (substanceOf(m) === 'steel') return [m.height, m.width].map(d).join(by); // flat bar: 40×4
       const size = [m.width, m.height].map(units === 'mm' && m.nominal ? (v) => String(Math.round(v)) : len).join(by);

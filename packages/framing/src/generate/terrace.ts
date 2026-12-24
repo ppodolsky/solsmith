@@ -88,8 +88,8 @@ const bladeOf = (m: StickMaterial) => Math.max(m.width, m.height, m.pile?.helix?
 interface Axes {
   readonly length: number;
   readonly width: number;
-  at(u: number, v: number, z: number): Vec3;
-  back(p: Flat): Flat;
+  at: (u: number, v: number, z: number) => Vec3;
+  back: (p: Flat) => Flat;
   /** Directions of `u` and `v`. */
   readonly u: Vec3;
   readonly v: Vec3;
@@ -203,8 +203,8 @@ class Terrace {
     const edges = this.freeEdges(fields.map((f) => f.rect));
     const low = -depthOf(find, s) + (s.frame === 'stacked' ? this.beam.height : 0);
     const place = { edges, ground: s.ground, low, isFree: (r: Rect) => this.isFree(r, fields) };
-    const doorway = s.steps && buildSteps(b, place, s.steps, find);
-    if (s.rail) buildRails(b, place, s.rail, doorway || null, find);
+    const doorway = s.steps ? buildSteps(b, place, s.steps, find) : null;
+    if (s.rail) buildRails(b, place, s.rail, doorway, find);
     return b.done({ name });
   }
 

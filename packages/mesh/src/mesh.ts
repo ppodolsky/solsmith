@@ -182,7 +182,8 @@ export const isSound = (c: MeshCheck): boolean => c.watertight && !c.insideOut &
 export function splitShells(m: Mesh): Mesh[] {
   const n = m.positions.length / 3;
   const parent = Uint32Array.from({ length: n }, (_, i) => i);
-  const root = (i: number): number => {
+  const root = (of: number): number => {
+    let i = of;
     while (parent[i] !== i) {
       parent[i] = parent[parent[i]!]!;
       i = parent[i]!;

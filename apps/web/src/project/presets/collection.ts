@@ -53,7 +53,7 @@ function summaryOf(preset: Preset | null): Summary {
 /** A preset by its id; null when there is none or it cannot be read. */
 export function loadPreset(id: string): Preset | null {
   const own = library.load(id);
-  if (!own || own.tool !== PRESET_TOOL) return builtIns().find((p) => p.id === id) ?? null;
+  if (own?.tool !== PRESET_TOOL) return builtIns().find((p) => p.id === id) ?? null;
   try {
     return { ...sound(readEntry(own.data, id)), name: own.name };
   } catch (e) {

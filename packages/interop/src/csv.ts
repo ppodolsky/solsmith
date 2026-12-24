@@ -46,7 +46,7 @@ export function exportPointsCSV(doc: InteropDocument, opts: PointsCsvOptions = {
     ...(dropped ? [`${doc.lines.length} line(s) and ${doc.constraints.length} constraint(s) dropped — a point list has points only`] : []),
     ...shapeWarnings(doc),
   ];
-  return { output: [cols.join(sep), ...rows].join('\n') + '\n', warnings };
+  return { output: `${[cols.join(sep), ...rows].join('\n')}\n`, warnings };
 }
 
 /**

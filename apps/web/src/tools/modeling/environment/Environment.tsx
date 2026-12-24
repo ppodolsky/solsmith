@@ -22,7 +22,7 @@ export default function Environment({ of }: { of: 'defaults' | 'project' }) {
 /** What new projects start with. */
 function Defaults() {
   const { t } = useTranslation('framing');
-  const { own, standard, site, setStandard, setSite } = usePresets();
+  const { own, standard, site, setStandard, setSite: setOwnSite } = usePresets();
   // the preset is looked up among the own ones, so a change of those counts too
   const preset = useMemo(startPreset, [own, standard]);
   useEffect(() => {
@@ -30,7 +30,7 @@ function Defaults() {
     return () => goAlong(before);
   }, []);
   return (
-    <OtherSurroundings value={{ preset, site: site ?? undefined, customMaterials: [], currency: '', setSite }}>
+    <OtherSurroundings value={{ preset, site: site ?? undefined, customMaterials: [], currency: '', setSite: setOwnSite }}>
       <div className="space-y-5">
         <p className="text-sm text-muted-foreground">{t('environment.defaults')}</p>
         <Market>

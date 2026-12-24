@@ -14,7 +14,7 @@ export interface Resistance {
   readonly bending: Allowed;
   readonly shear: Allowed;
   /** Of a post `length` mm long, free to buckle over `side` mm; no longer than `limit` allows. */
-  compression(length: number, side: number): Allowed;
+  compression: (length: number, side: number) => Allowed;
 }
 
 /** Loads as they are, without safety factors, kPa of plan. */
@@ -28,7 +28,7 @@ export interface Sag {
   readonly load: number;
   /** Modulus of elasticity to reckon with, MPa. */
   readonly e: number;
-  limit(span: number): number;
+  limit: (span: number) => number;
   readonly how: string;
   readonly ref: Ref;
   readonly damp?: Damp;
@@ -45,8 +45,8 @@ export interface TimberCode {
    * the part of the design load that never leaves, 0–1, for timber tires under it. `air`: how damp it is
    * there, as `airIn` says; dry when left out.
    */
-  resist(s: Section, grade: string, deadShare: number, lasts?: Lasts, air?: Air): Resistance | null;
+  resist: (s: Section, grade: string, deadShare: number, lasts?: Lasts, air?: Air) => Resistance | null;
   /** Modulus of elasticity to reckon with, MPa; 0 for what the tables do not cover. */
-  e(s: Section, grade: string, air?: Air): number;
-  sag(s: Section, grade: string, q: Service, air?: Air): readonly Sag[];
+  e: (s: Section, grade: string, air?: Air) => number;
+  sag: (s: Section, grade: string, q: Service, air?: Air) => readonly Sag[];
 }

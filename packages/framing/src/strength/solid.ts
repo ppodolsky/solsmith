@@ -3,7 +3,7 @@ import { G, locate, type Bar } from '@buildkit/physics';
 import { dot, scale, sub, add, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { areaVector, memberLength } from '../model/geometry';
 import { panelThickness, stuffOf, type Material } from '../materials/materials';
-import { itemMass } from '../materials/weight';
+import { massOf } from '../materials/weight';
 import type { FramingModel, Member, Panel } from '../model/model';
 import { UNEVEN } from './assumed';
 import type { AirOf } from './damp';
@@ -103,8 +103,7 @@ export const inside = (u: number, z: number, ring: readonly (readonly [number, n
   return odd;
 };
 
-const kN = (solids: readonly Solid[], find: Find) =>
-  (solids.reduce((s, { item }) => s + Object.values(itemMass(item, find)).reduce((a, b) => a + b, 0), 0) * G) / 1000;
+const kN = (solids: readonly Solid[], find: Find) => (solids.reduce((s, { item }) => s + massOf(item, find), 0) * G) / 1000;
 
 /** How far apart dowels between timbers may be, mm: the push of the wind goes through every joint of the wall. */
 export function dowelsOf(w: SolidWall, sideways: number): Omit<Need, 'kind'> | null {

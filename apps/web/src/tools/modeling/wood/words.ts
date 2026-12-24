@@ -11,14 +11,14 @@ export const useProtection = (): Protection => protectionFor(useProject((s) => s
 
 export interface WoodWords {
   /** "69 l of preservative and 9 l of stain"; null when nothing is needed. */
-  amounts(p: Protection): string | null;
+  amounts: (p: Protection) => string | null;
   /** Where something is: "outside, 150 mm above the ground". */
-  why(why: Why, above: number): string;
+  why: (why: Why, above: number) => string;
   /** What it gets: "preservative, stain". */
-  what(g: Pick<GuardGroup | Guarded, 'base' | 'out' | 'in'>, grade?: string): string;
+  what: (g: Pick<GuardGroup | Guarded, 'base' | 'out' | 'in'>, grade?: string) => string;
   /** Documents, each named once. */
-  docs(p: readonly { readonly ref: { readonly doc: keyof typeof DOCS } | null }[]): string;
-  list(items: readonly string[]): string;
+  docs: (p: readonly { readonly ref: { readonly doc: keyof typeof DOCS } | null }[]) => string;
+  list: (items: readonly string[]) => string;
 }
 
 export function useWoodWords(): WoodWords {

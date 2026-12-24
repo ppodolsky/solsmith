@@ -17,7 +17,7 @@ export const drawing = {
   setDefaults: (patch: Partial<DesignState['defaults']>) => void doing.typed('defaults', patch),
 
   /** A new point (bare, or with a pile on it) plus auto-constraints from snapping; gives the point. */
-  place(kind: 'point' | 'pile', p: Vec2, infer?: Corner['infer'], setout: PileElement['setout'] = 'measure'): string {
+  place: (kind: 'point' | 'pile', p: Vec2, infer?: Corner['infer'], setout: PileElement['setout'] = 'measure'): string => {
     const where = corner({ at: p, infer });
     if (kind === 'point') return doing.now('point', where) as string;
     return (doing.now('pile', where, ...(setout === 'derive' ? [setout] : [])) as { point: string }).point;

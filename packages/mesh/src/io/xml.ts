@@ -3,7 +3,7 @@ export interface Tag {
   readonly name: string;
   readonly closing: boolean;
   readonly selfClosing: boolean;
-  attr(name: string): string | undefined;
+  attr: (name: string) => string | undefined;
 }
 
 const local = (n: string) => n.slice(n.indexOf(':') + 1);
@@ -59,7 +59,8 @@ export function eachTag(xml: string, visit: (t: Tag) => void): void {
 }
 
 /** The closing ">" of the tag at `i`, not one inside a quoted value. */
-function tagEnd(xml: string, i: number): number {
+function tagEnd(xml: string, start: number): number {
+  let i = start;
   let end = xml.indexOf('>', i);
   for (let quote = firstQuote(xml, i, end); quote >= 0; quote = firstQuote(xml, i, end)) {
     const close = xml.indexOf(xml[quote]!, quote + 1);

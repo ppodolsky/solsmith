@@ -269,7 +269,7 @@ function houseAsMade(spec: HouseSpec, find: Find, group: string, name: string): 
   const footprint = {
     ...{ origin: spec.origin, length: L, width: W, top: floor + H },
     ...(above && { middle: W / 2 }),
-    ...(isOnPiles && { piles: { bay: spec.bay!, rows: line.below ? 3 : 2 } as const }),
+    ...(isOnPiles && { piles: { bay: spec.bay, rows: line.below ? 3 : 2 } as const }),
   };
   return b.done({ name, footprint });
 }

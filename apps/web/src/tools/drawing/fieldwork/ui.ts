@@ -5,8 +5,8 @@ interface FieldworkUi {
   tab: 'measure' | 'plan';
   /** Measurement whose reading is being typed (shown large on phones). */
   focused: string | null;
-  setTab(tab: 'measure' | 'plan'): void;
-  setFocused(id: string | null): void;
+  setTab: (tab: 'measure' | 'plan') => void;
+  setFocused: (id: string | null) => void;
 }
 
 export const useFieldworkUi = create<FieldworkUi>()((set) => ({

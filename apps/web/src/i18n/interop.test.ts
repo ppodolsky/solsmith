@@ -6,7 +6,6 @@ import { translateWarning } from './interop';
 const src = path.resolve(import.meta.dirname, '../../../../packages/interop/src');
 
 /** Written into the DXF file itself. */
-const NOT_SHOWN = /units: millimetres/;
 
 /** Every message the converters can produce, with sample values in place of its `${…}` parts. */
 function messages(): string[] {
@@ -14,7 +13,7 @@ function messages(): string[] {
   for (const f of readdirSync(src).filter((f) => f.endsWith('.ts') && !f.includes('.test'))) {
     const code = readFileSync(path.join(src, f), 'utf8').replace(/^\s*\/?\*.*$/gm, ''); // comments quote messages too
     for (const [, body] of code.matchAll(/`((?:[^`$]|\$(?!\{)|\$\{(?:[^`{}]|`[^`]*`)*\})*)`/g))
-      if (/ — |\(s\) not drawn|\(s\) dropped/.test(body!) && !body!.includes('${why}') && !NOT_SHOWN.test(body!))
+      if (/ — |\(s\) not drawn|\(s\) dropped/.test(body!) && !body!.includes('${why}') && !body!.includes('units: millimetres'))
         out.push(
           body!
             .replace(/entit\$\{[^}]*\}/, 'ies')
@@ -22,7 +21,7 @@ function messages(): string[] {
             .replace(/\$\{[^{}]*\}/g, '3'),
         );
     for (const [, why] of code.matchAll(/skip\(c, '([^']*)'\)/g)) out.push(`constraint 3 (RATIO) ${why} — dropped`);
-    for (const [, text] of code.matchAll(/'([^'\n{}]* — [^'\n{}]*)'/g)) if (!NOT_SHOWN.test(text!)) out.push(text!);
+    for (const [, text] of code.matchAll(/'([^'\n{}]* — [^'\n{}]*)'/g)) if (!text!.includes('units: millimetres')) out.push(text!);
   }
   return out.map((m) => m.replace(/^3 3 ies/, '3 ARC entities'));
 }

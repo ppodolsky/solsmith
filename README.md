@@ -166,6 +166,13 @@ apps/web/                     the React app
 - `framing` also stands on `terrain`, `script` and the container catalog of `pile-field`; `mesh` knows only `geometry`.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
+## Lint rules
+
+`pnpm lint` is strict: typescript-eslint's `strictTypeChecked` and `stylisticTypeChecked`, no warnings, and no
+`eslint-disable` without a use. A function has at most 120 lines, 6 parameters and a complexity of 20. Older code that is over that is
+counted in `eslint-suppressions.json`: a new case fails, and so does a count that is too high. After making such
+code simpler, run `pnpm lint --prune-suppressions`.
+
 ## Conventions
 
 - **Interface:** simple and intuitive, the answer first, little text; the rules are in [CLAUDE.md](CLAUDE.md).

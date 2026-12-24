@@ -44,7 +44,11 @@ export function containerOutlines(containers: readonly ContainerType[]): Contain
 export function generateDesign({ containers, head, inset }: TemplateSpec): PileDesign {
   const e = inset + head / 2;
   const rows = [e, CONTAINER_WIDTH - e];
-  type Col = { x: number; shared?: boolean; mid?: { xs: number; xe: number } };
+  interface Col {
+    x: number;
+    shared?: boolean;
+    mid?: { xs: number; xe: number };
+  }
   const cols: Col[] = [];
   let x0 = 0;
   containers.forEach((type, k) => {

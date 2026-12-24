@@ -27,7 +27,7 @@ import {
 import { PART_IDS, turnBy } from '../materials/parts';
 import type { PlanBox, PlanLink, PlanPile } from '../model/plan';
 import { isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from '../joints';
-import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset, type PresetDefaults } from '../materials/presets';
+import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset } from '../materials/presets';
 import { LENGTH_UNITS } from '../materials/units';
 import { DEFAULT_PROTECT, INSIDE, OUTSIDE, TREATMENTS, type ProtectPlan } from '../protect/plan';
 
@@ -110,7 +110,7 @@ export function readPreset(raw: unknown): OwnPreset {
     id: text(o.id),
     name: text(o.name),
     base: presetFromId(o.base) ?? fail(),
-    defaults: defaults as Partial<PresetDefaults>,
+    defaults,
     hidden: list(o.hidden).map(text),
     added: list(o.added).map(readMaterial),
     grade: o.grade == null ? null : text(o.grade),

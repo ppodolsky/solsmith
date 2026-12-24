@@ -40,7 +40,7 @@ interface SizeRule {
   /** mm of its larger side at most. */
   readonly most?: number;
   /** Its height by its width, at least and at most. */
-  readonly tall?: readonly [least: number, most: number];
+  readonly tall: readonly [least: number, most: number];
 }
 /** Higher than wide, whatever the makers cut off. */
 const ON_EDGE = 1.001;
@@ -76,7 +76,7 @@ export function isSizeFor(duty: Duty, m: StickMaterial): boolean {
   const { width, height, most = Infinity, tall }: SizeRule = SIZE_RULES[duty].value;
   if (!isWood(m) && most === Infinity) return true;
   const ratio = m.height / m.width;
-  return m.width >= width && m.height >= height && m.height <= most && m.width <= most && (!tall || (ratio >= tall[0] && ratio <= tall[1]));
+  return m.width >= width && m.height >= height && m.height <= most && m.width <= most && ratio >= tall[0] && ratio <= tall[1];
 }
 
 /** mm between rafters or studs that are usual in a country: sheets and insulation are made for them. */

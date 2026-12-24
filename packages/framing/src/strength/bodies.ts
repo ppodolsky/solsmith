@@ -3,7 +3,7 @@ import { boundsOf, isUpright, memberFrame, memberLength } from '../model/geometr
 import { groundOf } from '../model/ground';
 import { panelThickness, substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Member, Panel, Role } from '../model/model';
-import { itemMass } from '../materials/weight';
+import { massOf } from '../materials/weight';
 import { RAIL } from './assumed';
 import { solidsOf } from './solid';
 
@@ -74,7 +74,7 @@ function postOf({ m, mat }: Stick, find: Find): Post {
     width: mat.width,
     depth: mat.height,
     seat: m.cap ?? Math.max(mat.width, mat.height),
-    kg: Object.values(itemMass(m, find)).reduce((a, b) => a + b, 0),
+    kg: massOf(m, find),
   };
 }
 

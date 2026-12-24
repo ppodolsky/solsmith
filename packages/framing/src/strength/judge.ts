@@ -45,9 +45,9 @@ export interface Trial {
    * values for it, undefined where no load comes to it. `alone`: by itself, without how hard it
    * presses on what it lies on, which goes by the size of both.
    */
-  use(id: string, mat: StickMaterial, length?: number, alone?: boolean): number | null | undefined;
+  use: (id: string, mat: StickMaterial, length?: number, alone?: boolean) => number | null | undefined;
   /** Of some sticks or piles, one for each way that they are loaded: most are alike. */
-  distinct(ids: readonly string[]): readonly string[];
+  distinct: (ids: readonly string[]) => readonly string[];
 }
 
 /** Every regulated surface with its loads, and whether what carries roofs and floors holds, all to the margin of the site. */
@@ -359,7 +359,7 @@ class Structure {
     if (heavy?.dowels) needs.unshift(heavy.dowels);
     if (ends) needs.push(ends);
     const asks = asking([
-      ['pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))],
+      ['pile', piles.filter((p) => !inSoil?.checked.has(p.m.id))],
       ...(soil
         ? []
         : ([

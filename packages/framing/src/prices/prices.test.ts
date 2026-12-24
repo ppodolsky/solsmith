@@ -31,7 +31,6 @@ describe('usual prices', () => {
         ...Object.values(goods).flat(),
         ...piles.flatMap((x) => [...x.pile, ...x.work]),
       ]) {
-        if (!p) continue;
         expect(p.what.length).toBeGreaterThan(3);
         expect(p.clause.length).toBeGreaterThan(2);
         expect(p.value.value).toBeGreaterThan(0);

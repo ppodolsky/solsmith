@@ -133,8 +133,8 @@ export class Timeline<S extends object> {
         first,
         steps: steps.map((s, i) => {
           const ids = new Ids(first + i);
-          const commands = s.commands.map((raw) => {
-            const c = readCommand({ do: String(raw.do), args: [...raw.args] }, now);
+          const commands = s.commands.map((stored) => {
+            const c = readCommand({ do: stored.do, args: [...stored.args] }, now);
             now = perform(this.language, now, c, ids).state;
             return c;
           });

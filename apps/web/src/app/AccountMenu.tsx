@@ -1,5 +1,5 @@
 import { CloudCheck, CloudOff, LogIn, LogOut, Mail } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -60,7 +60,7 @@ function SignInDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
     setBusy(false);
     if (r) setNote(r);
   };
-  const submit = (e: FormEvent) => {
+  const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     void run(async () => {
       if (mode === 'in') {

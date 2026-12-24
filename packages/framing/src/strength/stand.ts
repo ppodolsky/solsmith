@@ -143,12 +143,12 @@ export function standingOn(model: Part, find: Find, contacts: Contacts): Standin
     if ((i.kind !== 'member' && i.kind !== 'panel') || level(i) || (i.kind === 'member' && NOT_OF_WALLS.includes(i.role))) continue;
     const { min, max } = boundsOf(itemPoints(i, find))!;
     const at = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
-    const over = feet.flatMap((w) => {
+    const loads = feet.flatMap((w) => {
       const { t, off } = locate(w.foot, at);
       const [from, to] = [w.at[0]! - THICK, w.at.at(-1)! + THICK];
       return off < THICK && t > from && t < to && at.z > under(w.foot, 0) - 1 ? [{ w, off, far: at.z - axis(w.foot, 0) }] : [];
     });
-    const own = over.sort((a, b) => a.off - b.off || a.far - b.far)[0];
+    const own = loads.sort((a, b) => a.off - b.off || a.far - b.far)[0];
     if (!own) continue;
     const kg = itemMass(i, find);
     for (const k of ['steel', 'wood', 'other'] as const) own.w.weight[k] += (kg[k] * G) / 1000;
@@ -188,6 +188,6 @@ export function comesTo(walls: readonly Standing[], contacts: Contacts, flow: Fl
     if (stick && 'foot' in stick) return [{ w, at: locate(w.foot, stick.foot).t, force }];
     // what lies along a wall brings its load all along
     const at = stick && !isAlong(stick, w.foot) ? crossing(w.foot, stick) : null;
-    return [{ w, at: at && at.t, force }];
+    return [{ w, at: at?.t ?? null, force }];
   });
 }

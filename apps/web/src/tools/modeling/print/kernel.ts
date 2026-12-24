@@ -7,7 +7,7 @@ let loading: Promise<Kernel> | null = null;
 export function kernel(): Promise<Kernel> {
   loading ??= import('@buildkit/mesh/kernel')
     .then((m) => m.loadKernel(wasmUrl))
-    .catch((e) => {
+    .catch((e: unknown) => {
       loading = null; // offline the first time: let the next try load it
       throw e;
     });

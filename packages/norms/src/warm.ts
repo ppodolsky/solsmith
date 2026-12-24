@@ -72,7 +72,7 @@ const line = (rows: readonly (readonly number[])[], x: number): number => {
 
 function ruWants(w: Weather, h: WarmHouse): HeatWants {
   const days = degreeDays(w, h.inside);
-  const by = ([a, b]: readonly [number, number] | readonly number[]): number => a! * days + b!;
+  const by = ([a, b]: readonly [number, number] | readonly number[]): number => a * days + b;
   const { wall, roof, level } = SP50.wants.value;
   const surface = (r: number): HeatWant => ({ r, ground: true, ref: at('sp50', SP50.wants) });
   const sweats = (h.inside - w.design) / (SP50.drop.value.wall * SP50.inside.value);
@@ -115,7 +115,7 @@ function euWants(w: Weather, h: WarmHouse): HeatWants {
 /** Column of the American tables: marine zone 4 goes with 5, and 8 with 7. */
 function usColumn(w: Weather): number {
   const zone = w.zone ?? '5A';
-  const n = zone === '4C' ? '5' : zone[0] === '8' ? '7' : zone[0]!;
+  const n = zone === '4C' ? '5' : zone.startsWith('8') ? '7' : zone[0]!;
   return Math.max(0, IECC.zones.value.indexOf(n as '5'));
 }
 function usWants(w: Weather, h: WarmHouse): HeatWants {
@@ -329,7 +329,7 @@ export interface FrostBoards {
 export function frostBoards(w: Weather): FrostBoards {
   const index = w.monthly.reduce((s, t) => s + Math.max(0, PRACTICE.spareSoil.value - t) * (365.25 / 12) * 24, 0);
   const rows = STO012.boards.value;
-  const [, edge, out, along, corners] = (rows.find((r) => r[0]! >= index) ?? rows.at(-1)!) as [number, number, number, number, number];
+  const [, edge, out, along, corners] = (rows.find((r) => r[0] >= index) ?? rows.at(-1)!) as [number, number, number, number, number];
   return { index, edge: edge * 10, out: out * 1000, along: along * 10, corners: corners * 10, ref: at('sto012', STO012.boards) };
 }
 

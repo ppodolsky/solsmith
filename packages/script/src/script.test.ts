@@ -215,6 +215,18 @@ describe('a log', () => {
     expect(t.restore(old, { items: [{ id: 'n1-1', n: 11 }, state.items[1]!] }, read, inOnes).steps).toEqual([]);
   });
 
+  it('lets the language set things right after every command, also when it runs again', () => {
+    // no number above 10, whoever put it there; a list that is loaded stays as it is
+    const after = (_: Doc, now: Doc): Doc => ({ items: now.items.map((i) => ({ ...i, n: Math.min(i.n, 10) })) });
+    const strict = new Timeline<Doc>({ ...language, after }, 5);
+    const { log } = strict.do(strict.begin(EMPTY), [add(12), add(3)]);
+    expect(numbers(strict.at(log))).toEqual([10, 3]);
+    const stored = JSON.parse(JSON.stringify(log)) as unknown;
+    expect(numbers(strict.at(strict.restore(stored, strict.at(log), (b) => b as Doc)))).toEqual([10, 3]);
+    const loaded = strict.do(log, [command('load', { items: [{ id: 'a', n: 99 }] })]);
+    expect(numbers(strict.at(loaded.log))).toEqual([99]);
+  });
+
   it('takes dragging and typing as one step', () => {
     let log = t.do(t.begin(EMPTY), [add(1)]).log;
     for (const n of [2, 3, 4]) ({ log } = t.do(log, [command('set', 'n1-1', n)], { join: true }));

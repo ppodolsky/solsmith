@@ -6,7 +6,7 @@ import { useProject } from '@/project/store';
 export interface KeptByHand {
   readonly count: number;
   readonly isKept: boolean;
-  setKept(isKept: boolean): void;
+  setKept: (isKept: boolean) => void;
   /** For the command. */
   readonly said: { readonly edits?: 'drop' };
 }

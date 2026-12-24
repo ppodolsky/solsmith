@@ -21,10 +21,10 @@ interface PresetsState {
   /** The place new projects start with, as far as it was said. */
   readonly site: LoadSite | null;
   /** Adds a preset or replaces the one with its id. */
-  save(p: OwnPreset): void;
-  remove(id: string): void;
-  setStandard(id: string): void;
-  setSite(site: LoadSite): void;
+  save: (p: OwnPreset) => void;
+  remove: (id: string) => void;
+  setStandard: (id: string) => void;
+  setSite: (site: LoadSite) => void;
 }
 
 /** What was read, or nothing when it is damaged. */
@@ -69,7 +69,7 @@ export const presetById = (id: string): BuiltInId | OwnPreset | null =>
 /** What a new project starts with: the chosen default, else a guess from the time zone and the languages of the browser. */
 export function startPreset(): BuiltInId | OwnPreset {
   const { standard } = usePresets.getState();
-  const languages = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
+  const languages = typeof navigator === 'undefined' ? [] : navigator.languages;
   return (standard != null ? presetById(standard) : null) ?? guessPreset(languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 

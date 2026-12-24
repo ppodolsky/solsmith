@@ -19,7 +19,7 @@ export { known, placeFor } from './objects';
 export { pullsOf, type Pull, type Pulled } from './pull';
 export { player, type Player, type Source } from './play';
 export { changedInRecipe, recipeNamed, recipeVerbs, withoutRecipe } from './recipe';
-export { checked, things, whatOf } from './read';
+export { checked, asPoint, things, whatOf } from './read';
 export { commandNow } from './project';
 export { prune, type Project } from './state';
 export { act, type VerbName } from './verbs';

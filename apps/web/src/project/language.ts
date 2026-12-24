@@ -25,6 +25,7 @@ import {
   checked,
   known,
   placeFor,
+  asPoint,
   putObjects,
   readObjects,
   reframed,
@@ -195,7 +196,7 @@ export const LANGUAGE: Language<Whole> = {
   queries: {
     ...BUILDING.queries,
     ...DRAWING.queries,
-    freeSpot: { ...BUILDING.queries.freeSpot!, answer: (p) => Object.values(freeSpot(p)) },
+    freeSpot: { ...BUILDING.queries.freeSpot!, answer: (p) => asPoint(freeSpot(p)) },
     world: { ...BUILDING.queries.world!, answer: (p) => json(world(p)) },
   },
   after: (before, now, id) => {

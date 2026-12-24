@@ -96,9 +96,12 @@ export default function PrintMode() {
 
   /** A new shape stands in the middle of the selected models, ready to be taken from them. */
   const addShape = (name: string, mesh: Mesh) => {
-    const bodies = usePrint.getState().bodies.filter((b) => selected.includes(b.id));
-    const at = joinBounds(bodies.map((b) => meshBounds(b.mesh)));
-    if (!at) return add([{ name, mesh }]);
+    const picked = usePrint.getState().bodies.filter((b) => selected.includes(b.id));
+    const at = joinBounds(picked.map((b) => meshBounds(b.mesh)));
+    if (!at) {
+      add([{ name, mesh }]);
+      return;
+    }
     const [to, from] = [centreOf(at), centreOf(meshBounds(mesh)!)];
     const id = uid('m');
     set([...usePrint.getState().bodies, { id, name, mesh: moveMesh(mesh, [to[0] - from[0], to[1] - from[1], 0]) }]);

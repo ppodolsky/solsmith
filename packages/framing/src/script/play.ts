@@ -7,7 +7,7 @@ import { Questions, type Answers } from '../presets/ask';
 import { writeObjects } from '../presets/objects';
 import type { Preset } from '../presets/preset';
 import { placeFor } from './objects';
-import { finder, pointIn, textOf } from './read';
+import { asPoint, finder, pointIn, textOf } from './read';
 import { isPlayed, recipeNamed } from './recipe';
 import type { Project } from './state';
 
@@ -40,7 +40,7 @@ const PLACED: Readonly<Record<string, number>> = {
   pileGrid: 0,
   put: 1,
 };
-const isOptions = (v: Json | undefined): v is { readonly [k: string]: Json | undefined } =>
+const isOptions = (v: Json | undefined): v is Readonly<Record<string, Json | undefined>> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** The command with the place said that it would have found for itself. */
@@ -62,7 +62,7 @@ export function player<P extends Project>({ run, language, find, without, select
   const said = (state: P, name: string, args: readonly Json[] = []) => language.queries[name]!.answer(state, args);
   const sourceOf = (name: Json | undefined): Source => {
     const source = find(textOf(name, 'the name of a generator'));
-    if (!source) throw new ScriptError(`there is no preset "${String(name)}": see presets()`);
+    if (!source) throw new ScriptError(`there is no preset ${JSON.stringify(name)}: see presets()`);
     return source;
   };
 
@@ -78,7 +78,7 @@ export function player<P extends Project>({ run, language, find, without, select
       const own = state.model.items.filter((i) => !known.has(i.id));
       const { x } = boundsOf(own.flatMap((i) => [...itemPoints(i, finder(state.model))]))?.max ?? { x: -Infinity };
       if (x < at.x) return [at.x, at.y, at.z];
-      return Object.values(placeFor(state.model, [Math.ceil((x + ROOM) / 100) * 100, at.y]));
+      return asPoint(placeFor(state.model, [Math.ceil((x + ROOM) / 100) * 100, at.y]));
     };
     try {
       const { commands } = run(script, on, language, {
@@ -122,8 +122,8 @@ export function player<P extends Project>({ run, language, find, without, select
     return command('make', source.name, asked, { script: makes.source, ...played, ...(depth > 1 && { alone: true }) });
   }
   function remade(c: Command, state: P, r: Recipe, depth: number): Command {
-    const [what, said, how] = c.args;
-    const given = (said ?? {}) as Answers;
+    const [what, answered, how] = c.args;
+    const given = (answered ?? {}) as Answers;
     const answers = { ...(r.answers as Answers), ...given };
     const { how: played, asked } = play(r.name, r.script, without(state, r), answers, r.id, r.at, depth);
     const strange = Object.keys(given).find((k) => !Object.hasOwn(asked, k));

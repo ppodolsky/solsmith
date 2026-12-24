@@ -6,7 +6,10 @@ import { handle, requestLanguage, type BotEnv } from './bot';
 const env: BotEnv = { token: '1:secret-token', webhookSecret: 's3cret', owner: '@Owner', shopUrl: 'https://example.com/#/shop' };
 const RU = ru.request.message.replace('{{name}}', 'Крепление');
 
-type Sent = { method: string; body: Record<string, unknown> };
+interface Sent {
+  method: string;
+  body: Record<string, unknown>;
+}
 
 /** Stubs Telegram; `connection` overrides what getBusinessConnection returns. */
 function telegram(connection: object = {}, sendOk = true): Sent[] {

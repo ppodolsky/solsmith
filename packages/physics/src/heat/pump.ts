@@ -125,15 +125,15 @@ export function pumpYears(loop: Loop, place: Place, want: Demand, years: number)
     out.push({ liquid, electricity, factor: electricity > 0 ? (rooms + water) / electricity : 0 });
   }
   const year = (from: number): PumpYear => {
-    const own = out.slice(from, from + 12);
-    const used = own.reduce((s, o) => s + o.electricity, 0);
+    const months = out.slice(from, from + 12);
+    const used = months.reduce((s, o) => s + o.electricity, 0);
     const heat = want.rooms.reduce((s, q) => s + q, 0) + 12 * want.water;
     return {
-      liquid: own.map((o) => o.liquid),
-      factor: own.map((o) => o.factor),
-      electricity: own.map((o) => o.electricity),
+      liquid: months.map((o) => o.liquid),
+      factor: months.map((o) => o.factor),
+      electricity: months.map((o) => o.electricity),
       whole: used > 0 ? heat / used : 0,
-      untouched: Math.min(...own.map((_, m) => untouched(m))),
+      untouched: Math.min(...months.map((_, m) => untouched(m))),
     };
   };
   return { first: year(0), last: year(n - 12) };

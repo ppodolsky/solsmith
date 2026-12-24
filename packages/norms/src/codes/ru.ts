@@ -146,9 +146,9 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     // the table is for roofs open underneath; the Eurocode also has one for a blocked wind
     const eu = s.blocked ? canopyCoefficients(s) : null;
     if (eu && eu.up < pull) uneven = Math.max(uneven, eu.uneven);
-    const borrowed = (own: number, other: number | undefined) =>
-      other !== undefined && other < own
-        ? ([other, 'EN 1991-1-4, T 7.6–7.8; (11.2), (11.5)'] as const)
+    const borrowed = (own: number, lent: number | undefined) =>
+      lent !== undefined && lent < own
+        ? ([lent, 'EN 1991-1-4, T 7.6–7.8; (11.2), (11.5)'] as const)
         : ([own, 'T В.4, (11.2), (11.5)'] as const);
     const [c, clause] = borrowed(pull, eu?.up);
     up = wind('windUp', c, s.length, s.depth, clause);

@@ -34,9 +34,9 @@ export function cloudLibrary(client: () => Promise<SupabaseClient>): CloudLibrar
       return (data as SketchRow[]).map(metaOf);
     },
     async load(id) {
-      const { data, error } = await (await table()).select('*').eq('id', id).maybeSingle();
+      const { data, error } = await (await table()).select('*').eq('id', id).maybeSingle<SketchRow>();
       if (error) throw error;
-      return data ? ({ ...metaOf(data as SketchRow), data: (data as SketchRow).data } satisfies StoredSketch) : null;
+      return data ? ({ ...metaOf(data), data: data.data } satisfies StoredSketch) : null;
     },
     async put(s, expected) {
       const row = {
@@ -55,7 +55,7 @@ export function cloudLibrary(client: () => Promise<SupabaseClient>): CloudLibrar
       // only if nobody changed it since we last looked
       const { data, error } = await (await table()).update(row).eq('id', s.id).eq('updated_at', iso(expected)).select('id');
       if (error) throw error;
-      return (data?.length ?? 0) > 0;
+      return data.length > 0;
     },
   };
 }

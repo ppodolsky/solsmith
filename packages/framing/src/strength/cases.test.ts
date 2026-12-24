@@ -223,7 +223,7 @@ describe('walls', () => {
     const { use, closer } = part(weak, 'wall');
     expect(use).toBeGreaterThan(1);
     expect(part(at(closer!), 'wall').use).toBeLessThanOrEqual(1);
-    const next = { 100: 150, 75: 100, 50: 75 }[closer as 50 | 75 | 100]!;
+    const next = { 100: 150, 75: 100, 50: 75 }[closer as 50 | 75 | 100];
     expect(part(at(next), 'wall').use).toBeGreaterThan(1);
     // nothing does when the wind is much stronger still
     expect(part(judgeOne('ru', house(), { wind: 5 }), 'wall').closer).toBeUndefined();
@@ -237,7 +237,7 @@ describe('walls', () => {
   it('carry the roof on their studs and headers', () => {
     const at = (snow: number) => judgeOne('ru', house(), { snow });
     const [little, much] = [at(0.5), at(4)];
-    expect(check(much, 'stud', 'compression') ?? check(much, 'stud', 'bending')).toBeDefined();
+    expect(part(much, 'stud').checks.some((c) => c.kind === 'compression' || c.kind === 'bending')).toBe(true);
     expect(check(much, 'stud', 'crushing').use).toBeGreaterThan(3 * check(little, 'stud', 'crushing').use);
     expect(check(much, 'beam', 'bending').use).toBeGreaterThan(3 * check(little, 'beam', 'bending').use);
   });

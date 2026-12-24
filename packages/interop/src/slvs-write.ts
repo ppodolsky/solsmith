@@ -146,17 +146,10 @@ export function exportSLVS(doc: InteropDocument): ExportResult<string> {
   const comments = doc.points.flatMap((p) => pointComments(pt(p.id), pointText(p, piles.get(p.id)), piles.get(p.id)));
 
   const cons = [...user, ...structural, ...comments];
-  const text =
-    `${SLVS_VERSION}\n\n\n` +
-    groups() +
-    params(reqs, cons) +
-    requests(
-      reqs,
-      reqs.some((r) => r.helper),
-    ) +
-    entities(reqs) +
-    cons.map((c, i) => constraintRecord(c, i + 1)).join('') +
-    (reqs.some((r) => r.helper) ? helperStyle() : '');
+  const text = `${SLVS_VERSION}\n\n\n${groups()}${params(reqs, cons)}${requests(
+    reqs,
+    reqs.some((r) => r.helper),
+  )}${entities(reqs)}${cons.map((c, i) => constraintRecord(c, i + 1)).join('')}${reqs.some((r) => r.helper) ? helperStyle() : ''}`;
   return { output: text, warnings };
 }
 
@@ -218,8 +211,7 @@ export function mapConstraint(c: Constraint, pt: PointOf, lineFor: LineFor, pos:
       return [{ type, entityA: lineFor(c.a, c.b).entity, entityB: lineFor(c.c, c.d).entity }];
     }
     default: {
-      const unknown: never = c;
-      void unknown;
+      c satisfies never;
       return null;
     }
   }
@@ -322,7 +314,7 @@ function params(reqs: readonly Req[], cons: readonly SCon[]): string {
     .join('');
 }
 
-function requests(reqs: readonly Req[], helperStyle: boolean): string {
+function requests(reqs: readonly Req[], hasStyle: boolean): string {
   const refs = PLANES.map(([r]) =>
     record(
       [
@@ -342,7 +334,7 @@ function requests(reqs: readonly Req[], helperStyle: boolean): string {
         ['Request.workplane.v', 'x', WORKPLANE],
         ['Request.group.v', 'x', SKETCH_GROUP],
         ['Request.construction', 'b', r.construction],
-        ['Request.style', 'x', r.helper && helperStyle ? FIRST_CUSTOM_STYLE : 0],
+        ['Request.style', 'x', r.helper && hasStyle ? FIRST_CUSTOM_STYLE : 0],
       ],
       'AddRequest',
     ),

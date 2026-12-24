@@ -10,7 +10,7 @@ type Terrain = keyof typeof W.terrain.value;
 
 /** Peak velocity pressure (4.8), kPa. */
 export function peakPressure(vb: number, terrain: string, height: number): number {
-  const [z0, zmin] = W.terrain.value[terrain as Terrain] ?? W.terrain.value['0'];
+  const [z0, zmin] = terrain in W.terrain.value ? W.terrain.value[terrain as Terrain] : W.terrain.value['0'];
   const ln = Math.log(Math.max(height, zmin) / z0);
   const p = W.profile.value;
   const kr = p.kr * (z0 / W.terrain.value.II[0]) ** p.power;

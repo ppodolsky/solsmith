@@ -40,7 +40,7 @@ export function useTrial() {
       const failed = { made: null, model: null };
       if (!(why instanceof SpecError)) return { ...failed, error: t('specError.other') };
       const key = `specError.${why.code}` as 'specError.pitch';
-      const [least, most] = LIMITS[why.code as keyof typeof LIMITS] ?? [0, 0];
+      const [least, most] = (LIMITS as Readonly<Partial<Record<string, readonly [number, number]>>>)[why.code] ?? [0, 0];
       return {
         ...failed,
         error: t(key, {

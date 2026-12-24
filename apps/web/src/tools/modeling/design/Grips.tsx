@@ -32,7 +32,10 @@ export function GripLayer({ stage, grips }: { stage: Stage; grips: Grips }) {
           by={pulled.by}
           stage={stage}
           grips={grips}
-          at={(b) => void (b ? buttons.current.set(p.name, b) : buttons.current.delete(p.name))}
+          at={(b) => {
+            if (b) buttons.current.set(p.name, b);
+            else buttons.current.delete(p.name);
+          }}
         />
       ))}
     </div>
@@ -104,9 +107,9 @@ function GripButton({
       onPointerMove={(e) => {
         const to = from.current === null ? null : along(e);
         if (to === null) return;
-        const by = (to - from.current!) / p.times;
+        const pulled = (to - from.current!) / p.times;
         // round numbers, once it is really pulled
-        pull({ name: p.name, value: Math.abs(by) < step / 2 ? p.value : within(Math.round((p.value + by) / step) * step) });
+        pull({ name: p.name, value: Math.abs(pulled) < step / 2 ? p.value : within(Math.round((p.value + pulled) / step) * step) });
       }}
       onPointerUp={() => {
         if (from.current !== null) done(p.name, value);
@@ -117,8 +120,8 @@ function GripButton({
         pull(null);
       }}
       onKeyDown={(e) => {
-        const by = KEYS[e.key];
-        if (by) pull({ name: p.name, value: within(value + by * step) });
+        const steps = KEYS[e.key];
+        if (steps) pull({ name: p.name, value: within(value + steps * step) });
         else if (e.key === 'Enter' && mine) done(p.name, value);
         else if (e.key === 'Escape' && mine) pull(null);
         else return;

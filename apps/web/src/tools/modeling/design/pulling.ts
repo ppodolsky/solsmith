@@ -21,9 +21,9 @@ interface Pulling {
 export interface Grips {
   readonly pulled: Pulled | null;
   readonly now: Pulling | null;
-  pull(now: Pulling | null): void;
+  pull: (now: Pulling | null) => void;
   /** Makes it again with the length it was pulled to. */
-  done(name: string, value: number): void;
+  done: (name: string, value: number) => void;
   readonly guides: readonly GuideLine[];
 }
 
@@ -40,7 +40,10 @@ export function useGrips(): Grips {
   );
   useEffect(() => pull(null), [pulled]);
   const done = async (name: string, value: number) => {
-    if (!pulled || value === pulled.pulls.find((p) => p.name === name)?.value) return pull(null);
+    if (!pulled || value === pulled.pulls.find((p) => p.name === name)?.value) {
+      pull(null);
+      return;
+    }
     pull({ name, value, isDone: true });
     const { patch } = useEditor.getState();
     try {

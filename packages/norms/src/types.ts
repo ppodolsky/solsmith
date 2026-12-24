@@ -127,7 +127,7 @@ export interface Code {
     /** From the most open; the first is what an unknown place gets. */
     readonly terrains: readonly string[];
   };
-  report(s: Surface, site: Site): Report;
+  report: (s: Surface, site: Site) => Report;
 }
 
 /** A zone of a code's map and its value. */

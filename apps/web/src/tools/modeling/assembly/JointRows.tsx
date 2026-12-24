@@ -102,7 +102,7 @@ function Editor({ row: { kind, fixing: f, joints } }: { row: JointRow }) {
         </Field>
         <Field label={t(isRow ? 'joints.spacing' : 'joints.count')} htmlFor={`${id}-count`}>
           {isRow ? (
-            <LengthInput id={`${id}-count`} value={f.every!} min={50} max={2000} digits={0} onValue={(v) => v && set({ every: v })} />
+            <LengthInput id={`${id}-count`} value={f.every} min={50} max={2000} digits={0} onValue={(v) => v && set({ every: v })} />
           ) : (
             <NumberInput
               id={`${id}-count`}

@@ -7,7 +7,9 @@ import { QUANTITIES, unitsIn, type Units } from './units';
 
 const [mm, feet] = (['mm', 'ftin'] as const).map((u) => unitsIn(u, (w) => names[w])) as [Units, Units];
 const BOTH = [mm, feet] as const;
-afterEach(async () => void (await i18n.changeLanguage('en')));
+afterEach(async () => {
+  await i18n.changeLanguage('en');
+});
 
 /** What people type: round numbers and all kinds of decimals. */
 const TYPED = [

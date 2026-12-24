@@ -87,7 +87,7 @@ export function plainLayers(layers: readonly WarmLayer[]): readonly WarmLayer[] 
   const out: WarmLayer[] = [];
   for (const l of layers) {
     const last = out.at(-1);
-    if (last && last.material === l.material && (l.material !== null || !last.crossedBy || !l.crossedBy))
+    if (last?.material === l.material && (l.material !== null || !last.crossedBy || !l.crossedBy))
       out[out.length - 1] = { ...(l.crossedBy && !last.crossedBy ? l : last), thickness: last.thickness + l.thickness, sd: last.sd + l.sd, ids: [...new Set([...last.ids, ...l.ids])] }; // prettier-ignore
     else out.push(l);
   }

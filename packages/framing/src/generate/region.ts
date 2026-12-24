@@ -144,12 +144,10 @@ export function edgesOf(rects: readonly Rect[], blocked: readonly Rect[]): Edge[
       const k = dir[0] ? 'x' : 'y';
       const sign = dir[0] || dir[1];
       // just outside of it
-      const beside = at + (k === 'x' ? -sign : sign) * 1;
-      const cuts = others(r).flatMap(({ o, across, along }): Run[] => {
+      const beside = at + (k === 'x' ? -sign : sign);
+      const cuts = others(r).flatMap(({ o, across: wide, along }): Run[] => {
         const [a, b, c, d] =
-          k === 'x'
-            ? [o.y0 - across, o.y1 + across, o.x0 - along, o.x1 + along]
-            : [o.x0 - across, o.x1 + across, o.y0 - along, o.y1 + along];
+          k === 'x' ? [o.y0 - wide, o.y1 + wide, o.x0 - along, o.x1 + along] : [o.x0 - wide, o.x1 + wide, o.y0 - along, o.y1 + along];
         return beside > a && beside < b ? [sign > 0 ? { from: c, to: d } : { from: -d, to: -c }] : [];
       });
       for (const run of without([{ from, to }], cuts, 70)) {

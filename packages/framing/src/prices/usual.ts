@@ -48,14 +48,14 @@ function goodsOf(m: Material): Goods | null {
       if (stuff === 'softwood') return m.thickness < 18 ? 'lining' : m.thickness > 25 || m.id === 'na-floor' ? 'floor' : 'siding';
       return stuff === 'plywood' || stuff === 'gypsum' ? stuff : 'osb';
     case 'cover':
-      return /tile/.test(m.id) ? 'metalTile' : 'cover';
+      return m.id.includes('tile') ? 'metalTile' : 'cover';
     case 'roll':
       if (m.unit === 'pack') return 'shingles';
       return m.stuff ? ((GOODS[stuff] ?? stuff) as Goods) : 'underlay';
     case 'unit':
-      return m.opening === 'door' ? 'door' : ({ wood: 'windowWood', aluminium: 'windowAlu' } as const)[m.build?.frame as 'wood'] ?? (/^triple/.test(m.build?.glass ?? '') ? 'window3' : 'window2'); // prettier-ignore
+      return m.opening === 'door' ? 'door' : ({ wood: 'windowWood', aluminium: 'windowAlu' } as Partial<Record<string, Goods>>)[m.build?.frame ?? ''] ?? ((m.build?.glass ?? '').startsWith("triple") ? 'window3' : 'window2'); // prettier-ignore
     case 'bulk':
-      return /sand/.test(m.id) ? 'sand' : /render/.test(m.id) ? 'render' : ((GOODS[stuff] ?? stuff) as Goods);
+      return m.id.includes('sand') ? 'sand' : m.id.includes('render') ? 'render' : ((GOODS[stuff] ?? stuff) as Goods);
     default:
       return (GOODS[stuff] ?? stuff) as Goods;
   }
@@ -140,7 +140,7 @@ export function usualPrice(region: BuiltInId, m: Material, length = 0): Known | 
   if (m.pile) return screwPile(region, m, length, 'pile');
   const own = timber[m.id];
   if (own) return sized(own, length);
-  if (/glulam/.test(m.id)) return glulam ? as(glulam) : null;
+  if (m.id.includes('glulam')) return glulam ? as(glulam) : null;
   return as(m.profile ? (log ?? wood) : wood);
 }
 
@@ -183,6 +183,7 @@ export function usualPart(region: BuiltInId, id: string, length = 0, mass?: numb
       const [one] = goods[what] ?? [];
       return one ? as(one) : null;
     }
+    default: // by the weight of its steel
   }
   // nobody has said yet what a can costs
   if (what === 'coat') return null;

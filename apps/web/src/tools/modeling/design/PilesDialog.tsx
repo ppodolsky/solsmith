@@ -31,7 +31,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const tried = useTrial();
   const model = useProject((s) => s.model);
   const [base] = useState(() => (group ? baseOfMade(model, group.made!) : nextToCarry(model, useEditor.getState().selection)) ?? null);
-  const usual = useMemo(() => (group ? choiceOf<PileFieldSpec>(group.made!) : usualPiles(model, find, base)), [group, model, base]);
+  const usual = useMemo(() => (group ? (choiceOf(group.made!) as PileFieldSpec) : usualPiles(model, find, base)), [group, model, base]);
   const caps = CAPS[u.units];
   const [chosen, setChosen] = useState<PileFieldSpec & Safe>(usual);
   // only what a container brings to its corners is known

@@ -126,7 +126,7 @@ export const BUILD = {
       const built = buildRoof(model, base, design.choice, { id: group, name: textOf(name, 'name', `Roof on ${base.name}`) });
       const below = model.groups.find((g) => g.id === base.key);
       const said = settled(options, auto, design);
-      return done(p, wantsFit(below) ? fitted(built, base.key) : built, group, design.design, said && [said as Json]);
+      return done(p, wantsFit(below) ? fitted(built, base.key) : built, group, design.design, said && [said]);
     },
   },
   house: {
@@ -148,7 +148,7 @@ export const BUILD = {
       const design = solved(model, 'house', chosen(model, 'house', usual, said), auto);
       const built = buildHouse(model, design.choice, { id: group, name: textOf(name, 'name', 'House') });
       const args = settled(options, auto, design);
-      return done(p, design.choice.fit ? fitted(built, group) : built, group, design.design, args && [args as Json]);
+      return done(p, design.choice.fit ? fitted(built, group) : built, group, design.design, args && [args]);
     },
   },
   loop: {
@@ -188,7 +188,7 @@ export const BUILD = {
       const design = solved(model, 'piles', chosen(model, 'piles', usual, auto.said), auto, base ? { base } : {});
       const built = buildPiles(model, design.choice, { id: group, name: textOf(name, 'name', 'Piles') });
       const args = settled(options, auto, design);
-      return done(p, built, group, design.design, args && [args as Json]);
+      return done(p, built, group, design.design, args && [args]);
     },
   },
   terrace: {
@@ -210,7 +210,7 @@ export const BUILD = {
       const group = `terrace-${id()}`;
       const built = buildTerrace(model, design.choice, { id: group, name: textOf(name, 'name', base ? `Terrace at ${base.name}` : 'Terrace') }, base); // prettier-ignore
       const args = settled(options, auto, design);
-      return done(p, built, group, design.design, args && [args as Json]);
+      return done(p, built, group, design.design, args && [args]);
     },
   },
   remake: {
@@ -242,7 +242,7 @@ export const BUILD = {
       // boards under rafters are as thick as the house below wants them
       const below = made.by === 'roof' ? p.model.groups.find((g) => g.id === made.with.on) : undefined;
       const all = below && wantsFit(below) ? fitted(built, below.id) : built;
-      return done(p, edits === 'drop' ? all : withChanges(all, p.model), group.id, built.solved.design, args && [what!, args as Json]);
+      return done(p, edits === 'drop' ? all : withChanges(all, p.model), group.id, built.solved.design, args && [what!, args]);
     },
   },
 } as const satisfies Verbs;

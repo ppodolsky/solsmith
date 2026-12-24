@@ -114,7 +114,11 @@ export default function DesignMode() {
         const add = e.additive || s.multi;
         // a tap on what is already selected, or by a corner of it, is the point to carry it by
         const isPoint = id ? s.selection.includes(id) && !add : s.selection.length > 0 && snap && snap.kind !== 'grid';
-        if (!isPoint) return id ? take(id, add) : add ? undefined : s.select([]);
+        if (!isPoint) {
+          if (id) take(id, add);
+          else if (!add) s.select([]);
+          return;
+        }
       }
       if (!snap) return;
       placePoint(snap.point, t('draw.failed'));
@@ -170,10 +174,10 @@ export default function DesignMode() {
   const target = hover?.point;
   const guides = useMemo<GuideLine[]>(() => {
     const out: GuideLine[] = picked.slice(1).map((p, i) => ({ from: picked[i]!, to: p, color: '--draw-select' }));
-    if (last && target) out.push({ from: last, to: target, color: hover?.axis ? AXIS_COLOURS[hover.axis] : '--draw-select' });
+    if (last && target) out.push({ from: last, to: target, color: hover.axis ? AXIS_COLOURS[hover.axis] : '--draw-select' });
     else if (last && lock) {
       // on a phone there is no hover: show which way the locked axis runs
-      const reach = v3.scale({ x: +(lock === 'x'), y: +(lock === 'y'), z: +(lock === 'z') }, 3000);
+      const reach = v3.scale({ x: Number(lock === 'x'), y: Number(lock === 'y'), z: Number(lock === 'z') }, 3000);
       out.push({ from: last, to: v3.add(last, reach), color: AXIS_COLOURS[lock] });
     }
     return out;
@@ -254,7 +258,7 @@ export default function DesignMode() {
       />
       {changing && <MadeDialog id={changing} onClose={() => patch({ changing: null })} />}
       {cheapening && <CheaperDialog ids={cheapening} onClose={() => patch({ cheapening: null })} />}
-      {menu && <ItemMenu {...menu} onCarry={(tool) => carrying.hang(tool, menu.point, menu.sight)} onClose={() => setMenu(null)} />}
+      {menu && <ItemMenu {...menu} onCarry={(how) => carrying.hang(how, menu.point, menu.sight)} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -266,10 +270,17 @@ function placePoint(p: Vec3, failed: string): void {
   const s = useEditor.getState();
   const [from] = s.picked;
   if (s.tool === 'surface') {
-    if (s.picked.length >= 3 && v3.dist(p, from!) < 1) return closeSurface(failed);
-    return s.patch({ picked: [...s.picked, p], message: null });
+    if (s.picked.length >= 3 && v3.dist(p, from!) < 1) {
+      closeSurface(failed);
+      return;
+    }
+    s.patch({ picked: [...s.picked, p], message: null });
+    return;
   }
-  if (!from) return s.patch({ picked: [p], message: null });
+  if (!from) {
+    s.patch({ picked: [p], message: null });
+    return;
+  }
   const by = v3.sub(p, from);
   if (v3.length(by) < 1) return;
   if (s.tool === 'stick') {

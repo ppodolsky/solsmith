@@ -30,7 +30,6 @@ import {
   scatter,
   setPointPosition,
   solveDocument,
-  type CadConstraint,
   type ConstraintDraft,
   type Corner,
   type DrawingElement,
@@ -79,15 +78,15 @@ export function pruned(fw: FieldworkState, doc: PileDesign): FieldworkState {
   };
 }
 
-const redesigned = (s: Sheet, design: DesignState): Sheet => ({ design, fieldwork: pruned(s.fieldwork, design.doc) });
+const redesigned = (s: Sheet, next: DesignState): Sheet => ({ design: next, fieldwork: pruned(s.fieldwork, next.doc) });
 const redrawn = (s: Sheet, doc: PileDesign): Sheet => redesigned(s, { ...s.design, doc });
 const inField = (s: Sheet, patch: Partial<FieldworkState>): Sheet => ({ ...s, fieldwork: { ...s.fieldwork, ...patch } });
 const toggled = (list: readonly string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 /** Existing rows plus any missing pair of the recommended set. */
-function allRows({ design, fieldwork }: Sheet, id: NewId): Measurement[] {
+function allRows({ design: from, fieldwork }: Sheet, id: NewId): Measurement[] {
   const plan = computePlan({
-    piles: pilesOf(design.doc),
+    piles: pilesOf(from.doc),
     measurements: [],
     tolerance: fieldwork.tolerance,
     pinned: new Set(),
@@ -209,7 +208,7 @@ function preset(v: Json | undefined) {
 /** The sheet after a change to parts of its field work or drawing, or an error if the change broke it. */
 function sound(s: Sheet): Sheet {
   const read = parseProject({ ...s, view: {} });
-  const whole = read && read.design.doc.elements.length === s.design.doc.elements.length && read.design.doc.constraints.length === s.design.doc.constraints.length; // prettier-ignore
+  const whole = read?.design.doc.elements.length === s.design.doc.elements.length && read.design.doc.constraints.length === s.design.doc.constraints.length; // prettier-ignore
   if (!whole) throw new ScriptError('something in it is missing or out of range');
   return s;
 }
@@ -319,7 +318,7 @@ const VERBS = {
     run: (s, [id, patch]) => {
       const { doc } = s.design;
       const own = known(doc.constraints, id, 'relation');
-      const constraints = doc.constraints.map((c) => (c.id === own ? ({ ...c, ...fields(patch) } as CadConstraint) : c));
+      const constraints = doc.constraints.map((c) => (c.id === own ? { ...c, ...fields(patch) } : c));
       return sound(redrawn(s, solveDocument({ ...doc, constraints }).doc));
     },
   },
@@ -548,7 +547,7 @@ function changed(s: Sheet, id: string, patch: Json | undefined): Sheet {
   for (const k of SIZES) if (given[k] != null && !(number(given[k], k) > 0)) throw new ScriptError(`${k} has to be above 0`);
   const elements = s.design.doc.elements.map((e) => {
     if (e.id !== id) return e;
-    const all = { ...e, ...given, id: e.id, type: e.type, point: e.point };
+    const all: Readonly<Record<string, unknown>> = { ...e, ...given, id: e.id, type: e.type, point: e.point };
     return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null)) as unknown as DrawingElement;
   });
   return sound(redrawn(s, { ...s.design.doc, elements }));

@@ -97,7 +97,10 @@ export function CircleHandle<E extends Element>({ model, ops, id }: { model: Cad
       onPointerDown={(e) => {
         e.stopPropagation();
         const ref = { kind: 'point' as const, id: c.point };
-        if (multi || e.shiftKey || e.metaKey || e.ctrlKey) return toggle(ref);
+        if (multi || e.shiftKey || e.metaKey || e.ctrlKey) {
+          toggle(ref);
+          return;
+        }
         select([ref]);
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { ...local(e), moved: false };

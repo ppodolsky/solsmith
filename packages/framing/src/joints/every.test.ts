@@ -5,7 +5,7 @@ import { emptySite } from '@buildkit/norms';
 import { dist, unit, sub, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { guideOf } from '../assembly/guide';
 import { emptyModel, type FramingModel, type Member } from '../model/model';
-import { findMaterial, presetOf } from '../materials/presets';
+import { findMaterial } from '../materials/presets';
 import { offered } from '../model/swap';
 import { BUILDING } from '../script';
 import { judge } from '../strength';
@@ -162,10 +162,9 @@ describe('sticks drawn by hand', () => {
   });
 
   it('are screwed through the sheets under counter-battens', () => {
-    const { defaults } = presetOf('ru');
     const m = run(`container({ size: "20" }); roof({ shape: "mono", batten: null, sheathing: "ru-osb-12" })`, 'ru');
     const counters = m.items.filter((i) => i.kind === 'member' && i.role === 'counterBatten');
-    if (!defaults || !counters.length) return;
+    if (!counters.length) return;
     const joints = jointsUnder(m, find).filter((f) => f.joint.kind === 'counter');
     expect(joints).toHaveLength(counters.length);
     expect(joints[0]!.joint.gap).toBeGreaterThan(10);

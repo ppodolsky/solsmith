@@ -42,7 +42,7 @@ export function buildSteps(b: Builder, place: Beside, s: StepSizes, find: (id: s
       // near the ground a high board would be all in it: one of the treads on edge does there
       const drop = got.count * got.rise;
       const isLow = stringer.height / Math.cos(Math.atan2(got.rise, s.going)) > drop - 10;
-      draw(b, e, from + (wide - s.width) / 2, got, s, isLow ? tread : stringer, tread);
+      draw(b, { edge: e, inner: from + (wide - s.width) / 2, ...got }, s, isLow ? tread : stringer, tread);
       if (got.count >= HANDRAIL) b.note({ code: 'handrail' });
       return { edge: e, from, to: from + wide };
     }
@@ -54,8 +54,16 @@ export function buildSteps(b: Builder, place: Beside, s: StepSizes, find: (id: s
   return null;
 }
 
+/** Steps down from an edge, the boards of which begin at `inner` along it. */
+interface Flight {
+  readonly edge: Edge;
+  readonly inner: number;
+  readonly count: number;
+  readonly rise: number;
+}
+
 /** How many steps, and how high each is; null where something is in the way. */
-function flight({ ground, isFree }: Beside, e: Edge, from: number, wide: number, s: StepSizes): { count: number; rise: number } | null {
+function flight({ ground, isFree }: Beside, e: Edge, from: number, wide: number, s: StepSizes): Pick<Flight, 'count' | 'rise'> | null {
   const at = beside(e);
   let count = 1;
   let drop = 0;
@@ -73,17 +81,9 @@ function flight({ ground, isFree }: Beside, e: Edge, from: number, wide: number,
   return isClear ? { count, rise: drop / count } : null;
 }
 
-function draw(
-  b: Builder,
-  e: Edge,
-  inner: number,
-  { count, rise }: { count: number; rise: number },
-  s: StepSizes,
-  stringer: StickMaterial,
-  tread: StickMaterial,
-): void {
-  const at = beside(e);
-  const out = outOf(e);
+function draw(b: Builder, { edge, inner, count, rise }: Flight, s: StepSizes, stringer: StickMaterial, tread: StickMaterial): void {
+  const at = beside(edge);
+  const out = outOf(edge);
   const slope = Math.atan2(rise, s.going);
   const angle = slope / RAD;
   // its upper edge goes through the noses of the steps, its lower end is cut level on the ground

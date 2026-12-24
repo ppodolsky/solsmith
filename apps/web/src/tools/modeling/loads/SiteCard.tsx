@@ -228,9 +228,9 @@ function Weather({ site }: { site: LoadSite }) {
         className="[&>select]:font-sans"
         value={town ?? chosen}
         onChange={(e) => {
-          const town = RU_TOWNS.find(([name]) => name === e.target.value);
-          const snow = town?.[1] ?? districts.find((d) => d.name === e.target.value)?.value ?? null;
-          change({ snow, ...(town && { place: town[0] }) });
+          const picked = RU_TOWNS.find(([name]) => name === e.target.value);
+          const snow = picked?.[1] ?? districts.find((d) => d.name === e.target.value)?.value ?? null;
+          change({ snow, ...(picked && { place: picked[0] }) });
         }}
       >
         <option value="">{t('site.choose')}</option>

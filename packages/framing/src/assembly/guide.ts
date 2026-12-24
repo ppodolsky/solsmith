@@ -214,7 +214,7 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
         // the verdict counts on these nails in what braces the walls
         const braces = panels('sheathing').filter((p) => thickOf(p) >= SDPWS.sheathed.value.least);
         const edges = Math.min(nails.edges, ...braces.flatMap((p) => p.nails ?? []));
-        const strong = braces.length > 0 && { edges, nail: SDPWS.sheathed.value.nail[1]!, ...(edges <= SDPWS.joined.value && { twin: 2 }) };
+        const strong = braces.length > 0 && { edges, nail: SDPWS.sheathed.value.nail[1], ...(edges <= SDPWS.joined.value && { twin: 2 }) };
         return {
           facts: { ...spacingFact(role('stud')), top: top(), ...diagonalFact(items, find), ...nailed, ...strong },
           refs: [...(sheets ? [nails.ref] : []), ...(strong ? [{ doc: 'sdpws', clause: SDPWS.joined.clause } as const] : [])],
@@ -411,7 +411,7 @@ export function spacingOf(sticks: readonly Member[]): number | null {
     });
   }
   const best = [...ways].reduce<[number, number] | null>((p, q) => (!p || q[1] > p[1] ? q : p), null);
-  return best && best[0];
+  return best?.[0] ?? null;
 }
 /** Level, and square to a stick. */
 const acrossOf = (dir: Vec3): Vec3 => {

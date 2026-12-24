@@ -10,8 +10,8 @@ import type { CodeId, Damp, FloorUse, OwnWeight, Ref } from './types';
  */
 export interface Combination {
   /** Own weight with its factor, kPa. */
-  dead(w: OwnWeight): number;
-  live(use: FloorUse): number;
+  dead: (w: OwnWeight) => number;
+  live: (use: FloorUse) => number;
   readonly snow: number;
   /** People on a roof, where they weigh more than its snow. */
   readonly repair: number;
@@ -23,9 +23,9 @@ export interface Combination {
 /** Everyday loads that bend things down, and how far they may go: `limit` is the span over the sag. */
 export interface Serving {
   readonly dead: number;
-  live(use: FloorUse): number;
+  live: (use: FloorUse) => number;
   readonly snow: number;
-  limit(span: number, uses: readonly FloorUse[]): number;
+  limit: (span: number, uses: readonly FloorUse[]) => number;
   readonly ref: Ref;
   /** Of wood that creeps more for being damp. */
   readonly damp?: Damp;

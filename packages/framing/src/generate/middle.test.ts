@@ -24,7 +24,7 @@ const PLACES: Readonly<Record<BuiltInId, Partial<LoadSite>>> = {
 const COUNTRIES = Object.keys(PLACES) as BuiltInId[];
 const codeOf = (id: BuiltInId) => (id === 'uk' || id === 'au' ? 'eu' : id);
 const run = (id: BuiltInId, source: string) => {
-  const site = { ...emptySite(codeOf(id)), code: codeOf(id), ...PLACES[id] } as LoadSite;
+  const site = { ...emptySite(codeOf(id)), code: codeOf(id), ...PLACES[id] };
   return runScript(source, { name: 'Test', model: { ...emptyModel(id), site } }, BUILDING, { step: 1 });
 };
 const make = (id: BuiltInId, source: string): FramingModel => run(id, source).state.model;
@@ -84,7 +84,7 @@ describe('a house wider than boards reach', () => {
     const find = finderOf(m);
     const all = judged(m);
     const splices = jointsUnder(m, find, all).filter((j) => j.joint.kind === 'splice');
-    const pull = need(all.find((x) => x.r.subject === 'roof')!.v!, 'ties')!.down;
+    const pull = need(all.find((x) => x.r.subject === 'roof')!.v, 'ties')!.down;
     expect(splices.length).toBeGreaterThan(0);
     expect(Math.max(...splices.map((s) => s.force!))).toBeCloseTo(pull, 6);
     for (const s of splices) expect(s.holds!).toBeGreaterThanOrEqual(s.force!);
@@ -118,8 +118,10 @@ describe('a house wider than boards reach', () => {
   it('gets sizes that hold when they are worked out', () => {
     const m = make(
       'eu',
-      house('width: 9000, foot: "joists"').replace('safety: null', 'safety: 1') +
-        `; ${ROOF.replace('null', '1')}; piles({ under: "House" })`,
+      `${house('width: 9000, foot: "joists"').replace(
+        'safety: null',
+        'safety: 1',
+      )}; ${ROOF.replace('null', '1')}; piles({ under: "House" })`,
     );
     const states = judged(m).flatMap(({ v }) => (v ? [v.state] : []));
     expect(states.length).toBeGreaterThanOrEqual(2);

@@ -70,10 +70,10 @@ export function pushOf({ r, report }: Surfaced, factor: number): number {
 
 /** What floors, and all that stands on them, do to what a roof stands on as well. */
 export interface Shared {
-  cases(id: string): Cases;
-  pile(id: string): Pick<PileLoad, 'down' | 'up' | 'rests'> | undefined;
+  cases: (id: string) => Cases;
+  pile: (id: string) => Pick<PileLoad, 'down' | 'up' | 'rests'> | undefined;
   /** Whether a wall stands on a floor, by an id of what is on top of it. */
-  carries(top: string): boolean;
+  carries: (top: string) => boolean;
 }
 
 interface Where {
@@ -182,8 +182,8 @@ export class Floors implements Shared {
     const plain = { id: r.id, bearers: r.bearers, spacing: r.spacing };
     if (r.subject !== 'floor') return { ...plain, q };
     // joists end at the rims, and what is over those has to come down as well
-    const under = r.bearers.reduce((s, b) => s + (b.width * (this.sticks.get(b.id) ? memberLength(this.sticks.get(b.id)!.m) : 0)) / 1e6, 0);
-    return { ...plain, q: q * Math.min(OVER_RIMS, Math.max(1, r.plan / under)), walkedOn: true };
+    const borne = r.bearers.reduce((s, b) => s + (b.width * (this.sticks.get(b.id) ? memberLength(this.sticks.get(b.id)!.m) : 0)) / 1e6, 0);
+    return { ...plain, q: q * Math.min(OVER_RIMS, Math.max(1, r.plan / borne)), walkedOn: true };
   }
   /** kPa of plan that press on a surface when all acts together as `c` says. */
   private presses(x: Surfaced, c: Combination): number {
@@ -429,7 +429,7 @@ export class Floors implements Shared {
     );
     if (onDecks) needs.push(...onDecks.needs);
     const asks = asking([
-      ['pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))],
+      ['pile', piles.filter((p) => !inSoil?.checked.has(p.m.id))],
       ...(soil
         ? []
         : ([

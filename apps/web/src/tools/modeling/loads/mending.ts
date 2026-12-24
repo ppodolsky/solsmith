@@ -27,7 +27,7 @@ export const failing = (model: FramingModel, v: Verdict): readonly string[] =>
 
 export type MendState = 'idle' | 'working' | 'cannot';
 /** Makes things hold in the cheapest way, as one step of the history; nothing is changed when that does not help. */
-export function useMend(ids: readonly string[]): { readonly state: MendState; readonly left: Mending | null; mend(): void } {
+export function useMend(ids: readonly string[]): { readonly state: MendState; readonly left: Mending | null; mend: () => void } {
   const model = useProject((s) => s.model);
   const [done, setDone] = useState<{ readonly model: FramingModel; readonly state: MendState; readonly left: Mending | null } | null>(null);
   const now = done?.model === model ? done : null;

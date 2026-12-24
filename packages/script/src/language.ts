@@ -12,7 +12,7 @@ interface Word {
 /** Changes a document. Has to do the same every time it is given the same: undo runs the log again. */
 export interface Verb<S> extends Word {
   /** `id` makes new ids, the same ones every time the command is run at its place. */
-  run(state: S, args: readonly Json[], id: () => string): S | Done<S>;
+  run: (state: S, args: readonly Json[], id: () => string) => S | Done<S>;
   /** Puts another document in the place of this one. */
   readonly replaces?: true;
   /** There is a better way to say it now: it is only here for the histories that have it, and not in the manual. */
@@ -30,7 +30,7 @@ export interface Done<S> {
 }
 /** Tells something about a document and leaves it alone. */
 export interface Query<S> extends Word {
-  answer(state: S, args: readonly Json[]): Json;
+  answer: (state: S, args: readonly Json[]) => Json;
 }
 
 export interface Language<S> {
@@ -50,9 +50,9 @@ export class DoneWith<S> implements Done<S> {
 
 /** Gives names to what commands make, the same ones every time they are run at their place. */
 export interface NewIds {
-  next(document: unknown): string;
+  next: (document: unknown) => string;
   /** Another document came: it may have some of these. */
-  startOver(): void;
+  startOver: () => void;
 }
 
 /** Names under one of their own, `n5-1-1`, `n5-1-2`: what was made by all the commands under it gets the same ones wherever they run. */

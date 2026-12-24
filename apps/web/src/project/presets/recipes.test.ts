@@ -33,7 +33,7 @@ const site = async (...scripts: string[]) => {
   for (const x of scripts) await s.run(x);
   return s;
 };
-const says = async (...scripts: string[]) => site(...scripts).then(() => '', (e: Error) => e.message); // prettier-ignore
+const says = async (...scripts: string[]) => site(...scripts).then(() => '', (e: unknown) => (e as Error).message); // prettier-ignore
 const beams = (items: readonly Item[]) => items.filter((i): i is Member => i.kind === 'member' && i.role === 'beam');
 const lowest = (items: readonly Item[], k: 'x' | 'y') =>
   Math.min(...items.flatMap((i) => (i.kind === 'member' ? [i.start[k], i.end[k]] : [])));

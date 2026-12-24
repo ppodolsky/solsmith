@@ -41,7 +41,7 @@ export interface Piece extends Omit<Loaded, 'kind'> {
 }
 export interface Bends {
   readonly beam: BeamResult;
-  limit(span: number): number;
+  limit: (span: number) => number;
   readonly how: string;
   readonly ref: Ref;
   readonly damp?: Damp;

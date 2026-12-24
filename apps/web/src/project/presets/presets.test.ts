@@ -45,7 +45,10 @@ describe('presets that come with the app', () => {
   for (const sizes of SIZES)
     for (const { id, makes } of BUILT_IN)
       it(`${id}, ${sizes}`, async () => {
-        if (makes.kind === 'objects') return expect(putIn(makes.objects, blank(sizes)).design.backgrounds).toHaveLength(1);
+        if (makes.kind === 'objects') {
+          expect(putIn(makes.objects, blank(sizes)).design.backgrounds).toHaveLength(1);
+          return;
+        }
         const before = blank(sizes);
         const { error, made, commands } = await tryScript(makes.source, before, { step: 1 });
         expect(error).toBeUndefined();

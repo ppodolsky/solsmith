@@ -192,8 +192,7 @@ function mapConstraint(
       return { cons: [{ type, first: lineFor(c.a, c.b).geo, second: lineFor(c.c, c.d).geo }] };
     }
     default: {
-      const unknown: never = c;
-      void unknown;
+      c satisfies never;
       return null;
     }
   }

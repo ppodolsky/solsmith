@@ -8,8 +8,8 @@ interface PrintState {
   readonly bed: Triple;
   readonly name: string;
   readonly ready: boolean;
-  set(bodies: readonly Body[]): void;
-  setBed(bed: Triple): void;
+  set: (bodies: readonly Body[]) => void;
+  setBed: (bed: Triple) => void;
 }
 
 /** 256 mm cube: a common desktop printer; the user changes it. */
@@ -38,7 +38,7 @@ function open(): Promise<IDBDatabase> {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    r.onerror = () => reject(r.error ?? new Error('no storage'));
   });
 }
 
@@ -49,7 +49,7 @@ async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDB
       const tx = db.transaction(STORE, mode);
       const r = work(tx.objectStore(STORE));
       tx.oncomplete = () => resolve(r.result);
-      tx.onerror = tx.onabort = () => reject(tx.error);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('not stored'));
     });
   } finally {
     db.close();
@@ -87,7 +87,7 @@ export function startPrintStorage(): Promise<void> {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const { bodies, bed, name } = usePrint.getState();
-        run('readwrite', (store) => store.put({ bodies, bed, name }, 'bed')).catch((e) => console.warn('print storage:', e));
+        run('readwrite', (store) => store.put({ bodies, bed, name }, 'bed')).catch((e: unknown) => console.warn('print storage:', e));
       }, 500);
     });
   })();

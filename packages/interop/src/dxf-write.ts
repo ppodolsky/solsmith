@@ -85,7 +85,7 @@ class DxfOut {
     this.pair(2, name);
   }
   text(): string {
-    return this.lines.join('\n') + '\n';
+    return `${this.lines.join('\n')}\n`;
   }
 }
 
@@ -114,7 +114,12 @@ export function dxfString(s: string): string {
   return out;
 }
 
-type Box = { minX: number; minY: number; maxX: number; maxY: number };
+interface Box {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
 
 /** About 1/100 of the drawing diagonal, rounded to 50 mm, at least 50 mm. */
 export function defaultTextHeight(box: Box): number {

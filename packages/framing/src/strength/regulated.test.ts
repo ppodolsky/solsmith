@@ -220,7 +220,7 @@ describe('weights and files', () => {
       site: { code: 'ru', snow: 1.8, rain: null, wind: 0.23, terrain: 'B', place: 'Ярославль' },
     } as const;
     expect(fromFile(toFile('x', model)).model).toEqual(model);
-    const broken = (site: object) => () => fromFile(toFile('x', { ...model, site: { ...model.site, ...site } } as never));
+    const broken = (site: object) => () => fromFile(toFile('x', { ...model, site: { ...model.site, ...site } }));
     for (const bad of [{ code: 'mars' }, { snow: -1 }, { snow: 1e6 }, { terrain: 'II' }]) expect(broken(bad)).toThrow(FileError);
   });
 });

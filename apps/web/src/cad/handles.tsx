@@ -90,8 +90,14 @@ export function PointHandle<E extends Element>({
         onPointerDown={(e) => {
           e.stopPropagation();
           const ref = { kind: 'point' as const, id };
-          if (tool !== 'select') return onPick(id, v.s);
-          if (multi || e.shiftKey || e.metaKey || e.ctrlKey) return toggle(ref);
+          if (tool !== 'select') {
+            onPick(id, v.s);
+            return;
+          }
+          if (multi || e.shiftKey || e.metaKey || e.ctrlKey) {
+            toggle(ref);
+            return;
+          }
           // a click on a pile already in a multi-selection narrows the selection to it on release
           // (unless it turns into a drag)
           const narrow = isSelected(selection, ref) && selection.length > 1;

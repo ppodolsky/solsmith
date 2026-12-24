@@ -103,7 +103,7 @@ export function SurfaceCard({ r, report, v, ...beside }: Judged) {
               {t('fence.moment', { value: l.moment((down.value * r.surface.top ** 2) / 2) })}
             </Line>
           )}
-          {!followed && (worst || box > 0) && down && up && (
+          {!followed && (!!worst || box > 0) && down && up && (
             <Line
               title={t('posts.title')}
               hint={t('posts.hint', { value: fmt(report.uneven, 2) })}

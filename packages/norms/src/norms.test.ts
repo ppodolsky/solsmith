@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FT, MPH, PSF } from '@buildkit/geometry/units';
-import { CODE_IDS, CODES, DOCS, emptySite, loadsOn, RU_TOWNS, SUBJECTS, type CodeId, type Site, type Subject, type Surface } from './index';
+import { CODE_IDS, CODES, DOCS, emptySite, loadsOn, RU_TOWNS, SUBJECTS, type CodeId, type Site, type Surface } from './index';
 import { peakPressure } from './codes/eu';
 import { correlation } from './codes/ru';
 import { velocityPressure } from './codes/us';
@@ -185,7 +185,7 @@ describe('every code', () => {
   });
   it('lists only documents of the library, each with a place to read it', () => {
     for (const c of Object.values(CODES)) expect(c.docs.every((d) => DOCS[d].code === c.id)).toBe(true);
-    const seen = new Set<Subject | string>(Object.values(DOCS).flatMap((d) => d.clauses.map((c) => c.about)));
+    const seen = new Set<string>(Object.values(DOCS).flatMap((d) => d.clauses.map((c) => c.about)));
     for (const s of SUBJECTS) expect(seen).toContain(s);
     for (const d of Object.values(DOCS)) expect(d.url).toMatch(/^https:\/\//);
   });

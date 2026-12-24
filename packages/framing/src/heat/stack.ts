@@ -51,7 +51,7 @@ interface Piece {
   readonly from: number;
   readonly to: number;
   readonly box: readonly [number, number, number, number];
-  covers(u: number, v: number): boolean;
+  covers: (u: number, v: number) => boolean;
 }
 
 type Find = (id: string) => Material | undefined;
@@ -198,8 +198,8 @@ export function lookAt(items: readonly Item[], w: View, find: Find): Looked | nu
     const mid = (a + b) / 2;
     const shares = new Map<string, { n: number; piece: Piece | null; ids: Set<string> }>();
     for (const c of columns) {
-      const there = c.filter((p) => p.from <= mid && p.to >= mid);
-      const p = there.find((q) => q.isStick) ?? there[0] ?? null;
+      const here = c.filter((p) => p.from <= mid && p.to >= mid);
+      const p = here.find((q) => q.isStick) ?? here[0] ?? null;
       const k = p ? `${p.material} ${p.role}` : '';
       const row = shares.get(k) ?? { n: 0, piece: p, ids: new Set<string>() };
       row.n++;

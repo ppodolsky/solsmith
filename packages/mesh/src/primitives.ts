@@ -12,7 +12,7 @@ export function boxMesh(x: number, y: number, z: number): Mesh {
     [2, 3, 7, 6],
     [3, 0, 4, 7],
   ];
-  return { positions, triangles: Uint32Array.from(quads.flatMap(([a, b, c, d]) => [a!, b!, c!, a!, c!, d!])) };
+  return { positions, triangles: Uint32Array.from(quads.flatMap(([p, q, c, d]) => [p!, q!, c!, p!, c!, d!])) };
 }
 
 /** A cylinder standing on Z = 0. Its corners are on the circle, so a hole made with it is slightly tight. */

@@ -34,7 +34,10 @@ export interface FrostPlace {
   readonly name: string;
 }
 
-type Known = { readonly place: FrostPlace; readonly of: (soil: SoilId) => Frost | null };
+interface Known {
+  readonly place: FrostPlace;
+  readonly of: (soil: SoilId) => Frost | null;
+}
 const place = (region: string, name: string): FrostPlace => ({ id: `${name}, ${region}`, region, name });
 const cold = (index: number, source: FrostSource): Frost | null => {
   const depth = freezesTo(index);

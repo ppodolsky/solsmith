@@ -26,7 +26,7 @@ export function prune(m: FramingModel): FramingModel {
 /** The model with these recipes; without any it says nothing about them. */
 export function withRecipes({ recipes: old, ...m }: FramingModel, recipes: readonly Recipe[] | undefined): FramingModel {
   if (!recipes?.length) return m;
-  return { ...m, recipes: old && old.length === recipes.length && old.every((r, i) => r === recipes[i]) ? old : recipes };
+  return { ...m, recipes: old?.length === recipes.length && old.every((r, i) => r === recipes[i]) ? old : recipes };
 }
 /** Without what was chosen for pieces that are gone. */
 function forgetting(m: FramingModel): FramingModel {
@@ -35,7 +35,7 @@ function forgetting(m: FramingModel): FramingModel {
   const ids = new Set(m.items.map((i) => i.id));
   const left = Object.entries(own).filter(([id]) => ids.has(id));
   if (left.length === Object.keys(own).length) return m;
-  const { own: _, ...plan } = m.protect!;
+  const { own: _, ...plan } = m.protect;
   return { ...m, protect: { ...plan, ...(left.length && { own: Object.fromEntries(left) }) } };
 }
 /** The project with another part of its model. */

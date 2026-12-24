@@ -2,9 +2,8 @@ import type { FramingModel, Made } from '../model/model';
 import { findMaterial } from '../materials/presets';
 import { offered, ownMaterials } from '../model/swap';
 import type { PileFieldSpec } from '../generate/piles';
-import { anyBase } from '../generate/bases';
+import { anyBase, roofBases, type Base } from '../generate/bases';
 import type { TerraceChoice } from '../generate/terrace-choice';
-import { roofBases, type Base } from '../generate/bases';
 import type { HouseSpec } from '../generate/walls';
 import { safetyAsked } from '../strength';
 import { Measure, type Design, type Find } from './measure';
@@ -48,7 +47,7 @@ export function baseOfMade(
   model: Pick<FramingModel, 'items' | 'groups' | 'preset' | 'customMaterials'>,
   { by, with: { on, under } }: Made,
 ): Base | undefined {
-  if (by === 'terrace' && on !== undefined) return anyBase(model, (id) => findMaterial(id, ownMaterials(model)), String(on));
+  if (by === 'terrace' && typeof on === 'string') return anyBase(model, (id) => findMaterial(id, ownMaterials(model)), on);
   return roofBases(model).find((b) => b.key === (on ?? under));
 }
 

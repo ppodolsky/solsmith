@@ -71,7 +71,7 @@ export interface Hole {
 
 /** A wall in its own plane: `at(u, z, depth)` with u along it and depth inwards from the outer face of its frame. */
 export interface WallPlane {
-  at(u: number, z: number, depth: number): Vec3;
+  at: (u: number, z: number, depth: number) => Vec3;
   readonly inward: Vec3;
   readonly holes: readonly Hole[];
 }

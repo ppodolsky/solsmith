@@ -134,8 +134,8 @@ export function housePlan(on: OnSite, first: HouseSpec, instead: string | null, 
     along: (items) => above.get(items) ?? [],
     ...(isNailed && {
       heeds: (c, items, judged) => {
-        const own = new Set(items.map((i) => i.id));
-        const closer = judged.flatMap(({ v }) => v?.parts ?? []).find((p) => p.kind === 'wall' && own.has(p.id))?.closer;
+        const ids = new Set(items.map((i) => i.id));
+        const closer = judged.flatMap(({ v }) => v?.parts ?? []).find((p) => p.kind === 'wall' && ids.has(p.id))?.closer;
         return closer && closer !== c.nailing ? { ...c, nailing: closer } : c;
       },
     }),
@@ -167,7 +167,7 @@ function floorOf({ model, find, fixed }: OnSite, start: HouseSpec, isOnPiles: bo
   const isIn = (i: Member) => i.start.z < middleOf(start);
   const floor = (items: readonly Item[], c: HouseSpec) => named(items, ['joist'], c.joist).filter(isIn);
   const isRim = (i: Member) => Math.abs(i.end.y - i.start.y) < 1;
-  const step = <K extends keyof HouseSpec & string>(field: K, values: readonly HouseSpec[K][]): OpenStep<HouseSpec>[] =>
+  const step = <K extends keyof HouseSpec>(field: K, values: readonly HouseSpec[K][]): OpenStep<HouseSpec>[] =>
     fixed.has(field) || !values.length ? [] : [{ field, values }];
   const boards = family(model, find, start.joist!).filter((m) => isSizeFor('joist', m) && (!isWood(m) || m.height >= wool));
   const own = find(start.joist!);

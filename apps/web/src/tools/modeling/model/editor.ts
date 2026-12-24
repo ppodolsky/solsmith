@@ -92,10 +92,10 @@ interface EditorState {
   readonly cheapening: readonly string[] | null;
   /** What there is to know about the last thing made from a preset. */
   readonly notes: readonly Note[];
-  setTool(tool: FrameTool): void;
+  setTool: (tool: FrameTool) => void;
   /** `origin`: what it was picked by, when that is not all of it. */
-  select(ids: readonly string[], origin?: readonly string[]): void;
-  patch(
+  select: (ids: readonly string[], origin?: readonly string[]) => void;
+  patch: (
     p: Partial<
       Pick<
         EditorState,
@@ -115,8 +115,8 @@ interface EditorState {
         | 'cheapening'
       >
     >,
-  ): void;
-  toggleLayer(layer: Layer): void;
+  ) => void;
+  toggleLayer: (layer: Layer) => void;
 }
 
 /** What to draw with to begin with: the preset's stud and sheathing, on a grid in its units. */

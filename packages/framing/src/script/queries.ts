@@ -42,7 +42,7 @@ const FASTENER = {
 function jointsIn(model: FramingModel) {
   const { site } = model;
   const find = finder(model);
-  const isKnown = site && site.snow != null && site.wind != null;
+  const isKnown = site?.snow != null && site.wind != null;
   return jointsUnder(model, find, isKnown ? judge(model, site, find, offered(model), regulated(model, find)) : []);
 }
 
@@ -85,7 +85,7 @@ export const QUERIES = {
       const roles: Record<string, number> = {};
       for (const i of model.items) roles[thingOf(i).role] = (roles[thingOf(i).role] ?? 0) + 1;
       const sizes = typeof model.preset === 'string' ? model.preset : model.preset.name;
-      return json({ name, sizes, site: model.site, land: model.land?.name, things: roles, groups: model.groups.map((g) => g.name), made: model.recipes?.map(({ name, answers }) => ({ name, answers })), bases: roofBases(model).map((b) => b.name) }); // prettier-ignore
+      return json({ name, sizes, site: model.site, land: model.land?.name, things: roles, groups: model.groups.map((g) => g.name), made: model.recipes?.map(({ name: recipe, answers }) => ({ name: recipe, answers })), bases: roofBases(model).map((b) => b.name) }); // prettier-ignore
     },
   },
   world: {
@@ -187,7 +187,7 @@ export const QUERIES = {
     example: 'check()[0].state',
     answer: ({ model }) => {
       const { site } = model;
-      if (!site || site.snow == null || site.wind == null) return json([{ state: 'unclear', wants: ['site({ code, snow, wind })'] }]);
+      if (site?.snow == null || site.wind == null) return json([{ state: 'unclear', wants: ['site({ code, snow, wind })'] }]);
       const find = finder(model);
       return json(
         judge(model, site, find, offered(model), regulated(model, find)).flatMap(({ v, r }) =>

@@ -28,14 +28,14 @@ interface ProjectStore extends OpenProject {
    * The one way to change a project: commands of its language. Gives back what they answer; throws a
    * `ScriptError` and changes nothing if one of them cannot be done. `join`: typed or dragged.
    */
-  do(commands: readonly Command[], join?: boolean): readonly Json[];
+  do: (commands: readonly Command[], join?: boolean) => readonly Json[];
   /** To a place in the log, 0 being before everything in it. */
-  go(place: number): void;
-  load(project: OpenProject): void;
+  go: (place: number) => void;
+  load: (project: OpenProject) => void;
   /** How it is looked at is not part of its history. */
-  setView(patch: Partial<ViewState>): void;
+  setView: (patch: Partial<ViewState>) => void;
   /** The library has it as it is, in the version of this date. */
-  saved(from: number): void;
+  saved: (from: number) => void;
 }
 
 export const PROJECT_KEY = 'buildkit/project/v1';

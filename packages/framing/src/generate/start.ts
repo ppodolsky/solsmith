@@ -46,7 +46,7 @@ export function pileDepth(model: Pick<FramingModel, 'site'>, m: Material | undef
   const { site } = model;
   if (!site?.soil || site.soil === 'bad' || !isPileMaterial(m)) return null;
   const frost = frostAt(site);
-  const blade = m.pile?.helix?.diameter;
+  const blade = m.pile.helix?.diameter;
   return Math.max(frost === null ? 0 : frost * 1000 + BELOW_FROST, blade ? leastDepth(site.soil, blade) : 0);
 }
 

@@ -4,7 +4,7 @@ import { bladeBelow, memberLength } from '../model/geometry';
 import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import type { Member } from '../model/model';
 import { worstOf, type Check, type CheckKind, type PartVerdict } from './types';
-import { itemMass } from '../materials/weight';
+import { massOf } from '../materials/weight';
 
 /** A pile and what stands on it, kN: design loads, the posts, and the part of the roof that never leaves. */
 export interface PileLoad {
@@ -56,7 +56,7 @@ export function checkPile(
     const head = Math.max(m.start.z, m.end.z) - ground;
     const depth = below + longer - head;
     const [blade, shaft] = [diameter / 1000, mat.width / 1000];
-    const kg = Object.values(itemMass(m, () => mat)).reduce((a, b) => a + b, 0) * (1 + longer / memberLength(m));
+    const kg = massOf(m, () => mat) * (1 + longer / memberLength(m));
     const weight = (kg * G) / 1000 + posts;
     const pull = up - 0.9 * weight;
     const can = screwPile(code, soil, {

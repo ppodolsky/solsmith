@@ -6,8 +6,7 @@ import { isMadeOn, isWhole, poseWith } from '../model/recipes';
 import { after, facingAbout, posedItem, posedPlan, undone, type Facing, type Pose } from '../model/pose';
 import { choicesAt, facingOf, placeOn, poseAt, standingOn, type PlacedAs } from './place';
 import { withClamps } from '../model/edit';
-import { anyBase } from './bases';
-import { baseAmong } from './bases';
+import { anyBase, baseAmong } from './bases';
 
 /** Moving, turning and mirroring: one way for whatever there is, made as a whole or not. */
 

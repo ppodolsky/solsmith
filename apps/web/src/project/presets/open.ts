@@ -18,7 +18,7 @@ export type Open =
   | { readonly do: 'write'; readonly preset?: Preset; readonly isOwn?: boolean }
   | { readonly do: 'keep'; readonly kit: Kit; readonly name: string }
   | { readonly do: 'rename'; readonly id: string; readonly name: string };
-export const usePresetDialog = create<{ readonly open: Open | null; show(open: Open | null): void }>()((set) => ({
+export const usePresetDialog = create<{ readonly open: Open | null; show: (open: Open | null) => void }>()((set) => ({
   open: null,
   show: (open) => set({ open }),
 }));

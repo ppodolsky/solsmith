@@ -36,7 +36,7 @@ const weighs = (water: GroundWater = 'usual') => (water === 'wet' ? UNDER_WATER 
 const thawedOver = (p: ScrewPile) => Math.min(1, Math.max(0, (p.depth - (p.frozen ?? 0)) / p.blade));
 
 /** How deep a blade has to be, in the unit of its diameter. */
-export const leastDepth = (soil: KnownSoil, blade: number): number => SP24.leastDepth.value[isSandy(soil) ? 'sandy' : 'other'] * blade;
+export const leastDepth = (soil: KnownSoil, wide: number): number => SP24.leastDepth.value[isSandy(soil) ? 'sandy' : 'other'] * wide;
 
 // ---- Russia
 
@@ -70,9 +70,9 @@ function russian(soil: KnownSoil, p: ScrewPile): Bearing {
   const [b1, b2] = rowAt(SP24.bearing.value, s.phi / slow) as [number, number];
   const over = (b1 * s.c) / slow + b2 * weighs(water) * p.depth;
   // annex Ж counts on the whole grip of the shaft below the frost; what the blade adds is that of a pulled pile
-  const held = (blade: number, rub: number): Allowed => ({
-    value: (blade + rub) / SP22.heaveHolds.value,
-    how: `(${n(blade)} + ${n(rub)}) / ${SP22.heaveHolds.value}`,
+  const held = (tip: number, rub: number): Allowed => ({
+    value: (tip + rub) / SP22.heaveHolds.value,
+    how: `(${n(tip)} + ${n(rub)}) / ${SP22.heaveHolds.value}`,
     ref: { doc: 'sp24', clause: 'Ж.2, Ж.4, 7.2.10, T 7.9' },
   });
   const pulledFactor = SP24.pulledFactor.value.find(([more]) => p.count > more)![1];

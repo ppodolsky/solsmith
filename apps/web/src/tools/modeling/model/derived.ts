@@ -68,7 +68,7 @@ export function useCurrency(): string {
 
 /** Quantities and names of materials the way the project's preset writes them. */
 export interface ProjectUnits extends Units {
-  name(m: Material): string;
+  name: (m: Material) => string;
 }
 /** The one way to show a quantity: millimetres and kilonewtons, or feet and pounds. */
 export function useUnits(override?: LengthUnits): ProjectUnits {

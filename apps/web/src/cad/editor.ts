@@ -30,17 +30,17 @@ interface CadEditorState {
   canvas: number;
   /** Taps add to / remove from the selection (phones have no Shift key). */
   multi: boolean;
-  setTool(tool: CadTool): void;
-  select(refs: EntityRef[]): void;
-  toggle(ref: EntityRef): void;
-  selectConstraint(id: string | null): void;
-  hover(id: string | null): void;
-  setLineStart(id: string | null): void;
-  setCorner(corner: Corner | null): void;
-  say(message: string | null): void;
-  setMulti(on: boolean): void;
+  setTool: (tool: CadTool) => void;
+  select: (refs: EntityRef[]) => void;
+  toggle: (ref: EntityRef) => void;
+  selectConstraint: (id: string | null) => void;
+  hover: (id: string | null) => void;
+  setLineStart: (id: string | null) => void;
+  setCorner: (corner: Corner | null) => void;
+  say: (message: string | null) => void;
+  setMulti: (on: boolean) => void;
   /** Something else is on the canvas now: nothing selected or half drawn, and the view shows it whole. */
-  restart(): void;
+  restart: () => void;
 }
 
 const same = (a: EntityRef, b: EntityRef) => a.kind === b.kind && a.id === b.id;

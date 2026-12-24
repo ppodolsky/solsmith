@@ -147,7 +147,7 @@ export function roofPlan(on: OnSite, base: Base, start: RoofWish, without: Reado
   };
   const build = ({ ground: level = ground, ...c }: RoofWish) => generateRoof(roofOn(base, c, level), find, ID, ID);
   const hasPosts = isBeside || !!base.clampable || standsOnPosts();
-  const step = <K extends keyof RoofWish & string>(field: K, values: () => readonly RoofWish[K][]): OpenStep<RoofWish>[] => {
+  const step = <K extends keyof RoofWish>(field: K, values: () => readonly RoofWish[K][]): OpenStep<RoofWish>[] => {
     if (!open(field)) return [];
     const list = values();
     return list.length ? [{ field, values: list }] : [];

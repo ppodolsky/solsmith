@@ -33,7 +33,7 @@ export interface Drawn {
   readonly plan: Plan<DrawnChoice> | null;
   readonly left: Readonly<Record<LeftWhy, readonly string[]>>;
   /** What a choice makes the sticks that are open of, for `refitted`. */
-  materials(choice: DrawnChoice): ReadonlyMap<string, string>;
+  materials: (choice: DrawnChoice) => ReadonlyMap<string, string>;
 }
 
 const DUTY: Readonly<Partial<Record<Role, Duty>>> = {

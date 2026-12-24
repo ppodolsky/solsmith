@@ -47,18 +47,18 @@ export function migrateV3(state: Raw): ProjectData {
       ...base,
       ...(state as object),
       design: designFromV4({ template, edited: false }),
-      view: { ...base.view, ...((state.view as object) ?? {}) },
-    } as ProjectData;
+      view: { ...base.view, ...(state.view as object | undefined) },
+    };
   return {
     ...base,
     ...(state as object),
     design: designFromV4({
       template,
-      doc: upgradeDesign((d.piles as V3Pile[]) ?? [], (d.constraints as CadConstraint[]) ?? [], template.head),
+      doc: upgradeDesign((d.piles as V3Pile[] | undefined) ?? [], (d.constraints as CadConstraint[] | undefined) ?? [], template.head),
       edited: true,
     }),
-    view: { ...base.view, ...((state.view as object) ?? {}) },
-  } as ProjectData;
+    view: { ...base.view, ...(state.view as object | undefined) },
+  };
 }
 
 /** Key used by the first, single-file version of the app. */
@@ -166,8 +166,8 @@ export function migrateV2(state: Raw): ProjectData {
       ...base,
       ...(state as object),
       design: designFromV4({ template, edited: false }),
-      view: { ...base.view, ...((state.view as object) ?? {}) },
-    } as ProjectData;
+      view: { ...base.view, ...(state.view as object | undefined) },
+    };
   }
   // evaluate positions in dependency order (as version 2 did)
   const pos = new Map<string, { x: number; y: number }>();
@@ -206,7 +206,7 @@ export function migrateV2(state: Raw): ProjectData {
             ...p,
             setout: (s.def as Raw).kind === 'fixed' ? 'measure' : 'derive',
             ...(s.shared ? { shared: true } : {}),
-          } as V3Pile,
+          },
         ]
       : [];
   });
@@ -235,7 +235,7 @@ export function migrateV2(state: Raw): ProjectData {
   return {
     design: designFromV4({ template, doc: upgradeDesign(piles, constraints, template.head), edited: true }),
     fieldwork: fw,
-    view: { ...base.view, ...((state.view as object) ?? {}) },
+    view: { ...base.view, ...(state.view as object | undefined) },
   };
 }
 
@@ -247,6 +247,6 @@ export function migrateV4(state: Raw): ProjectData {
     ...base,
     ...(state as object),
     design: designFromV4({ template: d.template ?? DEFAULT_TEMPLATE, ...(d.doc ? { doc: d.doc } : {}), edited: !!d.edited }),
-    view: { ...base.view, ...((state.view as object) ?? {}) },
-  } as ProjectData;
+    view: { ...base.view, ...(state.view as object | undefined) },
+  };
 }

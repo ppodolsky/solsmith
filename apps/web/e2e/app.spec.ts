@@ -295,12 +295,12 @@ test.describe('2D drawing without piles', () => {
     };
   };
   const tool = (page: Page, name: string) => page.getByRole('radio', { name, exact: true }).click();
-  type Doc = {
+  interface Doc {
     points: { id: string; x: number; y: number }[];
     lines: { a: string; b: string; construction?: boolean }[];
     constraints: { kind: string }[];
     elements: { type: string; label: string; r?: number }[];
-  };
+  }
   const doc = async (page: Page): Promise<Doc> => (await saved(page)).design.doc;
 
   test('rectangle, circle and text; sizes can be edited', async ({ page }) => {
@@ -617,10 +617,13 @@ test.describe('nothing gets lost', () => {
   test('recovers a session with broken content instead of a blank page', async ({ page }) => {
     const startWith = async (key: string, state: unknown) => {
       await besideTheApp(page);
-      await page.evaluate(([k, v]) => (localStorage.clear(), localStorage.setItem(k, v)), [
-        key,
-        JSON.stringify({ version: 1, state }),
-      ] as const);
+      await page.evaluate(
+        ([k, v]) => {
+          localStorage.clear();
+          localStorage.setItem(k, v);
+        },
+        [key, JSON.stringify({ version: 1, state })] as const,
+      );
       await page.goto('./#/drawing/design');
     };
     await startWith(DRAWING_KEY, { ...oldItem, sketch: { id: 's1', name: 'Broken' } });

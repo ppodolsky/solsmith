@@ -72,9 +72,9 @@ export function SurveyDialog({
         </p>
         <Field label={t('survey.unit')} htmlFor="survey-unit">
           <NativeSelect id="survey-unit" className="[&>select]:font-sans" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
-            {ALL.map((u) => (
-              <option key={u} value={u}>
-                {t(`survey.units.${u}`)}
+            {ALL.map((one) => (
+              <option key={one} value={one}>
+                {t(`survey.units.${one}`)}
               </option>
             ))}
           </NativeSelect>

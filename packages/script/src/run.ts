@@ -89,7 +89,7 @@ class Run<S> {
         this.commands.push(command);
         return value;
       });
-    for (const [name, q] of Object.entries(language.queries)) this.asks(name, (state, args) => q.answer(state, args));
+    for (const [name, q] of Object.entries(language.queries)) this.asks(name, (now, args) => q.answer(now, args));
     for (const [name, q] of Object.entries(around.queries ?? {})) this.asks(name, q);
   }
   /** Answers are copies: sorting a list in a script must not sort the document. */
@@ -110,7 +110,7 @@ class Run<S> {
   program(tree: E.Program): Ran<S> {
     const scope = new Scope(null);
     let last: Value = null;
-    for (const s of tree.body) last = this.statement(s as E.Statement, scope);
+    for (const s of tree.body) last = this.statement(s, scope);
     let value: Json = null;
     try {
       value = last === undefined || typeof last === 'function' ? null : plain(last);
@@ -357,7 +357,9 @@ function amount(v: Value): number {
   if (typeof v !== 'number') throw new ScriptError(`${shown(v)} is not a number`);
   return v;
 }
-const shown = (v: Value): string => (typeof v === 'string' ? v : typeof v === 'function' ? 'a function' : (JSON.stringify(v) ?? 'nothing'));
+/** Nothing for `undefined`, which the types of the language do not say. */
+const written = (v: Value): string | undefined => JSON.stringify(v);
+const shown = (v: Value): string => (typeof v === 'string' ? v : typeof v === 'function' ? 'a function' : (written(v) ?? 'nothing'));
 function sized<T>(v: T): T {
   if ((typeof v === 'string' || Array.isArray(v)) && v.length > SIZE) throw new ScriptError('this gets too long');
   return v;

@@ -109,7 +109,7 @@ export function BodyCard({
     solid(async () => {
       const k = await kernel();
       const at = plane.at ?? centre[plane.axis];
-      const normal = [0, 1, 2].map((i) => +(i === plane.axis)) as unknown as Triple;
+      const normal = [0, 1, 2].map((i) => Number(i === plane.axis)) as unknown as Triple;
       const parts = picked.flatMap((b) => {
         const { above, below } = k.cut(b.mesh, normal, at);
         // a body wholly on one side stays as it is
@@ -362,7 +362,7 @@ function Check({ bodies }: { bodies: readonly Body[] }) {
     sum((c) => c.openEdges),
     sum((c) => c.flippedEdges),
     sum((c) => c.crowdedEdges),
-    sum((c) => +c.insideOut),
+    sum((c) => Number(c.insideOut)),
   ];
   const closed = checks.every((c) => c.watertight);
   const problems = [

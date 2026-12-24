@@ -75,7 +75,7 @@ const VIEWS: Readonly<Record<ViewName, THREE.Vector3>> = {
 const TAP_PIXELS = 8;
 const HOLD_MS = 500;
 /** Where Ctrl with a click is the right button. */
-const IS_MAC = /Mac/.test(navigator.platform);
+const IS_MAC = navigator.userAgent.includes('Mac');
 
 interface Drawn {
   source: object;
@@ -116,7 +116,7 @@ export class Stage {
   private readonly copyLayer = new THREE.Group();
   private carried: ReadonlySet<string> = new Set();
   private readonly raycaster = new THREE.Raycaster();
-  private readonly observers: { disconnect(): void }[] = [];
+  private readonly observers: { disconnect: () => void }[] = [];
   private readonly colours = new Map<string, THREE.Color>();
   private frame = 0;
   private readonly pointers = new Set<number>();

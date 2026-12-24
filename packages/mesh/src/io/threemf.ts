@@ -113,11 +113,11 @@ async function readPackage(zip: ZipReader, fileName: string): Promise<Imported> 
 
 /** The start part named by the package relationships. */
 async function rootModel(text: (path: string) => Promise<string | null>): Promise<string | null> {
-  let target: string | null = null;
+  const targets: string[] = [];
   eachTag((await text('/_rels/.rels')) ?? '', (t) => {
-    if (t.name === 'Relationship' && t.attr('Type')?.endsWith('/3dmodel')) target ??= unescapeXml(t.attr('Target') ?? '');
+    if (t.name === 'Relationship' && t.attr('Type')?.endsWith('/3dmodel')) targets.push(unescapeXml(t.attr('Target') ?? ''));
   });
-  return target && (target as string).replace(/^\/*/, '/');
+  return targets[0]?.replace(/^\/*/, '/') ?? null;
 }
 
 /** Object names and part kinds that Bambu Studio and Orca keep beside the model. */
@@ -155,7 +155,7 @@ function parseModel(xml: string, path: string, notes: Set<ImportNote>): ModelPar
     triangles: number[];
     hasMesh: boolean;
   } | null = null;
-  const ref = (t: { attr(n: string): string | undefined }): ComponentRef => {
+  const ref = (t: { attr: (n: string) => string | undefined }): ComponentRef => {
     const id = t.attr('objectid');
     if (!id) throw new ImportError('damaged', 'a reference has no object');
     return { id, path: t.attr('path')?.replace(/^\/*/, '/') ?? path, transform: matrix(t.attr('transform')) };

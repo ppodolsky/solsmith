@@ -6,8 +6,8 @@ export interface ShopContact {
 }
 
 export const shopContact: ShopContact = {
-  telegram: import.meta.env.VITE_SHOP_TELEGRAM,
-  email: import.meta.env.VITE_SHOP_EMAIL,
+  telegram: import.meta.env.VITE_SHOP_TELEGRAM as string | undefined,
+  email: import.meta.env.VITE_SHOP_EMAIL as string | undefined,
 };
 
 export interface ContactLinks {

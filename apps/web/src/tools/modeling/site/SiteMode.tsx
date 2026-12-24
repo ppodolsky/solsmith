@@ -33,7 +33,8 @@ export default function SiteMode() {
     (e: TapEvent, stage: Stage) => {
       if (!placing || !land) {
         const hit = stage.hit(e.clientX, e.clientY);
-        return useEditor.getState().select(hit ? [hit.id] : []);
+        useEditor.getState().select(hit ? [hit.id] : []);
+        return;
       }
       const spot = stage.surface(e.clientX, e.clientY);
       if (!spot) return;

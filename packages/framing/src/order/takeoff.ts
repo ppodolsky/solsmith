@@ -280,6 +280,9 @@ function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: Takeof
       const laid = (of: 'pieces' | 'mortar') => sum((p) => layingOf(material, panelThickness(p, material))[of]);
       return { ...whole, pieces: Math.ceil(laid('pieces') * LAID - 1e-6), mortar: laid('mortar') };
     }
+    case 'roll':
+    case 'sheet':
+    case 'slab': // by the piece
   }
   const each = material.kind === 'roll' ? material.area : (material.length * material.width) / MM2;
   const pieces = Math.ceil(gross / each - 1e-9);

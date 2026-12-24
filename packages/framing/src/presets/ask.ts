@@ -158,7 +158,7 @@ function numbered(label: string, value: Json, o: Given): Asked {
 /** `["a", "b"]`, or `{ a: "What is shown for a" }`. */
 function choices(v: Json): { readonly value: string | number; readonly label: string }[] {
   const pairs: (readonly [Json, Json | undefined])[] = Array.isArray(v)
-    ? (v as readonly Json[]).map((x) => [x, String(x)] as const)
+    ? (v as readonly Json[]).map((x) => [x, typeof x === 'string' ? x : JSON.stringify(x)] as const)
     : v !== null && typeof v === 'object'
       ? Object.entries(v)
       : [];

@@ -119,7 +119,7 @@ test.describe('3D modeling', () => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     const run = (source: string) =>
-      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run: (s: string) => Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
     await run('container({ size: "20" }); roof({ safety: null })');
     const farthest = () => run('Math.max(...find("pile").map((p) => p.from[1]))') as Promise<number>;
     expect(await farthest()).toBeGreaterThan(2438);
@@ -156,7 +156,7 @@ test.describe('3D modeling', () => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     const run = (source: string) =>
-      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run: (s: string) => Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
     await run('site({ code: "ru", snow: 1.5, wind: 0.23, soil: "firm" }); container({ size: "20" })');
     await page.getByRole('button', { name: 'Terrace', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Terrace' });
@@ -194,7 +194,7 @@ test.describe('3D modeling', () => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     const run = (source: string) =>
-      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run: (s: string) => Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
     await run('container({ size: "20" }); roof({ safety: null })');
     const rafters = () => run('count("rafter")') as Promise<number>;
     const all = await rafters();
@@ -268,7 +268,7 @@ test.describe('3D modeling', () => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     await page.evaluate(() =>
-      (window as unknown as { solsmith: { run(s: string): unknown } }).solsmith.run(
+      (window as unknown as { solsmith: { run: (s: string) => unknown } }).solsmith.run(
         'site({ code: "ru", snow: 1.5, wind: 0.23 }); roof({ on: "new:20-standard", shape: "mono" }); set("beam", { material: "200x200" })',
       ),
     );
@@ -363,8 +363,20 @@ test.describe('3D modeling', () => {
   test('Move takes hold of a whole roof, or of several things, with nothing selected before', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);
-    type Placed = { id: string; kind: string; group?: string; start?: P; origin?: P; at?: P; points?: P[] };
-    type P = { x: number; y: number; z: number };
+    interface Placed {
+      id: string;
+      kind: string;
+      group?: string;
+      start?: P;
+      origin?: P;
+      at?: P;
+      points?: P[];
+    }
+    interface P {
+      x: number;
+      y: number;
+      z: number;
+    }
     const items = async (): Promise<Placed[]> => (await model(page)).items;
     const placeOf = (i: Placed) => (i.start ?? i.origin ?? i.at ?? i.points![0])!;
     const before = await items();
@@ -991,7 +1003,7 @@ test.describe('loads by building codes', () => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);
     await page.evaluate(() =>
-      (window as unknown as { solsmith: { run(s: string): unknown } }).solsmith.run(
+      (window as unknown as { solsmith: { run: (s: string) => unknown } }).solsmith.run(
         'site({ code: "ru", snow: 1.8, wind: 0.23, soil: "sand", frost: 1.2 });' +
           'const h = house({ warm: true, foot: "joists", at: [0, 0, 300] }); piles({ under: h.id })',
       ),
@@ -1063,7 +1075,7 @@ test.describe('loads by building codes', () => {
     await page.getByRole('button', { name: 'Roof', exact: true }).click();
     const dialog = page.getByRole('dialog');
     const answer = dialog.getByRole('status').filter({ hasText: 'Cheapest that holds: about' });
-    const cost = async () => Number((await answer.innerText()).match(/about ([\d,]+)/)![1]!.replaceAll(',', ''));
+    const cost = async () => Number(/about ([\d,]+)/.exec(await answer.innerText())![1]!.replaceAll(',', ''));
     await expect(answer).toBeVisible(WORKED);
     const before = await cost();
     await dialog.getByLabel('Margin of safety').fill('2');
@@ -1157,7 +1169,7 @@ test.describe('heat', () => {
     // a recuperator keeps heat in, but in such frost it is itself kept from ice by a heater, unless it gives moisture back too
     const air = page.locator('summary').filter({ hasText: /^Air/ });
     const watts = async () => {
-      const [, value, kilo] = (await air.innerText()).match(/([\d.,]+)\s*(k?)W/)!;
+      const [, value, kilo] = /([\d.,]+)\s*(k?)W/.exec(await air.innerText())!;
       return Number(value!.replace(',', '')) * (kilo ? 1000 : 1);
     };
     const before = await watts();
@@ -1351,7 +1363,7 @@ test('a project of a US user from before SI units is shown as it was, and lookin
   const { session } = JSON.parse(before) as { session: unknown };
   await fresh(page, '/modeling/design');
   await page.goto('./icon.svg');
-  await page.evaluate(([k, state]) => localStorage.setItem(k!, state!), [KEY, JSON.stringify({ state: session, version: 1 })] as const);
+  await page.evaluate(([k, state]) => localStorage.setItem(k, state), [KEY, JSON.stringify({ state: session, version: 1 })] as const);
   await page.goto('./#/modeling/loads');
   const snow = page.getByLabel(/^Ground snow load/);
   await expect(snow).toHaveValue('42.5');

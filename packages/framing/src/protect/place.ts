@@ -79,7 +79,7 @@ interface Body {
   readonly id: string;
   readonly what: 'concrete' | 'filled' | 'hidden';
   readonly box: Bounds;
-  has(p: Vec3): boolean;
+  has: (p: Vec3) => boolean;
 }
 /** Something that keeps rain off. */
 type Lid = (from: Vec3, dir: Vec3) => boolean;
@@ -239,7 +239,7 @@ interface FlatPanel {
   readonly size: { readonly u: readonly [number, number]; readonly v: readonly [number, number] };
   /** mm². */
   readonly area: number;
-  inside(u: number, v: number): boolean;
+  inside: (u: number, v: number) => boolean;
 }
 type Ring = readonly (readonly [number, number])[];
 function flatOf(p: Panel): FlatPanel {
@@ -376,8 +376,8 @@ const boxLid =
 
 interface Room {
   /** Whether a place is over the plan of the house, or right beside it. */
-  over(p: Vec3): boolean;
-  at(p: Vec3): 'room' | 'cold' | 'roof' | 'gap' | 'crawl';
+  over: (p: Vec3) => boolean;
+  at: (p: Vec3) => 'room' | 'cold' | 'roof' | 'gap' | 'crawl';
 }
 const BESIDE = 400; // mm: the layers outside the frame
 
@@ -388,15 +388,15 @@ function roomsOf(model: Around, find: Find): Room[] {
     const { origin: o, length: L, width: W, top } = h.footprint;
     const floor = floorOf(model.items, h.id, h.made.with as unknown as HouseSpec, find);
     const isWarm = wool.some((i) => i.group === h.id);
-    const isIn = (p: Vec3, by = 0) => p.x > o.x - by && p.x < o.x + L + by && p.y > o.y - by && p.y < o.y + W + by;
+    const isInside = (p: Vec3, by = 0) => p.x > o.x - by && p.x < o.x + L + by && p.y > o.y - by && p.y < o.y + W + by;
     // insulation between here and the rooms below
     const under = (p: Vec3) =>
       flats.some(({ flat: f }) => Math.abs(f.frame.side.z) > 0.2 && levelAt(f, p) < p.z && levelAt(f, p) > floor && isUnder(f, p));
     return {
-      over: (p) => isIn(p, BESIDE),
+      over: (p) => isInside(p, BESIDE),
       at: (p) => {
         if (p.z < floor) return 'crawl';
-        if (!isIn(p)) return p.z > top ? 'roof' : 'gap';
+        if (!isInside(p)) return p.z > top ? 'roof' : 'gap';
         return isWarm && !(p.z > top && under(p)) ? 'room' : 'cold';
       },
     };

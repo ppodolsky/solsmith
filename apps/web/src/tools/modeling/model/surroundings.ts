@@ -9,7 +9,7 @@ export interface Surroundings extends Pick<FramingModel, 'preset' | 'site' | 'cu
 }
 
 /** Surroundings to look at and change in place of the open project's: those new projects start with. */
-export const OtherSurroundings = createContext<(Surroundings & { setSite(site: LoadSite): void }) | null>(null);
+export const OtherSurroundings = createContext<(Surroundings & { setSite: (site: LoadSite) => void }) | null>(null);
 
 /** Those of the open project, unless others are looked at. */
 export function useSurroundings(): Surroundings {

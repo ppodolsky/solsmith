@@ -108,7 +108,10 @@ export class LocalLibrary {
     const m = this.meta(id);
     this.storage.removeItem(ITEM(id));
     if (!m) return;
-    if (m.syncedAt == null && !m.sent) return this.forget(id); // it never left this device
+    if (m.syncedAt == null && !m.sent) {
+      this.forget(id);
+      return;
+    } // it never left this device
     this.putMeta({ ...m, deleted: true, updatedAt: Math.max(Date.now(), m.updatedAt + 1) });
   }
 
@@ -119,7 +122,9 @@ export class LocalLibrary {
 
   private index(): SketchMeta[] {
     try {
-      return (JSON.parse(this.storage.getItem(INDEX) ?? '[]') as SketchMeta[]).filter((m) => m && typeof m.id === 'string');
+      return (JSON.parse(this.storage.getItem(INDEX) ?? '[]') as (SketchMeta | null)[]).filter(
+        (m): m is SketchMeta => typeof m?.id === 'string',
+      );
     } catch {
       return [];
     }
@@ -135,10 +140,10 @@ export class LocalLibrary {
 /** The signed-in user's copies. `put` never overwrites a version the caller hasn't seen. */
 export interface CloudLibrary {
   /** Everything of a tool, deletion markers included. */
-  list(tool: string): Promise<SketchMeta[]>;
-  load(id: string): Promise<StoredSketch | null>;
+  list: (tool: string) => Promise<SketchMeta[]>;
+  load: (id: string) => Promise<StoredSketch | null>;
   /** Writes if the cloud still has version `expected` (null: has none); false if somebody was faster. */
-  put(sketch: StoredSketch, expected: number | null): Promise<boolean>;
+  put: (sketch: StoredSketch, expected: number | null) => Promise<boolean>;
 }
 
 export interface SyncOptions {
@@ -186,7 +191,10 @@ export function syncedLibrary(local: LocalLibrary, cloud: CloudLibrary, opts: Sy
   const agreed = (id: string, at: number) => {
     const m = local.meta(id);
     if (!m) return;
-    if (m.deleted && m.updatedAt === at) return local.forget(id);
+    if (m.deleted && m.updatedAt === at) {
+      local.forget(id);
+      return;
+    }
     const { sent: _sent, ...rest } = m;
     local.putMeta({ ...rest, owner: opts.owner, syncedAt: at });
   };
@@ -214,11 +222,20 @@ export function syncedLibrary(local: LocalLibrary, cloud: CloudLibrary, opts: Sy
     opts.flush?.();
     const ours = localCopy(id); // as it is now, after waiting for the network
     if (!ours) return;
-    if (!theirs) return void (await send(ours, null));
+    if (!theirs) {
+      await send(ours, null);
+      return;
+    }
     // our own earlier save whose answer got lost, or a deletion older than our edit: go on from it
     const seen = ours.sent?.includes(theirs.updatedAt) || theirs.updatedAt === ours.syncedAt;
-    if (seen || (theirs.deleted && !ours.deleted)) return void (await send(ours, theirs.updatedAt));
-    if (ours.deleted || (theirs.name === ours.name && same(theirs.data, ours.data))) return adopt(theirs);
+    if (seen || (theirs.deleted && !ours.deleted)) {
+      await send(ours, theirs.updatedAt);
+      return;
+    }
+    if (ours.deleted || (theirs.name === ours.name && same(theirs.data, ours.data))) {
+      adopt(theirs);
+      return;
+    }
     const { syncedAt: _syncedAt, sent: _sent, ...rest } = ours;
     const copy: StoredSketch = { ...rest, id: opts.newId(), name: opts.copyName(ours.name), owner: opts.owner };
     local.put(copy);
@@ -239,7 +256,7 @@ export function syncedLibrary(local: LocalLibrary, cloud: CloudLibrary, opts: Sy
         for (const t of theirs) {
           const l = local.meta(t.id);
           if (l && !mine(l)) continue;
-          if (l && l.updatedAt === t.updatedAt) {
+          if (l?.updatedAt === t.updatedAt) {
             if (!clean(l)) agreed(l.id, t.updatedAt);
           } else if (l ? clean(l) : !t.deleted) {
             const s = t.deleted ? { ...t, data: null } : await cloud.load(t.id);

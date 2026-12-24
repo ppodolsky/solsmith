@@ -26,6 +26,15 @@ export interface Placement {
   readonly proven: boolean;
 }
 
+/** A placement that was tried: turn, shift, piles within tolerance and how far off the others are. */
+interface Fit {
+  readonly a: number;
+  readonly t: Vec2;
+  readonly score: number;
+  readonly msq: number;
+  readonly pinBad: boolean;
+}
+
 /**
  * Measurements between piles cannot see a rigid motion of the whole field, so we choose the
  * rigid placement of the design field (rotation + shift, never scale) that leaves the most piles
@@ -84,7 +93,8 @@ export function bestPlacement(
     return ts;
   };
 
-  let best: { a: number; t: Vec2; score: number; msq: number; pinBad: boolean } | null = null;
+  let best: Fit | null = null;
+  const bestSoFar = () => best; // it changes inside `evalAngle`, which the compiler does not follow
   const evalAngle = (a: number): void => {
     const q = centres(a);
     for (const t of candidates(q, r)) {
@@ -120,13 +130,14 @@ export function bestPlacement(
 
   // stage 2: local refinement, halving the step while it improves
   let step = step0;
-  for (let round = 0; round < 6 && step > 4e-5 && best; round++) {
+  for (let round = 0; round < 6 && step > 4e-5; round++) {
     step /= 2;
     let improved = false;
     for (const d of [-2, -1, 1, 2]) {
-      const prev = best;
-      evalAngle((best as { a: number }).a + d * step);
-      if (best !== prev) improved = true;
+      const prev = bestSoFar();
+      if (!prev) return null;
+      evalAngle(prev.a + d * step);
+      if (bestSoFar() !== prev) improved = true;
     }
     if (!improved) break;
   }
@@ -156,7 +167,7 @@ export function bestPlacement(
     return true;
   };
   const proven = verify();
-  const b = best as { a: number; t: Vec2; score: number; pinBad: boolean } | null;
+  const b = bestSoFar();
   if (!b) return null;
 
   // corrections from the same q and t as the score, so the move list and the count agree bit for bit

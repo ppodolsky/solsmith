@@ -53,7 +53,7 @@ export const PROTECT_QUERIES = {
     answer: ({ model }, [what]) => {
       const p = protectionOf(model, finder(model));
       const ids = what === undefined ? null : idsOf(things(model, what));
-      const own = (list: readonly string[]) => (ids ? list.filter((id) => ids.has(id)) : list);
+      const own = (all: readonly string[]) => (ids ? all.filter((id) => ids.has(id)) : all);
       return JSON.parse(
         JSON.stringify({
           on: p.on,

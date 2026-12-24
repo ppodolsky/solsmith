@@ -15,23 +15,23 @@ import type {
  * what a new point is (bare point, pile, …) and records changes (undo, persistence).
  */
 export interface CadOps {
-  movePoint(id: string, to: Vec2): void;
-  setPointPosition(id: string, to: Vec2): void;
+  movePoint: (id: string, to: Vec2) => void;
+  setPointPosition: (id: string, to: Vec2) => void;
   /** A new point for a drawing tool (`tool` = 'point' or a domain tool id) with auto-constraints. */
-  place(tool: string, at: Vec2, infer: (id: string) => ConstraintDraft[]): string;
-  addLine(a: string, b: string, construction?: boolean): string;
+  place: (tool: string, at: Vec2, infer: (id: string) => ConstraintDraft[]) => string;
+  addLine: (a: string, b: string, construction?: boolean) => string;
   /** A rectangle between two corners; its points, or null when it has no size. */
-  addRectangle(from: Corner, to: Corner): string[] | null;
+  addRectangle: (from: Corner, to: Corner) => string[] | null;
   /** A circle; returns its centre point. */
-  addCircle(centre: Corner, r: number): string;
+  addCircle: (centre: Corner, r: number) => string;
   /** A text centred on a point; returns the point. */
-  addText(at: Corner, text: string, height: number): string;
-  updateElement(id: string, patch: { r?: number }): void;
-  addConstraints(drafts: readonly ConstraintDraft[]): { added: string[]; redundant: number };
-  updateConstraint(id: string, patch: Record<string, unknown>): void;
-  remove(r: Removal): void;
+  addText: (at: Corner, text: string, height: number) => string;
+  updateElement: (id: string, patch: { r?: number }) => void;
+  addConstraints: (drafts: readonly ConstraintDraft[]) => { added: string[]; redundant: number };
+  updateConstraint: (id: string, patch: Record<string, unknown>) => void;
+  remove: (r: Removal) => void;
   /** Runs a "create" selection action: a new point (what goes on it is the owner's call). */
-  create(action: SelectionAction, ctx: SelectionContext): string;
+  create: (action: SelectionAction, ctx: SelectionContext) => string;
 }
 
 export interface CadModel<E extends Element = Element> {

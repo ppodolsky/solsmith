@@ -34,7 +34,7 @@ export function readLandXml(text: string): ReadSurvey {
     for (const f of surface[0].matchAll(/<F\b([^>]*)>([^<]+)<\/F>/gi)) {
       if (/\bi\s*=\s*"1"/.test(f[1]!)) continue; // a face that is there but not to be seen
       const corners = f[2]!.trim().split(/\s+/).slice(0, 3).map((id) => ids.get(id)); // prettier-ignore
-      if (corners.length === 3 && corners.every((c) => c !== undefined)) triangles.push(...(corners as number[]));
+      if (corners.length === 3 && corners.every((c) => c !== undefined)) triangles.push(...corners);
     }
     if (!points.length) continue;
     taken = /\bname\s*=\s*"([^"]*)"/.exec(surface[0])?.[1] ?? '';

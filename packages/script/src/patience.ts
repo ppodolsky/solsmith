@@ -2,8 +2,10 @@
 export type Work<T> = Generator<void, T, void>;
 
 /** Thrown where a script has to wait for long work, to those who said that they will run it again. */
-class Pause {
-  constructor(readonly work: Work<unknown>) {}
+class Pause extends Error {
+  constructor(readonly work: Work<unknown>) {
+    super('waits for long work');
+  }
 }
 export const isPause = (e: unknown): boolean => e instanceof Pause;
 

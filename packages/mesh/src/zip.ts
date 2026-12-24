@@ -17,7 +17,7 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
 
 function crc32(data: Uint8Array): number {
   let c = 0xffffffff;
-  for (let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);
+  for (const byte of data) c = CRC[(c ^ byte) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -27,7 +27,7 @@ const MAX_ENTRY = 512 * 1024 * 1024;
 export interface ZipReader {
   readonly names: readonly string[];
   /** The entry's bytes, or null when there is none by that name. */
-  read(name: string): Promise<Uint8Array | null>;
+  read: (name: string) => Promise<Uint8Array | null>;
 }
 
 export function openZip(data: Uint8Array): ZipReader {
@@ -90,7 +90,7 @@ async function inflate(packed: Uint8Array, size: number, name: string): Promise<
       n += value.length;
     }
   } catch (e) {
-    void reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => undefined);
     throw e instanceof ZipError ? e : new ZipError(`${name} is damaged`);
   }
 }

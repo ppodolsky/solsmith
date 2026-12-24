@@ -141,7 +141,9 @@ export const PROJECT = {
     run: (p, [given]) => {
       if (given === null || typeof given !== 'object' || Array.isArray(given))
         throw new ScriptError('prices go in { material: { value, per } }');
-      const all = Object.entries({ ...p.model.settings.prices, ...given }).filter(([, v]) => v != null) as [string, Price][];
+      const all = Object.entries({ ...p.model.settings.prices, ...(given as Readonly<Record<string, Json>>) }).filter(
+        ([, v]) => v != null,
+      ) as [string, Price][];
       return change(p, { settings: checked(() => readSettings({ ...p.model.settings, prices: Object.fromEntries(all) })) });
     },
   },

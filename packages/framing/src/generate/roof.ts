@@ -81,7 +81,7 @@ type Find = (id: string) => Material | undefined;
 
 interface Slope {
   /** Level of the underside of the rafters at `y`. */
-  under(y: number): number;
+  under: (y: number) => number;
   /** Lower end of the plan range, upper end of it. */
   readonly y0: number;
   readonly y1: number;
@@ -258,7 +258,7 @@ function roofAsMade(spec: RoofSpec, find: Find, group: string, name: string): Ge
           turn: l === lines[0] ? 2 : 0,
           depth: post.height,
           from: level,
-          bottom: mount!.bottom,
+          bottom: mount.bottom,
           corner: i === 0 || i === posts.length - 1,
         });
       if (spec.piles && (long || l === lines[2])) drivePile(b, spec.piles, stick(spec.piles.material), at(x, l.y, level));
@@ -387,16 +387,16 @@ function roofAsMade(spec: RoofSpec, find: Find, group: string, name: string): Ge
     if (isJoined && beam) along('plate', beam, line, top + beamH / 2, [], undefined, true, [0, L]);
     if (tie)
       rafterXs.forEach((x, i) => {
-        const beside = x + (i === rafterXs.length - 1 ? -1 : 1) * ((rafter.width + tie.width) / 2);
+        const tieX = x + (i === rafterXs.length - 1 ? -1 : 1) * ((rafter.width + tie.width) / 2);
         const z = bearing + tie.height / 2;
         const past = outside && beamW / 2 - inset; // over the beams, which stand outside the container
         const lay = (y: number, from: number, to: number) => b.stick('tie', tie, at(y, from, z), at(y, to, z));
         if (isJoined) {
           // end to end over the line of support, with a piece of the same board on the side away from the rafter
-          lay(beside, -past, line);
-          lay(beside, line, W + past);
-          lay(beside + Math.sign(beside - x) * tie.width, line - SPLICE / 2, line + SPLICE / 2);
-        } else lay(beside, -past, W + past);
+          lay(tieX, -past, line);
+          lay(tieX, line, W + past);
+          lay(tieX + Math.sign(tieX - x) * tie.width, line - SPLICE / 2, line + SPLICE / 2);
+        } else lay(tieX, -past, W + past);
       });
   }
 

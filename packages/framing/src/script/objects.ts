@@ -4,7 +4,7 @@ import { freeSpot } from '../generate/start';
 import { groundOf } from '../model/ground';
 import type { FramingModel, Item } from '../model/model';
 import { putObjects, readObjects, type Kit } from '../presets/objects';
-import { checked, finder, idsOf, materialIn, pointIn, some, textOf } from './read';
+import { checked, finder, idsOf, materialIn, pointIn, asPoint, some, textOf } from './read';
 import { change, type Project, type Verbs } from './state';
 
 /** Verbs about things kept together: putting in what was stored, and making things one. */
@@ -59,6 +59,6 @@ export const OBJECT_QUERIES = {
     says: 'where the next thing goes: the ground to the right of everything, 2 m clear',
     takes: '',
     example: 'container({ size: "20", at: freeSpot() })',
-    answer: ({ model }) => Object.values(placeFor(model)),
+    answer: ({ model }) => asPoint(placeFor(model)),
   },
 } as const satisfies Readonly<Record<string, Query<Project>>>;

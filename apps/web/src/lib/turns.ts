@@ -11,7 +11,9 @@ export async function inTurns<T>(work: Work<T>, isOver = () => false): Promise<T
       const { done, value } = work.next();
       if (done) return value;
     } while (performance.now() < until);
-    await new Promise((next) => setTimeout(next));
+    await new Promise((next) => {
+      setTimeout(next);
+    });
     if (isOver()) return null;
   }
 }

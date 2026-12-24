@@ -15,7 +15,7 @@ const bodies: NamedMesh[] = [
 const code = async (p: Promise<unknown>) =>
   p.then(
     () => null,
-    (e: ImportError) => e.code,
+    (e: unknown) => (e as ImportError).code,
   );
 const vertices = (m: Mesh) => {
   let s = '';
@@ -142,7 +142,7 @@ describe('zip and xml', () => {
   it('stores and finds entries', async () => {
     const z = openZip(await pack({ 'a/ю.txt': 'x'.repeat(10_000) }));
     expect(z.names).toEqual(['a/ю.txt']);
-    expect(new TextDecoder().decode((await z.read('a/ю.txt'))!)).toBe('x'.repeat(10_000));
+    expect(new TextDecoder().decode(await z.read('a/ю.txt'))).toBe('x'.repeat(10_000));
     expect(await z.read('b')).toBeNull();
   });
 

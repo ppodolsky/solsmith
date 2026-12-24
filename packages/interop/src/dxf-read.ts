@@ -156,7 +156,10 @@ interface Shapes {
   texts: { at: XY; height: number; text: string; layer: string }[];
 }
 
-type XY = { x: number; y: number };
+interface XY {
+  x: number;
+  y: number;
+}
 
 function collectShapes(records: readonly EntityRecord[], k: number, warnings: string[]): Shapes {
   const s: Shapes = { points: [], segments: [], circles: [], polylines: [], texts: [] };

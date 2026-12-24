@@ -83,7 +83,7 @@ export function Questions(p: { list: readonly Question[]; answers: Answers; onAn
           key={q.label}
           id={`q-${i}`}
           // what was just chosen is shown before the script has run with it
-          question={Object.hasOwn(p.answers, q.label) ? ({ ...q, value: p.answers[q.label]! } as Question) : q}
+          question={Object.hasOwn(p.answers, q.label) ? { ...q, value: p.answers[q.label]! } : q}
           view={p.view}
           onAnswer={(v) => p.onAnswers({ ...p.answers, [q.label]: v })}
         />
@@ -125,7 +125,7 @@ function Ask({ id, question: q, view, onAnswer }: { id: string; question: Questi
           {...common}
           kinds={[q.of === 'pile' ? 'stick' : q.of]}
           piles={q.of === 'pile'}
-          value={String(q.value)}
+          value={typeof q.value === 'string' ? q.value : null}
           onValue={(v) => v && onAnswer(v)}
         />
       );

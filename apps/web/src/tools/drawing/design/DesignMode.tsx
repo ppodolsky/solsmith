@@ -91,8 +91,9 @@ export default function DesignMode() {
       if (mod && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         select(model.doc.points.map((p) => ({ kind: 'point' as const, id: p.id })));
-      } else if (mod) return;
-      else if (e.key === 'Escape') {
+      } else if (mod) {
+        // that is for the browser
+      } else if (e.key === 'Escape') {
         // first Esc drops the line or shape being drawn, the next one returns to Select
         if (corner) setCorner(null);
         else if (useCadEditor.getState().lineStart) setLineStart(null);

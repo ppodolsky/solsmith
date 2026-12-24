@@ -138,9 +138,9 @@ describe('container templates', () => {
     const { instantiateContainers } = await import('./index');
     const { background, design } = instantiateContainers(['20'], { head: 200, inset: 0 }, 'bg1');
     const rects = background.shapes.filter((s) => s.kind === 'rect');
-    expect(rects.filter((s) => s.kind === 'rect' && s.style === 'outline')).toHaveLength(1);
-    expect(rects.filter((s) => s.kind === 'rect' && s.style === 'detail')).toHaveLength(4);
-    expect(rects.filter((s) => s.kind === 'rect' && s.style === 'fill')).toHaveLength(4);
+    expect(rects.filter((s) => s.style === 'outline')).toHaveLength(1);
+    expect(rects.filter((s) => s.style === 'detail')).toHaveLength(4);
+    expect(rects.filter((s) => s.style === 'fill')).toHaveLength(4);
     expect(pilesOf(design)).toHaveLength(6);
     expect(background.name).toBe("20'");
   });
@@ -169,7 +169,7 @@ describe('set-out of derived piles', () => {
     // and its tapes must not come from C2 (derived) even though C2 is nearer
     const { piles, constraints } = field20();
     const derive = new Set(['C1', 'C2', 'C5']);
-    const ps = piles.map((p) => ({ ...p, setout: derive.has(p.label) ? 'derive' : 'measure' }) as Pile);
+    const ps = piles.map((p): Pile => ({ ...p, setout: derive.has(p.label) ? 'derive' : 'measure' }));
     const pt = (l: string) => ps.find((p) => p.label === l)!.point;
     const cs: CadConstraint[] = [
       ...constraints,
