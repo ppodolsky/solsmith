@@ -5,7 +5,7 @@ import { guessPreset, PRESETS, presetFromId, readPreset, type BuiltInId, type Ow
 interface PresetsState {
   /** The user's presets, on this device. */
   readonly own: readonly OwnPreset[];
-  /** Id of the preset new projects start with; null: guessed from the browser's language. */
+  /** Id of the preset new projects start with; null: that of the country the computer seems to be in. */
   readonly standard: string | null;
   /** Adds a preset or replaces the one with its id. */
   save(p: OwnPreset): void;
@@ -46,11 +46,11 @@ export const usePresets = create<PresetsState>()(
 export const presetById = (id: string): BuiltInId | OwnPreset | null =>
   usePresets.getState().own.find((p) => p.id === id) ?? presetFromId(id);
 
-/** What a new project starts with: the chosen default, else a guess from the browser's language. */
+/** What a new project starts with: the chosen default, else a guess from the time zone and the languages of the browser. */
 export function startPreset(): BuiltInId | OwnPreset {
   const { standard } = usePresets.getState();
   const languages = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
-  return (standard != null ? presetById(standard) : null) ?? guessPreset(languages);
+  return (standard != null ? presetById(standard) : null) ?? guessPreset(languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 export const idOf = (p: BuiltInId | OwnPreset): string => (typeof p === 'string' ? p : p.id);

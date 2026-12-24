@@ -16,8 +16,8 @@ export const shop = {
       description:
         'A steel mount that goes into the side hole of the container’s corner fitting and tightens with one screw. No drilling or welding, and you can take it off and move it.',
       notice:
-        'This is a prototype: we are collecting requests for the first batch and nothing is in stock. The pictures are 3D models and dimensions may change slightly. The safe load will be published after testing, and we won’t sell the mount before that. Not for lifting containers or fixing roofs.',
-      caution: 'Load not tested yet; not for fixing roofs.',
+        'This is a prototype: we are collecting requests for the first batch. The safe load, for roofs too, will be published after testing, and we won’t sell the mount before that. Dimensions may change slightly. Not for lifting containers.',
+      caution: 'Load not tested yet.',
       images: {
         main: 'Mount on a container’s corner fitting',
         example: 'Example: floodlight on a pole',
@@ -29,6 +29,7 @@ export const shop = {
         camera: 'Security camera',
         sign: 'Sign or nameplate',
         post: 'Small post or bracket',
+        roof: 'Roof or canopy, once the load is tested',
       },
       specs: {
         plate: { label: 'Outer plate', value: '131 × 87 mm, 20 mm thick' },

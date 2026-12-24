@@ -1,8 +1,8 @@
-import { SOILS } from '@buildkit/physics';
+import { GROUND_WATER, SOILS } from '@buildkit/physics';
 import { ExternalLink } from 'lucide-react';
-import { useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SAFETY, safetyOf, type LoadSite } from '@buildkit/framing';
+import { SAFETY, safetyOf, type FramingModel, type LoadSite } from '@buildkit/framing';
 import {
   CODE_IDS,
   CODES,
@@ -22,28 +22,99 @@ import {
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
+import { useProject } from '@/project/store';
 import { Section } from '../ui';
 import { useUnits } from '../model/derived';
 import type { Quantity } from '../model/units';
 import { QuantityInput } from '../QuantityInput';
 import { SafetyField } from '../SafetyField';
-import { frostOf, setSite, useMatters, usePresetBase, useSite } from './site';
+import { frostOf, mattersIn, setSite, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
 const SOURCE: Readonly<Record<CodeId, DocId>> = { ru: 'sp20', eu: 'en1991-1-3', us: 'asce7-22', ca: 'nbc2020' };
 
 const kept = (site: LoadSite | null): Partial<LoadSite> => {
-  const { soil, frost, cargo, margin } = site ?? {};
-  return { ...(soil && { soil }), ...(frost != null && { frost }), ...(cargo != null && { cargo }), ...(margin && { margin }) };
+  const { soil, water, frost, cargo, margin } = site ?? {};
+  return {
+    ...(soil && { soil }),
+    ...(water && { water }),
+    ...(frost != null && { frost }),
+    ...(cargo != null && { cargo }),
+    ...(margin && { margin }),
+  };
 };
 
-/** The code, and what its maps say about the place. */
+/** The code, and what its maps say about the place; with what is needed less often folded away. */
 export function SiteCard() {
+  const { t } = useTranslation('loads');
+  const site = useSite();
+  const matters = mattersIn(useProject((s) => s.model));
+  return (
+    <Section title={t('site.title')}>
+      <SiteFields matters={matters} />
+      {site && (
+        <>
+          <SafetyField
+            id="l-safety"
+            value={safetyOf(site)}
+            onValue={(v) => setSite({ ...site, margin: v > SAFETY.least ? v - SAFETY.least : undefined })}
+          />
+          <More key={site.code} site={site} matters={matters} />
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Where it will stand, as a line in the window of something: what is known of it, or a way to say it there. */
+export function SiteLine({ model }: { model: FramingModel }) {
+  const { t } = useTranslation('loads');
+  const { t: tf } = useTranslation('framing');
+  const u = useUnits();
+  const site = useSite();
+  const matters = mattersIn(model);
+  const [wasKnown] = useState(() => isKnown(site));
+  const [isAsked, setAsked] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isAsked) fields.current?.querySelector('select')?.focus();
+  }, [isAsked]);
+  if (!wasKnown && !isAsked)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {tf('worked.usual')}{' '}
+        <button type="button" className="text-left font-medium text-foreground underline underline-offset-2" onClick={() => setAsked(true)}>
+          {tf('worked.site')}
+        </button>
+      </p>
+    );
+  const of = (load: 'snow' | 'wind') => {
+    const value = site?.[load];
+    return value == null ? [] : [t(`site.said.${load}`, { value: u[measured(site!.code, load)](value) })];
+  };
+  const said = [...of('snow'), ...of('wind'), ...(isKnown(site) && matters.soil && !site?.soil ? [t('site.said.noSoil')] : [])];
+  return (
+    <Fold title={t('site.title')} note={said.join(', ')} startsOpen={isAsked}>
+      <div ref={fields} className="space-y-3">
+        <SiteFields matters={matters} />
+      </div>
+    </Fold>
+  );
+}
+
+type Matters = ReturnType<typeof mattersIn>;
+
+const isKnown = (site: LoadSite | null) => site?.snow != null && site.wind != null;
+const measured = (code: CodeId, load: 'snow' | 'wind') => (CODES[code].site[load].unit === 'm/s' ? 'speed' : 'pressure');
+const change = (site: LoadSite, patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
+
+/** All that has to be said about the place. */
+function SiteFields({ matters }: { matters: Matters }) {
   const { t } = useTranslation('loads');
   const site = useSite();
   const base = usePresetBase();
   return (
-    <Section title={t('site.title')}>
+    <>
       <Field label={t('site.code')} htmlFor="l-code">
         <NativeSelect
           id="l-code"
@@ -65,61 +136,49 @@ export function SiteCard() {
       </Field>
       {base === 'au' && <p className="text-xs text-muted-foreground">{t('site.noCode')}</p>}
       {base === 'uk' && site?.code === 'eu' && <p className="text-xs text-muted-foreground">{t('site.uk')}</p>}
-      {site && <Place key={site.code} site={site} />}
-    </Section>
+      {site && (
+        <Fragment key={site.code}>
+          <Weather site={site} />
+          {matters.soil && <Ground site={site} />}
+          {!isKnown(site) && <Help code={site.code} />}
+        </Fragment>
+      )}
+    </>
   );
 }
 
-function Place({ site }: { site: LoadSite }) {
-  const { t } = useTranslation('loads');
-  const matters = useMatters();
+/** A label with the unit its field is typed in. */
+function Named({ label, q }: { label: string; q: Quantity }) {
   const u = useUnits();
-  const frost = frostOf(site);
-  /** A label with the unit its field is typed in. */
-  const named = (label: string, q: Quantity) => (
+  return (
     <span>
       {label} <span className="font-normal text-muted-foreground">{u.field(q).unit}</span>
     </span>
   );
-  const asksFrost = matters.soil && !!site.soil && site.soil !== 'gravel' && site.soil !== 'bad';
-  const frostField = asksFrost && (
-    <Field label={named(t('site.frost'), 'level')} htmlFor="l-frost">
-      <QuantityInput
-        id="l-frost"
-        quantity="level"
-        value={site.frost ?? null}
-        min={0}
-        max={5}
-        allowEmpty
-        placeholder="—"
-        usual={frost?.depth}
-        onValue={(v) => set({ frost: v ?? undefined })}
-      />
-      {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
-    </Field>
-  );
+}
+
+function Weather({ site }: { site: LoadSite }) {
+  const { t } = useTranslation('loads');
+  const u = useUnits();
   const spec = CODES[site.code].site;
-  const measured = (load: 'snow' | 'wind') => (spec[load].unit === 'm/s' ? 'speed' : 'pressure');
-  const set = (patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
-  const terrains = t(`site.terrains.${site.code}`, { returnObjects: true }) as Record<string, string>;
   const choice = (load: 'snow' | 'wind') => {
     const { districts, max } = spec[load];
     if (!districts)
       return (
         <QuantityInput
           id={`l-${load}`}
-          quantity={measured(load)}
+          quantity={measured(site.code, load)}
           value={site[load]}
           min={0}
           max={max}
           allowEmpty
           placeholder="—"
-          onValue={(v) => set({ [load]: v })}
+          onValue={(v) => change(site, { [load]: v })}
         />
       );
     const options = districts.map((d) => (
       <option key={d.name} value={d.name}>
-        {t('site.district', { name: d.name, value: u[measured(load)](d.value) })}
+        {t('site.district', { name: d.name, value: u[measured(site.code, load)](d.value) })}
       </option>
     ));
     const chosen = districts.find((d) => d.value === site[load])?.name ?? '';
@@ -130,7 +189,7 @@ function Place({ site }: { site: LoadSite }) {
           id="l-wind"
           className="[&>select]:font-sans"
           value={chosen}
-          onChange={(e) => set({ wind: districts.find((d) => d.name === e.target.value)?.value ?? null })}
+          onChange={(e) => change(site, { wind: districts.find((d) => d.name === e.target.value)?.value ?? null })}
         >
           <option value="">{t('site.choose')}</option>
           {options}
@@ -144,7 +203,7 @@ function Place({ site }: { site: LoadSite }) {
         onChange={(e) => {
           const town = RU_TOWNS.find(([name]) => name === e.target.value);
           const snow = town?.[1] ?? districts.find((d) => d.name === e.target.value)?.value ?? null;
-          set({ snow, ...(town && { place: town[0] }) });
+          change(site, { snow, ...(town && { place: town[0] }) });
         }}
       >
         <option value="">{t('site.choose')}</option>
@@ -159,39 +218,18 @@ function Place({ site }: { site: LoadSite }) {
       </NativeSelect>
     );
   };
-  const source = DOCS[SOURCE[site.code]];
-  const { grades } = TIMBER[site.code];
-  const grade = gradeOf(site.code, site.timber);
-  const gradeName = (id: string) => {
-    const name = grades.find((g) => g.id === id)?.name ?? id;
-    return site.code === 'ru' ? t('site.grade', { name }) : name;
-  };
-  const known = site.snow != null && site.wind != null;
-  const help = (
-    <p className="text-xs leading-relaxed text-muted-foreground">
-      {t(`site.help.${site.code}`)}{' '}
-      <a
-        href={source.url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
-      >
-        {t('site.where')} <ExternalLink className="size-3" />
-      </a>
-    </p>
-  );
   return (
     <>
       <FieldRow cols={2}>
-        <Field label={named(t(`site.snow.${site.code}`), measured('snow'))} htmlFor="l-snow">
+        <Field label={<Named label={t(`site.snow.${site.code}`)} q={measured(site.code, 'snow')} />} htmlFor="l-snow">
           {choice('snow')}
         </Field>
-        <Field label={named(t(`site.wind.${site.code}`), measured('wind'))} htmlFor="l-wind">
+        <Field label={<Named label={t(`site.wind.${site.code}`)} q={measured(site.code, 'wind')} />} htmlFor="l-wind">
           {choice('wind')}
         </Field>
       </FieldRow>
       {spec.rain && (
-        <Field label={named(t('site.rain'), 'pressure')} htmlFor="l-rain">
+        <Field label={<Named label={t('site.rain')} q="pressure" />} htmlFor="l-rain">
           <QuantityInput
             id="l-rain"
             quantity="pressure"
@@ -200,76 +238,166 @@ function Place({ site }: { site: LoadSite }) {
             max={spec.rain.max}
             allowEmpty
             placeholder="—"
-            onValue={(rain) => set({ rain })}
+            onValue={(rain) => change(site, { rain })}
           />
         </Field>
       )}
-      {matters.soil && (
-        <Field label={t('site.soil')} htmlFor="l-soil">
-          <NativeSelect
-            id="l-soil"
-            className="[&>select]:font-sans"
-            value={site.soil ?? ''}
-            onChange={(e) => set({ soil: SOILS.find((s) => s === e.target.value) })}
-          >
-            <option value="">{t('site.choose')}</option>
-            {SOILS.map((s) => (
-              <option key={s} value={s}>
-                {t(`site.soils.${s}`)}
-              </option>
-            ))}
-          </NativeSelect>
-          <p className="text-xs leading-relaxed text-muted-foreground">{t('site.soilHint')}</p>
+    </>
+  );
+}
+
+const asksFrost = (site: LoadSite) => !!site.soil && site.soil !== 'gravel' && site.soil !== 'bad';
+
+/** What it stands in, and how deep that freezes. */
+function Ground({ site }: { site: LoadSite }) {
+  const { t } = useTranslation('loads');
+  const frost = frostOf(site);
+  return (
+    <>
+      <Field label={t('site.soil')} htmlFor="l-soil">
+        <NativeSelect
+          id="l-soil"
+          className="[&>select]:font-sans"
+          value={site.soil ?? ''}
+          onChange={(e) => change(site, { soil: SOILS.find((s) => s === e.target.value) })}
+        >
+          <option value="">{t('site.choose')}</option>
+          {SOILS.map((s) => (
+            <option key={s} value={s}>
+              {t(`site.soils.${s}`)}
+            </option>
+          ))}
+        </NativeSelect>
+        <p className="text-xs leading-relaxed text-muted-foreground">{t('site.soilHint')}</p>
+      </Field>
+      {asksFrost(site) && (
+        <>
+          {site.soil !== 'soft' && (
+            <Field label={t('site.water')} htmlFor="l-water">
+              <NativeSelect
+                id="l-water"
+                className="[&>select]:font-sans"
+                value={site.water ?? 'usual'}
+                onChange={(e) => {
+                  const water = GROUND_WATER.find((w) => w === e.target.value);
+                  change(site, { water: water === 'usual' ? undefined : water });
+                }}
+              >
+                {GROUND_WATER.map((w) => (
+                  <option key={w} value={w}>
+                    {t(`site.waters.${w}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
+          {site.code !== 'ru' && <FrostPlaces site={site} />}
+          {frost && site.frost == null && <FrostNote frost={frost} />}
+          {frost == null && <FrostField site={site} />}
+        </>
+      )}
+    </>
+  );
+}
+
+function FrostField({ site }: { site: LoadSite }) {
+  const { t } = useTranslation('loads');
+  const frost = frostOf(site);
+  return (
+    <Field label={<Named label={t('site.frost')} q="level" />} htmlFor="l-frost">
+      <QuantityInput
+        id="l-frost"
+        quantity="level"
+        value={site.frost ?? null}
+        min={0}
+        max={5}
+        allowEmpty
+        placeholder="—"
+        usual={frost?.depth}
+        onValue={(v) => change(site, { frost: v ?? undefined })}
+      />
+      {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
+    </Field>
+  );
+}
+
+/** Where to look up what is asked. */
+function Help({ code }: { code: CodeId }) {
+  const { t } = useTranslation('loads');
+  return (
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {t(`site.help.${code}`)}{' '}
+      <a
+        href={DOCS[SOURCE[code]].url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
+      >
+        {t('site.where')} <ExternalLink className="size-3" />
+      </a>
+    </p>
+  );
+}
+
+/** What has a usual answer. */
+function More({ site, matters }: { site: LoadSite; matters: Matters }) {
+  const { t } = useTranslation('loads');
+  const spec = CODES[site.code].site;
+  const terrains = t(`site.terrains.${site.code}`, { returnObjects: true }) as Record<string, string>;
+  const { grades } = TIMBER[site.code];
+  const grade = gradeOf(site.code, site.timber);
+  const gradeName = (id: string) => {
+    const name = grades.find((g) => g.id === id)?.name ?? id;
+    return site.code === 'ru' ? t('site.grade', { name }) : name;
+  };
+  return (
+    <Fold title={t('site.more')} note={`${terrains[site.terrain]} · ${gradeName(grade)}`}>
+      <Field label={t('site.terrain')} htmlFor="l-terrain">
+        <NativeSelect
+          id="l-terrain"
+          className="[&>select]:font-sans"
+          value={site.terrain}
+          onChange={(e) => change(site, { terrain: e.target.value })}
+        >
+          {spec.terrains.map((x) => (
+            <option key={x} value={x}>
+              {terrains[x]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field label={t('site.timber')} htmlFor="l-timber">
+        <NativeSelect
+          id="l-timber"
+          className="[&>select]:font-sans"
+          value={grade}
+          onChange={(e) => change(site, { timber: e.target.value })}
+        >
+          {grades.map((g) => (
+            <option key={g.id} value={g.id}>
+              {gradeName(g.id)}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
+      {matters.soil && asksFrost(site) && frostOf(site) != null && <FrostField site={site} />}
+      {matters.box && (
+        <Field label={<Named label={t('site.cargo')} q="cargo" />} htmlFor="l-cargo">
+          <QuantityInput
+            id="l-cargo"
+            quantity="cargo"
+            value={site.cargo ?? null}
+            min={0}
+            max={40}
+            allowEmpty
+            usual={ISO1496.rating.value}
+            onValue={(v) => change(site, { cargo: v ?? undefined })}
+          />
         </Field>
       )}
-      {asksFrost && site.code !== 'ru' && <FrostPlaces site={site} />}
-      {asksFrost && frost && site.frost == null && <FrostNote frost={frost} />}
-      {frost == null && frostField}
-      <SafetyField id="l-safety" value={safetyOf(site)} onValue={(v) => set({ margin: v > SAFETY.least ? v - SAFETY.least : undefined })} />
-      {!known && help}
-      <Fold title={t('site.more')} note={`${terrains[site.terrain]} · ${gradeName(grade)}`}>
-        <Field label={t('site.terrain')} htmlFor="l-terrain">
-          <NativeSelect
-            id="l-terrain"
-            className="[&>select]:font-sans"
-            value={site.terrain}
-            onChange={(e) => set({ terrain: e.target.value })}
-          >
-            {spec.terrains.map((x) => (
-              <option key={x} value={x}>
-                {terrains[x]}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field label={t('site.timber')} htmlFor="l-timber">
-          <NativeSelect id="l-timber" className="[&>select]:font-sans" value={grade} onChange={(e) => set({ timber: e.target.value })}>
-            {grades.map((g) => (
-              <option key={g.id} value={g.id}>
-                {gradeName(g.id)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
-        {frost != null && frostField}
-        {matters.box && (
-          <Field label={named(t('site.cargo'), 'cargo')} htmlFor="l-cargo">
-            <QuantityInput
-              id="l-cargo"
-              quantity="cargo"
-              value={site.cargo ?? null}
-              min={0}
-              max={40}
-              allowEmpty
-              usual={ISO1496.rating.value}
-              onValue={(v) => set({ cargo: v ?? undefined })}
-            />
-          </Field>
-        )}
-        {known && help}
-      </Fold>
-    </>
+      {isKnown(site) && <Help code={site.code} />}
+    </Fold>
   );
 }
 

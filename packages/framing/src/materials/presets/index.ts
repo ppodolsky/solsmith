@@ -7,6 +7,7 @@ import { ru } from './ru';
 import type { BuiltInId, OwnPreset, StandardSizes, PresetDefaults } from './types';
 import { uk } from './uk';
 import { us } from './us';
+import { presetAt } from './zones';
 
 export * from './types';
 export type { ShellDefaults } from './shell';
@@ -27,8 +28,13 @@ export function presetFromId(id: unknown): BuiltInId | null {
   return isBuiltIn(id) ? id : null;
 }
 
-/** A first guess from the browser's languages, the first that says anything; always shown and changeable. */
-export function guessPreset(languages: readonly string[]): BuiltInId {
+/**
+ * A first guess at the country, always shown and changeable: from the time zone, which says where the
+ * computer is, else from the browser's languages, the first that says anything.
+ */
+export function guessPreset(languages: readonly string[], timeZone?: string): BuiltInId {
+  const there = timeZone ? presetAt(timeZone) : null;
+  if (there) return there;
   const exact: Readonly<Record<string, BuiltInId>> = { 'en-ca': 'ca', 'fr-ca': 'ca', 'en-us': 'us', 'en-gb': 'uk', 'en-au': 'au' };
   for (const tag of languages) {
     const t = tag.toLowerCase();

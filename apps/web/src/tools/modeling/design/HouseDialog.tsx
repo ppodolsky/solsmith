@@ -107,6 +107,13 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const [wall, foot] = [wallOf(spec), footOf(spec)];
   const rebuild = (nextWall: WallKind, nextFoot: HouseFoot) =>
     put({ ...roundHouse(layersFrom(model, spec, nextWall, nextFoot), units), ...(spec.ceiling && { ceiling: spec.ceiling }) });
+  // another place, chosen here, asks for other layers
+  const place = `${model.site?.code} ${model.site?.place}`;
+  const [linedFor, setLinedFor] = useState(place);
+  if (place !== linedFor) {
+    setLinedFor(place);
+    if (warm && !group) rebuild(wall, foot);
+  }
   const setWarm = (next: boolean) =>
     setDraft({
       warm: next,
@@ -148,9 +155,9 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
         by="house"
         w={w}
         around={around}
+        drawn={next}
         onSafety={(safety) => put({ safety })}
         onTake={(choice) => set(pickFree(choice, w.auto))}
-        onLeave={onClose}
       />
       <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       <label className="flex items-center gap-2 text-sm font-medium">

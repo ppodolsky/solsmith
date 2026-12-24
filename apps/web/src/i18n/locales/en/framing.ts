@@ -637,6 +637,7 @@ export const framing = {
       joist: 'Make their span shorter.',
       rim: 'Let the piles stand closer.',
       pile: 'Another foundation may do, or a survey of the soil.',
+      heave: 'What stands on them is too light to hold them down. A slab would do, or piles with a coating that frost does not grip.',
       other: 'Make the walls lower, or the roof smaller.',
     },
     mend: 'Make it hold the cheapest way',

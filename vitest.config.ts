@@ -10,6 +10,6 @@ export default defineConfig({
     // some try whole houses, and shared machines are slow
     testTimeout: 20_000,
     // the same everywhere, and never near real accounts: CI has these set for the build
-    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    env: { TZ: 'UTC', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
   },
 });

@@ -1,4 +1,4 @@
-import type { SoilId } from '@buildkit/physics';
+import type { GroundWater, SoilId } from '@buildkit/physics';
 import type { CodeId, FloorUse, RecuperatorKind, Site, Subject } from '@buildkit/norms';
 import type { Land } from '@buildkit/terrain';
 import type { Vec3 } from '@buildkit/geometry/vec3';
@@ -207,6 +207,8 @@ export interface LoadSite extends Site {
   readonly timber?: string;
   /** The weakest soil down to the blades of the piles; left out until somebody has looked. */
   readonly soil?: SoilId;
+  /** How wet that gets, by where the land lies; left out where it is as usual. */
+  readonly water?: Exclude<GroundWater, 'usual'>;
   /** How deep the soil freezes, m, when the user knows it. */
   readonly frost?: number;
   /** Weight of a container with what is in it, t; its rating when left out. */

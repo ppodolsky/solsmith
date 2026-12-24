@@ -1,8 +1,18 @@
 import { CircleCheck, CircleX, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { choices, FREE, holds, safetyAsked, safetyOf, worked, type Choice, type Made, type Merit } from '@buildkit/framing';
+import {
+  choices,
+  FREE,
+  holds,
+  safetyAsked,
+  safetyOf,
+  worked,
+  type Choice,
+  type FramingModel,
+  type Made,
+  type Merit,
+} from '@buildkit/framing';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { inTurns } from '@/lib/turns';
@@ -10,48 +20,45 @@ import { cn } from '@/lib/utils';
 import { useMoney, useProblem, useSummary, upper } from './said';
 import { findIn } from '@/project/store';
 import { useUnits } from '../model/derived';
+import { SiteLine } from '../loads/SiteCard';
 import { SafetyField } from '../SafetyField';
 import type { Around, Safe, WorkedOut } from './worked';
 
-/** The first thing a dialog says: the cheapest that holds and what it comes to, or why nothing does. */
+/** The first thing a dialog says: where it will stand, the cheapest that holds and what it comes to, or why nothing does. */
 export function WorkedLine<S>({
   by,
   w,
   around,
+  drawn,
   onSafety,
   onTake,
-  onLeave,
 }: {
   by: Made['by'];
   w: WorkedOut<S>;
   around: Around | null;
+  /** The model with it, as far as it can be made. */
+  drawn: FramingModel | null;
   /** Undefined takes that of the project. */
   onSafety: (safety: number | undefined) => void;
   onTake: (choice: Choice) => void;
-  onLeave: () => void;
 }) {
-  const { t } = useTranslation('framing');
   if (!around) return null;
-  if (!w.canWork)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t('worked.usual')}{' '}
-        <Link to="/modeling/loads" className="font-medium text-foreground underline underline-offset-2" onClick={onLeave}>
-          {t('worked.site')}
-        </Link>
-      </p>
-    );
   const least = safetyOf(around.model.site);
   const own = (w.shown as Safe).safety;
   return (
     <div className="space-y-2">
-      <SafetyField
-        id={`${by}-safety`}
-        value={safetyAsked(around.model.site, own)}
-        least={least}
-        onValue={(v) => onSafety(v > least ? v : undefined)}
-      />
-      <Answer by={by} w={w} around={around} onTake={onTake} />
+      <SiteLine model={drawn ?? around.model} />
+      {w.canWork && (
+        <>
+          <SafetyField
+            id={`${by}-safety`}
+            value={safetyAsked(around.model.site, own)}
+            least={least}
+            onValue={(v) => onSafety(v > least ? v : undefined)}
+          />
+          <Answer by={by} w={w} around={around} onTake={onTake} />
+        </>
+      )}
     </div>
   );
 }

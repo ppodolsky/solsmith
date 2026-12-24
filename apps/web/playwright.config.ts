@@ -8,7 +8,12 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: `http://localhost:4173${process.env.BASE_PATH ?? '/'}`, trace: 'retain-on-failure', ...(channel ? { channel } : {}) },
+  use: {
+    baseURL: `http://localhost:4173${process.env.BASE_PATH ?? '/'}`,
+    trace: 'retain-on-failure',
+    timezoneId: 'UTC',
+    ...(channel ? { channel } : {}),
+  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) } },
     { name: 'phone', use: { ...devices['Pixel 7'], ...(channel ? { channel } : {}) } },

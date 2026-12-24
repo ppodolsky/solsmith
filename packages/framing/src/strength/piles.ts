@@ -1,5 +1,5 @@
 import { bladeStrength, heave, leastDepth, screwPile, steel, type CodeId } from '@buildkit/norms';
-import { G, rusted, shapeOf, sidePush, type KnownSoil } from '@buildkit/physics';
+import { G, rusted, shapeOf, sidePush, type GroundWater, type KnownSoil } from '@buildkit/physics';
 import { bladeBelow, memberLength } from '../model/geometry';
 import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import type { Member } from '../model/model';
@@ -20,6 +20,7 @@ export interface PileLoad {
 export interface PileSite {
   readonly code: CodeId;
   readonly soil: KnownSoil;
+  readonly water: GroundWater | undefined;
   /** m; null when not known. */
   readonly frost: number | null;
   /** kN from the side on the worst one. */
@@ -35,7 +36,7 @@ const SHARED: readonly CheckKind[] = ['soil', 'pull', 'shaft', 'blade', 'side'];
 /** Screw piles with one blade: the soil round them, the frost in it, and their own steel. Others are left out of `checked`. */
 export function checkPile(
   piles: readonly PileLoad[],
-  { code, soil, frost, side, margin }: PileSite,
+  { code, soil, water, frost, side, margin }: PileSite,
   catalogue: readonly Material[],
 ): {
   parts: PartVerdict[];
@@ -58,7 +59,15 @@ export function checkPile(
     const kg = Object.values(itemMass(m, () => mat)).reduce((a, b) => a + b, 0) * (1 + longer / memberLength(m));
     const weight = (kg * G) / 1000 + posts;
     const pull = up - 0.9 * weight;
-    const can = screwPile(code, soil, { blade, shaft, depth: depth / 1000, count: piles.length, pulled: pull > 0, frozen: frost ?? 0 });
+    const can = screwPile(code, soil, {
+      blade,
+      shaft,
+      depth: depth / 1000,
+      count: piles.length,
+      pulled: pull > 0,
+      frozen: frost ?? 0,
+      ...(water && { water }),
+    });
     if (!can) return null;
     const press = down + 1.1 * weight * margin;
     const of = (kind: CheckKind, value: number, c: { value: number; how: string; ref: Check['ref'] }): Check => ({ kind, use: value / c.value, value, allowed: c.value, how: c.how, ref: c.ref }); // prettier-ignore
@@ -90,7 +99,7 @@ export function checkPile(
     }
     if (frost) {
       checks.push(deep('frost', frost * 1000, { doc: 'sp22', clause: '5.5.3, 5.5.4' }));
-      const usual = heave(soil, shaft, frost);
+      const usual = heave(soil, shaft, frost, water);
       const lifts = { ...usual, value: usual.value * margin };
       if (depth > frost * 1000 && lifts.value > 0) {
         const holds = can.grip.value + rests + 0.9 * weight;

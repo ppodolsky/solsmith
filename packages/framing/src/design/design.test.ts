@@ -45,6 +45,21 @@ describe('the cheapest roof', () => {
     if (!usual.problems.length) expect(best!.cost.total).toBeLessThanOrEqual(usual.cost.total);
   });
 
+  it('finds piles for a light roof that the frost of Moscow does not lift, and longer ones where it is wetter', () => {
+    const pilesIn = (site: Partial<LoadSite>) => {
+      const model = onBox('ru', { code: 'ru', snow: 1.5, wind: 0.23, place: 'Москва', ...site });
+      const { find, plan } = planOn(model);
+      const { best } = finished(search(plan, new Measure(plan.around, find, offered(model))));
+      return { problems: best!.problems, length: best!.choice.piles!.length };
+    };
+    const [dry, usual, sand] = [pilesIn({ water: 'dry' }), pilesIn({}), pilesIn({ soil: 'sand' })];
+    expect([dry, usual, sand].flatMap((d) => d.problems)).toEqual([]);
+    expect(dry.length).toBeLessThan(usual.length);
+    expect(usual.length).toBeLessThanOrEqual(4500);
+    // soft clay full of water does lift it, whatever it stands on
+    expect(pilesIn({ soil: 'soft' }).problems[0]).toMatchObject({ kind: 'pile', check: 'heave' });
+  });
+
   it('gives up usual sizes only for cheaper ones, also where the search by itself stops a little short', () => {
     // little snow: rain reaches the beam at the front, and usual ones hold no more than this there
     const model = onBox('uk', { code: 'eu', snow: 0.4, wind: 28, frost: 0.45, soil: 'sand' });

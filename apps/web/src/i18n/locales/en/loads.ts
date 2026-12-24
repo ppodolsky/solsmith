@@ -45,6 +45,7 @@ export const loads = {
       ca: 'Find your town in table C-2 of the code: columns Ss, Sr and hourly wind pressure 1/50.',
     },
     where: 'Open the source',
+    said: { snow: 'snow {{value}}', wind: 'wind {{value}}', noSoil: 'soil not said' },
     missing: 'Set snow and wind to get the loads on the roof and the verdict.',
     soil: 'Soil',
     soils: {
@@ -56,6 +57,8 @@ export const loads = {
       bad: 'Peat, mud, fill',
     },
     soilHint: 'The weakest layer the piles or footings reach.',
+    water: 'How the land lies',
+    waters: { dry: 'High, water is deep', usual: 'On the level', wet: 'In a hollow, water is near' },
     frost: 'Depth of frost',
     frostHint: 'Neighbours or the local building office know it.',
     nearest: 'Nearest place, for the frost',

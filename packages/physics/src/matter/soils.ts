@@ -9,6 +9,10 @@ export const SOILS = ['gravel', 'sand', 'sandyLoam', 'firm', 'soft', 'bad'] as c
 export type SoilId = (typeof SOILS)[number];
 export type KnownSoil = Exclude<SoilId, 'bad'>;
 
+/** How wet the ground is before winter, by where it lies: high up, on the level, in a hollow. Frost lifts the more the wetter it is. */
+export const GROUND_WATER = ['dry', 'usual', 'wet'] as const;
+export type GroundWater = (typeof GROUND_WATER)[number];
+
 /** What a thumb and a spade tell of it: the lower end of each kind. */
 export const SOIL = {
   strength: entry<Record<KnownSoil, { phi: number } | { cu: number }>>(
@@ -24,6 +28,7 @@ export const SOIL = {
   ),
   underWater: entry('buoyant weight', 'what a soil weighs in water, kN/m³', 10),
   blade: entry('Terzaghi', 'of his Nq under the blade of a helical pile, as its makers do; Nc in clay', { nq: 0.6, nc: 9 }),
+  adhesion: entry('Chance, helical piles against frost heave', 'part of the strength of clay that holds on to a steel shaft', 0.8),
 };
 
 /** How the cold of a winter goes into the ground. */

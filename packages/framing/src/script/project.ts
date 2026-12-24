@@ -1,4 +1,4 @@
-import { SOILS } from '@buildkit/physics';
+import { GROUND_WATER, SOILS } from '@buildkit/physics';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
@@ -146,9 +146,9 @@ export const PROJECT = {
     },
   },
   site: {
-    says: 'where it will stand: the building code, what its maps give for snow in kPa and for wind in kPa (ru, ca) or m/s (eu, us), soil, depth of frost in m, `place` of the frost tables, `cargo` in t, `safety` of the whole project: how many times stronger than the code asks, 1 to 3, 1 when nobody says; a roof, a house or piles can be asked for more',
+    says: 'where it will stand: the building code, what its maps give for snow in kPa and for wind in kPa (ru, ca) or m/s (eu, us), soil, `water` in it before winter (dry: high ground, wet: a hollow; frost lifts piles the more), depth of frost in m, `place` of the frost tables, `cargo` in t, `safety` of the whole project: how many times stronger than the code asks, 1 to 3, 1 when nobody says; a roof, a house or piles can be asked for more',
     takes:
-      '{ code?: "ru" | "eu" | "us" | "ca", snow?, wind?, rain?, terrain?, soil?: "gravel" | "sand" | "sandyLoam" | "firm" | "soft" | "bad", frost?, place?, timber?, cargo?, safety? }',
+      '{ code?: "ru" | "eu" | "us" | "ca", snow?, wind?, rain?, terrain?, soil?: "gravel" | "sand" | "sandyLoam" | "firm" | "soft" | "bad", water?: "dry" | "usual" | "wet", frost?, place?, timber?, cargo?, safety? }',
     example: 'site({ code: "eu", snow: 1.5, wind: 25, soil: "firm", frost: 0.8 })',
     run: (p, [given]) => {
       const o = optionsOf(given, [
@@ -158,6 +158,7 @@ export const PROJECT = {
         'rain',
         'terrain',
         'soil',
+        'water',
         'frost',
         'place',
         'timber',
@@ -167,19 +168,20 @@ export const PROJECT = {
       ]);
       const old: Partial<LoadSite> = p.model.site ?? {};
       if (o.soil != null) oneOf(o.soil, SOILS, 'soil');
+      if (o.water != null) oneOf(o.water, GROUND_WATER, 'water');
       const code: CodeId = o.code === undefined ? (old.code ?? usualCode(p.model.preset)) : oneOf(o.code, CODE_IDS, 'code');
       // what the maps of one code say means nothing under another
       const { safety, ...said } = o;
       const asked = safetyIn(safety);
       const more = safety === undefined ? {} : { margin: asked ? Math.round((asked - SAFETY.least) * 1e4) / 1e4 : null };
-      const { soil, frost, cargo, margin } = old;
+      const { soil, water, frost, cargo, margin } = old;
       const { snow, wind } = CODES[code].site;
       for (const [name, { max, unit }] of [
         ['snow', snow],
         ['wind', wind],
       ] as const)
         if (typeof o[name] === 'number' && o[name] > max) throw new ScriptError(`${name} goes up to ${max} ${unit}: it is in SI units`);
-      const start = old.code === code ? old : { code, ...emptySite(code), soil, frost, cargo, margin };
+      const start = old.code === code ? old : { code, ...emptySite(code), soil, water, frost, cargo, margin };
       return change(p, { site: checked(() => readSite({ ...start, ...said, ...more, code })) });
     },
   },

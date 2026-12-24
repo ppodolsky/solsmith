@@ -381,7 +381,7 @@ export class Floors implements Shared {
     const sideways = this.sideways(g);
     const posts = piles.length + feet.length;
     const side = piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
-    const inSoil = soil && judgePiles(piles, { code, soil, frost, side, margin }, catalogue, uses);
+    const inSoil = soil && judgePiles(piles, { code, soil, water: site.water, frost, side, margin }, catalogue, uses);
     if (inSoil) parts.push(...inSoil.parts);
     const stands = piles.length > 0 || feet.length > 0 || strips.length > 0;
     if (site.soil === 'bad' && stands) doubt('soil');

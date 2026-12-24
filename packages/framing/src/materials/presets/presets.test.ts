@@ -162,6 +162,22 @@ describe('the first guess', () => {
     expect([guessPreset(['de', 'ru']), guessPreset(['en', 'ru'])]).toEqual(['eu', 'ru']);
     expect(guessPreset([])).toBe('eu');
   });
+
+  it('goes by the time zone before that, where it tells the country', () => {
+    const at = (zone: string, ...languages: string[]) => guessPreset(languages, zone);
+    expect(at('Europe/Moscow', 'en-US')).toBe('ru');
+    expect(at('Asia/Novosibirsk', 'en-GB')).toBe('ru');
+    expect(at('Europe/Berlin', 'ru-RU')).toBe('eu');
+    expect(at('Europe/London', 'en-US')).toBe('uk');
+    expect(at('America/New_York', 'ru')).toBe('us');
+    expect(at('America/Indiana/Knox', 'de')).toBe('us');
+    expect(at('America/Toronto', 'en-US')).toBe('ca');
+    expect(at('Australia/Perth', 'en-US')).toBe('au');
+    // no sizes of its own there, or a clock that says nothing
+    expect(at('Asia/Almaty', 'ru')).toBe('ru');
+    expect(at('Europe/Minsk', 'ru')).toBe('ru');
+    expect(at('UTC', 'en-CA')).toBe('ca');
+  });
 });
 
 describe('feet and inches', () => {

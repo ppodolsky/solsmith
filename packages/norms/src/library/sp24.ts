@@ -1,4 +1,4 @@
-import type { KnownSoil } from '@buildkit/physics';
+import type { GroundWater, KnownSoil } from '@buildkit/physics';
 import { entry } from './entry';
 
 /** SP 24.13330: screw piles. Read in the 2011 edition; see `DOCS.sp24`. */
@@ -39,13 +39,17 @@ export const SP24 = {
     [8, 62, 44, 26, 10],
     [10, 65, 46, 27, 10],
   ]),
-  shaftColumn: entry<Record<KnownSoil, number>>('T 7.3', 'which of those columns a soil takes', {
-    gravel: 0,
-    sand: 1,
-    sandyLoam: 3,
-    firm: 2,
-    soft: 3,
-  }),
+  shaftColumn: entry<Record<KnownSoil, Readonly<Record<GroundWater, number>>>>(
+    'T 7.3',
+    'which of those columns a soil takes: clays soften as they get wetter, by the same steps as in table 6.12 of SP 22',
+    {
+      gravel: { dry: 0, usual: 0, wet: 0 },
+      sand: { dry: 1, usual: 1, wet: 1 },
+      sandyLoam: { dry: 1, usual: 2, wet: 3 },
+      firm: { dry: 1, usual: 2, wet: 3 },
+      soft: { dry: 3, usual: 3, wet: 3 },
+    },
+  ),
   pressedFactor: entry('7.1.11', 'what a pressed pile is divided by', 1.4),
   pulledFactor: entry('7.1.11', 'what a pulled pile is divided by: with more piles than this, so much', [
     [20, 1.4],

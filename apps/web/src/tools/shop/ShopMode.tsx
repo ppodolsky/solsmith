@@ -11,7 +11,7 @@ import { imageUrl, PRODUCTS, type Product } from './catalog';
 import { RequestCard } from './RequestCard';
 
 const SPECS = ['plate', 'holes', 'material', 'screw', 'fits', 'includes'] as const;
-const USES = ['light', 'camera', 'sign', 'post'] as const;
+const USES = ['light', 'camera', 'sign', 'post', 'roof'] as const;
 
 function Price({ product, className }: { product: Product; className?: string }) {
   const { t } = useTranslation('shop');

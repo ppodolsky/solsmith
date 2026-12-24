@@ -53,7 +53,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const command = group
     ? act('remake', group.id, { ...options, ...byHand.said })
     : act('piles', { name: t('piles.name'), ...(base && { under: base.key }), ...options });
-  const { made, error } = tried(command);
+  const { made, model: next, error } = tried(command);
   const add = () => {
     if (!made) return;
     useProject.getState().do([command]);
@@ -74,9 +74,9 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
         by="piles"
         w={w}
         around={around}
+        drawn={next}
         onSafety={(safety) => setChosen((s) => ({ ...s, safety }))}
         onTake={(choice) => set(pickFree(choice, w.auto))}
-        onLeave={onClose}
       />
       <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       <Part title={t('piles.pile')}>

@@ -1,4 +1,4 @@
-import type { KnownSoil, SoilId } from '@buildkit/physics';
+import type { GroundWater, KnownSoil, SoilId } from '@buildkit/physics';
 import { entry, type Line } from './entry';
 
 /** SP 22.13330.2016 with amendments 1–5. Soils are matched to the kinds of `SOILS`, by the weaker half of each. */
@@ -37,7 +37,7 @@ export const SP22 = {
   }),
   frostUnheated: entry('5.5.4', 'kh of a building that is not heated', 1.1),
   frostLimit: entry('5.5.3', 'deepest frost the formula is for, m', 2.5),
-  heave: entry<{ wet: Line; moist: Line }>('T 6.12', 'frost pulling at what stands in it, kPa, by its depth in m', {
+  heave: entry<{ wet: Line; moist: Line; damp: Line }>('T 6.12', 'frost pulling at what stands in it, kPa, by its depth in m', {
     wet: [
       [1.5, 110],
       [2.5, 90],
@@ -48,7 +48,23 @@ export const SP22 = {
       [2.5, 70],
       [3, 55],
     ],
+    damp: [
+      [1.5, 70],
+      [2.5, 55],
+      [3, 40],
+    ],
   }),
+  heaveLine: entry<Record<KnownSoil, Readonly<Record<GroundWater, 'wet' | 'moist' | 'damp'>>>>(
+    'own estimate, after VSN 29-85, T 3',
+    'which of those lines: VSN tells dry from wet ground by whether it lies high, on the level or in a hollow, and that is matched to them here; soft clay is wet wherever it is',
+    {
+      gravel: { dry: 'damp', usual: 'moist', wet: 'wet' },
+      sand: { dry: 'damp', usual: 'moist', wet: 'wet' },
+      sandyLoam: { dry: 'damp', usual: 'moist', wet: 'wet' },
+      firm: { dry: 'damp', usual: 'moist', wet: 'wet' },
+      soft: { dry: 'wet', usual: 'wet', wet: 'wet' },
+    },
+  ),
   heaveFactor: entry('6.8.6', 'of that: on a steel shaft, and for simple buildings', { steel: 0.8, simple: 0.9 }),
   heaveHolds: entry('(6.35)', 'what the grip of the soil is divided by against it', 1.1),
 };

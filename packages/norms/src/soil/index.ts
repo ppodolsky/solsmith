@@ -1,5 +1,5 @@
 import { PSF } from '@buildkit/geometry/units';
-import { type KnownSoil, type SoilId, SOIL, underBlade } from '@buildkit/physics';
+import { type GroundWater, type KnownSoil, type SoilId, SOIL, underBlade } from '@buildkit/physics';
 import { EN1997, IBC2024, NBC2020, PRACTICE, SP22, SP24 } from '../library';
 import { interpolate, n, rowAt } from '../math';
 import type { Allowed, CodeId, Ref } from '../types';
@@ -16,6 +16,8 @@ export interface ScrewPile {
   readonly pulled: boolean;
   /** How deep the soil freezes; the soil above does not hold a pile that frost pulls. */
   readonly frozen?: number;
+  /** How wet the soil gets before winter; as usual when left out. */
+  readonly water?: GroundWater;
 }
 /** kN. */
 interface Bearing {
@@ -41,7 +43,7 @@ function russian(soil: KnownSoil, p: ScrewPile): Bearing {
   const [a1, a2] = rowAt(SP24.bearing.value, s.phi / (s.sandy ? less.sand : less.other)) as [number, number];
   const pressure = a1 * c + a2 * UNDER_WATER * p.depth;
   const long = Math.max(0, p.depth - p.blade);
-  const column = SP24.shaftColumn.value[soil];
+  const column = SP24.shaftColumn.value[soil][p.water ?? 'usual'];
   // the middle of each of ten layers
   const rubFrom = (top: number) => {
     const part = Math.max(0, long - top);
@@ -57,15 +59,21 @@ function russian(soil: KnownSoil, p: ScrewPile): Bearing {
     ref: { doc: 'sp24', clause: '7.2.10, T 7.9, T 7.10' },
   });
   const ring = all - (Math.PI * p.shaft ** 2) / 4;
+  // annex Ж counts on the whole grip of the shaft below the frost; what the blade adds is that of a pulled pile
+  const held = (blade: number, rub: number): Allowed => ({
+    value: (blade + rub) / SP22.heaveHolds.value,
+    how: `(${n(blade)} + ${n(rub)}) / ${SP22.heaveHolds.value}`,
+    ref: { doc: 'sp24', clause: 'Ж.2, Ж.4, 7.2.10' },
+  });
   const pulledFactor = SP24.pulledFactor.value.find(([more]) => p.count > more)![1];
   return {
     down: bears(p.pulled ? work.both : work.pressed, all, SP24.pressedFactor.value),
     up: bears(work.both, ring, pulledFactor),
-    grip: bears(work.pulled, ring, SP22.heaveHolds.value, rubFrom(p.frozen ?? 0)),
+    grip: held(work.pulled * pressure * ring, rubFrom(p.frozen ?? 0)),
   };
 }
 
-// ---- the rest: the soil under (or over) the blade alone
+// ---- the rest: the soil under (or over) the blade alone; against frost clay holds on to the shaft too
 
 type Other = Exclude<CodeId, 'ru'>;
 /** Part of the full strength that may be used, pressed and pulled. */
@@ -82,7 +90,12 @@ function blade(code: Other, soil: KnownSoil, p: ScrewPile): Bearing {
   const all = (Math.PI * p.blade ** 2) / 4;
   const ring = all - (Math.PI * p.shaft ** 2) / 4;
   const bears = (part: number, area: number): Allowed => ({ value: part * kPa * area, how: `${part} × ${what} × ${n(area, 4)}`, ref });
-  return { down: bears(down, all), up: bears(up, ring), grip: bears(PRACTICE.frostGrip.value, ring) };
+  const strength = SOIL.strength.value[soil];
+  const thawed = Math.max(0, p.depth - p.blade - (p.frozen ?? 0));
+  const rub = 'cu' in strength ? SOIL.adhesion.value * strength.cu * Math.PI * p.shaft * thawed : 0;
+  const half = PRACTICE.frostGrip.value;
+  const grip: Allowed = { value: half * (kPa * ring + rub), how: `${half} × (${what} × ${n(ring, 4)} + ${n(rub)})`, ref };
+  return { down: bears(down, all), up: bears(up, ring), grip };
 }
 
 /** What a screw pile bears in a soil, design values; null where only a load test can tell. */
@@ -110,8 +123,8 @@ export function underFooting(code: CodeId, soil: SoilId): { kPa: number; ref: Re
 // ---- frost
 
 /** Frost lifting a steel pile by its shaft, kN; none in gravel. */
-export function heave(soil: KnownSoil, shaft: number, frozen: number): Allowed {
-  const table = SP22.heave.value[soil === 'soft' || soil === 'sandyLoam' ? 'wet' : 'moist'];
+export function heave(soil: KnownSoil, shaft: number, frozen: number, water: GroundWater = 'usual'): Allowed {
+  const table = SP22.heave.value[SP22.heaveLine.value[soil][water]];
   const { steel, simple } = SP22.heaveFactor.value;
   const k = soil === 'gravel' || frozen <= 0 ? 0 : interpolate(table, frozen);
   return {

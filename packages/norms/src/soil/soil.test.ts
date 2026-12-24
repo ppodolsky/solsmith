@@ -62,4 +62,32 @@ describe('frost', () => {
     const grip = (frozen: number) => screwPile('ru', 'firm', { ...pile, frozen })!.grip.value;
     expect(grip(1.2)).toBeLessThan(grip(0));
   });
+
+  it('lifts less on dry ground and more in a hollow; soft clay is always wet', () => {
+    const at = (soil: 'sand' | 'sandyLoam' | 'firm' | 'soft', water: 'dry' | 'usual' | 'wet') => heave(soil, 0.108, 1.5, water).value;
+    for (const soil of ['sand', 'firm'] as const) {
+      expect(at(soil, 'dry') / at(soil, 'usual')).toBeCloseTo(70 / 90, 5);
+      expect(at(soil, 'wet') / at(soil, 'usual')).toBeCloseTo(110 / 90, 5);
+    }
+    expect(at('sandyLoam', 'dry')).toBeLessThan(at('sandyLoam', 'usual'));
+    expect(at('soft', 'dry')).toBe(at('soft', 'wet'));
+  });
+
+  it('is held by the shaft below it as SP 24, Ж.2 has it: all of its grip, and that of a pulled blade', () => {
+    const p = { ...pile, depth: 4, frozen: 1.2 };
+    const pressure = 10.36 * 15.333 + 4.63 * 10 * 4;
+    const blade = 0.7 * pressure * (0.070686 - 0.009161);
+    // table 7.3 for I_L 0.5: 12 kPa at 1 m, 17 at 2, 20 at 3, 22 at 4; 2.5 m of the shaft from 1.2 m down
+    const shaft = Math.PI * 0.108 * 2.5 * 18;
+    expect(screwPile('ru', 'firm', p)!.grip.value).toBeGreaterThan((0.95 * (blade + shaft)) / 1.1);
+    expect(screwPile('ru', 'firm', p)!.grip.value).toBeLessThan((1.05 * (blade + shaft)) / 1.1);
+  });
+
+  it('is held better by a longer pile under every code, in clay too', () => {
+    for (const code of ['ru', 'us', 'ca', 'eu'] as const)
+      for (const soil of ['sand', 'firm', 'soft'] as const) {
+        const grip = (depth: number) => screwPile(code, soil, { ...pile, depth, frozen: 1.2 })!.grip.value;
+        expect(grip(4)).toBeGreaterThan(grip(2.5));
+      }
+  });
 });

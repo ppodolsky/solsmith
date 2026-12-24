@@ -220,9 +220,9 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         by="roof"
         w={w}
         around={around}
+        drawn={next}
         onSafety={(safety) => put({ safety })}
         onTake={(choice) => set(pickFree(choice, w.auto))}
-        onLeave={onClose}
       />
       <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       {house && (

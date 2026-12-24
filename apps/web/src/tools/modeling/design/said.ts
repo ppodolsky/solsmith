@@ -28,7 +28,7 @@ export function useProblem(): (problems: readonly Problem[]) => string {
       const way =
         kind === 'box' || kind === 'wall'
           ? `${t(`loads:verdict.whole.${kind}`)}.`
-          : t(`framing:worked.way.${kind === 'stud' || kind === 'batten' ? 'other' : kind}`);
+          : t(`framing:worked.way.${check === 'heave' ? check : kind === 'stud' || kind === 'batten' ? 'other' : kind}`);
       return `${t(`loads:verdict.part.${kind}`)}: ${lower(t(`loads:verdict.fails.${check}`))} ${way}`;
     }
     const [first] = problems.filter((p) => p.code !== 'joint');

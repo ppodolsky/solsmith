@@ -212,7 +212,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://docs.cntd.ru/document/1200084538',
     free: true,
     use: 'read',
-    clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, T 7.3, T 7.9, T 7.10' }],
+    clauses: [{ about: 'soil', clause: '7.1.11, 7.2.10, T 7.3, T 7.9, T 7.10, Ж.2, Ж.4' }],
   },
   sp131: {
     id: 'sp131',

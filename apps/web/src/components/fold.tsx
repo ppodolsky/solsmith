@@ -7,13 +7,14 @@ interface FoldProps {
   children: ReactNode;
   /** Draws what is inside only while it is open: for what takes time to draw. */
   lazy?: boolean;
+  startsOpen?: boolean;
 }
 
 /** Something not everybody needs, one tap away; `note` says in a few words what is inside or chosen. */
-export function Fold({ title, note, children, lazy }: FoldProps) {
-  const [open, setOpen] = useState(false);
+export function Fold({ title, note, children, lazy, startsOpen = false }: FoldProps) {
+  const [open, setOpen] = useState(startsOpen);
   return (
-    <details className="group text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="group text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 font-medium [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           {title} {note && <span className="font-normal text-muted-foreground">{note}</span>}

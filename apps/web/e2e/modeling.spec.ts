@@ -265,7 +265,7 @@ test.describe('3D modeling', () => {
     await page.goto('./#/modeling/order');
     const link = page.getByRole('link', { name: 'In our shop' });
     await expect(link).toHaveCount(1);
-    await expect(page.getByText(/not for fixing roofs/)).toBeVisible();
+    await expect(page.getByText(/Load not tested yet/)).toBeVisible();
     await noHorizontalOverflow(page);
     await link.click();
     await expect(page).toHaveURL(/#\/shop\/catalog\/dc20\?sets=/);
@@ -846,6 +846,48 @@ test.describe('loads by building codes', () => {
       .click();
     await expect(floor.getByText(/^goes down [\d.]+ mm under steps/)).toBeVisible();
     await noHorizontalOverflow(page);
+  });
+
+  test('the place is chosen in the window of a roof, and its sizes are worked out there', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await page.getByRole('button', { name: 'Roof', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Pitch, °').fill('12');
+    await dialog.getByRole('button', { name: /^Say where it stands/ }).click();
+    await expect(page).toHaveURL(/#\/modeling\/design/);
+    await expect(dialog.getByLabel('Building code')).toBeFocused();
+    await dialog.getByLabel(/^Snow/).selectOption('Москва');
+    await dialog.getByLabel(/^Wind/).selectOption('I');
+    await dialog.getByLabel('Soil', { exact: true }).selectOption('firm');
+    const answer = dialog.getByRole('status');
+    await expect(answer).toContainText('Cheapest that holds: about', WORKED);
+    await expect(dialog.getByText(/freezes/)).toBeVisible();
+    await dialog.getByLabel('How the land lies').selectOption('dry');
+    await expect(answer).toContainText('3,000 mm long', WORKED);
+    // what was typed before is still there
+    await expect(dialog.getByLabel('Pitch, °')).toHaveValue('12');
+    await noHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Build the roof' }).click();
+    expect((await model(page)).site).toMatchObject({ code: 'ru', place: 'Москва', soil: 'firm', water: 'dry' });
+
+    // the next window knows it already
+    await page.getByRole('button', { name: 'House', exact: true }).click();
+    await expect(dialog.getByText(/^Where it will stand/)).toContainText('snow');
+    await expect(dialog.getByLabel(/^Snow/)).toBeHidden();
+  });
+
+  test('a new project starts with the sizes of the country the computer is in', async ({ browser, baseURL }) => {
+    for (const [timezoneId, sizes] of [
+      ['Europe/Berlin', 'eu'],
+      ['America/Toronto', 'ca'],
+    ] as const) {
+      const context = await browser.newContext({ baseURL, timezoneId, locale: 'ru-RU' });
+      const page = await context.newPage();
+      await fresh(page, '/modeling/design');
+      await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue(sizes);
+      await context.close();
+    }
   });
 
   test('a roof comes out as strong as asked, a size that is chosen stays, and the order says what it costs', async ({ page }) => {

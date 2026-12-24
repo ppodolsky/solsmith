@@ -46,23 +46,20 @@ export function setSite(site: LoadSite): void {
 }
 
 /** What of the site matters to this model: the soil under what stands in or on it, the weight of a container. */
-export function useMatters(): { soil: boolean; box: boolean } {
-  const model = useProject((s) => s.model);
-  return useMemo(() => {
-    const box = model.items.some((i) => i.kind === 'box');
-    const ground = groundOf(model);
-    const soil = model.items.some((i) => {
-      if (i.kind !== 'member') return false;
-      if (i.role === 'post' || i.role === 'stud') {
-        const foot = i.start.z < i.end.z ? i.start : i.end;
-        return foot.z < ground(foot.x, foot.y) + 100;
-      }
-      const m = i.role === 'pile' ? findIn(model)(i.material) : undefined;
-      return m?.kind === 'stick' && !!m.pile?.helix;
-    });
-    return { soil: soil || box, box };
-  }, [model]);
-}
+export const mattersIn = perModel((model): { readonly soil: boolean; readonly box: boolean } => {
+  const box = model.items.some((i) => i.kind === 'box');
+  const ground = groundOf(model);
+  const soil = model.items.some((i) => {
+    if (i.kind !== 'member') return false;
+    if (i.role === 'post' || i.role === 'stud') {
+      const foot = i.start.z < i.end.z ? i.start : i.end;
+      return foot.z < ground(foot.x, foot.y) + 100;
+    }
+    const m = i.role === 'pile' ? findIn(model)(i.material) : undefined;
+    return m?.kind === 'stick' && !!m.pile?.helix;
+  });
+  return { soil: soil || box, box };
+});
 
 /** Frost at the place chosen, with where that comes from; null where the user has to say it. */
 export const frostOf = (site: LoadSite): Frost | null => (site.soil ? frostDepth(site.code, site.place, site.soil) : null);
