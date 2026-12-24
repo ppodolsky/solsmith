@@ -15,6 +15,7 @@ import { heatOf, heatPlanOf, pumpHouse } from '../heat/report';
 import type { FramingModel } from '../model/model';
 import { rawItem } from '../file/world';
 import { alternatives, AUTO_NAMES, autoIn, solved, type Auto, type Solved } from './worked';
+import { airedAs, laidAnew } from './laying';
 import { chosen, CHOICES, TAKES, type Choice } from './choices';
 import {
   baseOf,
@@ -38,7 +39,7 @@ import { change, type Project, type Verbs } from './state';
 
 /** Verbs that put something new on the site. */
 
-const THING = ['id', 'role', 'group', 'material', 'from', 'to', 'roll', 'cutStart', 'cutEnd', 'cap', 'points', 'holes', 'thickness', 'nails', 'countsAs', 'usedAs', 'at', 'name', 'size', 'turn', 'length']; // prettier-ignore
+const THING = ['id', 'role', 'group', 'material', 'from', 'to', 'roll', 'cutStart', 'cutEnd', 'cap', 'points', 'holes', 'thickness', 'nails', 'countsAs', 'usedAs', 'at', 'name', 'size', 'turn', 'length', 'd', 'd2', 'flow', 'down']; // prettier-ignore
 
 /** Usual sizes of the line along the middle, for a house that asks for it for the first time. */
 const linesFor = (model: FramingModel, said: Given, house: Partial<HouseSpec>): Partial<HouseSpec> =>
@@ -214,8 +215,8 @@ export const BUILD = {
     },
   },
   remake: {
-    says: 'makes a roof, a house, piles, a terrace or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. What was changed in it by hand is done again to the pieces that come in place of those; `edits: "drop"` leaves that behind',
-    takes: 'name or id, { what is different, as for roof, house, piles, terrace or loop }',
+    says: 'makes a roof, a house, piles, a terrace, ducts or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. What was changed in it by hand is done again to the pieces that come in place of those; `edits: "drop"` leaves that behind',
+    takes: 'name or id, { what is different, as for roof, house, piles, terrace, ducts or loop }',
     example: 'remake("Roof", { rafterSpacing: 400 })',
     run: (p, [what, given]) => {
       const group = madeGroup(p.model, what);
@@ -237,7 +238,9 @@ export const BUILD = {
       const lines = isHouse ? linesFor(p.model, said, { ...old, ...layers }) : {};
       const turned = { ...group, made: { ...made, with: { ...made.with, ...layers, ...lines } } };
       const auto = autoIn(made.by, said, made);
-      const built = remade(p.model, turned, auto);
+      const on = made.by === 'ducts' ? airedAs(p.model, String(made.with.on), said.kind) : p.model;
+      const again = { ...auto, said: { ...(made.by === 'ducts' && laidAnew(on, made, auto.said)), ...auto.said } };
+      const built = remade(on, turned, again);
       const args = settled(options, auto, built.solved);
       // boards under rafters are as thick as the house below wants them
       const below = made.by === 'roof' ? p.model.groups.find((g) => g.id === made.with.on) : undefined;

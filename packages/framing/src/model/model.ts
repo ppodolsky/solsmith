@@ -51,6 +51,8 @@ export const ROLES = [
   'decking',
   'rail',
   'step',
+  // air goes through it
+  'duct',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -120,8 +122,16 @@ export interface Part extends ItemBase {
   readonly at: Vec3;
   /** Which way its face looks: 0 is +Y. */
   readonly turn: Turn;
-  /** Length of a bolt, mm. */
+  /** Length of a bolt, and of what goes through a wall, mm. */
   readonly length?: number;
+  /** Ø of what goes on a duct, or how wide a grille is, mm. */
+  readonly d?: number;
+  /** Ø of the branch of a tee and of the narrow end of a reducer, or how high a grille is, mm. */
+  readonly d2?: number;
+  /** m³/h an outlet is set to. */
+  readonly flow?: number;
+  /** It looks down in place of to its side. */
+  readonly down?: true;
 }
 
 export type Item = Member | Panel | Box | Part;
@@ -151,7 +161,7 @@ export interface Group {
   /** What it was made of by the command of this name, to make it again with a difference. */
   readonly made?: Made;
 }
-export const MAKERS = ['roof', 'house', 'piles', 'loop', 'terrace'] as const;
+export const MAKERS = ['roof', 'house', 'piles', 'loop', 'terrace', 'ducts'] as const;
 export interface Made {
   readonly by: (typeof MAKERS)[number];
   readonly with: Readonly<Record<string, unknown>>;

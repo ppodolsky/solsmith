@@ -6,7 +6,9 @@ import type { PlacedAs } from '../generate/place';
 import { turnBy } from '../materials/parts';
 import { usualBase, warmHouse } from '../generate/pies';
 import { WALL_KINDS, type HouseSpec } from '../generate/walls';
-import type { FramingModel, Made } from '../model/model';
+import { AIR_WAYS, type FramingModel, type Made } from '../model/model';
+import { DUCT_ROOMS } from '../generate/ducts';
+import { ductChoiceIn } from './duct-choice';
 import { finder, materialIn, numberOf, oneOf, optionsOf, pointIn, textOf, type Given } from './read';
 
 /** What can be chosen about each thing that is made as a whole, and how a script says it. */
@@ -30,6 +32,7 @@ export const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly str
     names: ['place', 'length', 'outline', 'sides', 'width', 'height', 'decking', 'joist', 'joistSpacing', 'beam', 'plies', 'beams', 'bay', 'piles', 'trimmers', 'frame', 'railing', 'steps', 'railPost', 'railBar', 'railCap', 'stringer', 'tread', 'at'], // prettier-ignore
     materials: ['decking', 'joist', 'beam', 'railPost', 'railBar', 'railCap', 'stringer', 'tread'],
   },
+  ducts: { names: ['place', 'kind', 'route', 'end', 'outlets', 'vents'], materials: [] },
   loop: { names: ['place', 'kind', 'pipe', 'holes', 'deep', 'apart', 'length', 'width', 'step', 'depth', 'at'], materials: ['pipe'] },
 };
 const SAFETY_SAYS =
@@ -41,6 +44,7 @@ export const TAKES = {
   house: `length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, nailing?: between nails at the edges of its sheets, 50 to 150, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, middle?: true for what bears a wide house where boards do not reach across: a beam on posts along its middle, over a girder on its own piles; beam?, beams?, girders?, rims?: boards side by side of the beam, the girder and round the floor, post?, bay?: between posts and piles along the house at most, fit?: insulation as thick as the code asks, ${  SAFETY_SAYS  }${PLACE_SAYS}`, // prettier-ignore
   piles: `columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ${SAFETY_SAYS}${PLACE_SAYS}`,
   terrace: `sides?: ["front", "back", "left", "right"], width?, length?, outline?: [[x, y], …] with square corners, from \`at\`, height?: of its boards over the ground, null: level with the doorstep, at?, decking?, joist?, joistSpacing?, beam?, plies?: boards side by side in a beam, beams?: lines of them, bay?: between piles at most, piles?: { material, length, cap }, trimmers?: joists side by side at an opening, frame?: "stacked" | "level": joists on the beams or between them, railing?: true | false | null: as the code asks, steps?: the same, or the side they are on, railPost?, railBar?, railCap?, stringer?, tread?, ${  SAFETY_SAYS  }${PLACE_SAYS}`, // prettier-ignore
+  ducts: `kind?: ${AIR_WAYS.map((a) => `"${a}"`).join(' | ')}, route?: main ducts under the "ceiling" or in a cold "attic", end?: "left" | "right": where the unit is, outlets?: [{ room: ${DUCT_ROOMS.map((r) => `"${r}"`).join(' | ')}, way: "in" | "out", x, y, flow, d? }], vents?: [{ side, along, up: over the floor to its middle, d, d2?: height of a grille }]${PLACE_SAYS}`, // prettier-ignore
   loop: `kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?${PLACE_SAYS}`,
 };
 
@@ -123,6 +127,7 @@ export function chosen(model: FramingModel, by: Made['by'], before: Choice, said
       if (k === 'steps' && typeof v !== 'boolean') return oneOf(v, SIDES, 'steps');
       if (k === 'railing' && typeof v !== 'boolean') throw new ScriptError('railing is true, false or null: as the code asks');
     }
+    if (by === 'ducts') return ductChoiceIn(k, v);
     if (k === 'openings') {
       if (!Array.isArray(v)) throw new ScriptError('openings go in a list');
       return v.map((x, i) => {

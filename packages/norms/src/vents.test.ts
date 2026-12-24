@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atticWant, crawlWant, facadeWant, landOf, roofGapWant, weatherAt } from './index';
+import { atticWant, crawlWant, facadeWant, holeIn, hoodsApart, landOf, overRidge, roofGapWant, weatherAt } from './index';
 
 const CM2 = 1e4;
 
@@ -34,6 +34,15 @@ describe('openings of closed spaces', () => {
     expect(facadeWant('ru')?.gap).toBe(40);
     expect(facadeWant('eu')).toMatchObject({ gap: 20 });
     expect(facadeWant('us')).toBeNull();
+  });
+  it('of ducts: over the roof, apart, and through sticks', () => {
+    // SP 7: 0.5 m over a ridge nearer than 1.5 m, level with it up to 3 m, then 10° down
+    expect([overRidge(500), overRidge(2000)]).toEqual([500, 0]);
+    expect(overRidge(4000)).toBeCloseTo(-705, 0);
+    expect(hoodsApart('us').least).toBe(3048);
+    // a joist 250 mm deep takes 83 mm at most, a stud of 150 mm 60
+    expect([holeIn('joist', 80, 250), holeIn('joist', 100, 250), holeIn('stud', 60, 150), holeIn('stud', 110, 150)]).toEqual(['ok', 'tooBig', 'ok', 'tooBig']); // prettier-ignore
+    expect(holeIn('other', 10, 500)).toBe('never');
   });
   it('knows the land', () => {
     expect([landOf('ru', 'C'), landOf('eu', 'II'), landOf('us', undefined)]).toEqual(['town', 'open', 'rough']);

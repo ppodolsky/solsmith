@@ -127,6 +127,13 @@ export class Builder {
     return p;
   }
 
+  /** What goes on ducts, with its sizes. */
+  put(part: Omit<Part, 'id' | 'kind' | 'group'>): Part {
+    const p: Part = { id: this.id(), kind: 'part', group: this.group, ...part };
+    this.items.push(p);
+    return p;
+  }
+
   /** Something of it as it is after all. */
   replace(old: Item, now: Item): void {
     this.items[this.items.indexOf(old)] = now;

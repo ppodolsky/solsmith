@@ -30,7 +30,7 @@ export interface Stick {
   readonly mat: StickMaterial;
 }
 /** Sticks that bear nothing of the building: what walls are lined on, and what lies in concrete and in the ground. */
-const IDLE: readonly Role[] = ['furring', 'course', 'rebar', 'pipe', 'probe'];
+const IDLE: readonly Role[] = ['furring', 'course', 'rebar', 'pipe', 'probe', 'duct'];
 /** What lies on a terrace and stands on it: it bears people, and is checked by itself. */
 const ON_DECKS: readonly Role[] = ['decking', 'rail', 'step'];
 /** Every stick of a known material that has a length and bears something. */

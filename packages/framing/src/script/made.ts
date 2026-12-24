@@ -9,6 +9,8 @@ import { anyBase, roofBases, type Base } from '../generate/bases';
 import { roofOn, usualPiles, type RoofChoice } from '../generate/start';
 import type { Coat } from '../generate/coats';
 import { terraceOf, placeTerrace, type TerraceChoice } from '../generate/terrace-choice';
+import { ductRules, generateDucts } from '../generate/ducts';
+import { spaceOf } from '../generate/space';
 import { generateLoop, type LoopSpec } from '../generate/loop';
 import { byHand, countOf, withByHand, type Stood } from '../generate/byhand';
 import { poseAt, standingOn, type PlacedAs } from '../generate/place';
@@ -16,7 +18,7 @@ import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { Pose } from '../model/pose';
 import { generateHouse, type HouseSpec } from '../generate/walls';
 import { fit, isRendered } from '../heat/fit';
-import { heatOf, type HeatReport } from '../heat/report';
+import { codeOf, heatOf, type HeatReport } from '../heat/report';
 import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
 import { boundsOf, itemPoints } from '../model/geometry';
@@ -24,11 +26,12 @@ import type { FramingModel, Group, Item, Made, Recipe } from '../model/model';
 import { piecesOf } from '../model/recipes';
 import { autoIn, autoOf, solved, type Auto, type Solved } from './worked';
 import { chosen, type Choice } from './choices';
+import { ductSpecOf } from './duct-choice';
 import { checked, finder, textOf } from './read';
 import { prune } from './state';
 
 /**
- * Things that are made as a whole: roofs, houses, piles, terraces and loops. Here they are put into a
+ * Things that are made as a whole: roofs, houses, piles, terraces, ducts and loops. Here they are put into a
  * model, made again with other choices, and kept in step with what they stand on or go round.
  */
 
@@ -70,6 +73,20 @@ export function buildLoop(model: FramingModel, choice: Choice, { id, name }: Pla
   return { model: placed(model, g, { by: 'loop', with: choice }), notes: g.notes };
 }
 
+/** Ducts and vents lie in what they are made on, in its own axes. */
+export function buildDucts(model: FramingModel, base: Base, choice: Choice, { id, name }: Place): Built {
+  const find = finder(model);
+  const spec = ductSpecOf(choice);
+  const space = spaceOf(model, laidOn(base, spec.place), find);
+  const g = checked(() => generateDucts(spec, space, ductRules(codeOf(model)), find, id, name));
+  if (!g.items.length) throw new ScriptError('there is nothing in it: say outlets or vents');
+  return { model: placed(model, g, { by: 'ducts', with: { ...choice, on: base.key } }), notes: g.notes };
+}
+const laidOn = (base: Base, place: PlacedAs | undefined): Base => ({
+  ...base,
+  standing: { ...base.standing, pose: standingOn(base.standing, place) },
+});
+
 export function buildTerrace(model: FramingModel, choice: Choice, { id, name }: Place, base: Base | null): Built {
   const g = checked(() => terraceOf(model, finder(model), base, choice as unknown as TerraceChoice, id, name));
   const next = placed(model, g, { by: 'terrace', with: { ...choice, ...(base && { on: base.key }) } });
@@ -77,7 +94,7 @@ export function buildTerrace(model: FramingModel, choice: Choice, { id, name }: 
   return { model: next, notes: close ? [...g.notes, { code: 'closePiles' }] : g.notes };
 }
 
-type MadeGroup = Group & { readonly made: Made };
+export type MadeGroup = Group & { readonly made: Made };
 const roofOf = (m: FramingModel, house: string): MadeGroup | undefined =>
   m.groups.find((g): g is MadeGroup => g.made?.by === 'roof' && g.made.with.on === house);
 
@@ -144,10 +161,14 @@ export function madeGroup(m: FramingModel, what: Json | undefined): MadeGroup {
   throw new ScriptError(`what can be made again: ${can.map((g) => `"${g.name}"`).join(', ') || 'nothing here'}`);
 }
 
-/** What a roof stands on, or a terrace goes round. */
+const GONE: Readonly<Partial<Record<Made['by'], string>>> = {
+  terrace: 'what this terrace went round is gone',
+  ducts: 'what these ducts were in is gone',
+};
+/** What a roof stands on, a terrace goes round, or ducts are in. */
 export function baseOf(model: FramingModel, { by, with: { on } }: Made): Base {
   const base = by === 'terrace' ? anyBase(model, finder(model), String(on)) : roofBases(model).find((b) => b.key === on);
-  if (!base) throw new ScriptError(by === 'terrace' ? 'what this terrace went round is gone' : 'what this roof stood on is gone');
+  if (!base) throw new ScriptError(GONE[by] ?? 'what this roof stood on is gone');
   return base;
 }
 export const isOnSomething = ({ with: { on } }: Made) => on !== undefined;
@@ -171,6 +192,10 @@ export function remade(
     const base = isOnSomething(made) ? baseOf(model, made) : null;
     const design = solved(model, 'terrace', choice, auto, { instead: id, ...(base && { base }) });
     return { ...buildTerrace(model, design.choice, { id, name }, base), solved: design };
+  }
+  if (made.by === 'ducts') {
+    const design = solved(model, 'ducts', choice, auto, { instead: id });
+    return { ...buildDucts(model, baseOf(model, made), design.choice, { id, name }), solved: design };
   }
   const base = baseOfMade(model, made);
   const design = solved(model, made.by, choice, auto, { instead: id, ...(base && { base }) });
@@ -214,7 +239,7 @@ function asChosen(model: FramingModel, group: MadeGroup): Stood | null {
       made.by === 'terrace'
         ? buildTerrace(model, choice, group, base)
         : base
-          ? buildRoof(model, base, choice, group)
+          ? (made.by === 'ducts' ? buildDucts : buildRoof)(model, base, choice, group)
           : BUILDERS[made.by as keyof typeof BUILDERS](model, choice, group);
     return { items: itemsOf(built.model, id), pose: poseOf(model, group) };
   } catch {
@@ -228,7 +253,7 @@ export function poseOf(model: FramingModel, { id, made }: { readonly id?: string
     return placeTerrace(model, finder(model), base, made.with as unknown as TerraceChoice, id ?? '').spec.pose;
   }
   const { origin, place } = made.with as { readonly origin?: Vec3; readonly place?: PlacedAs };
-  return made.by === 'roof' ? standingOn(baseOf(model, made).standing, place) : poseAt(origin!, place);
+  return made.by === 'roof' || made.by === 'ducts' ? standingOn(baseOf(model, made).standing, place) : poseAt(origin!, place);
 }
 /** How many things of a group were changed, added or taken away by hand since it was made. */
 export function changedByHand(model: FramingModel, id: string): number {

@@ -103,7 +103,13 @@ describe('a network', () => {
     const s = net(
       [{ id: 'out', t: 25, pressure: 0 }, ...[27, 28, 29, 30].map((t, i) => ({ id: `s${i}`, t }))],
       [
-        ...[1.85, 5.1, 8.35].map((at, i): AirLink => ({ id: `in${i}`, from: 'out', to: `s${i}`, at, by: by([0.5645, 0.6809, 1.1193][i]!) })),
+        ...[1.85, 5.1, 8.35].map((at, i): AirLink => ({
+          id: `in${i}`,
+          from: 'out',
+          to: `s${i}`,
+          at,
+          by: by([0.5645, 0.6809, 1.1193][i]!),
+        })),
         ...[3.25, 6.5, 9.75].map((at, i): AirLink => ({ id: `up${i}`, from: `s${i}`, to: `s${i + 1}`, at, by: by(1000) })),
         { id: 'top', from: 's3', to: 'out', at: 11.5, by: by(3.2244) },
       ],

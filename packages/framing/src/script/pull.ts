@@ -77,6 +77,7 @@ function sidesOf({ by, with: c }: Made): readonly Side[] {
         .slice(0, 1)
         .map(([, along, isLow]) => ({ name: 'width', along, min: 700, max: 10_000, ...(isLow && { isLow }) }));
     case 'loop':
+    case 'ducts':
       return [];
   }
 }

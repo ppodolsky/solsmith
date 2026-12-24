@@ -72,6 +72,8 @@ export type DocId =
   | 'sp28'
   | 'sp2'
   | 'sp54'
+  | 'sp7'
+  | 'en13779'
   | 'sp17'
   | 'sp522'
   | 'ircVents'
@@ -1108,7 +1110,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://up.codes/viewer/colorado/irc-2021/chapter/4/foundations',
     free: true,
     use: 'read',
-    clauses: [{ about: 'air', clause: 'R408.2, R806.2, R806.3' }],
+    clauses: [{ about: 'air', clause: 'R408.2, R806.2, R806.3, R502.8.1, R602.6, M1504.3' }],
   },
   nbcVents: {
     id: 'nbcVents',
@@ -1122,7 +1124,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://nrc-publications.canada.ca/eng/view/ft/?id=515340b5-f4e0-4798-be69-692e4ec423e8',
     free: true,
     use: 'read',
-    clauses: [{ about: 'air', clause: '9.18.3.1, 9.19.1' }],
+    clauses: [{ about: 'air', clause: '9.18.3.1, 9.19.1, 9.32.3.13' }],
   },
   crawlDe: {
     id: 'crawlDe',
@@ -1179,5 +1181,33 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'excerpts',
     clauses: [{ about: 'air', clause: 'AIRNET' }],
+  },
+  sp7: {
+    id: 'sp7',
+    code: 'ru',
+    number: 'СП 7.13130.2013',
+    title: { en: 'Flues and ducts: fire safety', ru: 'Отопление, вентиляция: требования пожарной безопасности' },
+    edition: {
+      en: 'its heights over a roof are for flues; taken here for ducts too',
+      ru: 'высота над крышей дана для дымоходов; здесь взята и для вентканалов',
+    },
+    url: 'https://meganorm.ru/Data2/1/4293785/4293785054.htm',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: '5.10' }],
+  },
+  en13779: {
+    id: 'en13779',
+    code: 'eu',
+    number: 'EN 13779',
+    title: { en: 'Where air is taken in and blown out', ru: 'Места забора и выброса воздуха' },
+    edition: {
+      en: 'as tab.de has it; written for other buildings than homes, and replaced since',
+      ru: 'по статье tab.de; написан не для жилья и уже заменён',
+    },
+    url: 'https://tab.de/download/80334/Zur_Aussenluftansaugung_und_Fortluftfuehrung_nach_DIN_EN_13_779.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'air', clause: 'A.2' }],
   },
 };

@@ -6,6 +6,7 @@
  * - `generate` roofs, houses, containers and piles, made of the same parts that are drawn by hand
  * - `strength` whether it stands: reads the model as bodies for `@buildkit/physics` and judges the forces by `@buildkit/norms`
  * - `heat` whether it is warm and dry: layers, air, sun and the ground, by the same model
+ * - `air` where air goes in it: ducts, vents, leaks and windows, the wind on them, and closed spaces that have to dry
  * - `protect` where wood gets wet, and what is put on it against that
  * - `joints` and `assembly` what holds the parts together, and the order to put them up in
  * - `order` cutting plan and what to buy, `prices` what it usually costs, `design` the cheapest sizes that hold
@@ -45,6 +46,8 @@ export * from './generate/base';
 export * from './generate/walls';
 export * from './generate/loop';
 export * from './generate/pies';
+export * from './generate/ducts';
+export { spaceOf, type Space } from './generate/space';
 export * from './generate/carry';
 export { countOf } from './generate/byhand';
 export * from './generate/round';
@@ -52,6 +55,7 @@ export * from './generate/bases';
 export { placeTerrace, usualTerrace, type TerraceChoice } from './generate/terrace-choice';
 export { SIDES, type Side } from './generate/region';
 export * from './heat';
+export * from './air';
 export * from './protect';
 export * from './strength/regulated';
 export * from './strength';

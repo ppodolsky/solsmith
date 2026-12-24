@@ -1,4 +1,3 @@
-import { inches } from '@buildkit/geometry/units';
 import {
   airWants,
   ductSpeed,
@@ -17,7 +16,6 @@ import {
   airHeat,
   below,
   carbonDioxide,
-  ductFor,
   ductLoss,
   exchange,
   fanPower,
@@ -27,6 +25,8 @@ import {
   stackFlow,
 } from '@buildkit/physics';
 import { DAYS, HEATED } from './months';
+import { runsAt, type Drive } from '../air/system';
+import { ductRules, ductSize } from '../generate/ducts';
 import type { HeatPlan } from '../model/model';
 
 /** Air of a house: how much, through what, and what it costs. m³/h, W, mm. */
@@ -93,15 +93,7 @@ export interface Winter {
   readonly humidity: number;
 }
 
-/** Sizes round ducts are made in, mm: whole inches in North America. */
-const DUCTS = [100, 125, 160, 200, 250, 315];
-const DUCTS_NA = [4, 5, 6, 7, 8, 10, 12].map(inches);
-const ductsOf = (code: CodeId): readonly number[] => (code === 'us' || code === 'ca' ? DUCTS_NA : DUCTS);
-const size = (code: CodeId, flow: number, speed: number): number => {
-  const d = ductFor(flow, speed);
-  const sold = ductsOf(code);
-  return sold.find((x) => x >= d - 1) ?? sold.at(-1)!;
-};
+const size = (code: CodeId, flow: number, speed: number): number => ductSize(ductRules(code).sizes, flow, speed);
 const RUN = 15; // m of duct to the furthest room
 const COOL = 5; // °C: codes size ducts without fans for this
 const MILD = 15;
@@ -110,7 +102,14 @@ export function airingOf(
   code: CodeId,
   w: Weather,
   plan: HeatPlan,
-  house: { readonly floor: number; readonly volume: number; readonly inside: number; readonly rise: number },
+  house: {
+    readonly floor: number;
+    readonly volume: number;
+    readonly inside: number;
+    readonly rise: number;
+    /** Ducts that are drawn; for others a usual length is taken. */
+    readonly drive?: Drive | undefined;
+  },
 ): Airing {
   const isDucted = plan.air !== 'natural';
   const want = airWants(code, w, {
@@ -173,8 +172,9 @@ export function airingOf(
     };
   };
   const trunk = size(code, boost, ductSpeed.trunk);
-  const natural = isDucted ? null : stackOf(ductsOf(code), wet, plan, house);
-  const fans = !isDucted ? 0 : unit ? always * unit.power : fanPower(always, ductLoss(always, trunk, RUN) + 50);
+  const natural = isDucted ? null : stackOf(ductRules(code).sizes, wet, plan, house);
+  const usual = () => (house.drive ? runsAt(house.drive, always) : fanPower(always, ductLoss(always, trunk, RUN) + 50));
+  const fans = !isDucted ? 0 : unit ? always * unit.power : usual();
   const kinds = RECUPERATORS.map((k) => winterOf(k, unit && k === plan.recuperator ? unit : usualRecuperator(k)));
   return {
     want,

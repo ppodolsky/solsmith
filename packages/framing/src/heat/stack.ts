@@ -57,7 +57,7 @@ interface Piece {
 type Find = (id: string) => Material | undefined;
 type Flat = readonly [number, number];
 /** They hold no heat worth counting. */
-const SKIPPED: readonly Role[] = ['rebar', 'pipe', 'probe', 'fascia', 'tie'];
+const SKIPPED: readonly Role[] = ['rebar', 'pipe', 'probe', 'duct', 'fascia', 'tie'];
 const LOOKS = 1500;
 /** Sides of the square that this many points of a golden sequence spread over evenly. */
 const [P, Q] = [0.7548776662466927, 0.5698402909980532];

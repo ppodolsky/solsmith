@@ -64,3 +64,30 @@ export const WIND = {
     town: { power: 0.33, layer: 460 },
   }),
 };
+
+/** What bends, tees and ends of ducts take away, in ½ρv² of the duct they are on. */
+export const FITTINGS = {
+  bend: entry('Lindab, BU 90, by its chart; ASHRAE 3-1 has 0.22 for wider ones', 'a pressed bend of 100 to 125 mm', 0.4),
+  branch: entry('ASHRAE Principles of HVAC, 5-3 and 5-23', 'into the branch of a tee and out of it, by the speed in the main duct', 1),
+  main: entry('ASHRAE Principles of HVAC, 5-3 and 5-23', 'straight on past a branch, by the speed in the main duct', 0.4),
+  reducer: entry('ASHRAE Principles of HVAC, 4-1', 'where a duct gets narrower', 0.2),
+  valve: entry('Swegon EXF, by its chart', 'a round valve in a ceiling, open: 3 Pa at 30 m³/h, 11 Pa at 60 in 100 mm', 4),
+  hood: entry('Engineering Toolbox, air ducts', 'a grille outside of which 60 % is open', 4),
+  grille: entry('Engineering Toolbox, air ducts', 'an open grille in a room, of which 70 % is open, and the way into the duct', 3.35),
+  cowl: entry('Simx roof cowl, by its chart', 'a cowl on a roof', 1),
+} as const;
+/** Of fans that are in shops, at the work they are rated for. */
+export const FANS = {
+  share: entry('S&P TD Ecowatt, data for ErP', 'share of the electricity that ends up in the air, by the Ø of the duct, mm', [
+    [100, 0.18],
+    [125, 0.26],
+    [160, 0.43],
+  ]),
+  inlet: entry('KIV-125, passport', 'm³/h that a wall inlet of 125 mm lets in at 10 Pa: it grows with the root of the pressure', {
+    flow: 35,
+    at: 10,
+  }),
+} as const;
+export const GRILLE = {
+  free: entry('own estimate, between 0.3 and 0.7 of the tables of grilles', 'share of a weatherproof grille with a net that is open', 0.5),
+} as const;

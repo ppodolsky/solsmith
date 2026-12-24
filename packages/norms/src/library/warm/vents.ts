@@ -10,6 +10,20 @@ export const SP54 = {
   }),
 } as const;
 
+/** SP 7.13130.2013: written for flues, and followed for ducts that rise by themselves. */
+export const SP7 = {
+  over: entry('5.10', 'mm over the ridge when so near to it; level with it up to so far; further off, ° down from it', {
+    over: 500,
+    near: 1500,
+    level: 3000,
+    down: 10,
+  }),
+} as const;
+/** EN 13779 as tab.de has it; written for other buildings than homes, which have nothing of their own there. */
+export const EN13779 = {
+  apart: entry('A.2', 'mm from where air is taken in to where it is blown out, on one wall', 2000),
+} as const;
+
 /** SP 17.13330.2017, roofs. */
 export const SP17 = {
   attic: entry('4.4', 'openings of a cold attic over its area in plan', 1 / 300),
@@ -38,6 +52,13 @@ export const IRC_VENTS = {
     },
   ),
   gap: entry('R806.3', 'mm of air over the insulation', 25),
+  /** Chapters 5, 6 and 15. */
+  joist: entry('R502.8.1', 'a hole in a joist: share of its depth at most, and mm to its edges at least', { most: 1 / 3, edge: 51 }),
+  stud: entry('R602.6', 'a hole in a stud: share of its depth at most; mm to its edge at least', { most: 0.6, bearing: 0.4, edge: 16 }),
+  apart: entry('M1504.3', 'mm from where air is taken in to where it is blown out; less when that is so much higher', {
+    side: 3048,
+    up: 914,
+  }),
 } as const;
 
 /** NBC of Canada 2020, part 9. */
@@ -54,6 +75,10 @@ export const NBC_VENTS = {
     },
   ),
   gap: entry('9.19.1.3', 'mm of air over the insulation', 63),
+  apart: entry('9.32.3.13', 'mm from where air is taken in to where it is blown out; from the ground to the intake', {
+    side: 1800,
+    ground: 450,
+  }),
 } as const;
 
 /** Germany: what DIN 68800-2 asks of a crawl space, as TU Munich has it. */

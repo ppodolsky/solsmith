@@ -195,7 +195,7 @@ export function* cheaper(
   };
 
   for (const { id, made: before } of made) {
-    if (before.by === 'loop') continue;
+    if (before.by === 'loop' || before.by === 'ducts') continue;
     if (changedByHand(now.model, id)) {
       for (const i of now.model.items) if (i.group === id) drawn.add(i.id);
       continue;

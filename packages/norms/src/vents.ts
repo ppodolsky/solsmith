@@ -1,5 +1,5 @@
 import type { LandKind } from '@buildkit/physics';
-import { CRAWL_DE, FACADE_DE, IRC_VENTS, NBC_VENTS, ROOF_DE, SP17, SP522, SP54, type DocId, type Entry } from './library';
+import { CRAWL_DE, EN13779, FACADE_DE, IRC_VENTS, NBC_VENTS, ROOF_DE, SP17, SP522, SP54, SP7, type DocId, type Entry } from './library';
 import type { Weather } from './climate';
 import type { CodeId, Ref } from './types';
 
@@ -9,6 +9,8 @@ export interface VentWant {
   readonly free: number;
   /** One of them at least. */
   readonly each: number;
+  /** Counted by what is free of slats and nets, or by the size of the hole. */
+  readonly isNet: boolean;
   /** Shares that have to be at the bottom and at the top of a sloping space; none where it is not said. */
   readonly ends: number | null;
   readonly refs: readonly Ref[];
@@ -28,30 +30,32 @@ const CM2 = 1e-4;
 export function crawlWant(code: CodeId, area: number): VentWant {
   if (code === 'ru') {
     const { share, each } = SP54.under.value;
-    return { free: share * area, each, ends: null, refs: [at('sp54', SP54.under)] };
+    return { free: share * area, each, isNet: false, ends: null, refs: [at('sp54', SP54.under)] };
   }
-  if (code === 'us') return { free: IRC_VENTS.under.value.share * area, each: 0, ends: null, refs: [at('ircVents', IRC_VENTS.under)] };
-  if (code === 'ca') return { free: NBC_VENTS.under.value * area, each: 0, ends: null, refs: [at('nbcVents', NBC_VENTS.under)] };
-  return { free: CRAWL_DE.under.value.usual * CM2 * area, each: 0, ends: null, refs: [at('crawlDe', CRAWL_DE.under)] };
+  if (code === 'us')
+    return { free: IRC_VENTS.under.value.share * area, each: 0, isNet: true, ends: null, refs: [at('ircVents', IRC_VENTS.under)] };
+  if (code === 'ca')
+    return { free: NBC_VENTS.under.value * area, each: 0, isNet: true, ends: null, refs: [at('nbcVents', NBC_VENTS.under)] };
+  return { free: CRAWL_DE.under.value.usual * CM2 * area, each: 0, isNet: false, ends: null, refs: [at('crawlDe', CRAWL_DE.under)] };
 }
 
 /** Of a cold attic of so many m² in plan under a roof of so many degrees. */
 export function atticWant(code: CodeId, w: Weather | null, area: number, pitch: number): VentWant {
-  if (code === 'ru') return { free: SP17.attic.value * area, each: 0, ends: null, refs: [at('sp17', SP17.attic)] };
+  if (code === 'ru') return { free: SP17.attic.value * area, each: 0, isNet: false, ends: null, refs: [at('sp17', SP17.attic)] };
   if (code === 'us') {
     const { share, balanced, cold, high } = IRC_VENTS.attic.value;
     // the smaller share takes a retarder in cold zones, and nobody has said there is one
     const isCold = cold.includes((w?.zone?.[0] ?? '6') as '6');
-    return { free: (isCold ? share : balanced) * area, each: 0, ends: high, refs: [at('ircVents', IRC_VENTS.attic)] };
+    return { free: (isCold ? share : balanced) * area, each: 0, isNet: true, ends: high, refs: [at('ircVents', IRC_VENTS.attic)] };
   }
   if (code === 'ca') {
     const { share, flat, slope, end } = NBC_VENTS.attic.value;
     const isFlat = Math.tan((pitch * Math.PI) / 180) < slope;
-    return { free: (isFlat ? flat : share) * area, each: 0, ends: end, refs: [at('nbcVents', NBC_VENTS.attic)] };
+    return { free: (isFlat ? flat : share) * area, each: 0, isNet: true, ends: end, refs: [at('nbcVents', NBC_VENTS.attic)] };
   }
   const { low, top } = ROOF_DE.gap.value;
   const slopes = area / Math.cos((pitch * Math.PI) / 180);
-  return { free: (low + top) * slopes, each: 0, ends: null, refs: [at('roofDe', ROOF_DE.gap)] };
+  return { free: (low + top) * slopes, each: 0, isNet: false, ends: null, refs: [at('roofDe', ROOF_DE.gap)] };
 }
 
 /** Of the air between the insulation and the covering of a slope `run` m long in plan, for every metre of eaves and of ridge. */
@@ -94,6 +98,27 @@ export function facadeWant(code: CodeId): GapWant | null {
   if (code !== 'eu') return null;
   const { deep, ends } = FACADE_DE.gap.value;
   return { gap: deep, low: ends * CM2, top: ends * CM2, refs: [at('facadeDe', FACADE_DE.gap)] };
+}
+
+/** mm between where air is taken in and where it is blown out, at least. */
+export function hoodsApart(code: CodeId): { readonly least: number; readonly ref: Ref } {
+  if (code === 'us') return { least: IRC_VENTS.apart.value.side, ref: at('ircVents', IRC_VENTS.apart) };
+  if (code === 'ca') return { least: NBC_VENTS.apart.value.side, ref: at('nbcVents', NBC_VENTS.apart) };
+  return { least: EN13779.apart.value, ref: at('en13779', EN13779.apart) };
+}
+/** How high a duct that air rises in by itself ends over the level of the ridge, mm; `away`: from it, mm in plan. */
+export function overRidge(away: number): number {
+  const { over, near, level, down } = SP7.over.value;
+  if (away <= near) return over;
+  return away <= level ? 0 : -away * Math.tan((down * Math.PI) / 180);
+}
+export type HoleState = 'ok' | 'tooBig' | 'never';
+/** Whether a round hole may go through a stick: `deep` mm across it the way it is loaded. */
+export function holeIn(what: 'joist' | 'stud' | 'other', hole: number, deep: number): HoleState {
+  if (what === 'other') return 'never';
+  const { joist, stud } = IRC_VENTS;
+  const { most, edge } = what === 'joist' ? joist.value : { most: stud.value.bearing, edge: stud.value.edge };
+  return hole <= most * deep && (deep - hole) / 2 >= edge ? 'ok' : 'tooBig';
 }
 
 const LAND: Readonly<Record<CodeId, Readonly<Record<string, LandKind>>>> = {

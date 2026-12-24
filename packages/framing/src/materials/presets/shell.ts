@@ -1,4 +1,4 @@
-import { FOOT, FT2, inches } from '@buildkit/geometry/units';
+import { FOOT, FT2, INCH, inches } from '@buildkit/geometry/units';
 import { triedWindow, type FrameId, type GlazingId, type SpacerId, type StuffId } from '@buildkit/physics';
 import type {
   BlockMaterial,
@@ -99,8 +99,11 @@ const round = (id: string, en: string, ru: string, d: number, stock: readonly nu
 const rebar = (d: number, stock: number) => round(`x-rebar-${d}`, 'Reinforcing bar', 'Арматура', d, [stock], { substance: 'steel' });
 const pipe = (id: string, en: string, ru: string, d: number, wall: number, metres: readonly number[]) =>
   round(id, en, ru, d, metres.map((m) => m * 1000), { profile: { shape: 'pipe', wall }, substance: 'plastic', coil: true }); // prettier-ignore
-const duct = (d: number) =>
-  round(`x-duct-${d}`, 'Round duct', 'Воздуховод круглый', d, [3000], { profile: { shape: 'pipe', wall: 0.5 }, substance: 'steel' });
+/** What is left of one length goes on in the next. */
+const duct = (id: string, d: number, stock: number, wall: number) =>
+  round(id, 'Round duct', 'Воздуховод круглый', d, [stock], { profile: { shape: 'pipe', wall }, substance: 'steel', coil: true });
+/** Ø of round ducts that are sold, mm. */
+export const DUCTS = { metric: [100, 125, 160, 200, 250, 315], inches: [4, 5, 6, 7, 8, 10, 12].map(inches) } as const;
 
 /** Sold much alike everywhere. */
 const EVERYWHERE: readonly Material[] = [
@@ -132,10 +135,7 @@ const EVERYWHERE: readonly Material[] = [
   pipe('x-pe-32', 'Ground loop pipe PE', 'Труба геотермальная ПНД', 32, 3, [100, 200, 300, 400]),
   pipe('x-pe-40', 'Ground loop pipe PE', 'Труба геотермальная ПНД', 40, 3.7, [100, 200, 300, 400]),
   pipe('x-drain-110', 'Drainage pipe', 'Труба дренажная', 110, 5, [50]),
-  duct(100),
-  duct(125),
-  duct(160),
-  duct(200),
+  ...DUCTS.metric.map((d) => duct(`x-duct-${d}`, d, 3000, 0.5)),
 ];
 
 const METRIC: readonly Material[] = [
@@ -243,6 +243,7 @@ const NA: readonly Material[] = [
     NEAR_8,
   ]),
   lintel('na-lintel-8', NEAR_8, NEAR_8, [4, 5, 6, 7, 8, 10].map((f) => f * FOOT)), // prettier-ignore
+  ...DUCTS.inches.map((d) => duct(`na-duct-${Math.round(d / INCH)}`, d, 5 * FOOT, inches(0.018))),
   round('na-rebar-3', 'Rebar #3', 'Арматура #3', inches(3 / 8), [20 * FOOT], { substance: 'steel' }),
   round('na-rebar-4', 'Rebar #4', 'Арматура #4', inches(1 / 2), [20 * FOOT], { substance: 'steel' }),
 ];

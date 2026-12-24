@@ -27,6 +27,9 @@ export { STEP_KINDS, type StepKind };
 export interface StepPiece {
   readonly material?: string;
   readonly part?: string;
+  /** Of what goes on ducts, mm. */
+  readonly d?: number;
+  readonly d2?: number;
   readonly length?: number;
   /** How it is bought besides its size, for treated wood. */
   readonly yard?: Localized;
@@ -375,7 +378,7 @@ const cut = (m: Member, find: Find): number => {
 function piecesOf(items: readonly Item[], find: Find, units: LengthUnits, wood: Protection | null): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
-    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}`;
+    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.d ?? 0}/${p.d2 ?? 0}@${p.yard?.en ?? ''}`;
     rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
   };
   for (const i of items) {
@@ -383,7 +386,7 @@ function piecesOf(items: readonly Item[], find: Find, units: LengthUnits, wood: 
     const as = yard ? { yard } : {};
     if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units), ...as });
     else if (i.kind === 'panel') add({ material: i.material, ...as });
-    else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
+    else if (i.kind === 'part') add({ part: i.part, ...(i.d ? { d: i.d, ...(i.d2 && { d2: i.d2 }) } : i.length && { length: i.length }) });
   }
   return [...rows.values()].sort((a, b) => (a.material ?? '').localeCompare(b.material ?? '') || (b.length ?? 0) - (a.length ?? 0));
 }
