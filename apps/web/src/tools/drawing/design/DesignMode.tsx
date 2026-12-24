@@ -10,6 +10,7 @@ import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useAssistant } from '@/project/assistant';
 import { useProject } from '@/project/store';
+import { PresetsCard } from '@/project/presets/PresetsCard';
 import { HistoryButtons } from '@/project/HistoryButtons';
 import { isTyping, useHistoryKeys } from '@/project/historyKeys';
 import { ViewSwitch } from '@/project/ViewSwitch';
@@ -21,7 +22,6 @@ import { PileLayer } from './PileLayer';
 import { PileList } from './PileList';
 import { LandLayer } from './LandLayer';
 import { LayersCard } from './LayersCard';
-import { PresetsCard } from './PresetsCard';
 
 // loaded on their own: they bring the catalogue and its texts along
 const PileTypeCard = lazy(() => import('./PileTypeCard').then((m) => ({ default: m.PileTypeCard })));
@@ -191,7 +191,7 @@ export default function DesignMode() {
         <>
           <Inspector ops={ops} />
           <LayersCard />
-          <PresetsCard />
+          <PresetsCard view="2d" selected={selection.length} />
           <Suspense>
             <PileTypeCard />
           </Suspense>

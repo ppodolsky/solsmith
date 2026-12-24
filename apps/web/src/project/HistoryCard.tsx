@@ -10,6 +10,7 @@ import { useGroupName, useTitle, wholeOf } from '@/tools/modeling/design/selecti
 import '@/tools/modeling/strings';
 import { historyScript, manualText, runOnProject } from './assistant';
 import type { VerbName, Whole } from './language';
+import { ScriptBox } from './ScriptBox';
 import { history, useProject } from './store';
 
 /** Verbs whose first value says which things. */
@@ -125,18 +126,7 @@ function Script() {
   };
   return (
     <div className="space-y-2 border-t pt-3">
-      <label className="grid gap-1.5 text-sm font-medium">
-        {t('history.script')}
-        <textarea
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
-          rows={4}
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder={'spread("beam", { times: 2 })'}
-          className="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-base font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-xs"
-        />
-      </label>
+      <ScriptBox label={t('history.script')} value={source} onValue={setSource} rows={4} placeholder={'spread("beam", { times: 2 })'} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => void run()} disabled={!source.trim()}>
           {t('history.run')}

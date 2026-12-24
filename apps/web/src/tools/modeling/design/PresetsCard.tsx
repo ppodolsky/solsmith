@@ -1,51 +1,47 @@
-import { ArrowDownToLine, Container, Heater, House, Triangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Fold } from '@/components/fold';
-import { Button } from '@/components/ui/button';
 import { baseAmong, loopOf } from '@buildkit/framing';
+import { Fold } from '@/components/fold';
+import type { OwnForms } from '@/project/presets/PresetDialogs';
+import { PresetsCard as Presets } from '@/project/presets/PresetsCard';
 import { useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { Section } from '../ui';
 import { ContainerDialog } from './ContainerDialog';
 import { HouseDialog } from './HouseDialog';
 import { LoopDialog } from './LoopDialog';
 import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
-import { baseName } from './selection';
+import { baseName, useGroupName, wholeOf } from './selection';
 
-const PRESETS = [
-  { id: 'roof', icon: Triangle },
-  { id: 'house', icon: House },
-  { id: 'container', icon: Container },
-  { id: 'piles', icon: ArrowDownToLine },
-  { id: 'loop', icon: Heater },
-] as const;
+/** There is one loop for a project: another one takes its place. */
+function OnlyLoopDialog({ onClose }: { onClose: () => void }) {
+  const loop = useProject((s) => loopOf(s.model));
+  return <LoopDialog {...(loop && { group: loop })} onClose={onClose} />;
+}
+/** Generators whose form says and shows more than their questions would. */
+const FORMS: OwnForms = {
+  roof: RoofDialog,
+  house: HouseDialog,
+  container: ContainerDialog,
+  piles: PilesDialog,
+  loop: OnlyLoopDialog,
+};
 
-/** Ready-made starts: a container to build on, a roof, a house frame, piles. A roof and piles go to the container or house that is selected. */
+/** The presets in 3D. A roof and piles go to the container or house that is selected. */
 export function PresetsCard() {
   const { t } = useTranslation('framing');
-  const { notes, making, selection, patch } = useEditor();
+  const { notes, selection } = useEditor();
   const model = useProject((s) => s.model);
   const u = useUnits();
+  const groupName = useGroupName();
   const base = baseAmong(model, selection);
-  // there is one for a project
-  const loop = loopOf(model);
-  const close = () => patch({ making: null });
+  const whole = wholeOf(
+    model.items.filter((i) => selection.includes(i.id)),
+    model,
+  );
+  const about = (id: string) => (base && (id === 'roof' || id === 'piles') ? t(`add.to.${id}`, { name: baseName(t, base) }) : undefined);
   return (
-    <Section title={t('add.title')}>
-      <div className="grid grid-cols-2 gap-2">
-        {PRESETS.map(({ id, icon: Icon }) => (
-          <Button key={id} variant="outline" className="h-auto min-w-0 flex-col py-3" onClick={() => patch({ making: id })}>
-            <Icon /> {t(`add.${id}`)}
-            {base && (id === 'roof' || id === 'piles') && (
-              <span className="max-w-full truncate text-xs font-normal text-muted-foreground">
-                {t(`add.to.${id}`, { name: baseName(t, base) })}
-              </span>
-            )}
-          </Button>
-        ))}
-      </div>
+    <Presets view="3d" selected={selection.length} selectedName={whole && groupName(whole)} forms={FORMS} about={about}>
       {notes.length > 0 && (
         <Fold title={t('note.label')} note={String(notes.length)}>
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -55,11 +51,6 @@ export function PresetsCard() {
           </ul>
         </Fold>
       )}
-      {making === 'container' && <ContainerDialog onClose={close} />}
-      {making === 'piles' && <PilesDialog onClose={close} />}
-      {making === 'roof' && <RoofDialog onClose={close} />}
-      {making === 'loop' && <LoopDialog {...(loop && { group: loop })} onClose={close} />}
-      {making === 'house' && <HouseDialog onClose={close} />}
-    </Section>
+    </Presets>
   );
 }

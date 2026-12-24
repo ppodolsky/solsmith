@@ -1,4 +1,16 @@
-import { ArrowDownToLine, BoxSelect, Copy, Layers2, Move3d, RotateCw, Scissors, SquareMousePointer, Trash2, Triangle } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  BookmarkPlus,
+  BoxSelect,
+  Copy,
+  Layers2,
+  Move3d,
+  RotateCw,
+  Scissors,
+  SquareMousePointer,
+  Trash2,
+  Triangle,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { baseAmong, isPileMaterial } from '@buildkit/framing';
 import {
@@ -12,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { deleteSelection, splitInHalf, turnSelection } from '../model/actions';
 import { useEditor } from '../model/editor';
+import { kitHere, usePresetDialog } from '@/project/presets/open';
 import { findIn, useProject } from '@/project/store';
 import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 import { TOOL_KEYS } from './tools';
@@ -33,7 +46,8 @@ export function ItemMenu({
   const { t } = useTranslation('framing');
   const groupName = useGroupName();
   const model = useProject((s) => s.model);
-  const { selection, select, patch } = useEditor();
+  const { selection, select } = useEditor();
+  const { show } = usePresetDialog();
   const items = model.items.filter((i) => selection.includes(i.id));
   const title = useTitle(items);
   const one = model.items.find((i) => i.id === id);
@@ -44,6 +58,10 @@ export function ItemMenu({
   const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
   const alike = alikeIn(model.items, one);
   const canSplit = items.length === 1 && one.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
+  const keep = () => {
+    const kit = kitHere('3d', true);
+    if (kit) show({ do: 'keep', kit, name: whole ? groupName(whole) : '' });
+  };
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
       <DropdownMenuTrigger asChild>
@@ -73,10 +91,10 @@ export function ItemMenu({
         {base && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => patch({ making: 'roof' })}>
+            <DropdownMenuItem onSelect={() => show({ do: 'make', id: 'roof' })}>
               <Triangle /> {t('menu.roof')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => patch({ making: 'piles' })}>
+            <DropdownMenuItem onSelect={() => show({ do: 'make', id: 'piles' })}>
               <ArrowDownToLine /> {t('menu.piles')}
             </DropdownMenuItem>
           </>
@@ -97,6 +115,9 @@ export function ItemMenu({
             <Layers2 /> {t('inspect.alike', { count: alike.length })}
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={keep}>
+          <BookmarkPlus /> {t('menu.keep')}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={deleteSelection}>
           <Trash2 /> {t('menu.delete')}

@@ -1,9 +1,7 @@
 import { NEW_POINT } from '@/project/drawing';
-import { act } from '@/project/language';
 import { doing, useProject } from '@/project/store';
 import type { ConstraintDraft, Corner, Measurement, ParametricMode, PileElement, Removal, BackgroundDrawing, Vec2 } from './deps';
 import type { DesignState, ViewState } from './project';
-import type { TemplateContent } from './templates';
 
 /** What is done by hand in the drawing and in field work, as commands. */
 
@@ -14,11 +12,6 @@ const corner = ({ at: p, point, infer }: Corner) => point ?? (infer ? { at: at(p
 const cleared = (patch: object) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, (v as unknown) ?? null]));
 
 export const drawing = {
-  /** Puts a preset in place of the drawing; `defaults`: the sizes to go on with. */
-  startFrom: (content: TemplateContent, defaults: DesignState['defaults']) => void doing.now('usePreset', content, defaults),
-  /** Adds a preset next to what is there (to the right). */
-  addPreset: (content: TemplateContent, defaults: DesignState['defaults']) =>
-    void useProject.getState().do([act('addPreset', content), act('defaults', defaults)]),
   updateBackground: (id: string, patch: Partial<Omit<BackgroundDrawing, 'id' | 'shapes'>>) => void doing.typed('setBackground', id, patch),
   removeBackground: (id: string) => void doing.now('removeBackground', id),
   setDefaults: (patch: Partial<DesignState['defaults']>) => void doing.typed('defaults', patch),

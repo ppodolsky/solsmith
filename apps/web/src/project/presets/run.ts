@@ -1,7 +1,7 @@
-import { Questions, type Answers, type Question } from '@buildkit/framing';
+import { emptyModel, Questions, writeObjects, type Answers, type Kit, type Question } from '@buildkit/framing';
 import { isPile } from '@buildkit/pile-field';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
-import { act, LANGUAGE, type Whole } from '../language';
+import { act, joined, LANGUAGE, newHistory, type Whole } from '../language';
 
 /** How many things there are of what people count, stored language-neutral. */
 export interface Counts {
@@ -71,6 +71,13 @@ export function madeBetween(before: Whole, after: Whole): Pick<Trial, 'made' | '
     ids: items.map((i) => i.id),
     made: { piles, containers, pieces: items.length - piles - containers, shapes: shapes.length },
   };
+}
+
+/** What a kit brings into an empty project. */
+export function countsOf(kit: Kit): Counts {
+  const t = newHistory();
+  const empty = joined({ name: '', model: emptyModel('eu') }, null);
+  return madeBetween(empty, t.do(t.begin(empty), [act('put', writeObjects(kit))]).state).made;
 }
 
 /** The drawing with nothing in it, its usual pile kept. */

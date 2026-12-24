@@ -22,6 +22,13 @@ const section = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click();
 };
 
+const presets = (page: Page) => page.getByRole('region', { name: 'Presets' });
+/** Opens the form of a preset. */
+const preset = async (page: Page, name: string) => {
+  await presets(page).getByRole('button', { name, exact: true }).click();
+  return page.getByRole('dialog', { name });
+};
+
 const PROJECT_KEY = 'buildkit/project/v1';
 /** Where versions with a separate drawing kept the open one. */
 const DRAWING_KEY = 'buildkit/pile-field/v2';
@@ -129,27 +136,61 @@ test.describe('design (constraint sketch)', () => {
   test('template is a fully constrained sketch', async ({ page }) => {
     await fresh(page, '/drawing/design');
     await expect(page.getByText('fully constrained').first()).toBeVisible();
-    await page.getByRole('button', { name: "Use 10' + 20'" }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
+    const form = await preset(page, 'Container');
+    await form.getByLabel('How many in a row').fill('2');
+    await form.getByLabel('Container 1').selectOption('10′');
+    await expect(form.getByLabel('Container 2')).toHaveValue('1'); // 20′, the usual one
+    await expect(form.getByText('8 piles, 2 containers')).toBeVisible();
+    await form.getByRole('button', { name: 'Instead of the drawing' }).click();
     await expect(page.getByText('Piles (8)')).toBeVisible();
     await noHorizontalOverflow(page);
   });
 
   test('presets: add one next to the design, drawings can be hidden, own ones are saved', async ({ page }) => {
     await fresh(page, '/drawing/design');
-    await page.getByRole('button', { name: "Add 20'", exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    const form = await preset(page, 'Container');
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Piles (12)')).toBeVisible();
     await expect(page.getByText('C12', { exact: true }).first()).toBeVisible(); // numbering continues
     // two container outlines as background drawings; hide one
     await page.getByRole('button', { name: "Hide 20'" }).first().click();
     await expect(page.getByRole('button', { name: "Show 20'" })).toHaveCount(1);
     // save the design as my preset and find it in the library
-    await page.getByText('My presets').click();
-    await page.getByLabel('Preset name').fill('Two sheds');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved “Two sheds” to My presets.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use Two sheds' })).toBeVisible();
+    await presets(page).getByRole('button', { name: 'New preset' }).click();
+    await page.getByRole('menuitem', { name: 'Save the drawing…' }).click();
+    const name = page.getByRole('dialog', { name: 'Save as preset' });
+    await name.getByLabel('Name').fill('Two sheds');
+    await name.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(presets(page).getByText('12 piles, 2 containers')).toBeVisible();
+    // it goes in with one tap, next to the rest or in its place
+    await presets(page).getByRole('button', { name: 'Add Two sheds' }).click();
+    await expect(page.getByText('Piles (24)')).toBeVisible();
+    await presets(page).getByRole('button', { name: 'More about Two sheds' }).click();
+    await page.getByRole('menuitem', { name: 'Instead of the drawing' }).click();
+    await expect(page.getByText('Piles (12)')).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
+  test('presets that an earlier version kept are there and work', async ({ page }) => {
+    await besideTheApp(page);
+    await page.evaluate(() => {
+      localStorage.clear();
+      const meta = { id: 't-old', tool: 'piles-template', name: 'Old one', updatedAt: 1 };
+      const doc = {
+        points: [{ id: 'a', x: 9000, y: 500 }],
+        lines: [],
+        constraints: [{ id: 'k', kind: 'fix', p: 'a', x: 9000, y: 500 }],
+        elements: [{ id: 'p', type: 'pile', point: 'a', label: 'C1', head: 200, setout: 'measure' }],
+      };
+      localStorage.setItem('buildkit/library/v1', JSON.stringify([meta]));
+      localStorage.setItem('buildkit/library/v1/t-old', JSON.stringify({ ...meta, data: { backgrounds: [], doc } }));
+    });
+    await page.goto('./#/drawing/design');
+    await presets(page).getByRole('button', { name: 'Add Old one' }).click();
+    await expect(page.getByText('Piles (7)')).toBeVisible();
+    // in 3D it is in the same list
+    await page.getByRole('radio', { name: '3D' }).click();
+    await expect(presets(page).getByRole('button', { name: 'Add Old one' })).toBeVisible();
   });
 
   test('a new pile constrained to another by distance + angle', async ({ page, isMobile }) => {
@@ -240,7 +281,8 @@ test.describe('design (constraint sketch)', () => {
 test.describe('2D drawing without piles', () => {
   const blank = async (page: Page) => {
     await fresh(page, '/drawing/design');
-    await page.getByRole('button', { name: 'Use Blank drawing' }).click();
+    await presets(page).getByRole('button', { name: 'New preset' }).click();
+    await page.getByRole('menuitem', { name: 'Clear the drawing' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
     await expect(page.getByText(/^Piles \(/)).toHaveCount(0);
     /** Clicks the canvas at a fraction of its width and height (the page may have scrolled since the last click). */
@@ -306,20 +348,24 @@ test.describe('2D drawing without piles', () => {
 
   test('presets: a pile grid, and a container without piles', async ({ page }) => {
     await fresh(page, '/drawing/design');
-    await page.getByRole('button', { name: 'Use Pile grid' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Along X, piles').fill('20');
-    await dialog.getByLabel('Along Y, piles').fill('20');
-    await expect(dialog.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
-    await dialog.getByLabel('Along X, piles').fill('4');
-    await dialog.getByLabel('Along Y, piles').fill('3');
-    await dialog.getByRole('button', { name: 'Use', exact: true }).click();
+    const grid = await preset(page, 'Piles');
+    const instead = { name: 'Instead of the drawing' };
+    await grid.getByLabel('Columns').fill('20');
+    await grid.getByLabel('Rows').fill('20');
+    await expect(grid.getByText(/100 piles in all/)).toBeVisible();
+    await expect(grid.getByRole('button', instead)).toBeDisabled();
+    await expect(grid.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+    await grid.getByLabel('Columns').fill('4');
+    await grid.getByLabel('Rows').fill('3');
+    await grid.getByRole('button', instead).click();
     await expect(page.getByText('Piles (12)')).toBeVisible();
     await expect(page.getByText('fully constrained').first()).toBeVisible();
 
-    await page.getByRole('button', { name: "Use 40'", exact: true }).click();
-    await dialog.getByRole('switch', { name: 'With piles under the container' }).click();
-    await dialog.getByRole('button', { name: 'Use', exact: true }).click();
+    const container = await preset(page, 'Container');
+    await container.getByLabel('Container 1').selectOption('40′');
+    await container.getByRole('switch', { name: 'On piles' }).click();
+    await expect(container.getByLabel(/Pile head/)).toHaveCount(0);
+    await container.getByRole('button', instead).click();
     await expect(page.getByText(/^Piles \(/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: "Hide 40'" })).toBeVisible();
   });
@@ -587,8 +633,9 @@ test.describe('nothing gets lost', () => {
     await fresh(page, '/drawing/fieldwork');
     await page.getByRole('button', { name: 'Fill design values' }).click();
     await page.getByRole('link', { name: 'Design' }).click();
-    await page.getByRole('button', { name: "Use 40'", exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
+    const form = await preset(page, 'Container');
+    await form.getByLabel('Container 1').selectOption('40′');
+    await form.getByRole('button', { name: 'Instead of the drawing' }).click();
     await expect(page.getByText('Piles (8)')).toBeVisible();
     expect((await saved(page)).fieldwork.measurements).toEqual([]);
     await page.getByRole('button', { name: 'Undo' }).click();

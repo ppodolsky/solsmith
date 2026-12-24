@@ -85,7 +85,7 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
                               snapping, dragging through the solver, selection actions, drawings
   interop/                    CAD import / export: DXF, SolveSpace, FreeCAD, SVG, survey point CSV
   pile-field/                 the pile-field domain: container catalog (ISO 668), pile sketches and
-                              the container and grid presets, measurements, minimal-moves placement
+                              the containers on piles and pile grids, measurements, minimal-moves placement
                               search, plan pipeline, ordered set-out instructions
   framing/                    the building
     materials/                standard sizes by country, sheets, piles, hardware, containers
@@ -96,6 +96,7 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
     protect/                  where wood gets wet, and what is put on it against that
     order/                    cutting plan, order list
     script/  file/            the verbs that build; the project as a file and as text
+    presets/                  objects that are kept, and scripts that ask for sizes and make them
   script/                     commands, their history, and scripts that give them
   terrain/                    the surface of the land from a survey: levels, contours, cut and fill
   norms/                      building codes: loads of snow, wind, people and own weight on a surface, the
@@ -110,10 +111,11 @@ apps/web/                     the React app
   src/drawing/                drawing kit: world-mm viewport (pan/zoom/pinch/fit), primitives
   src/stage/                  3D view (three.js, loaded only when a 3D mode opens)
   src/project/                the open project, seen in 2D and in 3D: its language, history, library, menu
+    presets/                  the one collection of presets, its card, forms and the generator editor
   src/tools/<tool>/           one folder per tool (feature): model, drawing, modes
     drawing/model/            types of the drawing, parsing of saved data, actions, derived hooks
     drawing/piles/            pile layers (heads, marks, set-out lines) and card diagrams
-    drawing/design/           Design mode — toolbar, inspector, layers, presets, pile list
+    drawing/design/           Design mode — toolbar, inspector, layers, pile list
     drawing/fieldwork/        Field work mode — measurements, advisor, plan, move cards
     modeling/design/          Design mode — draw sticks and surfaces, roof / house / container dialogs
     modeling/site/            Site mode — the land from a survey, piles fitted to it, a level place
@@ -186,6 +188,37 @@ other side in step after every command (`above.ts` says how a drawing maps to th
 
 Derived data (`useDesign`, `useFieldwork`, `useTakeoff`) is memoised from the store. UI-only state (selection, current
 tool) lives in `src/cad/editor.ts` and `tools/modeling/model/editor.ts` and is neither saved nor undoable.
+
+### Presets
+
+A preset is a named entry of one collection, and it is one of two things (`packages/framing/src/presets`):
+
+- **objects** that were kept: a part of a project in the words of a project file, with the user's own materials it is
+  made of and, if it was taken from the drawing, its points and relations. `takeObjects()` takes them out of a model,
+  the verb `put` puts them in, with new ids. Roofs stay on their houses and can still be made again with other choices.
+- **a generator**: a script that asks for what it needs.
+
+  ```js
+  const length = ask("Length", 6000, { unit: "mm", min: 1000, max: 30000 });
+  const posts = ask("Posts", 4, { whole: true, min: 2, max: 30 });
+  if (ask("With a rail", true)) add({ role: "beam", … });
+  ```
+
+  There is no other description of its form: the script is run on the open project without changing it, and what it asks
+  on the way becomes the fields, so a question may depend on an earlier answer. `ask` takes a length (`unit: "mm"`), a
+  number, `true` / `false`, a list (`of`), a `material` or a `thing` of the project (`presets/ask.ts`).
+
+What a generator did goes into the history as plain commands. Undo, reopening and saved files need neither the preset nor
+the answers, and changing or deleting a preset changes no project.
+
+Those of the app are in `project/presets/built-in.ts`, in English; `i18n/presets.ts` puts their quoted words into other
+languages. Roof, house, container, piles and loop have a dialog of their own in 3D (`FORMS` in
+`tools/modeling/design/PresetsCard.tsx`); any other entry gets the form made of its questions. The user's own are in the library
+under the tool id `piles-template`, which is what they were called when they could only keep a drawing; entries from that
+time are read as objects. As a file a preset is JSON with `solsmithPreset`, checked like any file; a script from somebody else
+only ever runs in the interpreter of `packages/script`.
+
+The standard sizes of a country (`materials/presets`) are another thing: what is sold there, not something to put in.
 
 ## Sketch library and accounts
 
@@ -285,6 +318,8 @@ message that the visitor sends from their own Telegram or mail, so the site stor
 
 ## Adding things
 
+- **A preset:** an entry in `project/presets/built-in.ts`, its words in `i18n/presets.ts`, an icon in `PresetsCard.tsx`; tests run
+  it on the standard sizes of every country.
 - **A new constraint type:** add it to `packages/sketch/src/constraints.ts` (residuals + points), a
   glyph in `apps/web/src/cad/glyphs.tsx`, metadata in `src/cad/meta.ts`, and a selection
   action in `packages/cad/src/actions.ts` if it is created from a selection.

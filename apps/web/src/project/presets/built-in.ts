@@ -20,11 +20,10 @@ const SPACE: readonly View[] = ['3d'];
 const FEET: Readonly<Record<string, ContainerSpec['label']>> = { 10: '10′', 20: '20′', 40: '40′' };
 const SIZES = `{ of: ${JSON.stringify(FEET)} }`;
 
-const generator = (id: string, name: string, views: readonly View[], source: string, about?: string): BuiltIn => ({
+const generator = (id: string, name: string, views: readonly View[], source: string): BuiltIn => ({
   id,
   name,
   views,
-  ...(about && { about }),
   makes: { kind: 'script', source: source.trim() },
 });
 
@@ -39,7 +38,7 @@ const HOUSE = `
 const length = ask("Length", 6000, { unit: "mm", min: 2000, max: 20000 });
 const width = ask("Width", 4000, { unit: "mm", min: 2000, max: 12000 });
 const wall = ask("Walls", "frame", { of: { frame: "Frame", timber: "Timber", masonry: "Masonry" } });
-const warm = ask("Warm", false);
+const warm = ask("With insulation", false);
 const { id } = house({ length, width, wall, warm });
 if (ask("With a roof", true)) roof({ on: id, shape: "gable" });
 `;
@@ -131,13 +130,24 @@ const CAR = kitOf({
   ],
 });
 
+/** What a new generator begins with: short, and it works. */
+export const EXAMPLE = `
+const length = ask("Length", 6000, { unit: "mm", min: 1000, max: 30000 });
+const posts = ask("Posts", 4, { whole: true, min: 2, max: 30 });
+const { post, stud } = usual();
+const [x, y, z] = freeSpot();
+const step = length / (posts - 1);
+for (let i = 0; i < posts; i++) add({ role: "post", material: post, from: [x + i * step, y, z], to: [x + i * step, y, z + 1200] });
+add({ role: "beam", material: stud, from: [x, y, z + 1275], to: [x + length, y, z + 1275] });
+`.trim();
+
 export const BUILT_IN: readonly BuiltIn[] = [
   generator('roof', 'Roof', SPACE, ROOF),
   generator('house', 'House', SPACE, HOUSE),
-  generator('container', 'Containers', BOTH, CONTAINERS),
+  generator('container', 'Container', BOTH, CONTAINERS),
   generator('piles', 'Piles', BOTH, PILES),
-  generator('loop', 'Ground loop', SPACE, LOOP),
+  generator('loop', 'Heat from the ground', SPACE, LOOP),
   generator('shelter', 'Container on piles, with a roof', SPACE, SHELTER),
   generator('workbench', 'Workbench', SPACE, WORKBENCH),
-  { id: 'car', name: 'Car, 4.6 × 1.85 m', views: ['2d'], makes: { kind: 'objects', objects: CAR } },
+  { id: 'car', name: 'Car, 4.6\u00a0×\u00a01.85\u00a0m', views: ['2d'], makes: { kind: 'objects', objects: CAR } },
 ];

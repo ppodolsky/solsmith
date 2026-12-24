@@ -76,6 +76,8 @@ describe('presets that come with the app', () => {
     const bare = await tryScript(source('container'), blank(), { step: 1, answers: { 'On piles': false } });
     expect(bare.made).toEqual({ containers: 1, piles: 0, pieces: 0, shapes: 0 });
     expect(bare.questions).toHaveLength(3);
+    // its outline only
+    expect(run(writeScript(bare.commands)).design.doc.points).toEqual([]);
   });
 });
 

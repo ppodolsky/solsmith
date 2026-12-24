@@ -180,7 +180,14 @@ export const framing: Translation<typeof en> = {
     base: 'Фундамент',
     pipes: 'Трубы',
   },
-  menu: { copy: 'Копировать', only: 'Только это: {{name}}', roof: 'Крыша над ним…', piles: 'Сваи под ним…', delete: 'Удалить' },
+  menu: {
+    copy: 'Копировать',
+    only: 'Только это: {{name}}',
+    roof: 'Крыша над ним…',
+    piles: 'Сваи под ним…',
+    keep: 'Сохранить как заготовку…',
+    delete: 'Удалить',
+  },
   inspect: {
     many_one: '{{count}} деталь',
     many_few: '{{count}} детали',
@@ -209,12 +216,6 @@ export const framing: Translation<typeof en> = {
   },
   add: {
     to: { roof: 'над: {{name}}', piles: 'под: {{name}}' },
-    title: 'Заготовки',
-    roof: 'Крыша',
-    house: 'Дом',
-    loop: 'Тепло из грунта',
-    container: 'Контейнер',
-    piles: 'Сваи',
     submit: 'Добавить',
     position: 'Положение',
     change: 'Изменить',
