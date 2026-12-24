@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Loader2 } from 'lucide-react';
+import { CircleCheck, CircleHelp, CircleX, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,7 @@ import {
   safetyOf,
   worked,
   type Choice,
+  type Design,
   type FramingModel,
   type Made,
   type Merit,
@@ -65,6 +66,12 @@ export function WorkedLine<S>({
   );
 }
 
+/** Codes know nothing about such soil, and all that can be checked without it holds. */
+const isSoilUnknown = ({ problems }: Pick<Design<Choice>, 'problems'>) => {
+  const open = problems.filter((p) => p.code !== 'joint');
+  return open.length > 0 && open.every((p) => p.code === 'doubt' && p.what === 'soil');
+};
+
 function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>; around: Around; onTake: (choice: Choice) => void }) {
   const { t } = useTranslation('framing');
   const money = useMoney();
@@ -89,6 +96,20 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
       </p>
     );
   const { best } = w;
+  if (isSoilUnknown(best)) {
+    const hasPiles = best.items.some((i) => i.kind === 'member' && i.role === 'pile');
+    return (
+      <div role="status" className="flex min-h-16 gap-2 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2">
+        <CircleHelp className="mt-0.5 size-4 shrink-0 text-warn" />
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">{t(hasPiles ? 'worked.noPiles' : 'worked.noSoil')}</p>
+          <p>
+            {t(hasPiles ? 'worked.guessed' : 'worked.survey')} {summary(best)}
+          </p>
+        </div>
+      </div>
+    );
+  }
   const isGood = holds(best);
   const Icon = isGood ? CircleCheck : CircleX;
   return (
@@ -188,6 +209,8 @@ export function AutoChip<S>({ w, field, onFix }: { w: WorkedOut<S>; field: strin
   const { t } = useTranslation('framing');
   if (!w.canWork) return null;
   const isOn = w.auto.includes(field);
+  // nobody can work them out in such soil: these are only the usual ones
+  const isGuess = isOn && field === 'piles' && !!w.best && isSoilUnknown(w.best);
   const toggle = () => {
     if (isOn) onFix({ [field]: (w.shown as Choice)[field] });
     else w.setAuto([...w.auto, field]);
@@ -196,14 +219,14 @@ export function AutoChip<S>({ w, field, onFix }: { w: WorkedOut<S>; field: strin
     <button
       type="button"
       aria-pressed={isOn}
-      title={t(isOn ? 'worked.isAuto' : 'worked.makeAuto')}
+      title={t(isGuess ? 'worked.noPiles' : isOn ? 'worked.isAuto' : 'worked.makeAuto')}
       onClick={toggle}
       className={cn(
         'shrink-0 rounded-full border px-2 py-0.5 text-xs leading-none font-medium',
-        isOn ? 'border-ok/50 bg-ok/10' : 'text-muted-foreground hover:bg-accent',
+        isGuess ? 'border-warn/50 bg-warn/10' : isOn ? 'border-ok/50 bg-ok/10' : 'text-muted-foreground hover:bg-accent',
       )}
     >
-      {t('worked.auto')}
+      {t(isGuess ? 'worked.guess' : 'worked.auto')}
     </button>
   );
 }

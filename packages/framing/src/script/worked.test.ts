@@ -194,6 +194,16 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
       expect(run('site({ margin: 0.5 })', roof('').state).state.model.site).toEqual(project.state.model.site);
     });
 
+    it('of the project goes for everything when that is said', () => {
+      const own = roof('safety: 1.5');
+      const all = run('site({ safety: 1.25, forAll: true })', own.state, 9).state;
+      expect(all.model.site!.margin).toBe(0.25);
+      expect(withOf(all)).not.toHaveProperty('safety');
+      // nothing is made again by that
+      expect(all.model.items).toEqual(own.state.model.items);
+      expect(withOf(run('site({ safety: 1.25 })', own.state, 9).state)).toHaveProperty('safety', 1.5);
+    });
+
     it('is asked for again, and kept with every other change', () => {
       const made = roof('');
       const strong = run('remake("Roof", { safety: 1.5 })', made.state, 9);

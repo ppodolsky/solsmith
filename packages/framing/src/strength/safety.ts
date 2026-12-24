@@ -1,5 +1,5 @@
 import type { Material } from '../materials/materials';
-import type { FramingModel, LoadSite } from '../model/model';
+import type { FramingModel, Group, LoadSite } from '../model/model';
 import type { Find } from './bodies';
 import { tried, type Judged, type Trial } from './judge';
 import { regulated, type Regulated } from './regulated';
@@ -17,6 +17,22 @@ export const safetyOf = (site: Pick<LoadSite, 'margin'> | null | undefined): num
 /** What a thing is held to: what was asked for it, or for the whole project when that is more. */
 export const safetyAsked = (site: LoadSite | null | undefined, own: unknown): number =>
   Math.max(safetyOf(site), typeof own === 'number' ? Math.min(own, SAFETY.most) : SAFETY.least);
+
+/** Things that were asked to be stronger than the whole project. */
+export const strongerOnes = ({
+  groups,
+  site,
+}: Pick<FramingModel, 'groups' | 'site'>): { readonly name: string; readonly safety: number }[] =>
+  groups.flatMap(({ name, made }) => {
+    const safety = safetyAsked(site, made?.with.safety);
+    return safety > safetyOf(site) ? [{ name, safety }] : [];
+  });
+/** Held to the margin of the project alone. */
+export function withoutOwnSafety(g: Group): Group {
+  if (!g.made || !('safety' in g.made.with)) return g;
+  const { safety: _, ...rest } = g.made.with;
+  return { ...g, made: { ...g.made, with: rest } };
+}
 
 /**
  * The verdicts with everything held to its own margin of safety: a roof that was asked to be stronger

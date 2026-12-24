@@ -1046,6 +1046,11 @@ test.describe('loads by building codes', () => {
     expect(made.auto).not.toContain('rafterSpacing');
     await page.goto('./#/modeling/loads');
     await expect(page.getByRole('status').filter({ hasText: 'With a margin of safety of 2' })).toBeVisible();
+    // a number for the project goes for the roof too, which had its own
+    await expect(page.getByText(/^With a margin of its own: .* 2\./)).toBeVisible();
+    await page.getByLabel('Margin of safety').fill('1.5');
+    await expect(page.getByRole('status').filter({ hasText: 'With a margin of safety of 1.5' })).toBeVisible();
+    await expect(page.getByText(/^With a margin of its own/)).toHaveCount(0);
     await page.goto('./#/modeling/order');
     await expect(page.getByText(/^Total with the work about [\d,]+\s₽/)).toBeVisible();
     await page.getByLabel('Prices').click();

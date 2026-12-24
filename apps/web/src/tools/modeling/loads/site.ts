@@ -14,6 +14,7 @@ import {
   type Verdict,
 } from '@buildkit/framing';
 import { emptySite, frostDepth, type CodeId, type Frost } from '@buildkit/norms';
+import type { Json } from '@buildkit/script';
 import { decimalSeparator } from '@/lib/format';
 import { perModel, useUnits, type ProjectUnits } from '../model/derived';
 import { OtherSurroundings, useSurroundings } from '../model/surroundings';
@@ -41,7 +42,15 @@ export function setSite(site: LoadSite): void {
   const names = [...new Set([...Object.keys(old), ...Object.keys(site)])] as (keyof LoadSite)[];
   const said = names
     .filter((k) => site[k] !== start[k] && (site[k] != null || old[k] != null))
-    .map((k) => (k === 'margin' ? (['safety', safetyOf(site)] as const) : ([k, site[k] ?? null] as const)));
+    .flatMap((k): (readonly [string, Json])[] =>
+      // a margin of safety for the project is for all that is in it
+      k === 'margin'
+        ? [
+            ['safety', safetyOf(site)],
+            ['forAll', true],
+          ]
+        : [[k, site[k] ?? null]],
+    );
   if (said.length) doing.typed('site', Object.fromEntries(said));
 }
 

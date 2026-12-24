@@ -8,12 +8,15 @@ export function SafetyField({
   id,
   value,
   least = SAFETY.least,
+  note,
   onValue,
 }: {
   id: string;
   value: number;
   /** What the project asks of everything in it. */
   least?: number;
+  /** To be said in place of what the number means. */
+  note?: string | undefined;
   onValue: (safety: number) => void;
 }) {
   const { t } = useTranslation('framing');
@@ -29,7 +32,7 @@ export function SafetyField({
           digits={2}
           onValue={(v) => v != null && onValue(v)}
         />
-        <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{t('safety.hint')}</p>
+        <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{note ?? t('safety.hint')}</p>
       </div>
     </Field>
   );

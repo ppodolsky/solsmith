@@ -1,8 +1,8 @@
 import { GROUND_WATER, SOILS } from '@buildkit/physics';
 import { ExternalLink } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SAFETY, safetyOf, type FramingModel, type LoadSite } from '@buildkit/framing';
+import { SAFETY, safetyOf, strongerOnes, type FramingModel, type LoadSite } from '@buildkit/framing';
 import {
   CODE_IDS,
   CODES,
@@ -23,7 +23,10 @@ import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { Section } from '../ui';
+import { fmt } from '@/lib/format';
+import { useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
+import { OtherSurroundings } from '../model/surroundings';
 import type { Quantity } from '../model/units';
 import { QuantityInput } from '../QuantityInput';
 import { SafetyField } from '../SafetyField';
@@ -58,6 +61,7 @@ export function SiteForm() {
   const site = useSite();
   const setSite = useSetSite();
   const matters = useMatters();
+  const note = useStronger();
   return (
     <>
       <SiteFields matters={matters} />
@@ -66,6 +70,7 @@ export function SiteForm() {
           <SafetyField
             id="l-safety"
             value={safetyOf(site)}
+            note={note}
             onValue={(v) => setSite({ ...site, margin: v > SAFETY.least ? v - SAFETY.least : undefined })}
           />
           <More key={site.code} site={site} matters={matters} />
@@ -73,6 +78,15 @@ export function SiteForm() {
       )}
     </>
   );
+}
+
+/** What in the project was asked to be stronger than all of it, for the number of the project does nothing to that. */
+function useStronger(): string | undefined {
+  const { t } = useTranslation('framing');
+  const isOther = !!useContext(OtherSurroundings);
+  const model = useProject((s) => s.model);
+  const own = isOther ? [] : strongerOnes(model).map(({ name, safety }) => `${name} ${fmt(safety, 2)}`);
+  return own.length ? t('safety.own', { list: own.join(', ') }) : undefined;
 }
 
 /** Where it will stand, as a line in the window of something: what is known of it, or a way to say it there. */

@@ -21,7 +21,7 @@ import { isBuiltIn, presetOf, usualCode, type BuiltInId, type OwnPreset } from '
 import { withPreset } from '../model/swap';
 import { modelOf } from '../file/world';
 import { checked, finder, oneOf, optionsOf, textOf, type Given } from './read';
-import { SAFETY } from '../strength';
+import { SAFETY, withoutOwnSafety } from '../strength';
 import { change, type Verbs } from './state';
 import { safetyIn } from './worked';
 
@@ -146,9 +146,9 @@ export const PROJECT = {
     },
   },
   site: {
-    says: 'where it will stand: the building code, what its maps give for snow in kPa and for wind in kPa (ru, ca) or m/s (eu, us), soil, `water` in it before winter (dry: high ground, wet: a hollow; frost lifts piles the more), depth of frost in m, `place` of the frost tables, `cargo` in t, `safety` of the whole project: how many times stronger than the code asks, 1 to 3, 1 when nobody says; a roof, a house or piles can be asked for more',
+    says: 'where it will stand: the building code, what its maps give for snow in kPa and for wind in kPa (ru, ca) or m/s (eu, us), soil, `water` in it before winter (dry: high ground, wet: a hollow; frost lifts piles the more), depth of frost in m, `place` of the frost tables, `cargo` in t, `safety` of the whole project: how many times stronger than the code asks, 1 to 3, 1 when nobody says; a roof, a house or piles can be asked for more, and `forAll` forgets that, so that all of them go by the one of the project',
     takes:
-      '{ code?: "ru" | "eu" | "us" | "ca", snow?, wind?, rain?, terrain?, soil?: "gravel" | "sand" | "sandyLoam" | "firm" | "soft" | "bad", water?: "dry" | "usual" | "wet", frost?, place?, timber?, cargo?, safety? }',
+      '{ code?: "ru" | "eu" | "us" | "ca", snow?, wind?, rain?, terrain?, soil?: "gravel" | "sand" | "sandyLoam" | "firm" | "soft" | "bad", water?: "dry" | "usual" | "wet", frost?, place?, timber?, cargo?, safety?, forAll?: true }',
     example: 'site({ code: "eu", snow: 1.5, wind: 25, soil: "firm", frost: 0.8 })',
     run: (p, [given]) => {
       const o = optionsOf(given, [
@@ -165,13 +165,14 @@ export const PROJECT = {
         'cargo',
         'safety',
         'margin',
+        'forAll',
       ]);
       const old: Partial<LoadSite> = p.model.site ?? {};
       if (o.soil != null) oneOf(o.soil, SOILS, 'soil');
       if (o.water != null) oneOf(o.water, GROUND_WATER, 'water');
       const code: CodeId = o.code === undefined ? (old.code ?? usualCode(p.model.preset)) : oneOf(o.code, CODE_IDS, 'code');
       // what the maps of one code say means nothing under another
-      const { safety, ...said } = o;
+      const { safety, forAll, ...said } = o;
       const asked = safetyIn(safety);
       const more = safety === undefined ? {} : { margin: asked ? Math.round((asked - SAFETY.least) * 1e4) / 1e4 : null };
       const { soil, water, frost, cargo, margin } = old;
@@ -182,7 +183,10 @@ export const PROJECT = {
       ] as const)
         if (typeof o[name] === 'number' && o[name] > max) throw new ScriptError(`${name} goes up to ${max} ${unit}: it is in SI units`);
       const start = old.code === code ? old : { code, ...emptySite(code), soil, water, frost, cargo, margin };
-      return change(p, { site: checked(() => readSite({ ...start, ...said, ...more, code })) });
+      return change(p, {
+        site: checked(() => readSite({ ...start, ...said, ...more, code })),
+        ...(forAll === true && { groups: p.model.groups.map(withoutOwnSafety) }),
+      });
     },
   },
   rename: {
