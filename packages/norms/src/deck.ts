@@ -1,0 +1,77 @@
+import { PSF } from '@buildkit/geometry/units';
+import { EN1991_1_1, IRC_DECK, NBC_DECK, PRACTICE, SP20 } from './library';
+import type { CodeId, Design, Ref } from './types';
+
+/** What a code wants of a deck under the sky. mm. */
+export interface DeckRules {
+  /** Rail along the edge: from what drop on, and how high; a ball that may not pass through it. */
+  readonly guard: { readonly from: number; readonly height: number; readonly opening: number; readonly ref: Ref | null };
+  /** What a rail bears, before safety factors: all along the top, kN/m, and one push anywhere, kN. */
+  readonly push: { readonly line: number; readonly one: number; readonly ref: Ref };
+  /** One heavy foot on a board, kN; null where the code has none. */
+  readonly spot: { readonly value: number; readonly ref: Ref } | null;
+  readonly stairs: { readonly rise: number; readonly going: number; readonly width: number; readonly ref: Ref | null };
+}
+
+const usual = PRACTICE.deck.value;
+/** The rules of a code for a deck whose top is `drop` mm above the ground. */
+export function deckRules(code: CodeId, drop = 0): DeckRules {
+  switch (code) {
+    case 'us': {
+      const [guard, stairs] = [IRC_DECK.guard, IRC_DECK.stairs];
+      return {
+        guard: { ...guard.value, ref: { doc: 'ircDeck', clause: guard.clause } },
+        push: { line: 0, one: IRC_DECK.push.value / 1000, ref: { doc: 'ircDeck', clause: IRC_DECK.push.clause } },
+        spot: { value: IRC_DECK.spot.value / 1000, ref: { doc: 'ircDeck', clause: IRC_DECK.spot.clause } },
+        stairs: { ...stairs.value, ref: { doc: 'ircDeck', clause: stairs.clause } },
+      };
+    }
+    case 'ca': {
+      const { from, height, upTo, higher, opening } = NBC_DECK.guard.value;
+      const { line, one } = NBC_DECK.push.value;
+      return {
+        guard: { from, opening, height: drop > upTo ? higher : height, ref: { doc: 'nbcDeck', clause: NBC_DECK.guard.clause } },
+        push: { line, one: one / 1000, ref: { doc: 'nbcDeck', clause: NBC_DECK.push.clause } },
+        spot: null,
+        stairs: { ...NBC_DECK.stairs.value, ref: { doc: 'nbcDeck', clause: NBC_DECK.stairs.clause } },
+      };
+    }
+    default: {
+      const [doc, own] = code === 'ru' ? (['sp20', SP20] as const) : (['en1991-1-1', EN1991_1_1] as const);
+      const { guard, stairs } = usual;
+      return {
+        guard: { ...guard, from: guard.from[code], ref: null },
+        push: { line: own.railing.value, one: 0, ref: { doc, clause: own.railing.clause } },
+        spot: { value: own.terraceSpot.value, ref: { doc, clause: own.terraceSpot.clause } },
+        stairs: { ...stairs, ref: null },
+      };
+    }
+  }
+}
+
+/** Snow on a deck under the sky, kPa: that of the ground, as the code reckons it. */
+export function snowOnDeck(
+  code: CodeId,
+  ground: number,
+  rain: number,
+): { readonly value: number; readonly how: string; readonly ref: Ref } {
+  const show = (v: number) => String(Number(v.toFixed(2)));
+  switch (code) {
+    case 'ca': {
+      const { cb } = NBC_DECK.loads.value;
+      return { value: cb * ground + rain, how: `${cb} × ${show(ground)} + ${show(rain)}`, ref: { doc: 'nbcDeck', clause: '9.4.2.2' } };
+    }
+    case 'us':
+      return { value: ground, how: `${show(ground / PSF)} psf`, ref: { doc: 'ircDeck', clause: 'R507' } };
+    case 'eu':
+      return { value: ground, how: `1 × ${show(ground)}`, ref: { doc: 'en1991-1-3', clause: '4.1' } };
+    case 'ru':
+      return { value: ground, how: `1 × ${show(ground)}`, ref: { doc: 'sp20', clause: '(10.1), T Б.1' } };
+  }
+}
+
+/** Snow and people do not come to a deck together: what weighs more counts. */
+export function heavier(designs: Design[], value: number, how: string): void {
+  const i = designs.findIndex((d) => d.kind === 'down');
+  if (i >= 0 && value > designs[i]!.value) designs[i] = { ...designs[i]!, value, how };
+}

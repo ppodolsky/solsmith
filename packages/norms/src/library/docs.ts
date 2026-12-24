@@ -35,6 +35,9 @@ export type DocId =
   | 'irc'
   | 'dca6'
   | 'metalTile'
+  | 'ircDeck'
+  | 'nbcDeck'
+  | 'decking'
   | 'sto012'
   | 'mcs022'
   | 'iso13370'
@@ -552,6 +555,51 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'excerpts',
     clauses: [{ about: 'joints', clause: 'F 4, F 6, F 8A, F 10' }],
+  },
+  ircDeck: {
+    id: 'ircDeck',
+    code: 'us',
+    number: 'IRC R301.5, R311, R312, R507',
+    title: {
+      en: 'International Residential Code: decks, guards and stairs',
+      ru: 'Международный жилищный кодекс: террасы, ограждения, лестницы',
+    },
+    edition: {
+      en: '2021: R507 as in the code of Washington; the rest and T R507.7 as told by towns',
+      ru: '2021: R507 по кодексу штата Вашингтон; остальное и T R507.7 в изложении городов',
+    },
+    url: 'https://lawfilesext.leg.wa.gov/Law/WACArchive/2024/pdf/WAC%20%2051%20-%2051%20%20CHAPTER/WAC%20%2051%20-%2051%20-0507.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'floor', clause: 'T R301.5, R311.7, R312.1, R507.5, T R507.7' }],
+  },
+  nbcDeck: {
+    id: 'nbcDeck',
+    code: 'ca',
+    number: 'NBC, 9.4, 9.8',
+    title: {
+      en: 'National Building Code of Canada, part 9: loads of decks, guards and stairs',
+      ru: 'Национальный строительный кодекс Канады, часть 9: нагрузки террас, ограждения, лестницы',
+    },
+    edition: {
+      en: 'as printed in the British Columbia Building Code 2018',
+      ru: 'по тексту Строительного кодекса Британской Колумбии 2018',
+    },
+    url: 'https://free.bcpublications.ca/civix/document/id/public/bcbc2018/bcbc_2018dbp9s98',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'floor', clause: '9.4.2.2, 9.4.2.3, 9.8.2.1, 9.8.4, 9.8.8' }],
+  },
+  decking: {
+    id: 'decking',
+    code: 'any',
+    number: 'Terrapol',
+    title: { en: 'Composite decking: a manual for laying it', ru: 'Террасная доска из ДПК: инструкция по монтажу' },
+    edition: { en: 'a maker’s manual, not a code', ru: 'инструкция производителя, а не норматив' },
+    url: 'https://static-sl.insales.ru/files/1/3208/3361928/original/%D0%A2%D0%B5%D1%80%D1%80%D0%B0%D1%81%D0%BD%D0%B0%D1%8F_%D0%B4%D0%BE%D1%81%D0%BA%D0%B0.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'joists 400 mm, gaps 5 and 20 mm' }],
   },
   metalTile: {
     id: 'metalTile',

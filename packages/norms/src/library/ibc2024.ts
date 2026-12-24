@@ -11,6 +11,7 @@ export const IBC2024 = {
     balcony: 60,
     attic: 20,
     loft: 10,
+    terrace: 40,
   }),
   roof: entry('T 1607.1', 'people on a roof, psf', 20),
   sag: entry('T 1604.3', 'span over the sag allowed: under snow, and under all of it; how much of a strength-level snow bends it', {

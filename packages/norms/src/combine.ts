@@ -170,7 +170,8 @@ function canadian(): Combinations {
   const of = (live: number, snow: number, wind: number, lasts: Lasts): Combination => ({ dead, live: same(live), snow, repair: snow, wind, lasts, ref }); // prettier-ignore
   const { all, deck } = NBC2020.sagFloor.value;
   const { ofSnow } = NBC2020.sag.value;
-  const limit = (_: number, uses: readonly FloorUse[]) => (uses.length && uses.every((u) => u === 'balcony') ? deck : all);
+  const limit = (_: number, uses: readonly FloorUse[]) =>
+    uses.length && uses.every((u) => u === 'balcony' || u === 'terrace') ? deck : all;
   const sag = { doc: 'nbc2020', clause: NBC2020.sagFloor.clause } as const;
   return {
     strength: [

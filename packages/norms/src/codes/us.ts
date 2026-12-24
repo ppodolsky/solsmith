@@ -1,4 +1,5 @@
 import { FT, MPH, PSF } from '@buildkit/geometry/units';
+import { heavier, snowOnDeck } from '../deck';
 import { ASCE7, IBC2024 } from '../library';
 import { interpolate, maxBy, n, onPlan, rowAt, total } from '../math';
 import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
@@ -73,6 +74,11 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
       { value: F.deadAlone * dead, how: `${F.deadAlone} × ${psf(dead)} psf` },
     ];
     designs.push({ kind: 'down', ...maxBy(cases, (c) => c.value), ref: { doc: 'asce7-22', clause: '2.3.1' } });
+    if (s.use === 'terrace' && site.snow != null) {
+      const snow = snowOnDeck('us', site.snow, 0);
+      loads.push({ kind: 'snow', ...snow });
+      heavier(designs, F.dead * dead + snow.value, `${F.dead} × ${psf(dead)} + 1 × ${snow.how}`);
+    }
     return { loads, designs, uneven, notes: [] };
   }
 

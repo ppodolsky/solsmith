@@ -3,6 +3,12 @@ import { entry } from './entry';
 /** What codes leave to whoever designs, taken on the safe side. */
 export const PRACTICE = {
   frostGrip: entry('one season', 'part of the strength of the soil that holds a pile against frost', 0.5),
+  // decks
+  deck: entry(
+    'own estimate, near German and Canadian rules',
+    'where a code read here is silent, mm: guards from a drop of, how high, a ball that may not pass; stairs: rise, going, width',
+    { guard: { from: { ru: 600, eu: 1000 }, height: 900, opening: 100 }, stairs: { rise: 180, going: 280, width: 900 } },
+  ),
   // warmth
   gains: entry('ISO 13790, G.8', 'heat of people, lamps and things in a home over the year, W/m²', 3),
   holds: entry(

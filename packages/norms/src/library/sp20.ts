@@ -144,8 +144,11 @@ export const SP20 = {
     balcony: 4,
     attic: 0.7,
     loft: 0.7,
+    terrace: 1.5,
   }),
   roofLive: entry('T 8.3 (9в)', 'people on a roof, kPa', 0.7),
+  terraceSpot: entry('8.3.4 (б)', 'one load on a square of 10 cm of a terrace or a balcony, kN', 1),
+  railing: entry('8.2.6 (а)', 'level push at the handrail of a dwelling, kN/m', 0.5),
   floorFactor: entry('8.2.7', 'safety factor of people on floors: below 2 kPa, and from there', { light: 1.3, heavy: 1.2 }),
   weightFactor: entry('T 7.1', 'safety factors of own weight; layers put on at the site get the largest', {
     steel: 1.05,

@@ -32,6 +32,7 @@ export const NBC2020 = {
     balcony: 4.8,
     attic: 1.4,
     loft: 0.5,
+    terrace: 1.9,
   }),
   roof: entry('T 4.1.5.3', 'people on a roof, kPa', 1),
   snowBasic: entry('4.1.6.2', 'Cb, and depth of the snow, m, that can bury a roof: Ss over its weight, kN/m³', {

@@ -6,6 +6,7 @@
 import { AISC360 } from './aisc360';
 import { ASCE7 } from './asce7-22';
 import { DCA6 } from './dca6';
+import { DECKING, IRC_DECK, NBC_DECK } from './decks';
 import type { DocId } from './docs';
 import { EN1990 } from './en1990';
 import { EN1991_1_1 } from './en1991-1-1';
@@ -54,6 +55,9 @@ export {
   AISC360,
   ASCE7,
   DCA6,
+  DECKING,
+  IRC_DECK,
+  NBC_DECK,
   EN1990,
   EN1991_1_1,
   EN1991_1_3,
@@ -143,6 +147,9 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   nbc9: NBC9,
   irc: IRC,
   dca6: DCA6,
+  ircDeck: IRC_DECK,
+  nbcDeck: NBC_DECK,
+  decking: DECKING,
   metalTile: METAL_TILE,
   sp50: SP50,
   gost30494: GOST30494,

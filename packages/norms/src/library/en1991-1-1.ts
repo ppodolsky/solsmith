@@ -10,6 +10,9 @@ export const EN1991_1_1 = {
     balcony: 2.5,
     attic: 2,
     loft: 0.4,
+    terrace: 2.5,
   }),
+  terraceSpot: entry('T 6.2', 'one load on a square of 5 cm of a balcony, kN', 2),
+  railing: entry('T 6.12', 'level push at the handrail, use A, kN/m', 0.5),
   roof: entry('T 6.10', 'people on a roof, kPa', 0.4),
 };
