@@ -123,6 +123,15 @@ describe('sizes worked out for a margin of safety', () => {
     expect((value as unknown as { design: { wants: string[] } }).design.wants).toHaveLength(1);
   });
 
+  it('mends a roof that is weak because of what was changed by hand by leaving that behind, and keeps what does no harm', () => {
+    const mendedAfter = (edit: string) => {
+      const p = run(`${SITE}container({ size: "20" }); roof({ name: "Roof" }); const r = find("rafter").sort((a, b) => a.from[0] - b.from[0]); ${edit}`).state; // prettier-ignore
+      return finished(mended(p, [p.model.groups[0]!.id])).commands[0]!.args[1] as { edits?: string };
+    };
+    expect(mendedAfter('remove(r[3].id)').edits).toBe('drop');
+    expect(mendedAfter('set(r[3].id, { material: "50x250" })').edits).toBeUndefined();
+  });
+
   it('mends a roof that does not hold and the piles under it, as remake does, in small steps', () => {
     const weak = run(`${SITE}site({ cargo: 4, snow: 0.5 })
 container({ size: "20", at: [0, 0, 300] })

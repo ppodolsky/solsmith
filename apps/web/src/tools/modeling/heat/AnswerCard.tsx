@@ -54,7 +54,6 @@ export function AnswerCard({ r }: { r: HeatReport }) {
             <Button variant="outline" onClick={() => setChoosing(true)}>
               {t('answer.layers')}
             </Button>
-            <span className="text-xs text-muted-foreground">{t('answer.lost')}</span>
           </div>
         )
       )}

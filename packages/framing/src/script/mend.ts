@@ -1,6 +1,10 @@
 import { Ids, perform, type Command } from '@buildkit/script';
 import { holds, wishAgain, worked, type Choice, type Design } from '../design';
-import type { Made } from '../model/model';
+import { Measure, problemsOf } from '../design/measure';
+import type { Problem } from '../design/plan';
+import type { FramingModel, Made } from '../model/model';
+import { offered } from '../model/swap';
+import { changedByHand } from './build';
 import { act } from './verbs';
 import { sayDesign } from './worked';
 import { finder } from './read';
@@ -35,14 +39,31 @@ export function* mended(p: Project, ids: readonly string[]): Generator<void, Men
     const wish = wishAgain(now.model, { id, made: group.made! });
     const found = yield* worked(wish, now.model, finder(now.model));
     if (!found?.best) continue;
-    const command = act('remake', id, sayDesign(wish.choice, found.best, wish.auto));
-    now = { ...now, model: perform(BUILDING, now, command, new Ids(0)).state.model };
+    const sizes = sayDesign(wish.choice, found.best, wish.auto);
+    const done = (command: Command) => perform(BUILDING, now, command, new Ids(0)).state.model;
+    let command = act('remake', id, sizes);
+    let model = done(command);
+    // a rafter that somebody took out may be all that is wrong with it
+    if (changedByHand(now.model, id) && !isSoundIn(model, id) && isMended({ made: [{ id, design: found.best }] })) {
+      command = act('remake', id, { ...sizes, edits: 'drop' });
+      model = done(command);
+    }
+    now = { ...now, model };
     commands.push(command);
     made.push({ id, design: found.best });
   }
   return { commands, made };
 }
 
+/** Whether a thing holds as it is there, with what was changed in it by hand. */
+function isSoundIn(model: FramingModel, id: string): boolean {
+  const own = model.items.filter((i) => i.group === id);
+  const others = model.items.filter((i) => i.group !== id);
+  const trial = new Measure({ ...model, items: others }, finder(model), offered(model)).tried(own);
+  return holds({ problems: problemsOf(trial, own).filter(isItsOwn) });
+}
+const isItsOwn = (x: Problem) => x.code !== 'part' || x.isOwn;
+
 /** Whether nothing about the things themselves is too weak; what they stand on may still be. */
-export const isMended = ({ made }: Mending): boolean =>
-  made.length > 0 && made.every(({ design }) => holds({ problems: design.problems.filter((x) => x.code !== 'part' || x.isOwn) }));
+export const isMended = ({ made }: Pick<Mending, 'made'>): boolean =>
+  made.length > 0 && made.every(({ design }) => holds({ problems: design.problems.filter(isItsOwn) }));

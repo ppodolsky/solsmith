@@ -27,6 +27,8 @@ import { HeatLine } from '../heat/HeatLine';
 import { Coats } from './Coats';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
+import { ByHandLine } from './ByHandLine';
+import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
 import { baseName } from './selection';
 
@@ -77,6 +79,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
     return at && { ...at, ...(instead && { instead }) };
   }, [model, baseKey, isUnsaid, instead]);
   const w = useWorkedOut('roof', chosen, around, there ? autoOf(there) : kept?.auto, group?.made);
+  const byHand = useByHand(group);
   const spec = w.shown;
   const stands = facingOf(spec.place);
   const isAbout = stands.turn === 2;
@@ -110,6 +113,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         ...difference(group.made!.with, spec),
         ...(!spec.place && !!group.made!.with.place && { place: null }),
         ...w.said,
+        ...byHand.said,
       })
     : act('roof', { on: base.key, name, ...difference(usual, spec), ...w.said, ...(old && !replace && { keep: true }) });
   const { made, model: next, error } = isUnsaid ? { made: null, model: null, error: t('roof.sayBase') } : tried(...opened, command);
@@ -203,7 +207,11 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
       {(spec.place?.shift || stands.turn % 2 > 0) && (
         <p className="text-sm text-muted-foreground">
           {t('roof.moved')}{' '}
-          <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => set({ place: undefined })}>
+          <button
+            type="button"
+            className="font-medium text-foreground underline underline-offset-2"
+            onClick={() => set({ place: undefined })}
+          >
             {t('roof.putBack')}
           </button>
         </p>
@@ -216,6 +224,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         onTake={(choice) => set(pickFree(choice, w.auto))}
         onLeave={onClose}
       />
+      <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       {house && (
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-medium">

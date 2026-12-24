@@ -45,6 +45,7 @@ export * from './generate/walls';
 export * from './generate/loop';
 export * from './generate/pies';
 export * from './generate/carry';
+export { countOf } from './generate/byhand';
 export * from './generate/round';
 export * from './heat';
 export * from './protect';

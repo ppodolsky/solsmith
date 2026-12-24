@@ -9,7 +9,7 @@ import type { Project } from './state';
 import { WARMTH_QUERIES } from './warmth';
 import { VERBS, type VerbName } from './verbs';
 
-export { difference, layersFrom, warmed } from './build';
+export { changedByHand, difference, layersFrom, warmed } from './build';
 export { known, placeFor } from './objects';
 export { checked, things, whatOf } from './read';
 export { commandNow } from './project';

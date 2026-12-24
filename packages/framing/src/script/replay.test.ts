@@ -7,12 +7,13 @@ import type { BuiltInId } from '../materials/presets';
 import { BUILDING, commandNow, type Project } from './index';
 import of7 from './recorded-7.json';
 import of8 from './recorded-8.json';
+import of9 from './recorded-9.json';
 
 /**
- * Histories as versions 7 and 8 kept them (the published commits 55be9aa and 3dc9f5a), with how many
- * things there were after each command and a digest of all of them: they have to come out the same for
- * ever. Those of 8 are about moving, turning and the side of a canopy, and what its choices are called
- * is not in the digest.
+ * Histories as versions 7, 8 and 9 kept them (the published commits 55be9aa, 3dc9f5a and 169f5c6), with
+ * how many things there were after each command and a digest of all of them: they have to come out the
+ * same for ever. Those of 8 and 9 are about moving, turning, mirroring and changes by hand; what their
+ * choices are called is not in the digest.
  */
 interface Recorded {
   readonly name: string;
@@ -47,6 +48,7 @@ const stood = ({ items, groups }: FramingModel) => ({
 describe.each([
   [7, of7, whole],
   [8, of8, stood],
+  [9, of9, stood],
 ])('histories of version %i', (version, recorded, seen) => {
   it.each(recorded as unknown as readonly Recorded[])('come out the same: $name', ({ sizes, site, steps }) => {
     const timeline = new Timeline(BUILDING);

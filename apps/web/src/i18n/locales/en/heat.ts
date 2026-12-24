@@ -58,7 +58,6 @@ export const heat = {
     warm: 'Add all layers',
     fit: 'Make it as thick as needed',
     layers: 'Choose the layers',
-    lost: 'What was changed in the house by hand is lost.',
     missing: {
       lid: 'Nothing keeps the heat in at the top: a ceiling or an insulated roof.',
       floor: 'There is no floor or foundation under the rooms.',

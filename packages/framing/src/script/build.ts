@@ -22,7 +22,10 @@ import {
 } from '../generate/start';
 import type { Coat } from '../generate/coats';
 import { generateLoop, LOOP_KINDS, type LoopSpec } from '../generate/loop';
-import type { PlacedAs } from '../generate/place';
+import { byHand, countOf, withByHand, type Stood } from '../generate/byhand';
+import { poseAt, standingOn, type PlacedAs } from '../generate/place';
+import type { Vec3 } from '@buildkit/geometry/vec3';
+import type { Pose } from '../model/pose';
 import { turnBy } from '../materials/parts';
 import { fillFor, footOf, HOUSE_FEET, usualBase, usualLoop, warmHouse, warmRoof, type HouseFoot } from '../generate/pies';
 import { generateHouse, WALL_KINDS, type HouseSpec, type WallKind } from '../generate/walls';
@@ -342,6 +345,47 @@ function withPiles(model: FramingModel, house: string, before: FramingModel): Fr
   const isUsual = Object.entries(then).every(([k, v]) => JSON.stringify(was[k]) === JSON.stringify(v));
   return isUsual && JSON.stringify(next) !== JSON.stringify(then) ? buildPiles(model, { ...was, ...next }, piles).model : model;
 }
+/** What a group would be now without what was changed in it by hand; null when it cannot be made. */
+function asChosen(model: FramingModel, group: MadeGroup): Stood | null {
+  const { made, id } = group;
+  const { on: _, ...choice } = made.with;
+  try {
+    const base = made.by === 'roof' ? baseOf(model, made) : null;
+    const built = base ? buildRoof(model, base, choice, group) : BUILDERS[made.by as keyof typeof BUILDERS](model, choice, group);
+    return { items: itemsOf(built.model, id), pose: poseOf(model, group) };
+  } catch {
+    return null;
+  }
+}
+const itemsOf = (m: FramingModel, id: string) => m.items.filter((i) => i.group === id);
+function poseOf(model: FramingModel, { made }: MadeGroup): Pose {
+  const { origin, place } = made.with as { readonly origin?: Vec3; readonly place?: PlacedAs };
+  return made.by === 'roof' ? standingOn(baseOf(model, made).standing, place) : poseAt(origin!, place);
+}
+/** How many things of a group were changed, added or taken away by hand since it was made. */
+export function changedByHand(model: FramingModel, id: string): number {
+  const group = model.groups.find((g): g is MadeGroup => g.id === id && !!g.made);
+  const made = group && asChosen(model, group);
+  return made ? countOf(byHand(made.items, itemsOf(model, id))) : 0;
+}
+
+/** What was made again, one thing or a house with all that goes with it, with what had been changed by hand in each. */
+function withChanges(built: Built, before: FramingModel): Built {
+  const was = new Set(before.items);
+  let [{ model }, all] = [built, 0];
+  for (const group of before.groups) {
+    const now = itemsOf(model, group.id);
+    const next = model.groups.find((g): g is MadeGroup => g.id === group.id && !!g.made);
+    if (!group.made || !next || !now.length || now.some((i) => was.has(i))) continue;
+    const made = asChosen(before, group as MadeGroup);
+    const changes = made && byHand(made.items, itemsOf(before, group.id));
+    if (!changes || !countOf(changes)) continue;
+    const { items, lost } = withByHand(changes, made, { items: now, pose: poseOf(model, next) }, finder(model));
+    model = { ...model, items: [...model.items.filter((i) => i.group !== group.id), ...items] };
+    all += lost;
+  }
+  return { model, notes: all ? [...built.notes, { code: 'byHand', value: all }] : built.notes };
+}
 const BUILDERS = { house: buildHouse, piles: buildPiles, loop: buildLoop };
 
 /** A project has one loop at most. */
@@ -465,7 +509,7 @@ export const BUILD = {
     },
   },
   remake: {
-    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. Changes made in it by hand are lost',
+    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. What was changed in it by hand is done again to the pieces that come in place of those; `edits: "drop"` leaves that behind',
     takes: 'name or id, { what is different, as for roof, house, piles or loop }',
     example: 'remake("Roof", { rafterSpacing: 400 })',
     run: (p, [what, given]) => {
@@ -475,8 +519,10 @@ export const BUILD = {
         ...CHOICES[group.made.by].names,
         ...(FREE[group.made.by].length ? AUTO_NAMES : []),
         ...(isHouse ? ['foot', 'warm'] : []),
+        'edits',
       ]);
-      const { wall, foot, warm, ...said } = options;
+      const { wall, foot, warm, edits, ...said } = options;
+      if (edits !== undefined) oneOf(edits, ['drop'], 'edits');
       // walls of another kind and other foundations come with their own layers
       const { made } = group;
       const old = made.with as unknown as HouseSpec;
@@ -490,13 +536,8 @@ export const BUILD = {
       const args = settled(options, auto, built.solved);
       // boards under rafters are as thick as the house below wants them
       const below = made.by === 'roof' ? p.model.groups.find((g) => g.id === made.with.on) : undefined;
-      return done(
-        p,
-        below && wantsFit(below) ? fitted(built, below.id) : built,
-        group.id,
-        built.solved.design,
-        args && [what!, args as Json],
-      );
+      const all = below && wantsFit(below) ? fitted(built, below.id) : built;
+      return done(p, edits === 'drop' ? all : withChanges(all, p.model), group.id, built.solved.design, args && [what!, args as Json]);
     },
   },
 } as const satisfies Verbs;

@@ -33,6 +33,8 @@ import { Choice, FormDialog, Len, Part } from './form';
 import { CeilingPart, FloorPart, LayersPart, MiddlePart, UnitFields, WallsPart } from './HouseParts';
 import { Openings } from './Openings';
 import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
+import { ByHandLine } from './ByHandLine';
+import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
 
 /** A house as it is being chosen: `warm` has all of its layers, else it is a frame of studs. */
@@ -92,6 +94,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const [spot] = useState(() => freeSpot(model.items, find));
   const placed = useMemo(() => ({ origin: spot, ...chosen }), [spot, chosen]);
   const w = useWorkedOut('house', placed, around, group ? autoOf(group.made) : kept?.auto, group?.made);
+  const byHand = useByHand(group);
   const { origin: _origin, ...rest } = w.shown;
   const spec: HouseChoice = group ? w.shown : rest;
   const put = (patch: Partial<HouseChoice> & Safe) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
@@ -112,7 +115,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
 
   const n = model.groups.filter((g) => g.footprint).length + 1;
   const name = n > 1 ? `${t('house.name')} ${n}` : t('house.name');
-  const command = commandFor(model, { warm, spec }, name, group, w.said);
+  const command = commandFor(model, { warm, spec }, name, group, { ...w.said, ...byHand.said });
   const { made, model: next, error } = tried(command);
 
   const create = () => {
@@ -149,6 +152,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
         onTake={(choice) => set(pickFree(choice, w.auto))}
         onLeave={onClose}
       />
+      <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       <label className="flex items-center gap-2 text-sm font-medium">
         <Switch checked={warm} onCheckedChange={setWarm} /> {t('house.warm')}
       </label>

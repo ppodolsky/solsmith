@@ -20,6 +20,7 @@ export interface Note {
     | 'closePiles' // piles that would touch
     | 'vented' // render would have kept water in: cladding over a gap instead
     | 'settles' // walls of timber sink as they dry: openings need room over them
+    | 'byHand' // changes made by hand, `value` of them, had no place in it when it was made again
     | 'highSide'; // level of the highest point
   readonly value?: number;
 }

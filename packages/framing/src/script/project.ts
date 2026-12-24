@@ -3,6 +3,7 @@ import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { CODE_IDS, CODES, emptySite, type CodeId } from '@buildkit/norms';
 import { JOINT_KINDS, WAYS } from '../joints';
 import {
+  BY_HAND,
   IN_SI,
   PLACED,
   sideAsPlace,
@@ -28,7 +29,14 @@ import { safetyIn } from './worked';
 
 /** A command as older versions recorded it, saying the same today. What it means may depend on the project before it. */
 export const commandNow = (c: Command, before: FramingModel, version: number): Command =>
-  asPlaced(asUsual(version < IN_SI ? inSi(c, before, version) : c, version), before, version);
+  asLost(asPlaced(asUsual(version < IN_SI ? inSi(c, before, version) : c, version), before, version), version);
+
+/** What was changed by hand went when something was made again. */
+function asLost(c: Command, version: number): Command {
+  if (version >= BY_HAND || c.do !== 'remake') return c;
+  const [what = null, given] = c.args;
+  return { ...c, args: [what, { ...(given as Given | undefined), edits: 'drop' }] };
+}
 
 /** What a command is told first, when that is a list of choices; and the command told something else. */
 function choicesOf(c: Command) {
@@ -184,7 +192,7 @@ export const PROJECT = {
   load: {
     says: 'puts another project in place of this one, in the form `world()` gives',
     takes: 'world',
-    example: 'load({ solsmith: 9, sizes: "ru", things: [] })',
+    example: 'load({ solsmith: 10, sizes: "ru", things: [] })',
     replaces: true,
     run: (_, [world]) => checked(() => modelOf(world)),
   },

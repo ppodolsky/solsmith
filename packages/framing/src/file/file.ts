@@ -49,15 +49,18 @@ export class FileError extends Error {
  * - 7: sizes that nobody says are worked out for the loads. Until then they were the usual ones;
  * - 8: houses may have a line that bears them along their middle, and closer nails in their walls. What was said before says the same;
  * - 9: whatever was made has a place of its own, `place`, which moving, turning and mirroring change. Until then a canopy had a
- *   side, a moved roof went back when it was made again, and what stood on a thing or under it stayed when that went.
+ *   side, a moved roof went back when it was made again, and what stood on a thing or under it stayed when that went;
+ * - 10: what was changed by hand in something is still there when that is made again. Until then it was lost.
  */
-export const WORLD_VERSION = 9;
+export const WORLD_VERSION = 10;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
 /** The first that works sizes out. */
 export const WORKED_OUT = 7;
 /** The first in which things have a place. */
 export const PLACED = 9;
+/** The first that keeps what was changed by hand. */
+export const BY_HAND = 10;
 export const versionOf = (raw: unknown): number => (isObject(raw) && typeof raw.solsmith === 'number' ? raw.solsmith : IN_SI - 1);
 
 /** What was said about a site under a code, in SI units whichever version said it. */

@@ -1,0 +1,253 @@
+[
+  {
+    "name": "a house and what is on it go about and are made again",
+    "sizes": "ru",
+    "site": {
+      "code": "ru",
+      "snow": 1.5,
+      "wind": 0.23,
+      "soil": "firm",
+      "frost": 1.4
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "name": "House",
+            "length": 7000,
+            "width": 8400,
+            "middle": true,
+            "joist": "ru-50x200",
+            "safety": null
+          }
+        ],
+        "items": 159,
+        "digest": "e3edd76f23afb05a"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "material": "ru-pile-screw-108x4",
+            "length": 2500,
+            "columns": 5,
+            "auto": ["material", "length", "columns"]
+          }
+        ],
+        "items": 174,
+        "digest": "ec8f713ce8172a30"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "pitch": 30,
+            "safety": null
+          }
+        ],
+        "items": 352,
+        "digest": "6f13b2ef38d34154"
+      },
+      {
+        "do": "set",
+        "args": [
+          "rafter",
+          {
+            "material": "ru-50x250"
+          }
+        ],
+        "items": 352,
+        "digest": "d7b7e0ef3c920a76"
+      },
+      {
+        "do": "remove",
+        "args": ["fascia"],
+        "items": 348,
+        "digest": "c5c2538f163291d4"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 35
+          }
+        ],
+        "items": 356,
+        "digest": "9815dcd90909d70b"
+      },
+      {
+        "do": "mirror",
+        "args": ["House", "leftRight"],
+        "items": 356,
+        "digest": "2983938ea7a90b0a"
+      },
+      {
+        "do": "turn",
+        "args": ["House"],
+        "items": 356,
+        "digest": "4dd9fd7d925446a3"
+      },
+      {
+        "do": "move",
+        "args": ["Roof", [0, 250, 0]],
+        "items": 356,
+        "digest": "c9a3c1fc39c615d7"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "height": 2900
+          }
+        ],
+        "items": 356,
+        "digest": "4be11878c6891d59"
+      },
+      {
+        "do": "mirror",
+        "args": ["Roof"],
+        "items": 356,
+        "digest": "f04010ebe9b45883"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "place": null
+          }
+        ],
+        "items": 356,
+        "digest": "1a9400843620cf95"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Piles",
+          {
+            "length": 3000,
+            "material": "ru-pile-screw-108x4",
+            "columns": 5,
+            "auto": ["material", "columns"]
+          }
+        ],
+        "items": 356,
+        "digest": "eea62675dc9251f0"
+      }
+    ]
+  },
+  {
+    "name": "a canopy on a container that is turned",
+    "sizes": "us",
+    "site": {
+      "code": "us",
+      "snow": 1.2,
+      "wind": 40,
+      "soil": "firm",
+      "frost": 0.9
+    },
+    "steps": [
+      {
+        "do": "container",
+        "args": [
+          {
+            "size": "20",
+            "at": [1000, 500, 300],
+            "clamps": "all"
+          }
+        ],
+        "items": 9,
+        "digest": "dbf2084cc6322949"
+      },
+      {
+        "do": "turn",
+        "args": ["20′"],
+        "items": 9,
+        "digest": "f79a0cc5b3753a1e"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "name": "Roof",
+            "right": 700,
+            "rafter": "na-2x6",
+            "rafterSpacing": 609.6,
+            "beam": "na-6x6",
+            "post": "na-4x4",
+            "longPost": "na-6x6",
+            "postSpacing": 2743.2000000000003,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.276",
+              "length": 2133.6,
+              "cap": 254
+            },
+            "ridge": "na-2x6",
+            "tie": "na-2x6",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 170,
+        "digest": "9c4740c596d351aa"
+      },
+      {
+        "do": "mirror",
+        "args": ["Roof", "frontBack"],
+        "items": 170,
+        "digest": "c7620362c0080a64"
+      },
+      {
+        "do": "set",
+        "args": [
+          "post",
+          {
+            "material": "na-6x6"
+          }
+        ],
+        "items": 170,
+        "digest": "4f37f75c95f3e4eb"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "canopySpan": 2000,
+            "rafter": "na-2x4",
+            "rafterSpacing": 487.68,
+            "beam": "na-6x6",
+            "post": "na-6x6",
+            "longPost": "na-6x6",
+            "postSpacing": 2743.2000000000003,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.276",
+              "length": 2133.6,
+              "cap": 254
+            },
+            "ridge": "na-2x4",
+            "tie": "na-2x4",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 183,
+        "digest": "2d2fa725e2ba4976"
+      },
+      {
+        "do": "turn",
+        "args": ["20′", 2],
+        "items": 183,
+        "digest": "976f3f2e07460f1e"
+      }
+    ]
+  }
+]

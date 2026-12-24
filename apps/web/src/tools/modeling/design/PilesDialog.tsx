@@ -19,6 +19,8 @@ import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
+import { ByHandLine } from './ByHandLine';
+import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
 import { baseName } from './selection';
 
@@ -38,6 +40,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
     [model, base, group],
   );
   const w = useWorkedOut('piles', chosen, around, group && autoOf(group.made), group?.made);
+  const byHand = useByHand(group);
   const spec = w.shown;
   const set = (patch: Partial<PileFieldSpec>) => {
     setChosen((s) => ({ ...s, ...patch }));
@@ -48,7 +51,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const { origin, ...said } = difference(usual, spec);
   const options = { ...said, ...(origin !== undefined && { at: at(spec.origin) }), ...w.said };
   const command = group
-    ? act('remake', group.id, options)
+    ? act('remake', group.id, { ...options, ...byHand.said })
     : act('piles', { name: t('piles.name'), ...(base && { under: base.key }), ...options });
   const { made, error } = tried(command);
   const add = () => {
@@ -75,6 +78,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
         onTake={(choice) => set(pickFree(choice, w.auto))}
         onLeave={onClose}
       />
+      <ByHandLine kept={byHand} isApart={!!around && w.canWork && w.auto.length > 0} />
       <Part title={t('piles.pile')}>
         <Mat
           id="f-pile"

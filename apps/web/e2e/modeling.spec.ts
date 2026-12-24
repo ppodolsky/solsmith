@@ -143,6 +143,36 @@ test.describe('3D modeling', () => {
     await expect(canopy).toContainText('At the back');
   });
 
+  test('what was changed by hand in a roof is still there when the roof is changed, until somebody drops it', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    await run('container({ size: "20" }); roof({ safety: null })');
+    const rafters = () => run('count("rafter")') as Promise<number>;
+    const all = await rafters();
+    await run('remove(find("rafter")[0].id)');
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const change = async (pitch: string) => {
+      await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+      await page.getByRole('button', { name: 'Change', exact: false }).first().click();
+      await page.getByLabel('Pitch, °').fill(pitch);
+      return { ok: page.getByRole('button', { name: 'Change', exact: true }) };
+    };
+    const first = await change('12');
+    await expect(page.getByText('1 change made by hand stays')).toBeVisible();
+    await first.ok.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await rafters()).toBe(all - 1);
+
+    const second = await change('14');
+    await page.getByRole('button', { name: 'Drop' }).click();
+    await second.ok.click();
+    await expect.poll(rafters).toBe(all);
+  });
+
   test('the menu of a post copies it to where the next click is', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);
