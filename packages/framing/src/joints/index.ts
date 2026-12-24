@@ -8,6 +8,7 @@ import { usualCode } from '../materials/presets';
 
 /** How the sticks of a model are fastened to each other: found from where they touch, by the tables of the code and the forces. */
 export { JOINT_KINDS, jointsOf, type Joint, type JointKind } from './touch';
+export { CUTOUT_KINDS, ownCutouts, type Cutout, type CutoutKind } from './cutout';
 export {
   BOLT, fastenerSize, FIXERS, isSold, isToed, NAILS_SOLD, SCREW_SIZES, SCREWS_SOLD, STRAP, WAYS,
   type Fastener, type Fixed, type Fixer, type Fixing, type JointForces, type JointSpec, type JointSpecs, type JointState } from './fixing'; // prettier-ignore
