@@ -5,6 +5,7 @@
  */
 import { AISC360 } from './aisc360';
 import { ASCE7 } from './asce7-22';
+import { BSA, BSI, H_TIES, LBS, LUS, POST_CAPS, WBR } from './connectors';
 import { DCA6 } from './dca6';
 import { DECKING, IRC_DECK, NBC_DECK } from './decks';
 import type { DocId } from './docs';
@@ -18,7 +19,7 @@ import { EN1997 } from './en1997';
 import { EN338 } from './en338';
 import type { Entry } from './entry';
 import { IBC2024 } from './ibc2024';
-import { IRC } from './irc';
+import { IRC, IRC_NOTCH } from './irc';
 import { ISO1496 } from './iso1496';
 import { METAL_TILE } from './metal-tile';
 import { NBC2020 } from './nbc2020';
@@ -42,6 +43,7 @@ import { IECC, IRC_AIR, NBC936 } from './warm/na';
 import { AWPA, EN335, IRC_WOOD, NBC_WOOD, SP2, SP28, WPA } from './wood';
 import { GOST30494, SANPIN, SP50, SP55, SP60 } from './warm/ru';
 
+export type { HangerEntry } from './connectors';
 export type { Entry } from './entry';
 export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
 export { PRACTICE } from './practice';
@@ -113,6 +115,14 @@ export {
   SP2,
   SP28,
   WPA,
+  IRC_NOTCH,
+  BSA,
+  BSI,
+  WBR,
+  LBS,
+  LUS,
+  H_TIES,
+  POST_CAPS,
 };
 export type { MostHeat } from './warm/eu';
 
@@ -179,4 +189,12 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   nbcWood: NBC_WOOD,
   sp28: SP28,
   sp2: SP2,
+  ircNotch: IRC_NOTCH,
+  bsa: BSA,
+  bsi: BSI,
+  wbr: WBR,
+  lbs: LBS,
+  lus: LUS,
+  hTies: H_TIES,
+  postCaps: POST_CAPS,
 };

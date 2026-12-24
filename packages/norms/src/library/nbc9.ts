@@ -20,6 +20,8 @@ export const NBC9 = {
   header: entry('T 9.23.3.4', 'lintel to studs, each end: length, count', [82, 2]),
   ridge: entry('T 9.23.3.4', 'rafter to the ridge board: length, count', [82, 3]),
   rafter: entry('T 9.23.3.4', 'rafter to plate, slanted: length, count', [82, 3]),
+  notch: entry('9.23.5.2', 'on top near a bearing, of the depth; anywhere else the depth has to be larger by the notch', 1 / 3),
+  seat: entry('9.23.14.5', 'rafters over their supports', 'shaped to bear evenly'),
   sheet: entry('T 9.23.3.5.-A', 'plywood and OSB: nail, mm between them at the edges and elsewhere', { nail: 51, edges: 150, middle: 300 }),
   board: entry('T 9.23.3.5.-A', 'boards on every support: nail, how many, and how many in boards wider than', {
     nail: 51,

@@ -1,9 +1,11 @@
+import { hull, type Flat } from '@buildkit/geometry';
 import { add, cross, dot, scale, sub, unit, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material, StickMaterial } from '../materials/materials';
-import type { Member } from '../model/model';
 import type { Solid } from '../model/solid';
+import { connectorEye, connectorPlaced } from './connected';
 import { APART, EDGE, isToed, sizesOf, STRAP, strappedOf, type Fixed, type Strapped } from './fixing';
-import { blockOf, reach, thickness, type Block, type Joint } from './touch';
+import { besidePlaced } from './side';
+import { blockIn, blockOf, reach, thickness, type Block, type Joint } from './touch';
 
 /** One screw, nail or bolt where it goes, from its head to its end; mm. */
 export interface Placed {
@@ -11,16 +13,18 @@ export interface Placed {
   readonly to: Vec3;
   readonly d: number;
 }
-/** A strap: its middle, half of its length up, half of its width across, and which way it faces. */
-export interface PlacedStrap {
+/** A flat piece of steel, a strap or a side of a connector: its middle, half of its length up, half of its width across, and which way it faces. */
+export interface PlacedPlate {
   readonly mid: Vec3;
   readonly up: Vec3;
   readonly across: Vec3;
   readonly out: Vec3;
+  /** A block of wood instead. */
+  readonly isWood?: boolean;
 }
 export interface Placement {
   readonly fasteners: readonly Placed[];
-  readonly straps: readonly PlacedStrap[];
+  readonly plates: readonly PlacedPlate[];
 }
 
 type Find = (id: string) => Material | undefined;
@@ -82,13 +86,9 @@ function thinWay(b: Block, n: Vec3): Vec3 {
 
 /** Where every fastener of a joint goes. */
 export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement {
-  const block = (m: Member | null): Block | null => {
-    const mat = m && find(m.material);
-    return m && mat?.kind === 'stick' ? blockOf(m, mat) : null;
-  };
-  const first = block(j.first);
-  const second = block(j.second);
-  if (!first) return { fasteners: [], straps: [] };
+  const first = blockIn(j, j.first, find);
+  const second = blockIn(j, j.second, find);
+  if (!first) return { fasteners: [], plates: [] };
   const n = j.dir;
   const straight = (at: Vec3, out: number, length = f.length): Placed => {
     const from = sub(at, scale(n, out));
@@ -106,16 +106,18 @@ export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement
   const middle = add(j.at, add(scale(u, midU), scale(v, midV)));
   const on = (a: number, b: number) => add(middle, add(scale(u, a), scale(v, b)));
 
+  if (j.kind === 'side') return besidePlaced(j, f, find);
+  if (f.by === 'connector') return connectorPlaced(j, f, middle, find);
   // clips sit in the grooves of the boards, out of sight
-  if (f.by === 'clips') return { fasteners: [], straps: [] };
+  if (f.by === 'clips') return { fasteners: [], plates: [] };
   if (f.by === 'straps') {
     const s = strappedOf(j, find);
-    return s ? strapped(s, j.at, f) : { fasteners: [], straps: [] };
+    return s ? strapped(s, j.at, f) : { fasteners: [], plates: [] };
   }
   if (j.run > 0) {
     // along each other: one after another, from side to side when there is room
     const side = j.kind === 'plies' ? room(half[1]) : Math.min(20, half[1] * 0.4);
-    return { straps: [], fasteners: spread(f.count, room(j.run / 2)).map((a, i) => straight(on(a, i % 2 ? side : -side), through)) }; // prettier-ignore
+    return { plates: [], fasteners: spread(f.count, room(j.run / 2)).map((a, i) => straight(on(a, i % 2 ? side : -side), through)) }; // prettier-ignore
   }
   if (j.kind === 'pile') {
     // through the plate on its head, which is wider than the pile
@@ -124,13 +126,13 @@ export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement
       Math.min(j.first.cap ? j.first.cap / 2 : reach(first, axis), second ? boards(axis) * reach(second, axis) : Infinity);
     const [head, other] = [plate(u), plate(v)];
     return {
-      straps: [],
+      plates: [],
       fasteners: patch(f.count, f.d, head, other).map(([a, b]) => straight(add(j.at, add(scale(u, a), scale(v, b))), through)),
     };
   }
   if (!isToed({ joint: j, fixing: f })) {
     const out = f.by === 'bolts' ? through + 8 : through;
-    return { straps: [], fasteners: patch(f.count, f.d, half[0], half[1]).map(([a, b]) => straight(on(a, b), out)) };
+    return { plates: [], fasteners: patch(f.count, f.d, half[0], half[1]).map(([a, b]) => straight(on(a, b), out)) };
   }
   // slanted: from the sides of the first stick near its end, in turn from one and from the other
   const across = thinWay(first, n);
@@ -146,7 +148,7 @@ export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement
     const way = add(scale(n, Math.cos(LEAN)), scale(across, -s * Math.sin(LEAN)));
     return { from, to: add(from, scale(way, f.length)), d: f.d };
   });
-  return { straps: [], fasteners };
+  return { plates: [], fasteners };
 }
 
 /** Two straps over the sides of a beam and a post, whichever of them is on top. */
@@ -170,16 +172,16 @@ function strapped({ beam, post, thick, columns }: Strapped, at: Vec3, f: { d: nu
     }),
   );
   const [high, low] = [top + EDGE, bottom - EDGE];
-  const straps = [1, -1].map((s): PlacedStrap => ({
+  const plates = [1, -1].map((s): PlacedPlate => ({
     mid: add(at, add(scale(out, s * (thick / 2 + STRAP.thick / 2)), vec(0, 0, (isUnder * (high + low)) / 2))),
     up: vec(0, 0, (high - low) / 2),
     across: scale(along, Math.min(f.count, columns) > 1 ? across + EDGE : STRAP.width / 2),
     out: scale(out, STRAP.thick / 2),
   }));
-  return { fasteners, straps };
+  return { fasteners, plates };
 }
 
-/** Fasteners and straps as one body, to be seen between the sticks. */
+/** Fasteners and steel plates as one body, to be seen between the sticks. */
 export function placementSolid(all: readonly Placement[]): Solid {
   const positions: Vec3[] = [];
   const triangles: number[] = [];
@@ -192,7 +194,7 @@ export function placementSolid(all: readonly Placement[]): Solid {
       if (i > 1) triangles.push(at, at + i, at + i - 1, at + k, at + k + i - 1, at + k + i);
     }
   };
-  for (const { fasteners, straps } of all) {
+  for (const { fasteners, plates } of all) {
     for (const { from, to, d } of fasteners) {
       const n = unit(sub(to, from))!;
       const u = unit(cross(n, Math.abs(n.z) > 0.9 ? vec(1, 0, 0) : vec(0, 0, 1)))!;
@@ -204,7 +206,7 @@ export function placementSolid(all: readonly Placement[]): Solid {
       skin(ring(from, d / 2), ring(to, d / 2));
       skin(ring(sub(from, scale(n, d / 2)), d), ring(from, d)); // the head
     }
-    for (const { mid, up, across, out } of straps) {
+    for (const { mid, up, across, out } of plates) {
       const face = (s: number) =>
         ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).map(([a, b]) => add(add(mid, scale(out, s)), add(scale(across, a), scale(up, b)))); // prettier-ignore
       skin(face(-1), face(1));
@@ -214,12 +216,12 @@ export function placementSolid(all: readonly Placement[]): Solid {
 }
 
 export interface JointDrawing {
-  /** Outlines of the sticks and of the straps, and the fasteners, on a sheet whose y goes up; mm from the joint. */
-  readonly sticks: readonly { readonly id: string; readonly outline: readonly Flat2[] }[];
-  readonly straps: readonly (readonly Flat2[])[];
-  readonly fasteners: readonly { readonly from: Flat2; readonly to: Flat2; readonly d: number }[];
+  /** Outlines of the sticks and of the steel, what is sawn out, and the fasteners, on a sheet whose y goes up; mm from the joint. */
+  readonly sticks: readonly { readonly id: string; readonly outline: readonly Flat[] }[];
+  readonly plates: readonly (readonly Flat[])[];
+  readonly cuts: readonly (readonly Flat[])[];
+  readonly fasteners: readonly { readonly from: Flat; readonly to: Flat; readonly d: number }[];
 }
-type Flat2 = readonly [number, number];
 
 /** A joint as seen from `eye`, square to the paper. */
 export function drawing(fixed: Fixed, find: Find, eye: Vec3): JointDrawing {
@@ -227,44 +229,47 @@ export function drawing(fixed: Fixed, find: Find, eye: Vec3): JointDrawing {
   const flatUp = Math.abs(eye.z) > 0.9 ? vec(0, 1, 0) : vec(0, 0, 1);
   const up = unit(sub(flatUp, scale(eye, dot(flatUp, eye))))!;
   const right = cross(up, eye);
-  const flat = (p: Vec3): Flat2 => [dot(sub(p, at), right), dot(sub(p, at), up)];
+  const flat = (p: Vec3): Flat => [dot(sub(p, at), right), dot(sub(p, at), up)];
   const box = (mid: Vec3, axes: readonly Vec3[]) =>
     hull([0, 1, 2, 3, 4, 5, 6, 7].map((k) => flat(axes.reduce((p, a, i) => add(p, scale(a, k & (1 << i) ? 1 : -1)), mid))));
   const sticks = [fixed.joint.second, fixed.joint.first].flatMap((m) => {
-    const mat = m && (find(m.material) as StickMaterial | undefined);
-    if (!m || !mat) return [];
-    const b = blockOf(m, mat);
+    const b = blockIn(fixed.joint, m, find);
+    if (!m || !b) return [];
     return [{ id: m.id, outline: box(b.mid, b.axes.map((a, i) => scale(a, b.half[i]!))) }]; // prettier-ignore
   });
-  const { fasteners, straps } = placement(fixed, find);
+  const { fasteners, plates } = placement(fixed, find);
+  const shapes = plates.map(({ mid, up: u, across, out, isWood }) => ({ isWood, outline: box(mid, [u, across, out]) }));
   return {
-    sticks,
-    straps: straps.map((s) => box(s.mid, [s.up, s.across, s.out])),
+    sticks: [...sticks, ...shapes.flatMap((s, i) => (s.isWood ? [{ id: `block-${i}`, outline: s.outline }] : []))],
+    cuts: cutsIn(fixed, find).map((ring) => hull(ring.map(flat))),
+    plates: shapes.flatMap((s) => (s.isWood ? [] : [s.outline])),
     fasteners: fasteners.map((f) => ({ from: flat(f.from), to: flat(f.to), d: f.d })),
   };
 }
 
-/** The outline round some points. */
-function hull(points: readonly Flat2[]): Flat2[] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const turn = (o: Flat2, a: Flat2, b: Flat2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: readonly Flat2[]) => {
-    const out: Flat2[] = [];
-    for (const q of list) {
-      while (out.length > 1 && turn(out.at(-2)!, out.at(-1)!, q) <= 1e-6) out.pop();
-      out.push(q);
-    }
-    return out.slice(0, -1);
-  };
-  return [...half(p), ...half([...p].reverse())];
+/** What is sawn out, on the middle of each stick. */
+function cutsIn({ joint: j, cut }: Fixed, find: Find): readonly (readonly Vec3[])[] {
+  if (!cut?.isMade) return [];
+  return cut.sawn.flatMap(({ id, cutout: { outline, face } }) => {
+    const m = [j.first, j.second].find((x) => x?.id === id);
+    const mat = m && (find(m.material) as StickMaterial | undefined);
+    if (!m || !mat) return [];
+    const b = blockOf(m, mat);
+    const up = b.axes[(face === 'wide') === mat.height >= mat.width ? 1 : 2];
+    return [outline.map(([x, y]) => add(b.mid, add(scale(b.axes[0], x - b.half[0]), scale(up, y))))];
+  });
 }
 
 /** From where a joint shows best: along the stick that something lies across, so that both and the fastener are seen. */
 export function bestEye(fixed: Fixed, find: Find): Vec3 {
   const { joint: j } = fixed;
   const first = find(j.first.material) as StickMaterial;
+  // into a hanger from the side of the joist, where its nails are
+  if (fixed.fixing.part) return fromFront(connectorEye(fixed, find));
   // bolts from their heads: how far apart they are is what matters
   if (fixed.fixing.by === 'bolts') return fromFront(j.dir);
+  // a block beside its post, with the beam on it
+  if (fixed.fixing.by === 'block') return fromFront(j.along);
   // slanted ones along the face they lean in
   if (isToed(fixed)) return fromFront(cross(j.dir, thinWay(blockOf(j.first, first), j.dir)));
   const mat = j.second && find(j.second.material);

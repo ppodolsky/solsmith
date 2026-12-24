@@ -143,7 +143,7 @@ describe('sticks drawn by hand', () => {
     // a thin beam at the side of a post is screwed to it, and does not break anything
     const side = stick('s', 'beam', vec(0, 100, 1000), vec(3000, 100, 1000));
     const [j] = jointsOf({ items: [post, side] }, find);
-    expect([j!.kind, j!.slanted]).toEqual(['other', false]);
+    expect([j!.kind, j!.slanted]).toEqual(['side', false]);
     // two rafters at the top of a roof without a ridge board
     const slope = (id: string, y: number) => stick(id, 'rafter', vec(0, y, 0), vec(0, 0, 1000));
     expect(kinds(slope('a', -2000), slope('c', 2000))).toEqual(['other']);

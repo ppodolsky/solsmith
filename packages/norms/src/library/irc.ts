@@ -31,3 +31,13 @@ export const IRC = {
     wideCount: 3,
   }),
 } as const;
+
+/** IRC, cutting and notching of joists and rafters, as the ICC explains it in its CodeNotes. */
+export const IRC_NOTCH = {
+  notch: entry('R502.8.1, R802.7.1', 'of the height of a joist or rafter: a notch at its end, elsewhere, and how long it is there', {
+    end: 1 / 4,
+    inner: 1 / 6,
+    long: 1 / 3,
+  }),
+  tail: entry('R802.7.1.1', 'mm: what is left of a rafter over its support, and the overhang that is for, at most', { left: 89, out: 610 }),
+} as const;

@@ -130,6 +130,7 @@ export const project = {
       settings: 'Order settings',
       price: 'Prices',
       joint: 'Joint',
+      join: 'Best joints',
       protect: 'Wood protection',
       site: 'Site',
       land: 'Land',

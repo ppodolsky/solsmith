@@ -249,7 +249,7 @@ export const loads = {
       battens: { name: 'Battens to rafters:', text: 'screws {{d}}, {{pieces}} in each joint, {{thread}} of thread in the rafter' },
       straps: { name: 'Beams to posts:', text: 'a steel strap against {{up}} upwards; {{bolt}} bolts at each end: {{pieces}}' },
       ties: { name: 'Rafters to ties:', text: '{{bolt}} bolts in each joint: {{pieces}}, against {{down}}' },
-      hangers: { name: 'Ends of joists:', text: 'a joist hanger or an angle that holds {{down}}, where they do not lie on something' },
+      hangers: { name: 'Ends of joists:', text: 'joist hangers that hold {{down}}, where they do not lie on something' },
       braces: { name: 'Between posts:', text: 'braces at 45° both ways, each for {{down}}; {{bolt}} bolts at each end: {{pieces}}' },
       clamps: { name: 'Container clamps:', text: 'each must hold {{up}} upwards and {{down}} sideways; ask their maker' },
       anchor: { name: 'Roof to container:', text: 'fasten it against {{up}} upwards and {{down}} sideways in all' },

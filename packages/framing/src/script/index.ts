@@ -3,6 +3,7 @@ import type { Language, Verb } from '@buildkit/script';
 import { DESIGNS } from './build';
 import { reframed } from './made';
 import { GROUND_QUERIES } from './ground';
+import { JOINT_QUERIES } from './joints';
 import { OBJECT_QUERIES } from './objects';
 import { recipeVerbs } from './recipe';
 import { PROTECT_QUERIES } from './protect';
@@ -28,7 +29,7 @@ export { sayDesign } from './worked';
 /** Everything that can be done to a building project, and asked about it. */
 export const BUILDING: Language<Project> & { readonly verbs: Readonly<Record<VerbName, Verb<Project>>> } = {
   verbs: { ...VERBS, ...recipeVerbs<Project>(() => BUILDING, VERBS.remake) },
-  queries: { ...QUERIES, ...OBJECT_QUERIES, ...GROUND_QUERIES, ...WARMTH_QUERIES, ...PROTECT_QUERIES, ...DESIGNS },
+  queries: { ...QUERIES, ...JOINT_QUERIES, ...OBJECT_QUERIES, ...GROUND_QUERIES, ...WARMTH_QUERIES, ...PROTECT_QUERIES, ...DESIGNS },
   after: (before, now) => {
     const model = reframed(before.model, now.model);
     return model === now.model ? now : { ...now, model };

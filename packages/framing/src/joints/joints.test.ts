@@ -153,10 +153,10 @@ describe('where they go', () => {
 
   it('gives a place to every one, none twice', () => {
     for (const f of all) {
-      const { fasteners, straps } = placement(f, find);
+      const { fasteners, plates } = placement(f, find);
       const isStrap = f.fixing.by === 'straps';
       expect(fasteners).toHaveLength(isStrap ? 2 * f.fixing.count : f.fixing.count);
-      expect(straps).toHaveLength(isStrap ? 2 : 0);
+      expect(plates).toHaveLength(isStrap ? 2 : 0);
       const close = fasteners.some((a, i) =>
         fasteners.some((b, k) => k > i && dist(a.from, b.from) < 2 * a.d && dist(a.to, b.to) < 2 * a.d),
       );

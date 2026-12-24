@@ -26,7 +26,8 @@ import {
 } from '../model/model';
 import { PART_IDS, turnBy } from '../materials/parts';
 import type { PlanBox, PlanLink, PlanPile } from '../model/plan';
-import { isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from '../joints';
+import { connectorOf } from '../materials/connectors';
+import { CONNECTED, isSold, JOINT_KINDS, WAYS, type JointKind, type JointSpec, type JointSpecs } from '../joints';
 import { DEFAULT_PARTS, DEFAULT_SPACINGS, presetFromId, type OwnPreset } from '../materials/presets';
 import { LENGTH_UNITS } from '../materials/units';
 import { DEFAULT_PROTECT, INSIDE, OUTSIDE, TREATMENTS, type ProtectPlan } from '../protect/plan';
@@ -159,11 +160,20 @@ export function readJoints(v: unknown): JointSpecs {
         ...(o.length === undefined ? {} : { length: size(o.length) <= 1000 ? size(o.length) : fail() }),
         ...(o.count === undefined ? {} : { count: whole(o.count, 1, 40) }),
         ...(o.every === undefined ? {} : { every: size(o.every) >= 20 ? size(o.every) : fail() }),
+        ...(o.part === undefined ? {} : { part: readPart(o.part, kind as JointKind) }),
+        ...(o.cut === undefined ? {} : { cut: typeof o.cut === 'boolean' ? o.cut : fail() }),
       };
+      if (spec.part && spec.by !== 'connector') return fail();
       const by = spec.by ? [spec.by] : ways;
       return by.some((w) => isSold(w, spec)) ? [kind, spec] : fail();
     }),
   );
+}
+
+/** A connector that a kind of joint can be made with. */
+function readPart(v: unknown, kind: JointKind): string {
+  const part = connectorOf(text(v));
+  return part && CONNECTED[kind]?.includes(part.family) ? part.id : fail();
 }
 
 function readDeck(v: unknown): DeckSpec {

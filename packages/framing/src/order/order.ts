@@ -14,6 +14,7 @@ import { PRODUCTS } from '../materials/coatings';
 import type { CoatNeed } from '../protect/amounts';
 import type { Price, PriceUnit } from '../model/model';
 import { fastenerSize } from '../joints';
+import { connectorOf } from '../materials/connectors';
 import { partName, PARTS } from '../materials/parts';
 import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
 import { feetInches, type LengthUnits } from '../materials/units';
@@ -71,7 +72,14 @@ export interface OrderLine {
 }
 
 export interface OrderWords {
-  readonly fastener: Readonly<Record<FastenerTakeoff['id'], string>>;
+  readonly fastener: Readonly<Record<Exclude<FastenerTakeoff['id'], 'connector'>, string>>;
+}
+
+/** What a line of fasteners is called, and its id: connectors have names of their own. */
+function sizeOf(f: FastenerTakeoff, lang: Language, words: OrderWords, units: LengthUnits): { readonly id: string; readonly name: string } {
+  if (f.id === 'connector') return { id: `connector-${f.part}`, name: connectorOf(f.part)!.name[lang] };
+  const name = words.fastener[f.id];
+  return 'd' in f && f.d > 0 ? { id: `${f.id}-${f.d}x${f.length}`, name: `${name} ${fastenerSize(f.id, f, units)}` } : { id: f.id, name };
 }
 
 export function orderLines(
@@ -156,13 +164,12 @@ export function orderLines(
     });
   }
   for (const f of t.fasteners) {
-    const size =
-      'd' in f && f.d > 0 ? { id: `${f.id}-${f.d}x${f.length}`, name: ` ${fastenerSize(f.id, f, units)}` } : { id: f.id, name: '' };
+    const size = sizeOf(f, lang, words, units);
     lines.push({
       id: size.id,
       priceKey: size.id,
       kind: 'fastener',
-      name: `${words.fastener[f.id]}${size.name}`,
+      name: size.name,
       count: f.count,
       unit: 'pcs',
       ...('d' in f ? {} : { rough: true }),

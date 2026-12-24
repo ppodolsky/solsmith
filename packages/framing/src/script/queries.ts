@@ -3,7 +3,7 @@ import { boundsOf, itemPoints, memberLength, panelArea } from '../model/geometry
 import { roofBases } from '../generate/bases';
 import { materialName } from '../materials/materials';
 import type { FramingModel, Item } from '../model/model';
-import { countFixings, jointRows, jointsUnder } from '../joints';
+import { countFixings, jointRows } from '../joints';
 import { guideOf } from '../assembly/guide';
 import { offered } from '../model/swap';
 import { judge } from '../strength';
@@ -14,7 +14,8 @@ import { moneyOf, sumOf, withPrices, workLines } from '../prices';
 import { orderLines } from '../order/order';
 import { presetOf } from '../materials/presets';
 import { at, thingOf, worldOf } from '../file/world';
-import { finder, idsOf, some, things } from './read';
+import { jointsIn } from './joints';
+import { finder, some, things } from './read';
 import type { Project } from './state';
 
 type Ask = Query<Project>;
@@ -33,19 +34,14 @@ const FASTENER = {
   nail: 'Nail',
   bolt: 'Bolt with washers and nut',
   strap: 'Steel strap',
+  block: 'Block of wood under a beam, as wide as the post',
   clip: 'Clip for decking, with its screw',
+  ringNail: 'Ring nail for steel plates',
+  plateScrew: 'Round-head screw for steel plates',
   roofScrews: 'Roofing screws',
   sheetScrews: 'Nails or screws for sheets',
   staples: 'Staples',
 };
-/** Judges the roofs first when snow and wind are known: joints have to hold what that finds. */
-function jointsIn(model: FramingModel) {
-  const { site } = model;
-  const find = finder(model);
-  const isKnown = site?.snow != null && site.wind != null;
-  return jointsUnder(model, find, isKnown ? judge(model, site, find, offered(model), regulated(model, find)) : []);
-}
-
 /** Everything to buy, with what fastens it and what its wood is treated with. */
 function boughtFor(model: FramingModel): Takeoff {
   const wood = protectionOf(model, finder(model));
@@ -144,26 +140,6 @@ export const QUERIES = {
           ...(usual && { usual: usual.by === 'estimate' ? 'estimate' : usual.clause }),
         })),
       });
-    },
-  },
-  joints: {
-    says: 'how sticks are fastened to each other, the same ones together: { kind, places, by, d, length, count or every, force, holds, state }; `d`, `length` and `every` in mm, forces in kN, "weak" does not hold, "uncounted" cannot be relied on against the force',
-    takes: 'what?',
-    example: 'joints("rafter").filter((j) => j.state === "weak")',
-    answer: ({ model }, [what]) => {
-      const ids = what === undefined ? null : idsOf(things(model, what));
-      const all = jointsIn(model).filter(({ joint: j }) => !ids || ids.has(j.first.id) || (j.second && ids.has(j.second.id)));
-      return json(
-        jointRows(all).map(({ kind, fixing: { count, every, ...f }, joints: [one, ...more] }) => ({
-          kind,
-          places: more.length + 1,
-          ...f,
-          ...(every ? { every } : { count }),
-          ...(one!.force !== null && { force: round(one!.force) }),
-          ...(one!.holds !== null && { holds: round(one!.holds) }),
-          state: one!.state,
-        })),
-      );
     },
   },
   guide: {

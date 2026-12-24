@@ -145,6 +145,7 @@ export const project: Translation<typeof en> = {
       settings: 'Настройки заказа',
       price: 'Цены',
       joint: 'Узел',
+      join: 'Лучшие узлы',
       protect: 'Защита дерева',
       site: 'Участок',
       land: 'Участок земли',

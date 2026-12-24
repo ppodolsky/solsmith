@@ -13,3 +13,4 @@ export { PILES_FREE } from './piles';
 export { TERRACE_FREE } from './terrace';
 export { drawnPlan, nothingLeft, refitted, whyLeft, type Drawn, type DrawnChoice, type LeftWhy } from './drawn';
 export * from './work';
+export { JointTrial, type JointWay, type JointWays, type WhyBest } from './joints';

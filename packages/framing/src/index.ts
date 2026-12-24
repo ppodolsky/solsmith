@@ -19,6 +19,7 @@ export * from './materials/presets';
 export * from './materials/units';
 export * from './materials/iso-container';
 export * from './materials/parts';
+export * from './materials/connectors';
 export * from './materials/coatings';
 export * from './materials/weight';
 export * from './model/model';

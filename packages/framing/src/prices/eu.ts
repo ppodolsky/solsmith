@@ -517,6 +517,20 @@ export const eu: RegionPrices = {
         'https://www.hornbach.at/p/wpc-montageclipset-90-clips-schrauben-edelstahl-a4-i-stern-4-2-x-27-mm/12725075/',
       ),
     ],
+    hanger: [
+      heard('Bauhaus', '2026-12', 'Joist hanger 60x100', 2, 'pcs', 100, 'https://www.bauhaus.at/balkenschuhe/c/10001414'),
+      heard(
+        'Hornbach',
+        '2026-12',
+        'Joist hanger 120x160',
+        3.95,
+        'pcs',
+        160,
+        'https://www.hornbach.at/p/balkenschuh-typ-a-120x160x60-mm-feuerverzinkt/7125720/',
+      ),
+    ],
+    angle: [guess('Angle bracket with a rib 90x90x65; one of Würth was on sale at 2.18', 2.2, 'pcs', 90)],
+    shoe: [guess('U post holder of 5 mm steel, galvanised', 14, 'pcs')],
     strap: [
       heard(
         'Beschlaegeprofi',

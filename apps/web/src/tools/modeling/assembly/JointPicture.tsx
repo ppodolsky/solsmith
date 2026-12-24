@@ -15,7 +15,7 @@ export function JointPicture({ fixed, label }: { fixed: Fixed; label: string }) 
     const find = findIn(model);
     return drawing(fixed, find, bestEye(fixed, find));
   }, [model, fixed]);
-  const points = d.fasteners.flatMap((f) => [f.from, f.to]).concat(d.straps.flat());
+  const points = d.fasteners.flatMap((f) => [f.from, f.to]).concat(d.plates.flat());
   const [x, y] = ([0, 1] as const).map((k) => {
     const all = points.map((p) => p[k]);
     const [low, high] = [Math.min(...all), Math.max(...all)];
@@ -43,7 +43,19 @@ export function JointPicture({ fixed, label }: { fixed: Fixed; label: string }) 
           vectorEffect="non-scaling-stroke"
         />
       ))}
-      {d.straps.map((s, i) => (
+      {d.cuts.map((c, i) => (
+        <path
+          key={i}
+          d={path(c)}
+          fill="var(--background)"
+          fillOpacity={0.6}
+          stroke="var(--destructive)"
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {d.plates.map((s, i) => (
         <path key={i} d={path(s)} fill="var(--mat-steel)" stroke="var(--foreground)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
       ))}
       {d.fasteners.map(({ from, to, d: thick }, i) => {

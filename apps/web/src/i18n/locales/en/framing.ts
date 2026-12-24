@@ -809,8 +809,11 @@ export const framing = {
     screw: 'Wood screw',
     nail: 'Nail',
     bolt: 'Through bolt with nut and washers',
+    block: 'Block of wood under a beam, as wide as the post,',
     strap: 'Steel strap {{size}}, two to a joint',
     staples: 'Staples for the membrane',
     clip: 'Clip for decking, with its screw',
+    ringNail: 'Ring nail for steel connectors',
+    plateScrew: 'Round-head screw for steel connectors',
   },
 } as const;

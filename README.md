@@ -352,6 +352,13 @@ nails by the tables of the code for houses, screws and bolts as many as the wind
 one of them in space, for the 3D view, the drawings and the order list. The user changes a kind of joint, not one of them; only what
 was changed is saved (`joints` of the model, `joint("rafter", { by: "screws", d: 8, count: 3 })` in scripts).
 
+Steel that is bought by the piece (hangers, angles, ties, post caps, U brackets) is in `materials/connectors.ts`, its strength by the
+makers' tables in `packages/norms/src/library/connectors.ts`; `connect.ts` says what fits where. What has to be sawn for a joint is
+found in `cut.ts` from sticks drawn into each other, no deeper than the code lets it; `cutoutsFor()` gives it stick by stick. A beam
+that goes past the side of a post is in `side.ts`. `design/joints.ts` tries every way of a kind in `WAYS` and says which is best and
+why: it holds, then it costs least with the work. In scripts that is `ways("rafter")` and `join("all")`. A new connector is a row in
+the dictionary and one in `CONNECTORS`; one of a new shape also needs its room in `connect.ts` and its picture in `connected.ts`.
+
 `assembly/guide.ts` puts the parts in the order of building, with the sizes to keep; its numbers come from the dictionaries of
 `packages/norms/src/library`. The words are in `i18n/locales/*/assembly.ts`, one line to an instruction, and `assembly/words.ts` says
 which sizes a line needs: without them it is left out. A new step is a kind in `STEP_KINDS`, its lines in `LINES` and their texts.

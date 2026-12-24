@@ -70,7 +70,15 @@ export type DocId =
   | 'ircWood'
   | 'nbcWood'
   | 'sp28'
-  | 'sp2';
+  | 'sp2'
+  | 'ircNotch'
+  | 'bsa'
+  | 'bsi'
+  | 'wbr'
+  | 'lbs'
+  | 'lus'
+  | 'hTies'
+  | 'postCaps';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -544,6 +552,17 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'excerpts',
     clauses: [{ about: 'joints', clause: 'T R602.3(1)' }],
+  },
+  ircNotch: {
+    id: 'ircNotch',
+    code: 'us',
+    number: 'IRC R502.8, R802.7',
+    title: { en: 'Cutting, drilling and notching: ICC CodeNotes', ru: 'Вырезы и отверстия в балках и стропилах: пояснения ICC' },
+    edition: { en: 'for the 2024 IRC', ru: 'к редакции IRC 2024' },
+    url: 'https://iccsafe.org/wp-content/uploads/24-23667_PMG_CodeNotes_IRC_Cutting_Drilling_and_Notching_FINAL.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'R502.8.1, R802.7.1' }],
   },
   dca6: {
     id: 'dca6',
@@ -1047,5 +1066,82 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [{ about: 'fire', clause: '5.4.5, 6.5.6' }],
+  },
+  bsa: {
+    id: 'bsa',
+    code: 'any',
+    number: 'Rothoblaas BSA',
+    title: { en: 'Metal hangers with outer flanges', ru: 'Опоры бруса с внешними полками' },
+    edition: { en: 'a maker’s data sheet, by EN 1995 and its ETA', ru: 'лист данных производителя, по EN 1995 и ETA' },
+    url: 'https://www.rothoblaas.com/attachments/297781-product-322/1783674779-bsa-en-technical-data-sheet.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'p. 128' }],
+  },
+  bsi: {
+    id: 'bsi',
+    code: 'any',
+    number: 'Rothoblaas BSI',
+    title: { en: 'Metal hangers with inner flanges', ru: 'Опоры бруса с внутренними полками' },
+    edition: { en: 'a maker’s data sheet, by EN 1995 and its ETA', ru: 'лист данных производителя, по EN 1995 и ETA' },
+    url: 'https://www.rothoblaas.com/attachments/1787/BSI-ru.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'structural values' }],
+  },
+  wbr: {
+    id: 'wbr',
+    code: 'any',
+    number: 'Rothoblaas WBR',
+    title: { en: 'Angle brackets for houses', ru: 'Монтажные уголки' },
+    edition: { en: 'a maker’s data sheet, by EN 1995 and its ETA', ru: 'лист данных производителя, по EN 1995 и ETA' },
+    url: 'https://www.rothoblaas.com/attachments/260306/01_WBR_EN.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'R1' }],
+  },
+  lbs: {
+    id: 'lbs',
+    code: 'any',
+    number: 'Rothoblaas LBS',
+    title: { en: 'Round-head screws for plates', ru: 'Саморезы для перфорированного крепежа' },
+    edition: { en: 'a maker’s data sheet, by EN 1995 and its ETA', ru: 'лист данных производителя, по EN 1995 и ETA' },
+    url: 'https://www.rothoblaas.com/attachments/726/LBS-en.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'structural values' }],
+  },
+  lus: {
+    id: 'lus',
+    code: 'any',
+    number: 'Simpson Strong-Tie LUS',
+    title: { en: 'Double-shear joist hangers', ru: 'Опоры балок' },
+    edition: { en: 'a maker’s catalogue, by the NDS, C-C-2021', ru: 'каталог производителя, по NDS, C-C-2021' },
+    url: 'https://cdn.shopify.com/s/files/1/0398/5188/4705/files/Face-Mount_Hangers_Solid_Sawn_Lumber_SPF_HF_Tables.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'LUS' }],
+  },
+  hTies: {
+    id: 'hTies',
+    code: 'any',
+    number: 'Simpson Strong-Tie H',
+    title: { en: 'Hurricane ties', ru: 'Ветровые крепления стропил' },
+    edition: { en: 'a maker’s catalogue, by the NDS, C-C-2024', ru: 'каталог производителя, по NDS, C-C-2024' },
+    url: 'https://cdn.shopify.com/s/files/1/0398/5188/4705/files/H_-_TSP.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'H2.5A' }],
+  },
+  postCaps: {
+    id: 'postCaps',
+    code: 'any',
+    number: 'Simpson Strong-Tie AC',
+    title: { en: 'Post caps', ru: 'Крепления балки на столбе' },
+    edition: { en: 'a maker’s catalogue, by the NDS, C-C-2024', ru: 'каталог производителя, по NDS, C-C-2024' },
+    url: 'https://cdn.shopify.com/s/files/1/0398/5188/4705/files/AC-ACHZ-LPCZ-LCE-RTC_Post_Caps.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'joints', clause: 'AC6' }],
   },
 };

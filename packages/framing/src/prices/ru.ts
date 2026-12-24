@@ -627,6 +627,29 @@ export const ru: RegionPrices = {
         'https://www.vseinstrumenti.ru/brand/euro-deck-2079716/',
       ),
     ],
+    hanger: [
+      heard(
+        'VseInstrumenti',
+        '2026-12',
+        'Open joist hanger 50x107 Bilti, pack of 50: 2185 RUB',
+        44,
+        'pcs',
+        107,
+        'https://www.vseinstrumenti.ru/brand/bilti-2078555/',
+      ),
+    ],
+    angle: [
+      heard(
+        'VseInstrumenti',
+        '2026-12',
+        'Reinforced angle 90x90x65x2.5, a single one; 49 by the piece in a pack of 25 of 2 mm',
+        101,
+        'pcs',
+        90,
+        'https://www.vseinstrumenti.ru/product/krepezhnyj-ugolok-krepko-nakrepko-90x90x65x2-5-usilennyj-47495-1148727/',
+      ),
+    ],
+    shoe: [guess('U bracket of 5 mm steel for a post, with two holes for bolts on each side', 900, 'pcs')],
     strap: [
       seen(
         'Maxidom DIY store',
