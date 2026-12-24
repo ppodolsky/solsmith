@@ -7,6 +7,7 @@ import type { Box, FramingModel, LoadSite } from '../model/model';
 import { regulated, type Regulated } from './regulated';
 import { UNEVEN, WALL_WEIGHT } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
+import { airsOf, type AirOf } from './damp';
 import { cornerPiles, type OnBox } from './corners';
 import { Floors, isOnSlab, pushOf, type Shared, type Surfaced } from './floors';
 import { containerPart, needsOf } from './needs';
@@ -16,7 +17,7 @@ import { StickChecks, type Brought, type Cases as Stressed, type Piece } from '.
 import { most, type Doubt, type Force, type Need, type PartKind, type PartVerdict, type Verdict } from './types';
 import { isSolid, racking, solids, studs, wallLines } from './walls';
 
-type Model = Pick<FramingModel, 'items' | 'land'>;
+type Model = Pick<FramingModel, 'items' | 'land'> & Partial<Pick<FramingModel, 'groups'>>;
 
 export interface Judged {
   readonly r: Regulated;
@@ -72,11 +73,12 @@ export function tried(
   const verdicts = new Map<Roof, Verdict>();
   const later = new Set<Roof>();
   const uses = new Uses();
-  const floors = Floors.of(all, { model, site, find, catalogue, wallWind });
+  const airOf = airsOf(model, find, site, surfaces);
+  const floors = Floors.of(all, { model, site, find, catalogue, wallWind, airOf });
   const ofFloors = floors?.verdicts(uses);
   const covered = new Set([...(ofFloors?.values() ?? [])].flatMap((x) => x.also));
   for (const together of structures(roofs, contacts)) {
-    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind, floors).verdict(uses));
+    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind, floors, airOf).verdict(uses));
     together.slice(1).forEach((x) => later.add(x));
   }
   const under = new Set([...verdicts.values()].flatMap((v) => v.parts.flatMap((p) => (p.kind === 'box' ? [p.id] : []))));
@@ -182,6 +184,7 @@ class Structure {
     private readonly wallWind: number,
     /** What floors bring to the same sticks and piles. */
     private readonly floors: Shared | null,
+    private readonly airOf: AirOf,
   ) {
     this.margin = marginOf(site);
     this.sticks = new Map(sticksOf(model, find).map((s) => [s.m.id, s]));
@@ -262,7 +265,7 @@ class Structure {
     // ---- sticks, and the walls they stand on
     const grade = gradeOf(site.code, site.timber);
     const spacing = roofs[0]!.r.spacing;
-    const checks = new StickChecks(site.code, grade, this.cases, catalogue);
+    const checks = new StickChecks(site.code, grade, this.cases, catalogue, this.airOf);
     const lines = wallLines(model, find, [pressing.ends, lifting.ends]);
     const wallWind = this.wallWind * margin;
     const [firm, framed] = [lines.filter(isSolid), lines.filter((l) => !isSolid(l))];
@@ -274,10 +277,13 @@ class Structure {
     ];
     const { parts, unknown } = checks.parts(sticks, spacing);
     for (const cases of sticks)
-      uses.add(cases[0]!.id, { of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone), load: cases.map(stressName).join(' / ') });
+      uses.add(cases[0]!.id, {
+        of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone),
+        load: cases.map((x) => stressName(x, this.airOf)).join(' / '),
+      });
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
     unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
-    const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin }) : null;
+    const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin, airOf: this.airOf }) : null;
     let ends: Need | null = null;
     if (heavy) parts.push(...alike(heavy.parts));
     else if (framed.length) {

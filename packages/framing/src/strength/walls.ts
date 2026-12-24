@@ -4,6 +4,7 @@ import { axis, locate, over, solveBeam, within, type Bar, type End } from '@buil
 import { isUpright, memberLength } from '../model/geometry';
 import type { FramingModel, Panel } from '../model/model';
 import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
+import type { AirOf } from './damp';
 import { barsOf, sticksOf, type Find } from './bodies';
 import { dowelsOf, inside, solidPart, solidsOf, solidWall } from './solid';
 import type { Piece } from './sticks';
@@ -160,7 +161,7 @@ export function solids(
   model: Part,
   find: Find,
   lines: readonly WallLine[],
-  on: { readonly code: CodeId; readonly grade: string; readonly sideways: number; readonly wallWind: number; readonly margin: number },
+  on: { readonly code: CodeId; readonly grade: string; readonly sideways: number; readonly wallWind: number; readonly margin: number; readonly airOf: AirOf }, // prettier-ignore
 ): { parts: PartVerdict[]; dowels: Need | null } {
   const all = solidsOf(model, find);
   const house = model.items.find((i) => i.id === lines[0]!.plates[0]!.id)?.group;

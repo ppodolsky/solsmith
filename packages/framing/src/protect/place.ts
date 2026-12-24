@@ -51,6 +51,8 @@ export interface Sides {
 export interface Place {
   readonly why: Why;
   readonly use: UseClass;
+  /** What it would be a little higher; the same for what does not touch the ground. */
+  readonly raised: UseClass;
   /** mm from the ground to its lowest point. */
   readonly above: number;
   /** Rain reaches some of it. */
@@ -87,7 +89,10 @@ const MINERAL: readonly StuffId[] = ['concrete', 'stone', 'mortar', 'lime', 'gra
 const STEP = 700; // mm between spots along a face
 const MOST = 6; // spots along a face at most
 
-export function placesOf(model: FramingModel, find: Find, wood: readonly Item[]): ReadonlyMap<string, Place> {
+/** What of a model says where its wood stands. */
+type Around = Pick<FramingModel, 'items' | 'land' | 'groups'> & Partial<Pick<FramingModel, 'heat'>>;
+
+export function placesOf(model: Around, find: Find, wood: readonly Item[]): ReadonlyMap<string, Place> {
   const ground = groundOf(model);
   const bodies = model.items.flatMap((i) => bodyOf(i, find) ?? []);
   const near = gridOf(bodies);
@@ -140,17 +145,16 @@ function placeOf(faces: readonly FaceOf[], above: number, spotOf: (p: Vec3, n: V
     if (f.n.z > 0.5 && f.wide >= PRACTICE.ledge.value) sides.flat ||= spots.includes('poured');
     else if (Math.abs(f.n.z) <= 0.5) sides[isSunny(f.n, north) ? 'sun' : 'shade'] = true;
   }
-  const why: Why =
-    above < TOUCHING
-      ? 'ground'
-      : wet && above < PRACTICE.splash.value
-        ? 'splash'
-        : sides.flat
-          ? 'stays'
-          : wet
-            ? 'rain'
-            : (WHYS.find((w) => seen.has(w as Spot)) ?? (seen.has('filled') ? 'dry' : 'cold'));
-  return { why, use: CLASS_OF[why], above, wet, areas, sides };
+  const raised: Why =
+    wet && above < PRACTICE.splash.value
+      ? 'splash'
+      : sides.flat
+        ? 'stays'
+        : wet
+          ? 'rain'
+          : (WHYS.find((w) => seen.has(w as Spot)) ?? (seen.has('filled') ? 'dry' : 'cold'));
+  const why = above < TOUCHING ? 'ground' : raised;
+  return { why, use: CLASS_OF[why], raised: CLASS_OF[raised], above, wet, areas, sides };
 }
 const TOUCHING = 10; // mm
 
@@ -377,7 +381,7 @@ interface Room {
 }
 const BESIDE = 400; // mm: the layers outside the frame
 
-function roomsOf(model: FramingModel, find: Find): Room[] {
+function roomsOf(model: Around, find: Find): Room[] {
   const wool = model.items.filter((i): i is Panel => i.kind === 'panel' && i.role === 'insulation');
   const flats = wool.map((p) => ({ p, flat: flatOf(p) }));
   return housesOf(model).map((h) => {

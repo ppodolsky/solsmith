@@ -46,7 +46,8 @@ describe('the cheapest roof', () => {
   });
 
   it('gives up usual sizes only for cheaper ones, also where the search by itself stops a little short', () => {
-    const model = onBox('uk', { code: 'eu', snow: 1, wind: 28, frost: 0.45, soil: 'sand' });
+    // little snow: rain reaches the beam at the front, and usual ones hold no more than this there
+    const model = onBox('uk', { code: 'eu', snow: 0.4, wind: 28, frost: 0.45, soil: 'sand' });
     const { find, start, plan } = planOn(model, { shape: 'mono', pitch: 10 });
     const measure = new Measure(plan.around, find, offered(model));
     const { items } = plan.build(start);

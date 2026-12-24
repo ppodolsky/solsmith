@@ -6,6 +6,7 @@ import { panelThickness, stuffOf, type Material } from '../materials/materials';
 import { itemMass } from '../materials/weight';
 import type { FramingModel, Member, Panel } from '../model/model';
 import { UNEVEN } from './assumed';
+import type { AirOf } from './damp';
 import { worstOf, type Check, type Need, type PartVerdict } from './types';
 
 /** Walls without studs: of blocks and bricks, cast ones, and of timbers lying on each other. They bear all along. */
@@ -119,7 +120,7 @@ const MOST_APART = 1500; // usual of builders
 export function solidPart(
   w: SolidWall,
   find: Find,
-  { code, grade, down, sideways, margin }: { code: CodeId; grade: string; down: number; sideways: number; margin: number },
+  { code, grade, down, sideways, margin, airOf }: { code: CodeId; grade: string; down: number; sideways: number; margin: number; airOf: AirOf }, // prettier-ignore
 ): PartVerdict {
   const worst = new Map<Check['kind'], Check>();
   const check = (c: Omit<Check, 'use'>) => {
@@ -138,8 +139,8 @@ export function solidPart(
     const pressed = ((down * UNEVEN + above) * 1000) / area;
     const stuff = stuffOf(m);
     if (first!.item.kind === 'member') {
-      const a = crushing(code, grade);
-      check({ kind: 'crushing', value: pressed, allowed: a.value, how: a.how, ref: a.ref });
+      const a = crushing(code, grade, airOf(first!.item.id));
+      check({ kind: 'crushing', value: pressed, allowed: a.value, how: a.how, ref: a.ref, ...(a.damp && { damp: a.damp }) });
     } else if (isMasonry(stuff)) {
       const { press, slide } = masonryHolds(stuff, first!.bar.width, l.high - l.low);
       check({ kind: 'compression', value: pressed, allowed: press.value, how: press.how, ref: press.ref });

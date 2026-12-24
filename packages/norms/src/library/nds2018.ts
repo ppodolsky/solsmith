@@ -47,6 +47,15 @@ export const NDS2018 = {
       beam: PINE,
     },
   }),
+  /** Read off the pages of the Supplement of 2015, which these tables did not change after. */
+  damp: entry('T 4A, T 4B', 'CM of 2" to 4" stock over 19 % damp: Fb and Fc, not when no more than so many psi; Fv, E', {
+    bending: { by: 0.85, over: 1150 },
+    along: { by: 0.8, over: 750 },
+    shear: 0.97,
+    across: 0.67,
+    stiffness: 0.9,
+  }),
+  dampTimber: entry('T 4D', 'CM of 5" and thicker, but of Southern Pine, whose values are for damp wood: Fc; the rest stays', 0.91),
   size: entry('T 4A', 'CF by depth in mm: Fb of 2" and 3" stock, of 4" stock, and Fc', [
     [92, 1.5, 1.5, 1.15],
     [117, 1.4, 1.4, 1.1],

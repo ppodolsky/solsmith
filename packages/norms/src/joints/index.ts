@@ -1,30 +1,44 @@
 import { INCH, LBF, PSI } from '@buildkit/geometry/units';
 import { EN1995, EN338, NDS2018, O86, SP64 } from '../library';
 import { n } from '../math';
+import { dampFactor, lastingOf, saying, type Air } from '../timber/damp';
 import type { Allowed, CodeId } from '../types';
 
 /** What joints of softwood bear when wind or snow is on. Screws: with a wide head, thread in the lower stick. */
 
 const known = <T extends object>(of: T, grade: string): T[keyof T] | undefined => (grade in of ? of[grade as keyof T] : undefined);
 
-/** MPa where one stick lies across another. */
-export function crushing(code: CodeId, grade: string): Allowed {
+/** MPa where one stick lies across another, by how damp it is there. */
+export function crushing(code: CodeId, grade: string, air: Air = 'inside'): Allowed {
+  const wet = dampFactor(code, air, 'across', { width: 0, height: 0 });
+  const [times, note] = [wet === 1 ? '' : ` × ${wet}`, saying(air, wet)];
   switch (code) {
     case 'ru': {
       const [across, m] = [SP64.across.value, SP64.lasting.value.snow];
-      return { value: across * m, how: `${across} × ${m}`, ref: { doc: 'sp64', clause: 'T 3 (4а), T 4' } };
+      return {
+        value: across * m * wet,
+        how: `${across} × ${m}${times}`,
+        ref: { doc: 'sp64', clause: `T 3 (4а), T 4${wet === 1 ? '' : ', T 9'}` },
+        ...note,
+      };
     }
     case 'eu': {
-      const [v, kmod, gamma] = [known(EN338.grades.value, grade)?.across ?? 0, EN1995.lasting.value.snow, EN1995.gamma.value];
-      return { value: (v * kmod) / gamma, how: `${v} × ${kmod} / ${gamma}`, ref: { doc: 'en1995', clause: '6.1.5' } };
+      const [v, kmod, gamma] = [known(EN338.grades.value, grade)?.across ?? 0, lastingOf(air).snow, EN1995.gamma.value];
+      const said = saying(air, kmod, EN1995.lasting.value.snow);
+      return { value: (v * kmod) / gamma, how: `${v} × ${kmod} / ${gamma}`, ref: { doc: 'en1995', clause: '6.1.5' }, ...said };
     }
     case 'us': {
       const [v, [kf, phi]] = [known(NDS2018.across.value, grade) ?? 0, NDS2018.toStrength.value.across];
-      return { value: PSI * v * kf * phi, how: `${v} × ${kf} × ${phi} psi`, ref: { doc: 'nds2018', clause: '3.10.2, T 4.3.1' } };
+      return {
+        value: PSI * v * kf * phi * wet,
+        how: `${v} × ${kf} × ${phi}${times} psi`,
+        ref: { doc: 'nds2018', clause: '3.10.2, T 4.3.1' },
+        ...note,
+      };
     }
     case 'ca': {
       const [v, phi] = [known(O86.across.value, grade) ?? 0, O86.phi.value.along];
-      return { value: phi * v, how: `${phi} × ${v}`, ref: { doc: 'o86', clause: '6.5.7' } };
+      return { value: phi * v * wet, how: `${phi} × ${v}${times}`, ref: { doc: 'o86', clause: '6.5.7' }, ...note };
     }
   }
 }

@@ -1,9 +1,11 @@
 import {
   crushing,
+  saying,
   shakes,
   steel,
   TIMBER,
   type Allowed,
+  type Damp,
   type CodeId,
   type Lasts,
   type Ref,
@@ -13,6 +15,7 @@ import {
 } from '@buildkit/norms';
 import { shapeOf, type BeamResult, type Loaded } from '@buildkit/physics';
 import { isWood, substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import type { AirOf } from './damp';
 import { most, worstOf, type Check, type CheckKind, type PartVerdict } from './types';
 
 /** What a roof brings: the design load the forces were solved for, and the everyday one that makes sticks sag, kPa. */
@@ -41,23 +44,24 @@ export interface Bends {
   limit(span: number): number;
   readonly how: string;
   readonly ref: Ref;
+  readonly damp?: Damp;
 }
 /** One stick under every way the load can act; the first is the one that presses. */
 export type Cases = readonly Piece[];
+
+const dampOf = ({ damp }: { readonly damp?: Damp }) => (damp ? { damp } : {});
 
 /** Kept from falling over by what lies on them or is nailed to them. */
 const HELD: readonly Piece['kind'][] = ['rafter', 'stud', 'joist', 'rim'];
 
 export class StickChecks {
-  private readonly crush: Allowed;
   constructor(
     private readonly code: CodeId,
     private readonly grade: string,
     private readonly roofs: ReadonlyMap<string, Brought>,
     private readonly catalogue: readonly Material[],
-  ) {
-    this.crush = crushing(code, grade);
-  }
+    private readonly airOf: AirOf,
+  ) {}
 
   /** All checks of a stick, each under its worst load; null when the code has no values for it. */
   of(cases: Cases, mat = cases[0]!.mat): Check[] | null {
@@ -79,18 +83,19 @@ export class StickChecks {
     const s = { width, height, shared: x.shared };
     const from = [...x.from].map((id) => this.roofs.get(id)!);
     const { deadShare, lasts } = x.tires ?? { deadShare: Math.max(...from.map((r) => r.deadShare)), lasts: 'snow' };
-    const timber = wood ? code.resist(s, this.grade, deadShare, lasts) : null;
+    const air = this.airOf(x.id);
+    const timber = wood ? code.resist(s, this.grade, deadShare, lasts, air) : null;
     if (wood && !timber) return null;
     const can = timber ?? metal;
     const shape = shapeOf(mat, x.turned);
     const out: Check[] = [];
     const stress = (kind: CheckKind, value: number, a: Allowed, also = 0) =>
-      out.push({ kind, use: value / a.value + also, value, allowed: a.value, how: a.how, ref: a.ref });
+      out.push({ kind, use: value / a.value + also, value, allowed: a.value, how: a.how, ref: a.ref, ...dampOf(a) });
     const column = (length: number, any: boolean) =>
       timber
         ? timber.compression(length, any ? Math.min(width, height) : height)
         : metal.compression(length / (any ? shape.rMin : shape.r));
-    if (x.pressed > 0 && wood) stress('crushing', (x.pressed * x.mat.width) / mat.width, this.crush);
+    if (x.pressed > 0 && wood) stress('crushing', (x.pressed * x.mat.width) / mat.width, crushing(this.code, this.grade, air));
     const push = Math.max(0, x.push);
     if (!x.beam) {
       stress('compression', push / shape.area, column(x.length, true));
@@ -100,30 +105,31 @@ export class StickChecks {
     const squeeze = push ? push / shape.area / column(span / x.cos, false).value : 0;
     stress('bending', x.beam.moment / shape.W, can.bending, squeeze);
     stress('shear', (x.beam.shear * x.cos) / (wood ? shape.area / 1.5 : shape.web), can.shear);
-    const e = wood ? code.e(s, this.grade) : metal.e;
+    const e = wood ? code.e(s, this.grade, air) : metal.e;
+    const soft = wood ? saying(air, Number((e / code.e(s, this.grade)).toFixed(3))) : {};
     if (x.springy && wood) {
       const shake = shakes(this.code, { ...x.springy, width, height, e });
-      if (shake) out.push({ kind: 'shake', use: shake.use, value: shake.is, allowed: shake.value, unit: shake.unit, how: shake.how, ref: shake.ref }); // prettier-ignore
+      if (shake) out.push({ kind: 'shake', use: shake.use, value: shake.is, allowed: shake.value, unit: shake.unit, how: shake.how, ref: shake.ref, ...soft }); // prettier-ignore
     }
     if (x.serving) {
-      const bent = x.serving.flatMap(({ beam, limit, how, ref }) =>
+      const bent = x.serving.flatMap(({ beam, limit, how, ref, damp }) =>
         beam.spans.map((p): Check => {
           const part = p.bend / (e * shape.I) / p.span;
-          return { kind: 'sag', use: part * limit(p.span), value: 1 / part, allowed: limit(p.span), how, ref };
+          return { kind: 'sag', use: part * limit(p.span), value: 1 / part, allowed: limit(p.span), how, ref, ...(damp ? { damp } : soft) };
         }),
       );
       out.push(most(bent, (c) => c.use));
     }
     if (!sags || x.stiff || x.tires) return out;
     // of several roofs, the one with the most everyday load for its design load speaks for all
-    const all = from.map((r) => code.sag(s, this.grade, r.service).map((c) => ({ c, share: c.load / r.q })));
+    const all = from.map((r) => code.sag(s, this.grade, r.service, air).map((c) => ({ c, share: c.load / r.q })));
     const each = all[0]!.map((_, k) => most(all.map((l) => l[k]!), (l) => l.share)); // prettier-ignore
     const down = each.flatMap(({ c, share }: { c: Sag; share: number }) =>
       x.beam!.spans.map((p): Check => {
         // square to a sloped stick the load is cos² of itself, on a length 1/cos longer
         const part = (p.bend * share) / ((wood ? c.e : metal.e) * shape.I) / x.cos / p.span;
         const limit = c.limit(p.span / x.cos);
-        return { kind: 'sag', use: part * limit, value: 1 / part, allowed: limit, how: c.how, ref: c.ref };
+        return { kind: 'sag', use: part * limit, value: 1 / part, allowed: limit, how: c.how, ref: c.ref, ...dampOf(c) };
       }),
     );
     if (down.length) out.push(most(down, (c) => c.use));

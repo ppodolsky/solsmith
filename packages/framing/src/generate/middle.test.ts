@@ -195,7 +195,10 @@ describe('beams of boards side by side', () => {
     ] as const) {
       // prettier-ignore
       const v = judgeAll('ca', floor('na-2x8', plies, span, 4200)).find((x) => x.r.subject === 'floor')!.v!;
-      const { use } = girder(v);
+      const { use: open, damp } = girder(v);
+      // the table is for a house, and rain reaches this bare floor
+      expect(damp!.air).toBe('rain');
+      const use = open * damp!.is;
       expect(use).toBeGreaterThan(1);
       expect(use).toBeLessThan(1.35);
     }

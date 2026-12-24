@@ -149,7 +149,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [
-      { about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10, 8.13, T 18' },
+      { about: 'timber', clause: '6.1, T 3, T 4, T 9, T А.2, 6.10, 7.2, 7.3, 7.9, 7.10, 8.13, T 18' },
       { about: 'decay', clause: '9.50' },
     ],
   },
@@ -461,8 +461,8 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     number: 'CSA O86:19',
     title: { en: 'Engineering design in wood', ru: 'Проектирование деревянных конструкций' },
     edition: {
-      en: 'the standard is sold: values come from worked examples of the Canadian Wood Council; compression of heavy posts is not confirmed',
-      ru: 'стандарт продаётся: значения из примеров Канадского совета по древесине; сжатие толстых столбов не подтверждено',
+      en: 'the standard is sold: values come from worked examples of the Canadian Wood Council; compression of heavy posts and most factors for wood in the rain are not confirmed',
+      ru: 'стандарт продаётся: значения из примеров Канадского совета по древесине; сжатие толстых столбов и большая часть коэффициентов для дерева под дождём не подтверждены',
     },
     url: 'https://www.csagroup.org/store/product/2426995/',
     free: false,

@@ -1,7 +1,8 @@
 import { ASCE7, EN1990, EN1995, IBC2024, NBC2020, SP20 } from './library';
 import { interpolate, total } from './math';
+import { creepOf, isDamp, saying, type Air } from './timber/damp';
 import type { Lasts } from './timber/types';
-import type { CodeId, FloorUse, OwnWeight, Ref } from './types';
+import type { CodeId, Damp, FloorUse, OwnWeight, Ref } from './types';
 
 /**
  * How loads of floors, roofs and walls that come down on the same things add up. Every load is the one
@@ -26,6 +27,8 @@ export interface Serving {
   readonly snow: number;
   limit(span: number, uses: readonly FloorUse[]): number;
   readonly ref: Ref;
+  /** Of wood that creeps more for being damp. */
+  readonly damp?: Damp;
 }
 
 export interface Combinations {
@@ -83,7 +86,7 @@ function russian(): Combinations {
   };
 }
 
-function european(): Combinations {
+function european(air: Air): Combinations {
   const [G, Q] = [EN1990.permanent.value, EN1990.variable.value];
   const [SECOND, LIVE, LASTS] = [EN1990.second.value, EN1990.live.value, EN1990.lasts.value];
   const ref = { doc: 'en1990', clause: '(6.10), T A1.1, T A1.2(B)' } as const;
@@ -99,14 +102,21 @@ function european(): Combinations {
     ref,
   });
   const { now, end } = EN1995.sag.value;
-  const creep = EN1995.creep.value;
+  const creep = creepOf(air);
   const always = (use: FloorUse) => (isStore(use) ? LASTS.stored : use === 'crowd' ? LASTS.crowd : LASTS.people);
   const sag = { doc: 'en1995', clause: '2.2.3, T 3.2, T 7.2' } as const;
   const serving = (lead: 'live' | 'snow'): Serving[] => {
     const [live, snow] = [(use: FloorUse) => (lead === 'live' ? 1 : second(use)), lead === 'snow' ? 1 : SECOND.snow];
     return [
       { dead: 1, live, snow, limit: same(now), ref: sag },
-      { dead: 1 + creep, live: (use) => live(use) + always(use) * creep, snow: snow + LASTS.snow * creep, limit: same(end), ref: sag },
+      {
+        dead: 1 + creep,
+        live: (use) => live(use) + always(use) * creep,
+        snow: snow + LASTS.snow * creep,
+        limit: same(end),
+        ref: sag,
+        ...saying(air, creep, EN1995.creep.value),
+      },
     ];
   };
   return {
@@ -182,8 +192,10 @@ function canadian(): Combinations {
 
 const COMBINATIONS: Readonly<Record<CodeId, Combinations>> = {
   ru: russian(),
-  eu: european(),
+  eu: european('inside'),
   us: american(),
   ca: canadian(),
 };
-export const combinationsOf = (code: CodeId): Combinations => COMBINATIONS[code];
+/** What stands in the rain or on the ground creeps more under the Eurocode. */
+const DAMP = { ...COMBINATIONS, eu: european('rain') };
+export const combinationsOf = (code: CodeId, air: Air = 'inside'): Combinations => (isDamp(air) ? DAMP : COMBINATIONS)[code];

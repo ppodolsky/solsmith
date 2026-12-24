@@ -2,6 +2,7 @@ import { PSF, PSI } from '@buildkit/geometry/units';
 import { IBC2024, NDS2018 } from '../library';
 import type { RowUs, SpeciesUs } from '../library/nds2018';
 import { n } from '../math';
+import { dampFactor, saying } from './damp';
 import type { Section, TimberCode } from './types';
 
 const GRADES = NDS2018.grades.value;
@@ -35,49 +36,55 @@ function valuesOf({ width, height }: Section, grade: string): Values | null {
 const doc = 'nds2018';
 export const us: TimberCode = {
   grades: Object.entries(GRADES).map(([id, s]) => ({ id, name: s.name })),
-  resist(s, grade, deadShare, lasts = 'snow') {
+  resist(s, grade, deadShare, lasts = 'snow', air = 'inside') {
     const v = valuesOf(s, grade);
     if (!v) return null;
     const [fb, fv, fc, , eMin] = v.row;
     const { bending, shear, column, stiffness } = NDS2018.toStrength.value;
     const time = Math.min(NDS2018.lasting.value[lasts], NDS2018.lasting.value.dead / Math.max(deadShare, 0.01));
     const cr = s.shared && v.light ? NDS2018.shared.value : 1;
+    const damp = (of: 'bending' | 'shear' | 'along' | 'stiffness', psi?: number) => dampFactor('us', air, of, s, psi, grade);
+    const [wetB, wetV, wetC, wetE] = [damp('bending', fb * v.cb), damp('shear'), damp('along', fc * v.cc), damp('stiffness')];
     const size = (c: number) => (c === 1 ? '' : ` × ${n(c)}`);
     return {
       bending: {
-        value: PSI * fb * bending[0] * bending[1] * time * v.cb * cr,
-        how: `${n(fb)} × ${bending[0]} × ${bending[1]} × ${n(time)}${size(v.cb)}${size(cr)} psi`,
+        value: PSI * fb * bending[0] * bending[1] * time * v.cb * cr * wetB,
+        how: `${n(fb)} × ${bending[0]} × ${bending[1]} × ${n(time)}${size(v.cb)}${size(cr)}${size(wetB)} psi`,
         ref: { doc, clause: `${v.table}, T 4.3.1` },
+        ...saying(air, wetB),
       },
       shear: {
-        value: PSI * fv * shear[0] * shear[1] * time,
-        how: `${n(fv)} × ${shear[0]} × ${shear[1]} × ${n(time)} psi`,
+        value: PSI * fv * shear[0] * shear[1] * time * wetV,
+        how: `${n(fv)} × ${shear[0]} × ${shear[1]} × ${n(time)}${size(wetV)} psi`,
         ref: { doc, clause: `${v.table}, T 4.3.1` },
+        ...saying(air, wetV),
       },
       compression(length, side) {
         const { c, euler: k, limit } = NDS2018.column.value;
-        const star = fc * column[0] * column[1] * time * v.cc;
-        const euler = (k * eMin * stiffness[0] * stiffness[1]) / (length / side) ** 2;
+        const star = fc * column[0] * column[1] * time * v.cc * wetC;
+        const euler = (k * eMin * wetE * stiffness[0] * stiffness[1]) / (length / side) ** 2;
         const a = (1 + euler / star) / (2 * c);
         const cp = length / side > limit ? 0 : a - Math.sqrt(a ** 2 - euler / star / c);
         return {
           value: PSI * star * cp,
-          how: `${n(fc)} × ${column[0]} × ${column[1]} × ${n(time)}${size(v.cc)} × ${n(cp)} psi`,
+          how: `${n(fc)} × ${column[0]} × ${column[1]} × ${n(time)}${size(v.cc)}${size(wetC)} × ${n(cp)} psi`,
           ref: { doc, clause: `${v.table}, 3.7.1, T 4.3.1` },
+          ...saying(air, wetC),
         };
       },
     };
   },
-  e: (s, grade) => (valuesOf(s, grade)?.row[3] ?? 0) * PSI,
-  sag(s, grade, q) {
-    const e = us.e(s, grade);
+  e: (s, grade, air = 'inside') => (valuesOf(s, grade)?.row[3] ?? 0) * PSI * dampFactor('us', air, 'stiffness', s),
+  sag(s, grade, q, air = 'inside') {
+    const e = us.e(s, grade, air);
+    const note = saying(air, dampFactor('us', air, 'stiffness', s));
     const { snow: underSnow, all, ofSnow } = IBC2024.sag.value;
     const ref = { doc: 'ibc2024', clause: IBC2024.sag.clause } as const;
     // snow of ASCE 7-22 is at strength level (footnote j)
     const snow = ofSnow * q.snow;
     return [
-      { load: snow, e, limit: () => underSnow, how: `${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref },
-      { load: q.dead + snow, e, limit: () => all, how: `${n(q.dead / PSF, 1)} + ${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref },
+      { load: snow, e, limit: () => underSnow, how: `${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref, ...note },
+      { load: q.dead + snow, e, limit: () => all, how: `${n(q.dead / PSF, 1)} + ${ofSnow} × ${n(q.snow / PSF, 1)} psf`, ref, ...note },
     ];
   },
 };

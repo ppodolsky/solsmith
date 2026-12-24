@@ -55,6 +55,14 @@ export const O86 = {
     dead: 0.65,
     wind: 1,
   }),
+  damp: entry(
+    'T 6.4.2, bending as worked examples quote it, the rest from memory',
+    'KS in wet service: bending, shear, along and across the grain, E; up to 89 mm thick, and thicker',
+    {
+      thin: { bending: 0.84, shear: 0.96, along: 0.69, across: 0.67, stiffness: 0.94 },
+      thick: { bending: 1, shear: 1, along: 0.91, across: 0.67, stiffness: 1 },
+    },
+  ),
   shared: entry('6.4.4', 'KH of three or more alike next to each other', 1.1),
   column: entry('6.5.6', 'KZc = a (d L)^b, at most; KC with 35 E05; the most slender post', {
     a: 6.3,

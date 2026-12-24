@@ -4,7 +4,7 @@ export const loads = {
   notCounted: 'What is not counted',
   loadsAndHow: 'Loads and calculation',
   about:
-    'Wood is taken as dry and sound, with its full section: notches and holes are not seen. Steel is the plainest grade; whether long open beams of it twist sideways is not checked. Soil is judged by its kind, as if ground water stood at the surface: a survey can show better or worse. Snow sliding or drifting from a higher roof next door, ice and earthquakes are not counted. A floor is loaded all over at once: people in one room only can lift a joist off its far end.',
+    'Wood is taken as sound, with its full section: notches and holes are not seen. In the rain, on the ground and, in Russia, outside heated rooms it is counted as weaker; joints there are counted as in dry wood. Steel is the plainest grade; whether long open beams of it twist sideways is not checked. Soil is judged by its kind, as if ground water stood at the surface: a survey can show better or worse. Snow sliding or drifting from a higher roof next door, ice and earthquakes are not counted. A floor is loaded all over at once: people in one room only can lift a joist off its far end.',
   empty: 'There is nothing to load yet: loads act on surfaces. Add a roof or a house, or draw a surface, then come back.',
   toModel: 'Go to the model',
   open: 'Loads',
@@ -204,6 +204,12 @@ export const loads = {
       span: 'it is firm up to {{allowed}} between supports, here {{value}}',
     },
     under: 'under',
+    damp: {
+      sheltered: 'not heated, but out of the rain: {{is}} instead of {{dry}}',
+      humid: 'not heated, in a humid climate: {{is}} instead of {{dry}}',
+      rain: 'in the rain: {{is}} instead of {{dry}}',
+      ground: 'touches the ground: {{is}} instead of {{dry}}',
+    },
     doubt: {
       spread: 'Rafters lean on each other and nothing ties them: they push the walls apart. Add ceiling ties, or a ridge beam on posts.',
       bearers: 'There are no rafters under this surface, so there is nothing to check.',

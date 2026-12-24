@@ -6,9 +6,10 @@ import type { TimberCode } from './types';
 import { us } from './us';
 
 export * from './types';
+export { airIn, saying, type Air, type Stands } from './damp';
 
 /**
- * What sawn softwood bears under each code, for sticks that stay dry under a roof. Snow sets how
+ * What sawn softwood bears under each code, by how damp they are where they stand. Snow sets how
  * long the load lasts, also where wind comes on top of it: codes would allow a little more then.
  */
 export const TIMBER: Readonly<Record<CodeId, TimberCode>> = { ru, eu, us, ca };

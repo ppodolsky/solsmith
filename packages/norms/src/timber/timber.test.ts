@@ -1,6 +1,7 @@
 import { PSI } from '@buildkit/geometry/units';
 import { describe, expect, it } from 'vitest';
-import { gradeOf, TIMBER } from './index';
+import { combinationsOf, crushing } from '../index';
+import { airIn, gradeOf, TIMBER } from './index';
 
 const stick = (width: number, height: number, shared = false) => ({ width, height, shared });
 
@@ -56,6 +57,63 @@ describe('what timber bears', () => {
     }
     // 38 × 235 S-P-F joist of three or more: 4.49 kN·m
     expect((TIMBER.ca.resist(stick(38, 235, true), 'spf', 0.1)!.bending.value * 38 * 235 ** 2) / 6e6).toBeCloseTo(4.49, 1);
+  });
+
+  it('Russia, damp: 0.9 outside, 0.85 where the air is humid, 0.75 on the ground (SP 64, T 9 and T А.2)', () => {
+    const at = (air: Parameters<typeof airIn>[2], place?: string) => TIMBER.ru.resist(stick(50, 200), '2', 0.1, 'snow', airIn('ru', place, air))!; // prettier-ignore
+    expect(at('inside').bending.value).toBeCloseTo(19.5 * 0.66, 6);
+    // under a roof and in the open alike
+    for (const air of ['sheltered', 'rain'] as const) {
+      expect(at(air, 'Москва').bending.value).toBeCloseTo(19.5 * 0.66 * 0.9, 6);
+      expect(at(air, 'Санкт-Петербург').shear.value).toBeCloseTo(2.4 * 0.66 * 0.85, 6);
+    }
+    expect(at('ground', 'Санкт-Петербург').compression(3000, 150).value).toBeCloseTo(at('inside').compression(3000, 150).value * 0.75, 6);
+    expect(at('ground').bending).toMatchObject({ how: '19.5 × 0.66 × 0.75', damp: { air: 'ground', is: 0.75, dry: 1 } });
+    expect(at('inside').bending.damp).toBeUndefined();
+    // 6.10: the modulus too
+    expect(TIMBER.ru.sag(stick(50, 200), '2', { dead: 0.3, snow: 1.8 }, 'sheltered')[0]!.e).toBeCloseTo(8100, 6);
+    expect(crushing('ru', '2', 'ground').value).toBeCloseTo(4.5 * 0.66 * 0.75, 6);
+  });
+
+  it('Eurocode, in the rain: kmod and kdef of service class 3, and nothing else under a roof', () => {
+    const at = (lasts: 'snow' | 'wind' | 'stored', air: 'sheltered' | 'rain', dead = 0.1) => TIMBER.eu.resist(stick(60, 200), 'C24', dead, lasts, air)!.bending; // prettier-ignore
+    expect(at('snow', 'sheltered').value).toBeCloseTo((24 * 0.8) / 1.3, 6);
+    expect(at('snow', 'rain').value).toBeCloseTo((24 * 0.65) / 1.3, 6);
+    expect(at('stored', 'rain').value).toBeCloseTo((24 * 0.55) / 1.3, 6);
+    expect(at('snow', 'rain', 1).value).toBeCloseTo((24 * 0.5) / 1.3, 6);
+    expect(at('wind', 'rain')).toMatchObject({ how: '24 × 0.7 / 1.3', damp: { air: 'rain', is: 0.7, dry: 0.9 } });
+    expect(at('wind', 'sheltered').damp).toBeUndefined();
+    // 1 kPa that stays creeps to three times its sag, not 1.8
+    expect(TIMBER.eu.sag(stick(60, 200), 'C24', { dead: 1, snow: 1 }, 'rain').map((s) => s.load)).toEqual([2, 4]);
+    // of people 0.3 stays: 1 + 0.3 × 2
+    expect(combinationsOf('eu', 'rain').serving[1]!.live('home')).toBeCloseTo(1.6, 6);
+    expect(combinationsOf('eu', 'sheltered').serving[1]!.live('home')).toBeCloseTo(1.24, 6);
+    expect(crushing('eu', 'C24', 'rain').value).toBeCloseTo((2.5 * 0.65) / 1.3, 6);
+  });
+
+  it('USA, wet service: CM of the NDS Supplement, which weak grades and heavy timbers are spared', () => {
+    const ratio = (b: number, h: number, grade: string, of: 'bending' | 'shear') =>
+      TIMBER.us.resist(stick(b, h), grade, 0.1, 'snow', 'rain')![of].value / TIMBER.us.resist(stick(b, h), grade, 0.1)![of].value;
+    // 2 × 4: 875 × 1.5 = 1312 psi is over 1150; 2 × 8: 875 × 1.2 = 1050 is not
+    expect(ratio(38, 89, 'spf', 'bending')).toBeCloseTo(0.85, 6);
+    expect(ratio(38, 184, 'spf', 'bending')).toBeCloseTo(1, 6);
+    expect(ratio(38, 184, 'spf', 'shear')).toBeCloseTo(0.97, 6);
+    expect(ratio(140, 140, 'spf', 'bending')).toBeCloseTo(1, 6);
+    // a short post does not buckle: Fc alone, 0.8 of lumber, 0.91 of timbers, all of Southern Pine ones
+    const short = (b: number, grade: string) => TIMBER.us.resist(stick(b, b), grade, 0.1, 'snow', 'ground')!.compression(1, b).value / TIMBER.us.resist(stick(b, b), grade, 0.1)!.compression(1, b).value; // prettier-ignore
+    expect(short(89, 'spf')).toBeCloseTo(0.8, 3);
+    expect(short(140, 'spf')).toBeCloseTo(0.91, 3);
+    expect(short(140, 'sp')).toBeCloseTo(1, 3);
+    expect(TIMBER.us.e(stick(38, 184), 'spf', 'rain')).toBeCloseTo(1_400_000 * 0.9 * PSI, 3);
+    expect(crushing('us', 'spf', 'rain').value / crushing('us', 'spf').value).toBeCloseTo(0.67, 6);
+  });
+
+  it('Canada, wet service: KS of thin and of thick sticks', () => {
+    const wet = TIMBER.ca.resist(stick(38, 235), 'spf', 0.1, 'snow', 'rain')!;
+    expect(wet.bending.value).toBeCloseTo(0.9 * 11.8 * 1.1 * 0.84, 6);
+    expect(wet.shear.value).toBeCloseTo(0.9 * 1.5 * 1.1 * 0.96, 6);
+    expect(TIMBER.ca.resist(stick(140, 191), 'dfl', 0.1, 'snow', 'rain')!.bending.damp).toBeUndefined();
+    expect(TIMBER.ca.e(stick(38, 235), 'spf', 'rain')).toBeCloseTo(9500 * 0.94, 6);
   });
 
   it('falls back to the usual grade of a code', () => {

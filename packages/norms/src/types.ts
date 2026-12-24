@@ -1,4 +1,5 @@
 import type { DocId } from './library/docs';
+import type { Air } from './timber/damp';
 
 /** What a surface is to a building code: this alone decides which clauses apply to it. */
 export const SUBJECTS = ['roof', 'canopy', 'wall', 'floor', 'fence'] as const;
@@ -135,10 +136,18 @@ export interface District {
   readonly value: number;
 }
 
+/** What damp does to a stick: the factor `is` in place of the one of a dry place. */
+export interface Damp {
+  readonly air: Air;
+  readonly is: number;
+  readonly dry: number;
+}
+
 /** The most a thing may be loaded: MPa, kN or kPa, as its function says. */
 export interface Allowed {
   readonly value: number;
   /** The formula with its numbers. */
   readonly how: string;
   readonly ref: Ref;
+  readonly damp?: Damp;
 }

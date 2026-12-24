@@ -33,7 +33,8 @@ const platform = (pile = 'ru-pile-screw-108x4', patch: Partial<Panel> = {}): Ite
 const floorOf = (all: readonly Judged[], use = 'home') => all.find((x) => x.r.subject === 'floor' && x.r.surface.use === use)!;
 const kg = (items: readonly Item[]) => items.reduce((s, i) => s + Object.values(itemMass(i, find)).reduce((a, b) => a + b, 0), 0);
 const strong = (shared: boolean, deadShare: number) =>
-  TIMBER.ru.resist({ width: 50, height: 200, shared }, siteOf('ru').timber ?? TIMBER.ru.grades[0]!.id, deadShare, 'live')!;
+  // it stands outside: 0.9 of dry wood, SP 64, T 9
+  TIMBER.ru.resist({ width: 50, height: 200, shared }, siteOf('ru').timber ?? TIMBER.ru.grades[0]!.id, deadShare, 'live', 'sheltered')!;
 
 describe('a floor on piles', () => {
   const items = platform();
@@ -62,8 +63,8 @@ describe('a floor on piles', () => {
   });
 
   it('sags and springs as SP 20 says', () => {
-    // table Д.1: own weight and 0.35 of the people; 5 q l⁴ / 384 E I, E × 0.9
-    const EI = SP64.e.value.mean * SP64.e.value.left * ((50 * 200 ** 3) / 12);
+    // table Д.1: own weight and 0.35 of the people; 5 q l⁴ / 384 E I, E × 0.9, and × 0.9 for being outside
+    const EI = SP64.e.value.mean * SP64.e.value.left * SP64.damp.value.outside * ((50 * 200 ** 3) / 12);
     const sag = (q: number) => (5 * q * MORE * 0.6 * 2900 ** 4) / 384 / EI;
     expect(check(v, 'joist', 'sag').value).toBeCloseTo(2900 / sag(dead + 0.35 * 1.5), 0);
     // a walker weighs on the joist alone

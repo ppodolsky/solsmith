@@ -1,4 +1,4 @@
-import type { Ref } from '@buildkit/norms';
+import type { Damp, Ref } from '@buildkit/norms';
 import type { Loaded, Unclear } from '@buildkit/physics';
 
 /**
@@ -59,6 +59,8 @@ export interface Check {
   readonly unit?: 'mm' | 'Hz' | 'span';
   readonly how: string;
   readonly ref: Ref;
+  /** Of wood that is not in a dry place. */
+  readonly damp?: Damp;
 }
 
 /** All parts of a kind and a size, by the one worst off. */

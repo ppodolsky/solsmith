@@ -256,6 +256,12 @@ function CheckLine({ c }: { c: Check }) {
             <br />
           </>
         )}
+        {c.damp && c.damp.air !== 'inside' && (
+          <>
+            {t(`verdict.damp.${c.damp.air}`, { is: fmt(c.damp.is, 2), dry: fmt(c.damp.dry, 2) })}
+            <br />
+          </>
+        )}
         {DOCS[c.ref.doc].number}, {l.clause(c.ref.clause)}
       </span>
     </li>

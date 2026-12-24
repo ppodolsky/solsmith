@@ -16,7 +16,9 @@ describe('verdict on a roof', () => {
     const bending = part(v, 'rafter').checks.find((c) => c.kind === 'bending')!;
     expect(bending.value).toBeGreaterThan(3.2);
     expect(bending.value).toBeLessThan(4);
-    expect(bending.allowed).toBeCloseTo(19.5 * 0.66, 5);
+    // under a roof but not in a heated room: 0.9 of dry wood, SP 64, T 9 and T А.2
+    expect(bending.allowed).toBeCloseTo(19.5 * 0.66 * 0.9, 5);
+    expect(bending.damp).toEqual({ air: 'sheltered', is: 0.9, dry: 1 });
     expect(ask(v, 'pile')!.count).toBe(4);
     expect(ask(v, 'box')!.count).toBe(1);
   });

@@ -3,6 +3,7 @@ import type { KnownSoil } from '@buildkit/physics';
 import type { Material, StickMaterial } from '../materials/materials';
 import type { LoadSite } from '../model/model';
 import { checkPile, type PileLoad, type PileSite } from './piles';
+import type { AirOf } from './damp';
 import type { Piece } from './sticks';
 import { most, worstOf, type Ask, type Check, type Force, type PartVerdict, type Verdict } from './types';
 
@@ -36,8 +37,8 @@ interface Use {
 }
 /** Numbers as a name, near ones the same. */
 export const loadName = (...numbers: readonly number[]) => numbers.map((v) => v.toPrecision(5)).join();
-export const stressName = (x: Piece) =>
-  `${x.kind} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
+export const stressName = (x: Piece, airOf: AirOf) =>
+  `${x.kind} ${airOf(x.id)} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
 
 /** What every stick and pile would bear in place of the ones that are there; of several loads on one, all count. */
 export class Uses {

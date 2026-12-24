@@ -3,10 +3,12 @@ import {
   gradeOf,
   neverThaws,
   windFactor,
+  type Air,
   type Combination,
   type FloorUse,
   type OwnWeight,
   type Report,
+  type Serving,
 } from '@buildkit/norms';
 import {
   Contacts,
@@ -28,6 +30,7 @@ import { firmGroundOf } from '../model/ground';
 import type { FramingModel, LoadSite, Panel } from '../model/model';
 import { BOTH_WALLS, RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
+import type { AirOf } from './damp';
 import { needsOf } from './needs';
 import type { PileLoad } from './piles';
 import type { Regulated } from './regulated';
@@ -77,6 +80,7 @@ interface Where {
   readonly catalogue: readonly Material[];
   /** Wind on the walls of the building, kPa, safety factors included. */
   readonly wallWind: number;
+  readonly airOf: AirOf;
 }
 
 /** What one kPa on a surface, or one N of a wall, brings through walls: to floors, and on top of the walls. */
@@ -89,6 +93,11 @@ interface Together {
   readonly floors: Surfaced[];
   readonly ids: Set<string>;
   readonly flows: Flow[];
+}
+
+interface Served {
+  readonly s: Serving;
+  readonly at: ReadonlyMap<string, Loaded>;
 }
 
 /** A floor is at most so much larger than what its joists span. */
@@ -111,7 +120,8 @@ export class Floors implements Shared {
   private readonly margin: number;
   private readonly by: ReturnType<typeof combinationsOf>;
   private readonly pressing: readonly { readonly c: Combination; readonly flow: Flow; readonly at: ReadonlyMap<string, Loaded> }[];
-  private readonly serving: readonly { readonly s: ReturnType<typeof combinationsOf>['serving'][number]; readonly at: ReadonlyMap<string, Loaded> }[]; // prettier-ignore
+  /** Everyday loads, by how much wood creeps under them: most of it is dry. */
+  private readonly serving = new Map<readonly Serving[], readonly Served[]>();
   private readonly lifting: Flow;
   private readonly resting: Flow;
   private readonly alone: ReadonlyMap<string, Loaded>;
@@ -156,10 +166,6 @@ export class Floors implements Shared {
       return { c, flow, at: at(flow) };
     });
     this.rims = this.rimsIn(this.pressing[0]!.flow);
-    this.serving = this.by.serving.map((s) => ({
-      s,
-      at: at(this.flow((x) => (isRoof(x) ? s.dead * sum(x) + s.snow * snowOn(x) : s.dead * sum(x) + s.live(x.r.surface.use) * loadOf(x, 'live')), (w) => s.dead * total(w))), // prettier-ignore
-    }));
     const { dead, wind } = this.by.lifting;
     this.lifting = this.flow((x) => dead * sum(x) - (isRoof(x) ? wind * loadOf(x, 'windUp') * x.report.uneven : 0), (w) => dead * total(w)); // prettier-ignore
     this.resting = this.flow((x) => 0.9 * sum(x), (w) => 0.9 * total(w)); // prettier-ignore
@@ -236,6 +242,19 @@ export class Floors implements Shared {
     return follow(this.contacts, [...this.floors, ...this.direct].map((x) => this.pressed(x, margin * q(x))), grain, [...puts.values()]); // prettier-ignore
   }
 
+  private served(air: Air): readonly Served[] {
+    const { serving } = combinationsOf(this.on.site.code, air);
+    const old = this.serving.get(serving);
+    if (old) return old;
+    const q = (s: Serving, x: Surfaced) => s.dead * sum(x) + (isRoof(x) ? s.snow * snowOn(x) : s.live(x.r.surface.use) * loadOf(x, 'live'));
+    const made = serving.map((s): Served => {
+      const flow = this.flow((x) => q(s, x), (w) => s.dead * total(w)); // prettier-ignore
+      return { s, at: new Map(flow.sticks.map((x) => [x.id, x])) };
+    });
+    this.serving.set(serving, made);
+    return made;
+  }
+
   // ---- what that does to one stick and to one pile
 
   private readonly made = new Map<string, Cases>();
@@ -274,12 +293,13 @@ export class Floors implements Shared {
 
   /** How it sags, and how springy it is under feet. */
   private everyday(id: string, floor: Surfaced | undefined): Pick<Piece, 'serving' | 'springy'> {
-    const serving = this.serving.flatMap(({ s, at }): Bends[] => {
+    const air = this.on.airOf(id);
+    const serving = this.served(air).flatMap(({ s, at }): Bends[] => {
       const x = at.get(id);
       if (!x?.beam) return [];
       const uses = this.usesOf(x.from);
       const how = floor ? sumOf([s.dead, sum(floor)], [s.live(floor.r.surface.use), loadOf(floor, 'live')]) : '';
-      return [{ beam: x.beam, limit: (span) => s.limit(span, uses), how, ref: s.ref }];
+      return [{ beam: x.beam, limit: (span) => s.limit(span, uses), how, ref: s.ref, ...(s.damp && { damp: { ...s.damp, air } }) }];
     });
     const x = this.pressing[0]?.at.get(id);
     if (!floor || !x?.beam) return serving.length ? { serving } : {};
@@ -338,7 +358,7 @@ export class Floors implements Shared {
 
     // ---- sticks, and the walls that a ceiling hangs on
     const grade = gradeOf(code, site.timber);
-    const checks = new StickChecks(code, grade, new Map(), catalogue);
+    const checks = new StickChecks(code, grade, new Map(), catalogue, this.on.airOf);
     const own = [...g.ids].map((id) => this.cases(id)).filter((c) => c.length);
     const { sticks: upright, parts: solids, doubts: unseen } = this.wallsUnder(g, grade);
     unseen.forEach((d) => doubt(d.code, d.id));
@@ -346,7 +366,10 @@ export class Floors implements Shared {
     const { parts, unknown } = checks.parts(sticks, g.floors[0]!.r.spacing);
     unknown.forEach((x) => doubt('material', x.id));
     for (const cases of sticks)
-      uses.add(cases[0]!.id, { of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone), load: cases.map(stressName).join(' / ') });
+      uses.add(cases[0]!.id, {
+        of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone),
+        load: cases.map((x) => stressName(x, this.on.airOf)).join(' / '),
+      });
     parts.push(...solids);
 
     // ---- what it stands on
@@ -439,7 +462,7 @@ export class Floors implements Shared {
     const known = firm.length ? solidsOf(model, find) : [];
     const solids = firm.map(
       (l) =>
-      solidPart(solidWall(known, l.plates[0]!), find, { code: site.code, grade, down: Math.max(0, ...l.force) / 1000, sideways: 0, margin }), // prettier-ignore
+      solidPart(solidWall(known, l.plates[0]!), find, { code: site.code, grade, down: Math.max(0, ...l.force) / 1000, sideways: 0, margin, airOf: this.on.airOf }), // prettier-ignore
     );
     return {
       sticks: (each[0]?.sticks ?? []).map((_, k) => each.map((e) => e.sticks[k]!)),
