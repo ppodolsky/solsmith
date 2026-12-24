@@ -4,7 +4,6 @@ import { codeOf, type HeatReport } from '@buildkit/framing';
 import { CODE_IDS, emptySite, frostPlaces, RU_TOWNS, yearOf, type CodeId } from '@buildkit/norms';
 import { Field } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
-import { fmt } from '@/lib/format';
 import { useProject } from '@/project/store';
 import { setSite, useSite } from '../loads/site';
 import { Section } from '../ui';
@@ -74,7 +73,7 @@ export function PlaceCard({ r }: { r: HeatReport | null }) {
           {t('place.cold', { design: units.temp(r.weather.design), mean: units.temp(yearOf(r.weather).mean) })}
           {r.weather.station &&
             r.weather.station.km > 0 &&
-            ` ${t('place.station', { name: r.weather.station.name, value: fmt(r.weather.station.km, 0) })}`}
+            ` ${t('place.station', { name: r.weather.station.name, value: units.far(r.weather.station.km) })}`}
         </p>
       )}
     </Section>

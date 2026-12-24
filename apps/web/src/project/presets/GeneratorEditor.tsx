@@ -33,7 +33,7 @@ export function GeneratorEditor({ preset, view, onClose }: { preset?: Preset; vi
   const [source, setSource] = useState(() => (preset?.makes.kind === 'script' ? preset.makes.source : startOf(EXAMPLE_ID)));
   const [answers, setAnswers] = useState<Answers>({});
   const [copied, setCopied] = useState(false);
-  const trial = useScriptTrial(source, answers);
+  const trial = useScriptTrial(source, answers, view);
   const counted = useCounted();
   const fault = useFault()(trial, true);
   const made = trial && !trial.error ? counted(trial.made) : '';

@@ -1,4 +1,4 @@
-import { FileError } from '../file/file';
+import { FileError, WORLD_VERSION } from '../file/file';
 import { findMaterial } from '../materials/presets';
 import { readObjects, writeObjects, type Kit, type Objects } from './objects';
 
@@ -18,6 +18,8 @@ export interface Preset {
 /** The form presets are stored and exchanged in. */
 export interface PresetFile {
   readonly solsmithPreset: number;
+  /** Version of the words and units it is written in, as in a project file, so that later versions can say it anew. */
+  readonly solsmith: number;
   readonly name: string;
   readonly about?: string;
   /** One of the two. */
@@ -32,6 +34,7 @@ const LONGEST = 100_000;
 export function writePreset({ name, about, makes }: Omit<Preset, 'id'>): PresetFile {
   return {
     solsmithPreset: PRESET_VERSION,
+    solsmith: WORLD_VERSION,
     name,
     ...(about && { about }),
     ...(makes.kind === 'objects' ? { objects: writeObjects(makes.objects) } : { script: makes.source }),
@@ -41,9 +44,16 @@ export function writePreset({ name, about, makes }: Omit<Preset, 'id'>): PresetF
 /** Checks a preset from outside; throws a `FileError`. A script is only read here: it runs in its interpreter and nowhere else. */
 export function readPresetFile(raw: unknown, id: string): Preset {
   if (typeof raw !== 'object' || raw === null || !('solsmithPreset' in raw)) throw new FileError('otherKind');
-  const { solsmithPreset: version, name, about, objects, script } = raw as Partial<Record<keyof PresetFile, unknown>>;
-  if (typeof version !== 'number') throw new FileError('otherKind');
-  if (version > PRESET_VERSION) throw new FileError('newer');
+  const {
+    solsmithPreset: version,
+    solsmith = WORLD_VERSION,
+    name,
+    about,
+    objects,
+    script,
+  } = raw as Partial<Record<keyof PresetFile, unknown>>;
+  if (typeof version !== 'number' || typeof solsmith !== 'number') throw new FileError('otherKind');
+  if (version > PRESET_VERSION || solsmith > WORLD_VERSION) throw new FileError('newer');
   const isText = (v: unknown, most: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= most;
   if (!isText(name, 200) || (about !== undefined && typeof about !== 'string')) throw new FileError('damaged');
   const head = { id, name, ...(about && { about: about.slice(0, 500) }) };

@@ -59,7 +59,7 @@ describe('presets', () => {
     const n = s().fieldwork.measurements.length;
     const { makes } = loadPreset('container')!;
     if (makes.kind !== 'script') throw new Error('a generator expected');
-    expect((await make(makes.source, {}, true)).error).toBeUndefined();
+    expect((await make(makes.source, {}, '2d', true)).error).toBeUndefined();
     expect(s().design.backgrounds).toHaveLength(1);
     expect(s().fieldwork.measurements).toEqual([]);
     undo();

@@ -43,9 +43,11 @@ export function AirCard({ r }: { r: HeatReport }) {
           {t('air.stack', {
             n: String(stack.count),
             duct: `Ø${u.len(stack.duct)}`,
-            height: u.long(Math.round(stack.height * 10) * 100),
+            height: u.level(stack.height),
             cool: units.flow(stack.cool),
             mild: units.flow(stack.mild),
+            coolAt: u.temp(5),
+            mildAt: u.temp(15),
           })}
         </p>
       )}
@@ -65,7 +67,7 @@ export function AirCard({ r }: { r: HeatReport }) {
       <Fold title={t('air.ducts')} note={`Ø${u.len(air.trunk)}`}>
         <ul className="divide-y">
           {air.outlets.map((o) => (
-            <li key={`${o.room} ${o.way}`} className="grid grid-cols-[minmax(0,1fr)_5rem_5.5rem_4.5rem] items-baseline gap-2 py-1.5">
+            <li key={`${o.room} ${o.way}`} className="grid grid-cols-[minmax(0,1fr)_4rem_5.5rem_3.25rem] items-baseline gap-2 py-1.5">
               <span>
                 {t(`air.room.${o.room}`)}
                 {o.count > 1 && ` × ${o.count}`}
@@ -82,8 +84,8 @@ export function AirCard({ r }: { r: HeatReport }) {
             </li>
           )}
         </ul>
-        {air.ice !== null && air.preheat > 0 && <p>{t('air.preheat', { at: units.temp(air.ice), power: units.power(air.preheat) })}</p>}
-        {air.fans > 0 && <p>{t('air.fans', { power: units.power(air.fans), year: units.energy(r.electricity.air) })}</p>}
+        {air.ice !== null && air.preheat > 0 && <p>{t('air.preheat', { at: units.temp(air.ice), power: units.electric(air.preheat) })}</p>}
+        {air.fans > 0 && <p>{t('air.fans', { power: units.electric(air.fans), year: units.energy(r.electricity.air) })}</p>}
         <p>{t('air.damp', { value: share(air.humidity) })}</p>
         <p>{t('air.carbon', { value: fmt(Math.round(air.carbon / 10) * 10, 0) })}</p>
         <p className="text-xs text-muted-foreground">

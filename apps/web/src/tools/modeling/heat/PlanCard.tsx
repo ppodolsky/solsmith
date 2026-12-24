@@ -5,9 +5,8 @@ import { Field, FieldRow } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
-import { fmt } from '@/lib/format';
 import { doing } from '@/project/store';
-import { usePreset } from '../model/derived';
+import { QuantityInput } from '../QuantityInput';
 import { Section } from '../ui';
 import { useHeatUnits } from './report';
 
@@ -19,9 +18,6 @@ export function PlanCard({ r }: { r: HeatReport }) {
   const { t } = useTranslation('heat');
   const { plan } = r;
   const units = useHeatUnits(r.code);
-  const feet = usePreset().units === 'ftin';
-  const toShown = (c: number) => (feet ? c * 1.8 + 32 : c);
-  const fromShown = (v: number) => (feet ? (v - 32) / 1.8 : v);
   const count = (k: 'people' | 'bedrooms' | 'baths' | 'toilets', min: number) => (
     <Field label={t(`plan.${k}`)} htmlFor={`w-${k}`}>
       <NumberInput id={`w-${k}`} value={plan[k]} min={min} max={20} digits={0} onValue={(v) => v != null && set({ [k]: Math.round(v) })} />
@@ -29,6 +25,11 @@ export function PlanCard({ r }: { r: HeatReport }) {
   );
   const usual = usualRecuperator(plan.recuperator);
   const flow = FLOWS.find((f) => f === plan.flow);
+  /** "warm floor, 35 °C". */
+  const flowName = (c: number) => {
+    const known = FLOWS.find((f) => f === c);
+    return `${known ? t(`plan.flows.${known}`) : t('plan.otherFlow')}, ${units.temp(c)}`;
+  };
   return (
     <Section title={t('plan.title')}>
       <FieldRow cols={2}>
@@ -82,35 +83,32 @@ export function PlanCard({ r }: { r: HeatReport }) {
                 onValue={(v) => set({ back: v == null ? null : v / 100 })}
               />
             </Field>
-            <Field label={t('plan.power')} htmlFor="w-power">
-              <NumberInput
+            <Field label={`${t('plan.power')}, ${units.field('fan').unit}`} htmlFor="w-power">
+              <QuantityInput
+                quantity="fan"
                 id="w-power"
                 value={plan.power ?? null}
                 min={0.05}
                 max={2}
-                digits={2}
+                usual={usual.power}
                 allowEmpty
-                placeholder={fmt(usual.power, 2)}
                 onValue={(v) => set({ power: v })}
               />
             </Field>
           </FieldRow>
         </>
       )}
-      <Fold
-        title={t('plan.more')}
-        note={`${units.temp(r.inside)} · ${flow ? t(`plan.flows.${flow}`) : t('plan.otherFlow', { value: String(plan.flow) })}`}
-      >
-        <Field label={`${t('plan.inside')}, ${feet ? '°F' : '°C'}`} htmlFor="w-inside">
-          <NumberInput
+      <Fold title={t('plan.more')} note={`${units.temp(r.inside)} · ${flowName(plan.flow)}`}>
+        <Field label={`${t('plan.inside')}, ${units.field('temp').unit}`} htmlFor="w-inside">
+          <QuantityInput
             id="w-inside"
-            value={plan.inside == null ? null : toShown(plan.inside)}
-            min={toShown(5)}
-            max={toShown(30)}
-            digits={1}
+            quantity="temp"
+            value={plan.inside ?? null}
+            min={5}
+            max={30}
+            usual={r.inside}
             allowEmpty
-            placeholder={String(Math.round(toShown(r.inside)))}
-            onValue={(v) => set({ inside: v == null ? null : fromShown(v) })}
+            onValue={(v) => set({ inside: v })}
           />
         </Field>
         <Field label={t('plan.flow')} htmlFor="w-flow">
@@ -120,10 +118,10 @@ export function PlanCard({ r }: { r: HeatReport }) {
             value={plan.flow}
             onChange={(e) => doing.now('warmth', { flow: Number(e.target.value) })}
           >
-            {!flow && <option value={plan.flow}>{t('plan.otherFlow', { value: String(plan.flow) })}</option>}
+            {!flow && <option value={plan.flow}>{flowName(plan.flow)}</option>}
             {FLOWS.map((f) => (
               <option key={f} value={f}>
-                {t(`plan.flows.${f}`)}
+                {flowName(f)}
               </option>
             ))}
           </NativeSelect>

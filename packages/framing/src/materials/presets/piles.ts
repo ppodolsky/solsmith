@@ -1,3 +1,4 @@
+import { FOOT, inches, LB_FT } from '@buildkit/geometry/units';
 import type { PileSpec, StickMaterial } from '../materials';
 
 /** Piles. A pile is ordered whole, by the length made that is long enough. */
@@ -53,9 +54,7 @@ export const RU_PILES: readonly StickMaterial[] = [
   driven(400, 4, 18),
 ];
 
-const FT = 304.8;
-const mm = (inch: number) => Math.round(inch * 254) / 10;
-const feet = (list: readonly number[]) => list.map((f) => f * FT);
+const feet = (list: readonly number[]) => list.map((f) => f * FOOT);
 
 /**
  * Helical piles: shafts and helices of ICC-ES ESR-3750, 3 in pitch. Leads of 5, 7 and 10 ft are
@@ -66,13 +65,13 @@ const helical = (od: number, name: string, wall: number, helix: number, thicknes
     id: `us-pile-helix-${od}x${wall}`,
     label: { en: `Helical pile ${name}" × ${wall}", helix ${helix}"`, ru: `Свая винтовая ${name}" × ${wall}", лопасть ${helix}"` },
     sized: true,
-    width: mm(od),
-    height: mm(od),
-    profile: { shape: 'pipe', wall: Math.round(wall * 2540) / 100 },
+    width: inches(od),
+    height: inches(od),
+    profile: { shape: 'pipe', wall: inches(wall) },
     substance: 'steel',
     stock: feet([5, 7, 10, 12, 14, 15, 17, 20, 25, 30]),
     source: 'ICC-ES ESR-3750',
-    pile: { tip: 'cone', helix: { diameter: mm(helix), thickness: mm(thickness), pitch: 76.2 } },
+    pile: { tip: 'cone', helix: { diameter: inches(helix), thickness: inches(thickness), pitch: inches(3) } },
   });
 
 /** Steel H-piles, ASTM A6 sizes: lb/ft, depth, flange, web, flange thickness, inches. */
@@ -81,11 +80,11 @@ const hp = (name: string, lb: number, d: number, bf: number, web: number, flange
     id: `us-pile-${name.toLowerCase().replace('×', 'x')}`,
     label: { en: `Steel H-pile ${name}`, ru: `Свая стальная двутавровая ${name}` },
     sized: true,
-    width: mm(bf),
-    height: mm(d),
-    profile: { shape: 'beam', web: Math.round(web * 2540) / 100, flange: Math.round(flange * 2540) / 100 },
+    width: inches(bf),
+    height: inches(d),
+    profile: { shape: 'beam', web: inches(web), flange: inches(flange) },
     substance: 'steel',
-    mass: Math.round(((lb * 0.45359237) / 0.3048) * 100) / 100,
+    mass: lb * LB_FT,
     stock: feet([20, 30, 40, 50, 60]),
     source: 'ASTM A6, HP shapes',
     pile: { tip: 'open' },
@@ -97,10 +96,10 @@ const precast = (side: number, lb: number): StickMaterial =>
     id: `us-pile-precast-${side}`,
     label: { en: `Precast concrete pile ${side}×${side}"`, ru: `Свая железобетонная ${side}×${side}"` },
     sized: true,
-    width: mm(side),
-    height: mm(side),
+    width: inches(side),
+    height: inches(side),
     substance: 'concrete',
-    mass: Math.round(((lb * 0.45359237) / 0.3048) * 100) / 100,
+    mass: lb * LB_FT,
     stock: feet([20, 30, 40, 50, 60]),
     source: 'PCI Design Handbook, square prestressed piles',
     pile: { tip: 'open' },

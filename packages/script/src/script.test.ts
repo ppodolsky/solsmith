@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { command, DoneWith, manual, plain, ScriptError, Timeline, writeCommand, writeScript, type Language } from './index';
+import {
+  command,
+  DoneWith,
+  manual,
+  plain,
+  ScriptError,
+  Timeline,
+  writeCommand,
+  writeScript,
+  type Language,
+  type ReadCommand,
+} from './index';
 import { runScript } from './run';
 
 /** A document that is a list of numbers under ids. */
@@ -160,6 +171,23 @@ describe('a log', () => {
     // a script gives the same ones
     const ran = runScript(`load(${JSON.stringify(came)}); add(1)`, EMPTY, language, { step: 3 });
     expect(ids(ran.state).at(-1)).toBe('n3-3');
+  });
+
+  it('goes on from what an older version stored, in its words and with its rounding', () => {
+    // that version told numbers in dozens, and kept 11.9 where today it is 12
+    const old = { base: EMPTY, first: 1, steps: [1, 2, 3].map((n) => ({ commands: [command('add', n)] })), at: 2 };
+    const inOnes: ReadCommand<Doc> = (c, before) => ({ ...c, args: c.args.map((n) => (n as number) * 12 + before.items.length) });
+    const state: Doc = { items: [{ id: 'n1-1', n: 11.9 }, { id: 'n2-1', n: 25 }] }; // prettier-ignore
+    const read = (raw: unknown) => raw as Doc;
+    const log = t.restore(old, state, read, inOnes);
+    // where it is, it is what was stored, to the last digit; redone, it is what the commands say
+    expect(t.at(log)).toEqual(state);
+    expect([0, 1, 3].map((i) => numbers(t.at(t.go(log, i))))).toEqual([[], [12], [12, 25, 38]]);
+    // stored again, its commands are told in ones
+    const next = new Timeline(language).restore(JSON.parse(JSON.stringify(log)), state, read);
+    expect(next.steps.map((s) => s.commands[0]!.args)).toEqual([[12], [25], [38]]);
+    // more than a hair is another document: its history begins anew
+    expect(t.restore(old, { items: [{ id: 'n1-1', n: 11 }, state.items[1]!] }, read, inOnes).steps).toEqual([]);
   });
 
   it('takes dragging and typing as one step', () => {

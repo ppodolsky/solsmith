@@ -54,7 +54,11 @@ const OPTIONS = ['unit', 'min', 'max', 'whole', 'of', 'thing', 'material'];
 /** The questions of one run of a script, in order, with the answers given to them. */
 export class Questions {
   private readonly list: Question[] = [];
-  constructor(private readonly answers: Answers = {}) {}
+  /** `round`: makes a usual length round in the units of a form, see `roundLength`; a script by itself keeps its own. */
+  constructor(
+    private readonly answers: Answers = {},
+    private readonly round: (mm: number) => number = (mm) => mm,
+  ) {}
 
   /** Those asked so far; after a run that failed, also the one whose answer did not fit. */
   get asked(): readonly Question[] {
@@ -69,11 +73,19 @@ export class Questions {
     if (before) return before.value;
     if (this.list.length >= MOST) throw new ScriptError(`a script can ask ${MOST} questions at most`);
     const answer = Object.hasOwn(this.answers, label) ? this.answers[label]! : undefined;
-    const { question, wrong } = questionOf(model, label, usual ?? null, optionsOf(given ?? undefined, OPTIONS), answer);
+    const options = optionsOf(given ?? undefined, OPTIONS);
+    const { question, wrong } = questionOf(model, label, this.offered(usual ?? null, options), options, answer);
     this.list.push(question);
     if (wrong) throw new ScriptError(`"${label}" ${wrong}`);
     return question.value;
   };
+
+  /** The usual answer as it is offered: a round length, if that is still within the limits. */
+  private offered(usual: Json, { unit, min, max }: Given): Json {
+    if (unit !== 'mm' || typeof usual !== 'number') return usual;
+    const round = this.round(usual);
+    return (typeof min === 'number' && round < min) || (typeof max === 'number' && round > max) ? usual : round;
+  }
 }
 
 interface Asked {

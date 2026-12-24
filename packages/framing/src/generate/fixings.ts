@@ -4,7 +4,7 @@ import { containerKind, FITTING, ROOF_DROP, wallHollows } from '../materials/iso
 import { isPileMaterial, type Material, type StickMaterial } from '../materials/materials';
 import type { Box, Item, Turn } from '../model/model';
 import { BRACKET, CLAMP, quarter, screwLength, turnBy } from '../materials/parts';
-import { Builder, SpecError, type Generated } from './builder';
+import { Builder, limit, SpecError, type Generated } from './builder';
 
 /** A clamp's plate is this wide, and a post has to cover it. */
 export const MIN_POST_WIDTH = 130;
@@ -20,7 +20,7 @@ export interface PileUnder {
 /** A pile straight down from its head. */
 export function drivePile(b: Builder, spec: PileUnder, material: StickMaterial, head: Vec3): void {
   if (!material.pile) throw new SpecError('needsPile');
-  if (!(spec.length >= 300 && spec.length <= 60_000)) throw new SpecError('pileLength');
+  limit('pileLength', spec.length);
   b.stick('pile', material, head, add(head, vec(0, 0, -spec.length)), { cap: spec.cap });
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { landSize, levelRange, makeLand, swapped, type Land } from '@buildkit/terrain';
+import { FOOT, SURVEY_FOOT } from '@buildkit/geometry/units';
+import { landSize, levelRange, LONGEST, makeLand, swapped, type Land } from '@buildkit/terrain';
 import { Field } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { Button } from '@/components/ui/button';
@@ -8,10 +9,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { fmt } from '@/lib/format';
+import { useUnits } from '../model/derived';
 import type { OpenedSurvey } from './LandCard';
 
 /** mm in what surveys are measured in. */
-const UNITS = { m: 1000, cm: 10, mm: 1, ft: 304.8, usft: 1_200_000 / 3937 } as const;
+const UNITS = { m: 1000, cm: 10, mm: 1, ft: FOOT, usft: SURVEY_FOOT } as const;
 type Unit = keyof typeof UNITS;
 const ALL = Object.keys(UNITS) as Unit[];
 const nearest = (mm: number): Unit => ALL.reduce((best, u) => (Math.abs(UNITS[u] - mm) < Math.abs(UNITS[best] - mm) ? u : best));
@@ -29,6 +31,7 @@ export function SurveyDialog({
   onWrong: (e: unknown) => void;
 }) {
   const { t } = useTranslation(['site', 'common']);
+  const u = useUnits();
   const [unit, setUnit] = useState(() => nearest(opened.unit));
   const [swap, setSwap] = useState(false);
   const survey = useMemo(() => (swap ? swapped(opened.survey) : opened.survey), [opened, swap]);
@@ -47,9 +50,12 @@ export function SurveyDialog({
   if ('error' in made && !isTooBig) return null;
 
   const land = 'land' in made ? made.land : null;
-  const size = land && landSize(land);
-  const levels = land && levelRange(land);
-  const metres = (mm: number, digits = 1) => fmt(mm / 1000, digits);
+  const read = (l: Land) => {
+    const [size, levels] = [landSize(l), levelRange(l)];
+    const [x, y] = u.pair('level', size.x / 1000, size.y / 1000);
+    const [min, max] = u.pair('level', levels.min / 1000, levels.max / 1000);
+    return t('survey.size', { x, y, min, max });
+  };
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-sm">
@@ -58,9 +64,7 @@ export function SurveyDialog({
           <DialogDescription>{opened.name}</DialogDescription>
         </DialogHeader>
         <p className="text-lg font-semibold" aria-live="polite">
-          {size && levels
-            ? t('survey.size', { x: metres(size.x), y: metres(size.y), min: metres(levels.min, 2), max: metres(levels.max, 2) })
-            : t('wrong.huge')}
+          {land ? read(land) : t('wrong.huge', { most: u.far(LONGEST / 1e6) })}
         </p>
         <p className="text-sm text-muted-foreground">
           {t('survey.first', { east: fmt(survey.points[0]!, 2), north: fmt(survey.points[1]!, 2), height: fmt(survey.points[2]!, 2) })}

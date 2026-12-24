@@ -1,4 +1,4 @@
-import { IN, LBF, PSI } from '@buildkit/physics';
+import { INCH, LBF, PSI } from '@buildkit/geometry/units';
 import { EN1995, EN338, NDS2018, O86, SP64 } from '../library';
 import { n } from '../math';
 import type { Allowed, CodeId } from '../types';
@@ -63,8 +63,8 @@ function threadHolds(code: CodeId, grade: string, { d, deep }: Screw): Allowed {
       const g = known(NDS2018.gravity.value, grade) ?? NDS2018.gravity.value.spf;
       const [w, [kf, phi]] = [NDS2018.screw.value, NDS2018.toStrength.value.joints];
       return {
-        value: (w * g ** 2 * (d / IN) * (deep / IN) * kf * phi * LBF) / 1000,
-        how: `${w} × ${g}² × ${n(d / IN)} × ${n(deep / IN)} × ${kf} × ${phi} lb`,
+        value: (w * g ** 2 * (d / INCH) * (deep / INCH) * kf * phi * LBF) / 1000,
+        how: `${w} × ${g}² × ${n(d / INCH)} × ${n(deep / INCH)} × ${kf} × ${phi} lb`,
         ref: { doc: 'nds2018', clause: NDS2018.screw.clause },
       };
     }

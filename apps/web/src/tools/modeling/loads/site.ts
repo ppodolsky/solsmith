@@ -1,10 +1,9 @@
-import { PSF } from '@buildkit/physics';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { groundOf, judge, offered, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
 import { emptySite, frostDepth, type CodeId, type Frost } from '@buildkit/norms';
-import { decimalSeparator, fmt } from '@/lib/format';
-import { perModel, usePreset } from '../model/derived';
+import { decimalSeparator } from '@/lib/format';
+import { perModel, useUnits, type ProjectUnits } from '../model/derived';
 import { doing, findIn, useProject } from '@/project/store';
 
 const BY_PRESET: Readonly<Record<string, CodeId | null>> = { ru: 'ru', eu: 'eu', uk: 'eu', us: 'us', ca: 'ca', au: null };
@@ -71,20 +70,9 @@ export const judgedOf = perModel((m): readonly Judged[] => {
 });
 export const useJudged = (): readonly Judged[] => judgedOf(useProject((s) => s.model));
 
-const LBF = 224.809; // in a kN
-const PSI = 0.00689476; // MPa
-const FT = 0.3048;
-
-/** Loads in the units of the project's sizes: kPa and kN, or psf and pounds. */
-export interface LoadUnits {
-  pressure(kPa: number): string;
-  /** Inside a stick: MPa, or psi. */
-  stress(MPa: number): string;
-  force(kN: number): string;
-  /** Along a stick or a fence. */
-  line(kNperM: number): string;
-  moment(kNmPerM: number): string;
-  /** Numbers inside a formula, written the way the language does. */
+/** Quantities as everywhere, and what only a check of loads writes. */
+export interface LoadUnits extends ProjectUnits {
+  /** Numbers inside a formula, written the way the language does; it is in the units of its standard, to be checked against it. */
   formula(text: string): string;
   /** "T 8.3" as "table 8.3". */
   clause(text: string): string;
@@ -92,14 +80,8 @@ export interface LoadUnits {
 
 export function useLoadUnits(): LoadUnits {
   const { t } = useTranslation('loads');
-  const feet = usePreset().units === 'ftin';
-  const at = (v: number) => (Math.abs(v) < 10 ? 2 : 1);
   return {
-    pressure: (v) => (feet ? `${fmt(v / PSF, 1)} psf` : `${fmt(v, 2)} ${t('unit.kPa')}`),
-    stress: (v) => (feet ? `${fmt(v / PSI, 0)} psi` : `${fmt(v, 1)} ${t('unit.MPa')}`),
-    force: (v) => (feet ? `${fmt(v * LBF, 0)} lb` : `${fmt(v, at(v))} ${t('unit.kN')}`),
-    line: (v) => (feet ? `${fmt(v * LBF * FT, 0)} lb/ft` : `${fmt(v, 2)} ${t('unit.kNm')}`),
-    moment: (v) => (feet ? `${fmt(v * LBF, 0)} lb·ft/ft` : `${fmt(v, 2)} ${t('unit.kNmm')}`),
+    ...useUnits(),
     formula: (s) => s.replaceAll('.', decimalSeparator()),
     clause: (s) => s.replace(/\bT (?=\S)/g, `${t('table')} `).replace(/\bF (?=\S)/g, `${t('figure')} `),
   };

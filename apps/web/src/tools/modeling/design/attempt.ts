@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SpecError, type FramingModel, type Note } from '@buildkit/framing';
+import { LIMITS, SpecError, type FramingModel, type Note } from '@buildkit/framing';
 import { ScriptError, type Command } from '@buildkit/script';
 import { useUnits } from '../model/derived';
 import { history, useProject } from '@/project/store';
@@ -32,7 +32,8 @@ export function useTrial() {
       const failed = { made: null, model: null };
       if (!(why instanceof SpecError)) return { ...failed, error: t('specError.other') };
       const key = `specError.${why.code}` as 'specError.pitch';
-      return { ...failed, error: t(key, { value: u.len(Math.max(0, why.value ?? 0)) }) };
+      const [least, most] = LIMITS[why.code as keyof typeof LIMITS] ?? [0, 0];
+      return { ...failed, error: t(key, { value: u.len(Math.max(0, why.value ?? 0)), least: u.atLeast(least), most: u.atMost(most) }) };
     }
   };
   return (...commands: readonly Command[]): Trial => {

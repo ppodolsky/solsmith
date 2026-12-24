@@ -22,10 +22,11 @@ import {
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
-import { NumberInput } from '@/components/number-input';
 import { fmt } from '@/lib/format';
 import { Section } from '../ui';
-import { usePreset } from '../model/derived';
+import { useUnits } from '../model/derived';
+import type { Quantity } from '../model/units';
+import { QuantityInput } from '../QuantityInput';
 import { frostOf, setSite, useMatters, usePresetBase, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
@@ -73,52 +74,45 @@ export function SiteCard() {
 function Place({ site }: { site: LoadSite }) {
   const { t } = useTranslation('loads');
   const matters = useMatters();
-  const feet = usePreset().units === 'ftin';
-  const [metre, tonne] = feet ? [0.3048, 0.45359237] : [1, 1]; // feet, thousands of pounds
+  const u = useUnits();
   const frost = frostOf(site);
-  const shown = (v: number, per: number) => fmt(v / per, 1);
+  /** A label with the unit its field is typed in. */
+  const named = (label: string, q: Quantity) => (
+    <span>
+      {label} <span className="font-normal text-muted-foreground">{u.field(q).unit}</span>
+    </span>
+  );
   const asksFrost = matters.soil && !!site.soil && site.soil !== 'gravel' && site.soil !== 'bad';
   const frostField = asksFrost && (
-    <Field
-      label={
-        <>
-          {t('site.frost')} <span className="font-normal text-muted-foreground">{feet ? 'ft' : t('unit.m')}</span>
-        </>
-      }
-      htmlFor="l-frost"
-    >
-      <NumberInput
+    <Field label={named(t('site.frost'), 'level')} htmlFor="l-frost">
+      <QuantityInput
         id="l-frost"
-        value={site.frost == null ? null : site.frost / metre}
+        quantity="level"
+        value={site.frost ?? null}
         min={0}
-        max={5 / metre}
-        digits={2}
+        max={5}
         allowEmpty
-        placeholder={frost == null ? '—' : shown(frost.depth, metre)}
-        onValue={(v) => set({ frost: v == null ? undefined : v * metre })}
+        placeholder="—"
+        usual={frost?.depth}
+        onValue={(v) => set({ frost: v ?? undefined })}
       />
       {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
     </Field>
   );
   const spec = CODES[site.code].site;
-  const unit = (u: 'kPa' | 'psf' | 'm/s' | 'mph') => (u === 'kPa' ? t('unit.kPa') : u);
+  const measured = (load: 'snow' | 'wind') => (spec[load].unit === 'm/s' ? 'speed' : 'pressure');
   const set = (patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
   const terrains = t(`site.terrains.${site.code}`, { returnObjects: true }) as Record<string, string>;
-  const named = (load: 'snow' | 'wind') => (
-    <span>
-      {t(`site.${load}.${site.code}`)} <span className="font-normal text-muted-foreground">{unit(spec[load].unit)}</span>
-    </span>
-  );
   const choice = (load: 'snow' | 'wind') => {
     const { districts, max } = spec[load];
     if (!districts)
       return (
-        <NumberInput
+        <QuantityInput
           id={`l-${load}`}
+          quantity={measured(load)}
           value={site[load]}
           min={0}
           max={max}
-          digits={2}
           allowEmpty
           placeholder="—"
           onValue={(v) => set({ [load]: v })}
@@ -126,7 +120,7 @@ function Place({ site }: { site: LoadSite }) {
       );
     const options = districts.map((d) => (
       <option key={d.name} value={d.name}>
-        {t('site.district', { name: d.name, value: fmt(d.value, 2) })}
+        {t('site.district', { name: d.name, value: u[measured(load)](d.value) })}
       </option>
     ));
     const chosen = districts.find((d) => d.value === site[load])?.name ?? '';
@@ -159,7 +153,7 @@ function Place({ site }: { site: LoadSite }) {
         <optgroup label={t('site.byTown')}>
           {RU_TOWNS.map(([name, value]) => (
             <option key={name} value={name}>
-              {name}: {fmt(value, 2)}
+              {name}: {u.pressure(value)}
             </option>
           ))}
         </optgroup>
@@ -190,28 +184,21 @@ function Place({ site }: { site: LoadSite }) {
   return (
     <>
       <FieldRow cols={2}>
-        <Field label={named('snow')} htmlFor="l-snow">
+        <Field label={named(t(`site.snow.${site.code}`), measured('snow'))} htmlFor="l-snow">
           {choice('snow')}
         </Field>
-        <Field label={named('wind')} htmlFor="l-wind">
+        <Field label={named(t(`site.wind.${site.code}`), measured('wind'))} htmlFor="l-wind">
           {choice('wind')}
         </Field>
       </FieldRow>
       {spec.rain && (
-        <Field
-          label={
-            <>
-              {t('site.rain')} <span className="font-normal text-muted-foreground">{unit(spec.rain.unit)}</span>
-            </>
-          }
-          htmlFor="l-rain"
-        >
-          <NumberInput
+        <Field label={named(t('site.rain'), 'pressure')} htmlFor="l-rain">
+          <QuantityInput
             id="l-rain"
+            quantity="pressure"
             value={site.rain}
             min={0}
             max={spec.rain.max}
-            digits={2}
             allowEmpty
             placeholder="—"
             onValue={(rain) => set({ rain })}
@@ -237,9 +224,7 @@ function Place({ site }: { site: LoadSite }) {
         </Field>
       )}
       {asksFrost && site.code !== 'ru' && <FrostPlaces site={site} />}
-      {asksFrost && frost && site.frost == null && (
-        <FrostNote frost={frost} depth={`${shown(frost.depth, metre)} ${feet ? 'ft' : t('unit.m')}`} />
-      )}
+      {asksFrost && frost && site.frost == null && <FrostNote frost={frost} />}
       {frost == null && frostField}
       <Field label={t('site.margin')} htmlFor="l-margin">
         <NativeSelect
@@ -283,23 +268,16 @@ function Place({ site }: { site: LoadSite }) {
         <p className="text-xs leading-relaxed text-muted-foreground">{t('site.timberHint')}</p>
         {frost != null && frostField}
         {matters.box && (
-          <Field
-            label={
-              <>
-                {t('site.cargo')} <span className="font-normal text-muted-foreground">{feet ? '1000 lb' : t('unit.t')}</span>
-              </>
-            }
-            htmlFor="l-cargo"
-          >
-            <NumberInput
+          <Field label={named(t('site.cargo'), 'cargo')} htmlFor="l-cargo">
+            <QuantityInput
               id="l-cargo"
-              value={site.cargo == null ? null : site.cargo / tonne}
+              quantity="cargo"
+              value={site.cargo ?? null}
               min={0}
-              max={40 / tonne}
-              digits={1}
+              max={40}
               allowEmpty
-              placeholder={shown(ISO1496.rating.value, tonne)}
-              onValue={(v) => set({ cargo: v == null ? undefined : v * tonne })}
+              usual={ISO1496.rating.value}
+              onValue={(v) => set({ cargo: v ?? undefined })}
             />
           </Field>
         )}
@@ -341,13 +319,14 @@ function FrostPlaces({ site }: { site: LoadSite }) {
 }
 
 /** How deep it freezes at the place chosen, and who says so. */
-function FrostNote({ frost, depth }: { frost: Frost; depth: string }) {
+function FrostNote({ frost }: { frost: Frost }) {
   const { t } = useTranslation('loads');
+  const u = useUnits();
   const source = frostSource(frost.source);
   return (
     <p className="text-xs leading-relaxed text-muted-foreground">
-      {t('site.freezes', { value: depth })}
-      {frost.station && ` ${t('site.station', { name: frost.station, value: frost.km === undefined ? '?' : fmt(frost.km, 0) })}`}{' '}
+      {t('site.freezes', { value: u.level(frost.depth) })}
+      {frost.station && ` ${t('site.station', { name: frost.station, value: frost.km === undefined ? '?' : u.far(frost.km) })}`}{' '}
       <a
         href={source.url}
         target="_blank"

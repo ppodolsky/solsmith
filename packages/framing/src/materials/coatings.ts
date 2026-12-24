@@ -1,3 +1,4 @@
+import { GALLON } from '@buildkit/geometry/units';
 import type { CoatingId } from '@buildkit/physics';
 import type { CodeId } from '@buildkit/norms';
 import type { Localized } from './materials';
@@ -25,8 +26,6 @@ export const PRODUCTS: Readonly<Record<CoatingId, Product>> = {
   floorLacquer: metric('Floor lacquer, water-borne', 'Лак для пола, на водной основе', 0.9, 2.7, 9),
 };
 
-/** Litres in a US gallon. */
-export const GALLON = 3.785411784;
 /** A quart, a gallon and a pail of five: what North America sells everything in. */
 const GALLONS = [0.25, 1, 5].map((g) => g * GALLON);
 export const cansOf = (id: CoatingId, code: CodeId): readonly number[] => (code === 'us' ? GALLONS : PRODUCTS[id].cans);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { feetInches, parseFeetInches, type LengthUnits } from '@buildkit/framing';
+import { feetInchesTyped, parseFeetInches, type LengthUnits } from '@buildkit/framing';
 import { NumberInput, type NumberInputProps } from '@/components/number-input';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -13,7 +13,7 @@ export function LengthInput({ units, ...props }: NumberInputProps & { units?: Le
 
 /** Keeps what is typed and passes on only lengths it can read, as {@link NumberInput} does. */
 function FeetInput({ value, onValue, min, max, allowEmpty, digits: _, className, onFocus, onBlur, ...rest }: NumberInputProps) {
-  const show = (v: number | null) => (v == null ? '' : feetInches(v));
+  const show = (v: number | null) => (v == null ? '' : feetInchesTyped(v));
   const [text, setText] = useState(show(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { inches } from '@buildkit/geometry/units';
 import { create } from 'zustand';
 import { presetOf, type Axis, type Note, type FramingModel, type Role, type Snap, type Vec3 } from '@buildkit/framing';
 import { useProject } from '@/project/store';
@@ -100,7 +101,7 @@ interface EditorState {
 /** What to draw with to begin with: the preset's stud and sheathing, on a grid in its units. */
 export function drawWith(preset: FramingModel['preset']): Pick<EditorState, 'stick' | 'surface' | 'grid'> {
   const { units, defaults } = presetOf(preset);
-  return { stick: defaults.stud, surface: defaults.sheathing, grid: units === 'mm' ? 50 : 50.8 };
+  return { stick: defaults.stud, surface: defaults.sheathing, grid: units === 'mm' ? 50 : inches(2) };
 }
 
 /** What the user is doing in the 3D view; not saved. */

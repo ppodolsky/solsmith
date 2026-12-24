@@ -30,7 +30,7 @@ export function useWoodWords(): WoodWords {
     amounts: (p) => {
       // a little of it for cut ends says nothing of how much work there is
       const main = p.coats.filter((c) => c.id !== 'ends');
-      const all = main.map((c) => t('amount', { volume: u.liquid(c.volume, c.volume < 0.01 ? 1 : 0), what: t(`of.${c.id}`) }));
+      const all = main.map((c) => t('amount', { volume: u.liquid(c.volume * 1000), what: t(`of.${c.id}`) }));
       return all.length ? list(all) : null;
     },
     why: (why, above) => t(`why.${why}`, { above: u.len(above) }),

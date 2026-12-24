@@ -1,7 +1,7 @@
 import type { Json } from '@buildkit/script';
 import { add, scale, vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { FileError, readMaterial } from '../file/file';
-import { modelOf, thingOf, WORLD_VERSION, type Thing, type World } from '../file/world';
+import { FileError, readMaterial, WORLD_VERSION } from '../file/file';
+import { modelOf, thingOf, type Thing, type World } from '../file/world';
 import type { Material } from '../materials/materials';
 import { findMaterial } from '../materials/presets';
 import { madeAt, moveItem, withClamps } from '../model/edit';

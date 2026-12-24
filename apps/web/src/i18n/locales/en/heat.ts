@@ -1,16 +1,6 @@
 /** Heat tab of 3D modeling (English — the source): how a house keeps warm and dry, its air, its sun, and heat from the ground. */
 export const heat = {
   unit: {
-    W: 'W',
-    kW: 'kW',
-    kWh: 'kWh',
-    btu: 'BTU/h',
-    m3h: 'm³/h',
-    cfm: 'cfm',
-    r: 'm²·K/W',
-    u: 'W/(m²·K)',
-    perMetre: 'kWh/m²',
-    perFoot: 'kWh/ft²',
     hours: 'h',
     minutes: 'min',
   },
@@ -27,7 +17,7 @@ export const heat = {
     choose: 'Choose…',
     whole: '{{name}}, all of it',
     cold: 'The coldest days: {{design}}. The whole year: {{mean}}.',
-    station: 'Weather of {{name}}, {{value}} km away.',
+    station: 'Weather of {{name}}, {{value}} away.',
   },
   plan: {
     title: 'People and air',
@@ -45,13 +35,13 @@ export const heat = {
       wheel: 'turning wheel, gives moisture back too',
     },
     back: 'Gives back heat, %',
-    power: 'Fans, Wh per m³',
+    power: 'Fans',
     more: 'More:',
     inside: 'In the rooms',
     leak: 'Leaks: air changes an hour at 50 Pa',
     flow: 'Heating',
-    flows: { '35': 'warm floor, 35 °C', '45': 'large radiators, 45 °C', '55': 'usual radiators, 55 °C' },
-    otherFlow: 'water at {{value}} °C',
+    flows: { '35': 'warm floor', '45': 'large radiators', '55': 'usual radiators' },
+    otherFlow: 'water',
     north: 'North, ° clockwise from the back',
   },
   answer: {
@@ -113,8 +103,8 @@ export const heat = {
     coldest: 'In the coldest month. Water gathers where the lines cross.',
     damp: {
       dry: 'No water inside.',
-      dries: 'Up to {{value}} g/m² of water in winter, it dries out by summer.',
-      wet: '{{value}} g/m² of water gathers in winter. That is too much, even if it dries out by summer.',
+      dries: 'Up to {{value}} of water in winter, it dries out by summer.',
+      wet: '{{value}} of water gathers in winter. That is too much, even if it dries out by summer.',
     },
     borrowed: 'This country has no numbers in the library, so Germany’s are used.',
     leaks: 'Through cracks: {{leaks}} of it. The rest is fresh air.',
@@ -147,7 +137,7 @@ export const heat = {
     damp: 'In the coldest month the air in the rooms is at {{value}} humidity.',
     carbon: 'With everybody at home: {{value}} ppm of CO₂. Under 1000 the air feels fresh.',
     stack:
-      'Without fans: {{n}} ducts {{duct}}, {{height}} high. They move {{cool}} at 5 °C, but only {{mild}} at 15 °C: then open windows.',
+      'Without fans: {{n}} ducts {{duct}}, {{height}} high. They move {{cool}} at {{coolAt}}, but only {{mild}} at {{mildAt}}: then open windows.',
     due: 'The code asks for a recuperator here that gives back at least {{value}} %.',
     weak: 'The code asks for at least {{value}} % given back.',
   },
@@ -165,7 +155,7 @@ export const heat = {
     noon: 'At noon the sun stands {{summer}}° high in June and {{winter}}° in December.',
     faces: { flat: 'Level', south: 'South wall', side: 'East, west', north: 'North wall' },
     year: 'Year',
-    skyHint: 'kWh for a square metre, with the usual clouds of this place and nothing in the way.',
+    skyHint: '{{unit}}, with the usual clouds of this place and nothing in the way.',
   },
   ground: {
     title: 'Heat from the ground',

@@ -1,6 +1,7 @@
 import { FRAMES, GLAZING, PROFILE_SHAPES, SOILS, SPACERS, STUFFS, type Profile, type SoilId, type WindowBuild } from '@buildkit/physics';
 import { CODES, FLOOR_USES, RECUPERATORS, SUBJECTS, TIMBER } from '@buildkit/norms';
 import type { Land, Pad } from '@buildkit/terrain';
+import { MPH, PSF } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { invalidFields, type Material, type PileSpec } from '../materials/materials';
 import {
@@ -39,8 +40,31 @@ export class FileError extends Error {
   }
 }
 
+/**
+ * Version of what a project is written in, wherever it is kept: files, the library, the open session.
+ * What says no version is older than 6.
+ *
+ * - 5: the words of the world (`world.ts`); before it, 1 to 4 were fields of the model;
+ * - 6: everything in SI units. Until then snow and wind of the USA were in psf and mph, as its maps print them.
+ */
+export const WORLD_VERSION = 6;
+/** The first with everything in SI units. */
+export const IN_SI = 6;
+export const versionOf = (raw: unknown): number => (isObject(raw) && typeof raw.solsmith === 'number' ? raw.solsmith : IN_SI - 1);
+
+/** What was said about a site under a code, in SI units whichever version said it. */
+export function siteInSi(site: unknown, code: unknown, version: number): unknown {
+  if (version >= IN_SI || code !== 'us' || !isObject(site)) return site;
+  const of = (v: unknown, unit: number) => (typeof v === 'number' ? v * unit : v);
+  return {
+    ...site,
+    ...(site.snow !== undefined && { snow: of(site.snow, PSF) }),
+    ...(site.wind !== undefined && { wind: of(site.wind, MPH) }),
+  };
+}
+
 /** Checks a model from outside (a file, storage, the cloud) field by field; throws rather than open it half. */
-export function readModel(raw: unknown): FramingModel {
+export function readModel(raw: unknown, version = WORLD_VERSION): FramingModel {
   if (!isObject(raw)) return fail();
   const customMaterials = list(raw.customMaterials).map(readMaterial);
   const items = list(raw.items).map(readItem);
@@ -51,7 +75,7 @@ export function readModel(raw: unknown): FramingModel {
     groups: list(raw.groups).map(readGroup),
     customMaterials,
     settings: readSettings(raw.settings),
-    ...(raw.site == null ? {} : { site: readSite(raw.site) }),
+    ...(raw.site == null ? {} : { site: readSite(siteInSi(raw.site, isObject(raw.site) && raw.site.code, version)) }),
     ...(raw.heat == null ? {} : { heat: readHeat(raw.heat) }),
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
     ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),

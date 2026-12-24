@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { inches } from '@buildkit/geometry/units';
 import { act, at, baseAmong, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
+import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
@@ -9,9 +11,11 @@ import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 /** Piles in rows: which, how long, how far apart; with `group` other ones in place of those made here. */
 export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
+  const u = useUnits();
   const tried = useTrial();
   const model = useProject((s) => s.model);
   const usual = (group?.made?.with as PileFieldSpec | undefined) ?? usualPiles(model, find);
+  const caps = CAPS[u.units];
   const [spec, setSpec] = useState(() => (group ? usual : usualPiles(model, find, baseAmong(model, useEditor.getState().selection))));
   const set = (patch: Partial<PileFieldSpec>) => setSpec((s) => ({ ...s, ...patch }));
   const steel = takesCap(find(spec.material));
@@ -66,7 +70,10 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
             label={t('piles.cap')}
             value={String(spec.cap ?? 0)}
             onValue={(v) => set({ cap: Number(v) || null })}
-            options={CAPS.map((c) => ({ value: String(c), label: c ? `${c}×${c}` : t('none') }))}
+            options={[0, ...new Set([...caps, ...(spec.cap ? [spec.cap] : [])])].map((c) => ({
+              value: String(c),
+              label: c ? `${u.bare(c)}×${u.bare(c)}` : t('none'),
+            }))}
           />
         )}
         <Len
@@ -93,4 +100,5 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   );
 }
 
-const CAPS = [0, 200, 250, 300];
+/** Sides of the plates sold for the heads of piles, mm. */
+const CAPS = { mm: [200, 250, 300], ftin: [8, 10, 12].map(inches) };

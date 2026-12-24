@@ -2,7 +2,8 @@ import { BANK, DCA6, METAL_TILE, PRACTICE, sheetNails, SP516, SP71, type Ref } f
 import type { CoatingId } from '@buildkit/physics';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
-import { usualCode } from '../materials/presets';
+import { presetOf, usualCode } from '../materials/presets';
+import { cutMark, type LengthUnits } from '../materials/units';
 import { panelThickness, type Localized, type Material, type StickMaterial } from '../materials/materials';
 import type { FramingModel, Item, Member, Panel, Role } from '../model/model';
 import type { Fixed } from '../joints';
@@ -138,6 +139,7 @@ const SHEETS_FIRST = STEP_KINDS.filter((k) => k !== 'sheathing').flatMap((k): St
 
 /** The steps of building a model; none for an empty one. */
 export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[]): Step[] {
+  const { units } = presetOf(model.preset);
   const stepOf = sorter(model, find);
   // short posts on a beam wait for that beam
   const raised = new Set(
@@ -292,9 +294,8 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   const steps = kinds.flatMap((kind): Step[] => {
     const items = byStep.get(kind);
     if (!items) return coated.has(kind) ? [coated.get(kind)!] : [];
-    return [
-      { kind, ids: items.map((i) => i.id), pieces: piecesOf(items, find, wood), joints: jointsOf.get(kind) ?? [], ...facts(kind, items) },
-    ];
+    const pieces = piecesOf(items, find, units, wood);
+    return [{ kind, ids: items.map((i) => i.id), pieces, joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
   });
   return [...before, ...steps];
 }
@@ -305,7 +306,7 @@ const cut = (m: Member, find: Find): number => {
   return mat?.kind === 'stick' ? cutLength(m, mat) : 0;
 };
 
-function piecesOf(items: readonly Item[], find: Find, wood: Protection | null): StepPiece[] {
+function piecesOf(items: readonly Item[], find: Find, units: LengthUnits, wood: Protection | null): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
     const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}`;
@@ -314,7 +315,7 @@ function piecesOf(items: readonly Item[], find: Find, wood: Protection | null): 
   for (const i of items) {
     const yard = wood && yardOf(wood, i.id);
     const as = yard ? { yard } : {};
-    if (i.kind === 'member') add({ material: i.material, length: Math.ceil(cut(i, find) - 0.01), ...as });
+    if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units), ...as });
     else if (i.kind === 'panel') add({ material: i.material, ...as });
     else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
   }

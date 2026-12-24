@@ -20,13 +20,15 @@ import type { CoatNeed } from '../protect/amounts';
 import type { Protection } from '../protect/report';
 import { packStock, type Bin, type Packing, type Piece } from './packing';
 import type { PartId } from '../materials/parts';
+import { presetOf } from '../materials/presets';
+import { cutMark, type LengthUnits } from '../materials/units';
 
 const MM3 = 1e9;
 const MM2 = 1e6;
 
 /** Pieces of one length, for the cutting list. */
 export interface CutRow {
-  /** Rounded up to a whole millimetre, but not past a stock length it fits in. */
+  /** Rounded up to a whole millimetre or 1/16 inch, but not past a stock length it fits in. */
   readonly length: number;
   readonly count: number;
   readonly roles: readonly Role[];
@@ -113,7 +115,8 @@ export interface Takeoff {
 }
 
 /** Everything but what the joints take, which `withFixings` adds. */
-export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (id: string) => Material | undefined): Takeoff {
+export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset'>, find: (id: string) => Material | undefined): Takeoff {
+  const { units } = presetOf(model.preset);
   const members = new Map<StickMaterial, Member[]>();
   const surfaces = new Map<PanelMaterial, Panel[]>();
   const parts = new Map<string, { part: PartTakeoff['part']; length?: number; count: number }>();
@@ -143,14 +146,14 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings'>, find: (
   }
 
   const sticks = [...members]
-    .map(([m, list]) => stickTakeoff(m, list, model.settings))
+    .map(([m, list]) => stickTakeoff(m, list, model.settings, units))
     .sort(
       (a, b) =>
         family(a.material) - family(b.material) ||
         sectionArea(b.material) - sectionArea(a.material) ||
         (a.material.id < b.material.id ? -1 : 1),
     );
-  const panels = [...surfaces].map(([m, list]) => panelTakeoff(m, list, model.settings));
+  const panels = [...surfaces].map(([m, list]) => panelTakeoff(m, list, model.settings, units));
   const wood = sticks.filter((t) => isWood(t.material));
   const steel = sticks.filter((t) => substanceOf(t.material) === 'steel');
   const sum = <T>(list: readonly T[], f: (t: T) => number) => list.reduce((s, t) => s + f(t), 0);
@@ -213,11 +216,11 @@ function coils(pieces: readonly Piece[], stock: readonly number[]): Packing {
 }
 const BENDS = 0.05;
 
-function stickTakeoff(material: StickMaterial, list: readonly Member[], s: TakeoffSettings): StickTakeoff {
+function stickTakeoff(material: StickMaterial, list: readonly Member[], s: TakeoffSettings, units: LengthUnits): StickTakeoff {
   // cut a hair long rather than short, but 2000.0000001 is 2000
   const pieces = list.map((m) => {
     const exact = cutLength(m, material);
-    const length = Math.ceil(exact - 0.01);
+    const length = cutMark(exact, units);
     // a whole 16 ft stick is 4876.8: rounding up must not make it longer than itself
     return { id: m.id, length: material.stock.find((l) => exact <= l + 0.01 && l < length) ?? length };
   });
@@ -256,10 +259,10 @@ function stickTakeoff(material: StickMaterial, list: readonly Member[], s: Takeo
   };
 }
 
-function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: TakeoffSettings): PanelTakeoff {
+function panelTakeoff(material: PanelMaterial, list: readonly Panel[], s: TakeoffSettings, units: LengthUnits): PanelTakeoff {
   const net = list.reduce((sum, p) => sum + panelArea(p), 0) / MM2;
   const base = { material, count: list.length, netArea: net };
-  if (material.kind === 'cover') return { ...base, ...coverSheets(material, list) };
+  if (material.kind === 'cover') return { ...base, ...coverSheets(material, list, units) };
   const more = 1 + s.sheetWaste / 100;
   const gross = net * more;
   switch (material.kind) {
@@ -309,13 +312,17 @@ function unitSizes(list: readonly Panel[]): Pick<PanelTakeoff, 'pieces' | 'sizes
 }
 
 /** Roofing cut to length: whole sheets side by side, each as long as the slope (halved while too long to order). */
-function coverSheets(m: CoverMaterial, list: readonly Panel[]): Pick<PanelTakeoff, 'pieces' | 'boughtArea' | 'lengths'> {
+function coverSheets(
+  m: CoverMaterial,
+  list: readonly Panel[],
+  units: LengthUnits,
+): Pick<PanelTakeoff, 'pieces' | 'boughtArea' | 'lengths'> {
   const lengths = new Map<number, number>();
   for (const p of list) {
     const { across, along } = panelExtent(p);
     const columns = Math.ceil(across / m.coverWidth - 1e-6);
     const parts = Math.max(1, Math.ceil(along / m.maxLength - 1e-6));
-    const length = Math.ceil(along / parts - 0.01);
+    const length = cutMark(along / parts, units);
     lengths.set(length, (lengths.get(length) ?? 0) + columns * parts);
   }
   const rows = [...lengths].map(([length, count]) => ({ length, count })).sort((a, b) => b.length - a.length);

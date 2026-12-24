@@ -23,7 +23,7 @@ const levels = (model: FramingModel) => levelsUnder(naturalGround(landOf(model))
 
 export const GROUND = {
   land: {
-    says: 'the surveyed ground: a grid of levels, or only what changes of it: `at` is the point of the land under 0, 0 of the project, `turn` degrees, `zero` the surveyed level that is z 0, or "highest", "average" or "lowest" of the ground under the building. null takes it away: level ground again',
+    says: 'the surveyed ground: a grid of levels in mm, or only what changes of it: `at` is the point of the land under 0, 0 of the project, `turn` degrees, `zero` the surveyed level that is z 0, or "highest", "average" or "lowest" of the ground under the building. null takes it away: level ground again',
     takes: '{ name, step, columns, rows, levels, at: { x, y }, turn, zero } | null',
     example: 'land({ zero: "highest" })',
     run: (p, [given]) => {
@@ -88,7 +88,7 @@ const round = (v: number) => Math.round(v * 10) / 10;
 
 export const GROUND_QUERIES = {
   ground: {
-    says: 'z of the ground at a place',
+    says: 'z of the ground at a place, mm',
     takes: '[x, y]',
     example: 'ground([1000, 0])',
     answer: ({ model }, [at]) => {
@@ -97,7 +97,7 @@ export const GROUND_QUERIES = {
     },
   },
   earthwork: {
-    says: 'what the level place takes: soil to cut and to fill in m³, area with banks in m², its level; null without one',
+    says: 'what the level place takes: soil to cut and to fill in m³, area with banks in m², its level in mm; null without one',
     takes: '',
     example: 'earthwork()',
     answer: ({ model }): Json => {

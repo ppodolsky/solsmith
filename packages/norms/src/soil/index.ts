@@ -1,4 +1,5 @@
-import { PSF, type KnownSoil, type SoilId, SOIL, underBlade } from '@buildkit/physics';
+import { PSF } from '@buildkit/geometry/units';
+import { type KnownSoil, type SoilId, SOIL, underBlade } from '@buildkit/physics';
 import { EN1997, IBC2024, NBC2020, PRACTICE, SP22, SP24 } from '../library';
 import { interpolate, n, rowAt } from '../math';
 import type { Allowed, CodeId, Ref } from '../types';

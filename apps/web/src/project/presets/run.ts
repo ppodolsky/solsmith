@@ -32,15 +32,21 @@ export interface Trying {
   readonly step: number;
   readonly answers?: Answers;
   readonly selected?: () => readonly string[];
+  /** For the lengths a form offers, see `Questions`. */
+  readonly round?: (mm: number) => number;
   /** Done first, in the same step. */
   readonly before?: readonly Command[];
 }
 
 /** Runs a script on a project without changing it. What it did are plain commands: they do the same again without the script. */
-export async function tryScript(source: string, on: Whole, { step, answers, selected = () => [], before = [] }: Trying): Promise<Trial> {
+export async function tryScript(
+  source: string,
+  on: Whole,
+  { step, answers, round, selected = () => [], before = [] }: Trying,
+): Promise<Trial> {
   // the parser is only loaded once there is a script
   const { runScript } = await import('@buildkit/script/run');
-  const questions = new Questions(answers);
+  const questions = new Questions(answers, round);
   try {
     // one line, so that the numbers of the lines stay right
     const first = before.map(({ do: verb, args }) => `${verb}(${args.map((a) => JSON.stringify(a)).join(', ')}); `).join('');
@@ -81,5 +87,5 @@ export function countsOf(kit: Kit): Counts {
 }
 
 /** The drawing with nothing in it, its usual pile kept. */
-export const clearing = ({ design }: Whole): Command =>
+export const clearing = ({ design }: Pick<Whole, 'design'>): Command =>
   act('setDrawing', { backgrounds: [], doc: { points: [], lines: [], constraints: [], elements: [] }, defaults: design.defaults });

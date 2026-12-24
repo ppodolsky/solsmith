@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { countFixings, orderLines, withFixings, type OrderLine } from '@buildkit/framing';
+import { countFixings, orderLines, STRAP, withFixings, type OrderLine } from '@buildkit/framing';
 import { useProject } from '@/project/store';
 import { fixedOf } from '../assembly/joints';
 import { takeoffOf, useMaterialLanguage, usePreset } from '../model/derived';
@@ -16,7 +16,7 @@ export function useOrderLines(): OrderLine[] {
     screw: t('fastener.screw'),
     nail: t('fastener.nail'),
     bolt: t('fastener.bolt'),
-    strap: t('fastener.strap'),
+    strap: t('fastener.strap', { size: STRAP.sold[units] }),
     staples: t('fastener.staples'),
   };
   const all = withFixings(takeoffOf(model), model.settings.fasteners ? countFixings(fixedOf(model)) : []);

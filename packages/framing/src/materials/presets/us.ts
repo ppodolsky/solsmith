@@ -1,3 +1,4 @@
+import { FOOT, inches } from '@buildkit/geometry/units';
 import type { Material } from '../materials';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
@@ -14,9 +15,9 @@ const osb = (id: string, name: string, inch: number): Material => ({
   kind: 'sheet',
   label: { en: `OSB ${name}, 4×8 ft`, ru: `ОСП ${name}, 4×8 футов` },
   sized: true,
-  length: 2438.4,
-  width: 1219.2,
-  thickness: Math.round(inch * 254) / 10,
+  length: 8 * FOOT,
+  width: 4 * FOOT,
+  thickness: inches(inch),
   basis: 'standard',
   source: 'APA, Performance Category',
 });

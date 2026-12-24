@@ -40,7 +40,7 @@ afterEach(() => {
 describe('presets of the user', () => {
   it('keep what is selected, and put it in twice; undo takes one back', async () => {
     show();
-    await make('house({ length: 6000, width: 4000 })', {});
+    await make('house({ length: 6000, width: 4000 })', {}, '3d');
     const house = useEditor.getState().selection;
     expect(house).toHaveLength(items().length);
     const id = savePreset({ name: 'My house', makes: { kind: 'objects', objects: kitHere('3d', true)! } });
@@ -62,7 +62,7 @@ describe('presets of the user', () => {
     expect(ownPresets('2d')).toMatchObject([{ kind: 'script' }]);
     const { makes } = loadPreset(id)!;
     expect(makes).toEqual({ kind: 'script', source: EXAMPLE });
-    await make(EXAMPLE, { Posts: 6 });
+    await make(EXAMPLE, { Posts: 6 }, '3d');
     expect(items()).toHaveLength(7);
     const { log } = useProject.getState();
     expect(log.steps).toHaveLength(1);

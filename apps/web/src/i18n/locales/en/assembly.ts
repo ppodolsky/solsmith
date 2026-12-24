@@ -71,7 +71,7 @@ export const assembly = {
       drill:
         'Drill the holes ({{count}}) {{deep}} deep, lower the pipes and grout each hole from the bottom up. Call a driller with a permit.',
       dig: 'Lay {{metres}} of pipe in even runs, {{spacing}} apart, without kinks.',
-      test: 'Try the pipes with water at {{bar}} bar for {{hours}} h before anything covers them.',
+      test: 'Try the pipes with water at {{bar}} for {{hours}} h before anything covers them.',
     },
     bed: {
       strip: 'Take the topsoil off down to firm ground and lay geotextile. Put the drains, water and sewer pipes in now.',
@@ -91,7 +91,7 @@ export const assembly = {
     },
     slab: {
       mesh: 'Tie the bars every {{spacing}} and hold them up by {{cover}} on spacers.',
-      pipes: 'Fill the floor pipes, hold {{bar}} bar for {{hours}} h, and keep the pressure on while pouring.',
+      pipes: 'Fill the floor pipes, hold {{bar}} for {{hours}} h, and keep the pressure on while pouring.',
       pour: 'Pour it in one go up to {{top}} and smooth it.',
       square: 'Measure the forms across: both ways must be {{diagonal}}.',
       cure: 'Keep it wet under film for a week. Start the floor heating only after 28 days, slowly.',

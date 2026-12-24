@@ -70,6 +70,32 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
   `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
 
+### Units
+
+Everything inside — code, files, commands, queries — is in SI units, one for each quantity:
+
+| Quantity                | In           | Quantity               | In                              |
+| ----------------------- | ------------ | ---------------------- | ------------------------------- |
+| length of a thing       | mm           | temperature            | °C                              |
+| depth of frost          | m            | heat flow, energy      | W, kWh                          |
+| area, volume            | m², m³       | heat resistance, U     | m²·K/W, W/(m²·K)                |
+| mass, mass along        | kg, kg/m     | air, water in a wall   | m³/h, g/m²                      |
+| force, pressure, stress | kN, kPa, MPa | wind, as a code has it | m/s (EU, USA), kPa (RU, Canada) |
+
+Feet, pounds, psf, °F and the like are met in three places only: where something typed, a foreign file or a standard is
+read; where something is shown; and in tables of `norms/src/library` that keep the units their standard prints (so they
+can be checked against it) and are converted where they are read out. Formulas quoted from such a standard (`how`) keep
+its units too, and name them.
+
+- `geometry/src/units.ts` has the exact size of every customary unit; ESLint refuses such a number anywhere else.
+- `useUnits()` (`tools/modeling/model/units.ts`) shows every quantity, in the units of the project's preset. How numbers
+  are rounded is written there: once, at the very end; what was typed comes back as typed. `QuantityInput` and
+  `LengthInput` are fields that keep SI.
+- Goods have their exact size (`inches(7 / 16)`), and what they are sold as (`2×6`, `R-19`) is their name.
+- What a dialog offers in feet is round in inches (`generate/round.ts`) and is said in its command; a command by itself
+  keeps its millimetres, because stored histories replay it.
+- The drawing tool and 3D printing are in millimetres for everybody, and say so.
+
 ## Repository layout
 
 ```
@@ -135,13 +161,13 @@ apps/web/                     the React app
 - `geometry` ← `physics` ← `norms` ← `framing`, see above.
 - `geometry` ← `sketch`, `survey` ← `cad`, `interop` ← `pile-field` ← `apps/web`. New tools reuse `geometry`, `sketch`
   and `survey` and add their own domain package.
-- `framing` also stands on `terrain`, `script` and the container catalog of `pile-field`; `mesh` stands alone.
+- `framing` also stands on `terrain`, `script` and the container catalog of `pile-field`; `mesh` knows only `geometry`.
 - Inside the app, a tool talks to the shell only through its `ToolDescriptor` (`app/registry.ts`).
 
 ## Conventions
 
 - **Interface:** simple and intuitive, the answer first, little text; the rules are in [CLAUDE.md](CLAUDE.md).
-- **Units:** millimetres; angles in degrees, counter-clockwise positive.
+- **Units:** SI, lengths in millimetres (see Units above); angles in degrees, counter-clockwise positive.
 - **Coordinates:** X along the containers, Y across, **Y up** (CAD convention). Drawings map world
   → screen in `drawing/view.ts`; shapes are drawn in screen space so lines stay crisp and text
   upright at any zoom.

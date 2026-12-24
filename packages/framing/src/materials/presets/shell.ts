@@ -1,3 +1,4 @@
+import { FOOT, FT2, inches } from '@buildkit/geometry/units';
 import { triedWindow, type FrameId, type GlazingId, type SpacerId, type StuffId } from '@buildkit/physics';
 import type {
   BlockMaterial,
@@ -15,8 +16,6 @@ import type { BuiltInId } from './types';
  * What the walls, floors and foundations of a warm house are made of besides their frame: insulation,
  * films, boards, blocks, concrete, windows, pipes. Sizes are usual shop sizes: ask the supplier.
  */
-const FT = 304.8;
-const IN = 25.4;
 const typical = { basis: 'typical' } as const;
 
 const slab = (
@@ -214,29 +213,38 @@ const AU: readonly Material[] = [
   METRIC_LINTEL,
 ];
 
-const SHEET = [8 * FT, 4 * FT] as const;
+/** Sold by the size in its name, which is not quite its own. */
+const named = <M extends Material>(m: M): M => ({ ...m, sized: true });
+const SHEET = [8 * FOOT, 4 * FOOT] as const;
+/** What a block of 8 and of 16 inches measures without its joint. */
+const [NEAR_8, NEAR_16] = [inches(7.625), inches(15.625)];
 const NA: readonly Material[] = [
-  ...slabs('na-xps', 'XPS foam board', 'Пенополистирол XPS', 'xps', [25.4, 50.8], SHEET),
-  ...slabs('na-eps', 'EPS foam board', 'Пенополистирол EPS', 'eps', [50.8, 101.6], SHEET),
-  ...slabs('na-polyiso', 'Polyiso board, foil faced', 'ПИР-плита, фольга', 'pir', [25.4, 50.8], SHEET),
-  ...slabs('na-rock', 'Rigid mineral wool', 'Минвата жёсткая', 'woolFirm', [38.1, 50.8, 76.2], [4 * FT, 2 * FT]),
-  roll('na-poly', 'Polyethylene 6 mil', 'Плёнка полиэтиленовая 6 mil', 'vapourBarrier', 92.9, 0.15),
-  roll('na-smart', 'Smart vapor retarder', 'Пароизоляция переменная', 'vapourSmart', 92.9, 0.3),
-  roll('na-wrap', 'Housewrap', 'Мембрана ветрозащитная', 'windproof', 83.6, 0.3),
-  roll('na-dampproof', 'Waterproofing membrane', 'Гидроизоляция рулонная', 'bitumen', 20.9, 1.5),
-  roll('na-geotextile', 'Geotextile', 'Геотекстиль', 'geotextile', 111.5, 1),
-  board('na-drywall', 'Drywall 1/2"', 'Гипсокартон 1/2"', 'gypsum', 8 * FT, 4 * FT, 12.7),
-  board('na-siding', 'Board siding', 'Обшивка доской', 'softwood', 16 * FT, 5.5 * IN, 19.1),
-  board('na-floor', 'Strip flooring', 'Доска пола', 'softwood', 8 * FT, 3.25 * IN, 19.1),
-  round('na-log-8', 'Log, milled', 'Бревно оцилиндрованное', 8 * IN, [8, 12, 16].map((f) => f * FT), {}), // prettier-ignore
-  round('na-log-10', 'Log, milled', 'Бревно оцилиндрованное', 10 * IN, [8, 12, 16].map((f) => f * FT), {}), // prettier-ignore
-  block('na-cmu-8', 'Concrete block 8×8×16"', 'Бетонный блок 8×8×16"', 'claydite', [396.9, 193.7, 193.7], 9.5),
-  block('na-cmu-12', 'Concrete block 12×8×16"', 'Бетонный блок 12×8×16"', 'claydite', [396.9, 295.3, 193.7], 9.5),
-  ...aac('na-aac', 500, [203.2, 254, 304.8], [609.6, 203.2]),
-  block('na-brick', 'Modular brick', 'Кирпич modular', 'brick', [193.7, 92.1, 57.2], 9.5, [92.1, 193.7]),
-  lintel('na-lintel-8', 193.7, 193.7, [4, 5, 6, 7, 8, 10].map((f) => f * FT)), // prettier-ignore
-  round('na-rebar-3', 'Rebar #3', 'Арматура #3', 9.5, [20 * FT], { substance: 'steel' }),
-  round('na-rebar-4', 'Rebar #4', 'Арматура #4', 12.7, [20 * FT], { substance: 'steel' }),
+  ...slabs('na-xps', 'XPS foam board', 'Пенополистирол XPS', 'xps', [1, 2].map(inches), SHEET),
+  ...slabs('na-eps', 'EPS foam board', 'Пенополистирол EPS', 'eps', [2, 4].map(inches), SHEET),
+  ...slabs('na-polyiso', 'Polyiso board, foil faced', 'ПИР-плита, фольга', 'pir', [1, 2].map(inches), SHEET),
+  ...slabs('na-rock', 'Rigid mineral wool', 'Минвата жёсткая', 'woolFirm', [1.5, 2, 3].map(inches), [4 * FOOT, 2 * FOOT]),
+  roll('na-poly', 'Polyethylene 6 mil', 'Плёнка полиэтиленовая 6 mil', 'vapourBarrier', 1000 * FT2, inches(0.006)),
+  roll('na-smart', 'Smart vapor retarder', 'Пароизоляция переменная', 'vapourSmart', 1000 * FT2, inches(0.012)),
+  roll('na-wrap', 'Housewrap', 'Мембрана ветрозащитная', 'windproof', 900 * FT2, inches(0.012)),
+  roll('na-dampproof', 'Waterproofing membrane', 'Гидроизоляция рулонная', 'bitumen', 225 * FT2, inches(0.06)),
+  roll('na-geotextile', 'Geotextile', 'Геотекстиль', 'geotextile', 1200 * FT2, inches(0.04)),
+  named(board('na-drywall', 'Drywall 1/2", 4×8 ft', 'Гипсокартон 1/2", 4×8 футов', 'gypsum', 8 * FOOT, 4 * FOOT, inches(1 / 2))),
+  board('na-siding', 'Board siding', 'Обшивка доской', 'softwood', 16 * FOOT, inches(5.5), inches(0.75)),
+  board('na-floor', 'Strip flooring', 'Доска пола', 'softwood', 8 * FOOT, inches(3.25), inches(0.75)),
+  round('na-log-8', 'Log, milled', 'Бревно оцилиндрованное', inches(8), [8, 12, 16].map((f) => f * FOOT), {}), // prettier-ignore
+  round('na-log-10', 'Log, milled', 'Бревно оцилиндрованное', inches(10), [8, 12, 16].map((f) => f * FOOT), {}), // prettier-ignore
+  named(block('na-cmu-8', 'Concrete block 8×8×16"', 'Бетонный блок 8×8×16"', 'claydite', [NEAR_16, NEAR_8, NEAR_8], inches(3 / 8))),
+  named(
+    block('na-cmu-12', 'Concrete block 12×8×16"', 'Бетонный блок 12×8×16"', 'claydite', [NEAR_16, inches(11.625), NEAR_8], inches(3 / 8)),
+  ),
+  ...aac('na-aac', 500, [8, 10, 12].map(inches), [2 * FOOT, inches(8)]),
+  block('na-brick', 'Modular brick', 'Кирпич modular', 'brick', [NEAR_8, inches(3.625), inches(2.25)], inches(3 / 8), [
+    inches(3.625),
+    NEAR_8,
+  ]),
+  lintel('na-lintel-8', NEAR_8, NEAR_8, [4, 5, 6, 7, 8, 10].map((f) => f * FOOT)), // prettier-ignore
+  round('na-rebar-3', 'Rebar #3', 'Арматура #3', inches(3 / 8), [20 * FOOT], { substance: 'steel' }),
+  round('na-rebar-4', 'Rebar #4', 'Арматура #4', inches(1 / 2), [20 * FOOT], { substance: 'steel' }),
 ];
 
 const METRIC_ALL = [...EVERYWHERE, ...METRIC];
@@ -296,7 +304,7 @@ export interface ShellDefaults {
 }
 const METRIC_DEFAULTS = {
   vapour: 'x-vapour',
-  smart: 'x-smart',
+  smart: 'x-vapour-smart',
   windproof: 'x-windproof',
   film: 'x-vapour',
   damp: 'x-bitumen',
@@ -345,10 +353,10 @@ const NA_DEFAULTS: ShellDefaults = {
   window: 'x-window-2',
   log: 'na-log-10',
   block: 'na-aac-500-304.8',
-  thick: 304.8,
+  thick: inches(12),
   lintel: 'na-lintel-8',
   stem: 'na-cmu-8',
-  stemWidth: 193.7,
+  stemWidth: NEAR_8,
 };
 export const SHELL_DEFAULTS: Readonly<Record<BuiltInId, ShellDefaults>> = {
   ru: { ...METRIC_DEFAULTS, furring: 'ru-50x50', log: 'ru-200x200', block: 'ru-aac-400-375', thick: 375, lintel: 'ru-lintel-120x140', stem: 'ru-claydite', stemWidth: 390 }, // prettier-ignore

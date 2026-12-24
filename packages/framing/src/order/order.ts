@@ -1,4 +1,5 @@
 import { COATINGS } from '@buildkit/physics';
+import { FOOT, FT2, FT3, GALLON, POUND, YD3 } from '@buildkit/geometry/units';
 import {
   boardFeet,
   densityOf,
@@ -9,15 +10,13 @@ import {
   type Language,
   type MaterialKind,
 } from '../materials/materials';
-import { GALLON, PRODUCTS } from '../materials/coatings';
+import { PRODUCTS } from '../materials/coatings';
 import type { CoatNeed } from '../protect/amounts';
 import type { Price, PriceUnit } from '../model/model';
 import { fastenerSize } from '../joints';
 import { partName, PARTS } from '../materials/parts';
 import type { FastenerTakeoff, PartTakeoff, StickTakeoff, Takeoff } from './takeoff';
 import { feetInches, type LengthUnits } from '../materials/units';
-
-const POUND = 0.45359237;
 
 export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3' | 'cans';
 
@@ -30,15 +29,15 @@ export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
   metal: ['m', 'kg', 't', 'pcs', 'ft', 'lb'],
   pile: ['pcs', 'm', 'ft'],
   pipe: ['m', 'pcs', 'ft'],
-  block: ['pcs', 'm3'],
-  mortar: ['m3', 'kg', 't'],
-  bulk: ['m3', 't'],
-  unit: ['pcs', 'm2'],
-  sheet: ['pcs', 'm2'],
-  plate: ['kg', 't', 'pcs', 'm2', 'lb'],
-  cover: ['m2', 'm', 'ft', 'pcs'],
+  block: ['pcs', 'm3', 'yd3'],
+  mortar: ['m3', 'kg', 't', 'yd3', 'lb'],
+  bulk: ['m3', 't', 'yd3'],
+  unit: ['pcs', 'm2', 'ft2'],
+  sheet: ['pcs', 'm2', 'ft2'],
+  plate: ['kg', 't', 'pcs', 'm2', 'ft2', 'lb'],
+  cover: ['m2', 'm', 'ft2', 'ft', 'pcs'],
   roll: ['pcs'],
-  slab: ['pcs', 'm2', 'm3'],
+  slab: ['pcs', 'm2', 'm3', 'ft2'],
   part: ['pcs'],
   fastener: ['pcs'],
   coat: ['pcs', 'l', 'gal'],
@@ -149,7 +148,7 @@ export function orderLines(
       id: p.length ? `${p.part}@${p.length}` : p.part,
       priceKey: p.part,
       kind: 'part',
-      name: p.part === 'pile-cap' ? capName(p, lang) : partName(p.part, lang, p.length),
+      name: p.part === 'pile-cap' ? capName(p, lang, units) : partName(p.part, lang, p.length),
       count: p.count,
       unit: 'pcs',
       ...(mass ? { mass: mass * p.count } : {}),
@@ -198,8 +197,10 @@ function mortarLine(m: BlockMaterial, volume: number, lang: Language): OrderLine
 }
 const [GLUE, MORTAR] = [1500, 1800]; // kg/m³
 
-const capName = (p: PartTakeoff, lang: Language) =>
-  `${lang === 'ru' ? 'Оголовок сваи, пластина' : 'Pile cap plate'} ${Math.round(p.length!)}×${Math.round(p.length!)}`;
+const capName = (p: PartTakeoff, lang: Language, units: LengthUnits) => {
+  const side = units === 'mm' ? String(Math.round(p.length!)) : feetInches(p.length!);
+  return `${lang === 'ru' ? 'Оголовок сваи, пластина' : 'Pile cap plate'} ${side}×${side}`;
+};
 
 /** How much of a line there is in the unit it is priced by. */
 export function quantity(l: OrderLine, per: PriceUnit): number {
@@ -208,10 +209,14 @@ export function quantity(l: OrderLine, per: PriceUnit): number {
       return l.volume ?? 0;
     case 'm2':
       return l.area ?? 0;
+    case 'yd3':
+      return (l.volume ?? 0) / YD3;
+    case 'ft2':
+      return (l.area ?? 0) / FT2;
     case 'm':
       return ((l.length ?? 0) * l.count) / 1000;
     case 'ft':
-      return ((l.length ?? 0) * l.count) / 304.8;
+      return ((l.length ?? 0) * l.count) / FOOT;
     case 'bf':
       return l.boardFeet ?? 0;
     case 'kg':
@@ -236,23 +241,36 @@ export interface CsvOptions {
   /** "," or "."; with a comma the cells are separated by ";" as spreadsheets in those locales expect. */
   readonly decimal: string;
   readonly roughMark: string;
-  /** Writes a length its own way (feet); millimetres when left out. */
-  readonly length?: (mm: number) => string;
+  /** What the columns are in; the headers say it. In feet: lengths in feet and inches, then ft³, ft² and lb, and what is poured in yd³. */
+  readonly in: LengthUnits;
 }
+/** One of the unit of a column, in SI. */
+const COLUMNS: Readonly<
+  Record<
+    LengthUnits,
+    { readonly poured: number; readonly volume: number; readonly area: number; readonly mass: number; readonly can: number }
+  >
+> = {
+  mm: { poured: 1, volume: 1, area: 1, mass: 1, can: 1 },
+  ftin: { poured: YD3, volume: FT3, area: FT2, mass: POUND, can: GALLON },
+};
 
-/** CSV with a byte order mark, so Excel reads Cyrillic. Columns: name, length, count, unit, m³, m², kg, price, priced per, total. */
+/** CSV with a byte order mark, so Excel reads Cyrillic. Columns: name, length, count, unit, volume, area, mass, price, priced per, total. */
 export function orderCsv(lines: readonly OrderLine[], o: CsvOptions): string {
   const sep = o.decimal === ',' ? ';' : ',';
-  const num = (v: number | undefined, digits: number) =>
-    v == null ? '' : String(Math.round(v * 10 ** digits) / 10 ** digits).replace('.', o.decimal);
+  const { poured, volume, area, mass, can } = COLUMNS[o.in];
+  const num = (v: number | undefined, digits: number, unit = 1) =>
+    v == null ? '' : String(Math.round((v / unit) * 10 ** digits) / 10 ** digits).replace('.', o.decimal);
+  const inCan = o.per[o.in === 'ftin' ? 'gal' : 'l'];
+  const nameOf = (l: OrderLine) => (l.litres === undefined ? l.name : `${l.name}, ${num(l.litres, 2, can)} ${inCan}`);
   const rows = lines.map((l) => [
-    l.rough ? `${l.name} (${o.roughMark})` : l.name,
-    l.length != null && o.length ? o.length(l.length) : num(l.length, 0),
-    num(l.count, l.unit === 'm3' ? 2 : 0),
+    l.rough ? `${nameOf(l)} (${o.roughMark})` : nameOf(l),
+    l.length != null && o.in === 'ftin' ? feetInches(l.length) : num(l.length, 1),
+    l.unit === 'm3' ? num(l.count, 2, poured) : num(l.count, 0),
     o.units[l.unit],
-    num(l.volume, 3),
-    num(l.area, 2),
-    num(l.mass, 1),
+    num(l.volume, 3, volume),
+    num(l.area, 2, area),
+    num(l.mass, 1, mass),
     num(l.price?.value, 2),
     l.price ? o.per[l.price.per] : '',
     num(l.total, 2),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FT3 } from '@buildkit/geometry/units';
 import { vec } from '@buildkit/geometry/vec3';
 import { readModel, readPreset } from '../../file/file';
 import { fromFile, toFile } from '../../file/world';
@@ -12,7 +13,7 @@ import { DEFAULT_SETTINGS, emptyModel, type FramingModel, type Item, type Member
 import { orderLines, quantity, type OrderWords } from '../../order/order';
 import { offered, ownMaterials, sizeChanges, withPreset } from '../../model/swap';
 import { takeoff } from '../../order/takeoff';
-import { feetInches, FT3, parseFeetInches } from '../units';
+import { feetInches, parseFeetInches } from '../units';
 import {
   brokenDefaults,
   BUILT_IN,
@@ -99,6 +100,12 @@ function sample(id: (typeof BUILT_IN)[number]): Item[] {
 }
 
 describe('built-in presets', () => {
+  it.each(BUILT_IN)('%s: what layers begin with is among its materials', (id) => {
+    const { shell } = PRESETS[id];
+    const missing = Object.entries(shell).filter(([, m]) => typeof m === 'string' && !findMaterial(m));
+    expect(missing).toEqual([]);
+  });
+
   it.each(BUILT_IN)('%s: every default is in its own list, of the right kind, and every size is usable', (id) => {
     const p = PRESETS[id];
     expect(brokenDefaults(p)).toEqual([]);
@@ -114,7 +121,7 @@ describe('built-in presets', () => {
       const s = itemSolid(i, find);
       expect(s && solidVolume(s), i.id).toBeGreaterThan(0);
     }
-    const t = takeoff({ items, settings: DEFAULT_SETTINGS }, find);
+    const t = takeoff({ preset: id, items, settings: DEFAULT_SETTINGS }, find);
     expect([t.oversize, t.unknown]).toEqual([[], []]);
     expect(t.timberBought).toBeGreaterThan(t.timberNet);
   });
@@ -187,7 +194,7 @@ describe('feet and inches', () => {
 });
 
 describe('order totals', () => {
-  const t = takeoff({ items: sample('us'), settings: { ...DEFAULT_SETTINGS, fasteners: false } }, find);
+  const t = takeoff({ preset: 'us', items: sample('us'), settings: { ...DEFAULT_SETTINGS, fasteners: false } }, find);
   const price = (per: 'm' | 'ft' | 'm3' | 'bf', value: number) =>
     orderLines(t, 'en', words, Object.fromEntries(t.sticks.map((s) => [s.material.id, { per, value }]))).reduce(
       (s, l) => s + (l.total ?? 0),
@@ -219,7 +226,7 @@ describe('order totals', () => {
 
   it('board feet: nominal for lumber, true volume otherwise', () => {
     const l = orderLines(
-      takeoff({ items: [stick('a', 'na-2x6', 2400), stick('b', 'ru-50x150')], settings: DEFAULT_SETTINGS }, find),
+      takeoff({ preset: 'us', items: [stick('a', 'na-2x6', 2400), stick('b', 'ru-50x150')], settings: DEFAULT_SETTINGS }, find),
       'en',
       words,
     );

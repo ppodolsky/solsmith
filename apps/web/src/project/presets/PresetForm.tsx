@@ -16,13 +16,13 @@ import { useCounted, useFault, useScriptTrial } from './trial';
 export function PresetForm({ preset, source, view, onClose }: { preset: Preset; source: string; view: View; onClose: () => void }) {
   const { t } = useTranslation('project');
   const [answers, setAnswers] = useState<Answers>({});
-  const trial = useScriptTrial(source, answers);
+  const trial = useScriptTrial(source, answers, view);
   const counted = useCounted();
   const fault = useFault();
   const isDrawn = useProject((s) => s.design.doc.points.length + s.design.backgrounds.length > 0);
   const [refused, setRefused] = useState<Trial | null>(null);
   const run = async (instead: boolean) => {
-    const done = await make(source, answers, instead);
+    const done = await make(source, answers, view, instead);
     if (done.error) setRefused(done);
     else onClose();
   };

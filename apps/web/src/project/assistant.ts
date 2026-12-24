@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import type { Answers } from '@buildkit/framing';
 import { writeScript, type Command, type Json } from '@buildkit/script';
 import { projectManual } from './language';
-import { tryScript, type Trial } from './presets/run';
+import { tryScript, type Trial, type Trying } from './presets/run';
 import { history, redo, undo, useProject } from './store';
 
 export interface RanScript {
@@ -18,15 +17,10 @@ let selected = NOTHING;
 /** Says where scripts find what is selected: in the view that is open. */
 export const selectedIn = (view: Selection = NOTHING): void => void (selected = view);
 
-/** What a script would do to the open project now; `before`: what is done first, in the same step. */
-export function tryOnProject(source: string, answers?: Answers, before?: readonly Command[]): Promise<Trial> {
+/** What a script would do to the open project now. */
+export function tryOnProject(source: string, how: Omit<Trying, 'step' | 'selected'> = {}): Promise<Trial> {
   const { log } = useProject.getState();
-  return tryScript(source, history.at(log), {
-    step: log.first + log.at,
-    selected,
-    ...(answers && { answers }),
-    ...(before && { before }),
-  });
+  return tryScript(source, history.at(log), { ...how, step: log.first + log.at, selected: () => selected() });
 }
 
 /** Runs a script on the open project as one step of its history; throws a `ScriptError`. */

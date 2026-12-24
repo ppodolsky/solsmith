@@ -52,6 +52,7 @@ export const WASHER = 2.5;
 /** Head of an M12 hexagon screw: across flats and height, ISO 4017. */
 const HEAD = { flats: 18, height: 7.5 } as const;
 
+/** A metric thread is sold by millimetres everywhere: "Bolt M12×60". */
 export const partName = (id: PartId, lang: keyof Localized, length?: number): string => {
   const { label } = PARTS[id];
   return length ? label[lang].replace(/([MМ]12)/, `$1×${Math.round(length)}`) : label[lang];

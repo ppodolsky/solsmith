@@ -36,7 +36,8 @@ function used({ points, triangles }: Survey): Survey {
 
 const LINES = 120; // of the grid along the longer side: 15 000 levels at most are saved with the project
 const FINEST = 100; // mm
-const HUGE = 20e6; // mm: 20 km is a wrong unit, not a plot
+/** The longest land there is, mm: 20 km is a wrong unit, not a plot. */
+export const LONGEST = 20e6;
 const DENSE = 60_000; // points a triangulation takes in a blink on a phone
 
 const boundsOf = (p: Float64Array) => {
@@ -89,7 +90,7 @@ export function makeLand(survey: Survey, { name, unit }: LandOptions): Land {
   let points: Float64Array = raw.map((v) => v * unit);
   const b = boundsOf(points);
   const long = Math.max(b.w, b.h);
-  if (long > HUGE) throw new LandError('huge');
+  if (long > LONGEST) throw new LandError('huge');
   if (Math.min(b.w, b.h) < FINEST) throw new LandError('line');
   const step = Math.max(FINEST, round(long / LINES));
   if (!triangles && points.length / 3 > DENSE) points = thinned(points, step / 2);

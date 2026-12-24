@@ -1,5 +1,6 @@
 import { leastDepth } from '@buildkit/norms';
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
+import { inches } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
@@ -29,7 +30,7 @@ export function freeSpot(items: readonly Item[], find: Find): Vec3 {
 export const roundFor = (units: LengthUnits) => (mm: number) => (units === 'mm' ? mm : Math.round(mm / 152.4) * 152.4);
 
 /** Side of the plate usually welded to the head of a screw pile, mm. */
-export const PILE_CAP = 250;
+export const PILE_CAP: Readonly<Record<LengthUnits, number>> = { mm: 250, ftin: inches(10) };
 
 /** The shortest length this pile is made in that is not under `least`. */
 export const pileLength = (m: Material | undefined, least: number): number =>
@@ -51,13 +52,13 @@ export function pileDepth(model: Pick<FramingModel, 'site'>, m: Material | undef
 export const takesCap = (m: Material | undefined): boolean => isPileMaterial(m) && substanceOf(m) === 'steel';
 
 /** A pile under a post, long enough for the frost and the soil here; `above`: how far its head is over the ground, mm. */
-export function pileUnder(model: Pick<FramingModel, 'site'>, find: Find, material: string, above = 0): PileUnder {
+export function pileUnder(model: Pick<FramingModel, 'site' | 'preset'>, find: Find, material: string, above = 0): PileUnder {
   const m = find(material);
   const deep = pileDepth(model, m) ?? 0;
   return {
     material,
     length: pileLength(m, Math.max(USUAL_PILE, deep && deep + Math.max(0, above))),
-    cap: takesCap(m) ? PILE_CAP : null,
+    cap: takesCap(m) ? PILE_CAP[presetOf(model.preset).units] : null,
   };
 }
 

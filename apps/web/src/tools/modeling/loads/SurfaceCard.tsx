@@ -180,7 +180,7 @@ function Row({ name, x, strong = false }: { name: string; x: Load | Design; stro
   return (
     <li className="grid gap-x-3 py-1.5 sm:grid-cols-[11rem_6rem_minmax(0,1fr)]">
       <span className={strong ? 'font-semibold' : undefined}>{name}</span>
-      <span className={`font-mono ${strong ? 'font-semibold' : ''}`}>{l.pressure(x.value).replace('-', '−')}</span>
+      <span className={`font-mono ${strong ? 'font-semibold' : ''}`}>{l.pressure(x.value)}</span>
       <span className="min-w-0 text-xs text-muted-foreground">
         <span className="font-mono">{l.formula(x.how)}</span>
         <br />

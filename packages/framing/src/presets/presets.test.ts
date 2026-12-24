@@ -1,7 +1,8 @@
 import { ScriptError, Timeline, writeScript, type Json } from '@buildkit/script';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
-import { FileError } from '../file/file';
+import { FileError, WORLD_VERSION } from '../file/file';
+import { roundLength } from '../generate/round';
 import { loopOf } from '../heat/report';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { emptyModel, type FramingModel, type Item } from '../model/model';
@@ -158,6 +159,9 @@ describe('a preset in a file', () => {
     expect(of('[1]')).toBe('otherKind');
     expect(of('{"solsmith":5,"things":[]}')).toBe('otherKind');
     expect(of(text({ solsmithPreset: 99 }))).toBe('newer');
+    expect(of(text({ solsmith: 99 }))).toBe('newer');
+    expect(writePreset(roof).solsmith).toBe(WORLD_VERSION);
+    expect(writePreset(things).objects!.solsmith).toBe(WORLD_VERSION);
     expect(of(text({ name: ' ' }))).toBe('damaged');
     expect(of(text({ script: 5 }))).toBe('damaged');
     expect(of(text({ script: 'x'.repeat(200_000) }))).toBe('damaged');
@@ -189,6 +193,18 @@ describe('a generator', () => {
     expect(asks(source)).toEqual({ asked: [{ kind: 'length', label: 'Width', value: 4000, min: 1000, max: 12000 }], value: 4000 });
     expect(asks(source, { Width: 5000 }).value).toBe(5000);
     expect(asks(source, { Height: 5000 }).value).toBe(4000);
+  });
+
+  it('is offered round lengths where people measure in feet, and gets what was typed', () => {
+    const inFeet = (mm: number) => roundLength(mm, 'ftin');
+    const asked = (source: string, answers: Answers = {}) => {
+      const questions = new Questions(answers, inFeet);
+      return runScript(source, project(), BUILDING, { step: 1, queries: { ask: questions.ask } }).value;
+    };
+    expect(asked('ask("Height", 900, { unit: "mm" })')).toBeCloseTo(35 * 25.4);
+    expect(asked('ask("Height", 900, { unit: "mm", min: 900 })')).toBe(900);
+    expect(asked('ask("Height", 900, { unit: "mm" })', { Height: 1000 })).toBe(1000);
+    expect(asked('ask("Posts", 900)')).toBe(900);
   });
 
   it('asks more after an answer that calls for it', () => {

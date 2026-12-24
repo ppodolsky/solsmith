@@ -1,3 +1,4 @@
+import { FOOT, INCH, YARD } from '@buildkit/geometry/units';
 import { pairKey, pileRadius, positive } from './doc';
 import { emptyDocument, type ImportResult, type InteropCircle, type InteropLine, type InteropPile, type InteropText } from './model';
 import { DXF_LAYERS } from './dxf-write';
@@ -59,13 +60,13 @@ function headerVar(pairs: readonly Pair[], name: string): string | undefined {
 
 /** mm per drawing unit for `$INSUNITS` codes (AutoCAD DXF reference, HEADER section). */
 const UNITS: Record<number, [string, number]> = {
-  1: ['inches', 25.4],
-  2: ['feet', 304.8],
+  1: ['inches', INCH],
+  2: ['feet', FOOT],
   4: ['millimetres', 1],
   5: ['centimetres', 10],
   6: ['metres', 1000],
   7: ['kilometres', 1e6],
-  10: ['yards', 914.4],
+  10: ['yards', YARD],
   14: ['decimetres', 100],
 };
 

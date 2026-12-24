@@ -1,7 +1,7 @@
+import { U_US } from '@buildkit/geometry/units';
 import { saturation } from '@buildkit/physics';
 import {
   BFS,
-  BTU,
   DIN1946,
   EN16798,
   EN17037,
@@ -121,8 +121,8 @@ function usColumn(w: Weather): number {
 function usWants(w: Weather, h: WarmHouse): HeatWants {
   const i = usColumn(w);
   const most = IECC.most.value;
-  const want = (u: readonly number[]): HeatWant => ({ r: 1 / (u[i]! * BTU), ground: true, ref: at('iecc', IECC.most) });
-  const slab = IECC.slab.value.r[i]! / BTU;
+  const want = (u: readonly number[]): HeatWant => ({ r: 1 / (u[i]! * U_US), ground: true, ref: at('iecc', IECC.most) });
+  const slab = IECC.slab.value.r[i]! / U_US;
   return {
     wall: want(h.wall === 'frame' ? most.frame : most.mass),
     roof: want(most.roof),

@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HeatReport, WarmUnit } from '@buildkit/framing';
 import { DOCS, type HeatWant, type Ref } from '@buildkit/norms';
-import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useLoadUnits } from '../loads/site';
 import { useUnits } from '../model/derived';
@@ -36,7 +35,7 @@ export function LossesCard({ r }: { r: HeatReport }) {
             <Row
               key={p.key}
               name={name}
-              size={u.area(Math.round(p.area))}
+              size={u.area(p.area)}
               held={holds(p.worst.r, p.worst.want)}
               fine={fine}
               watts={units.power(p.loss)}
@@ -49,13 +48,13 @@ export function LossesCard({ r }: { r: HeatReport }) {
         })}
         {openings.map(({ kind, all, loss }) => {
           const worst = all.reduce((a, b) => (b.unit.material.u > a.unit.material.u ? b : a));
-          const is = units.u(worst.unit.material.u);
+          const is = units.conductance(worst.unit.material.u);
           return (
             <Row
               key={kind}
               name={t(`part.${kind}`)}
               size={u.area(all.reduce((s, x) => s + x.unit.area, 0))}
-              held={worst.want ? t('losses.most', { is, want: units.u(1 / worst.want.r).replace(/^U[ -]/, '') }) : is}
+              held={worst.want ? t('losses.most', { is, want: units.conductance(1 / worst.want.r).replace(/^U[ -]/, '') }) : is}
               fine={all.every((x) => x.holds)}
               watts={units.power(loss)}
               share={loss / most}
@@ -104,6 +103,7 @@ function Row(p: { name: string; size: string; held: string; fine: boolean; watts
 
 function About({ p }: { p: Part }) {
   const { t } = useTranslation('heat');
+  const u = useUnits();
   const { damp, want } = p.worst;
   // of faces built alike the wettest one speaks
   const wettest = p.faces.reduce((a, f) => ((f.damp?.most?.most ?? 0) > (a.damp?.most?.most ?? 0) ? f : a), p.worst);
@@ -112,7 +112,7 @@ function About({ p }: { p: Part }) {
     <>
       {damp && state && (
         <p className={cn(state === 'wet' && 'font-medium text-err')}>
-          {t(`losses.damp.${state}`, { value: fmt((wettest.damp?.most?.most ?? 0) * GRAMS, 0) })}
+          {t(`losses.damp.${state}`, { value: u.damp((wettest.damp?.most?.most ?? 0) * GRAMS) })}
         </p>
       )}
       <Source want={want} />
@@ -157,8 +157,8 @@ function Openings({ all }: { all: readonly WarmUnit[] }) {
             <span>{t('losses.count', { n: String(k.length), name: u.name(k[0]!.unit.material) })}</span>
             <span className="shrink-0 font-mono text-xs">
               {k[0]!.glass
-                ? t('losses.glass', { all: units.u(sumOf(k)), glass: units.u(k[0]!.glass.u).replace(/^U[ -]/, '') })
-                : units.u(sumOf(k))}
+                ? t('losses.glass', { all: units.conductance(sumOf(k)), glass: units.conductance(k[0]!.glass.u).replace(/^U[ -]/, '') })
+                : units.conductance(sumOf(k))}
             </span>
           </li>
         ))}

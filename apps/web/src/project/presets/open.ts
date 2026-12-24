@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { takeObjects, writeObjects, type Answers, type Kit, type Preset } from '@buildkit/framing';
+import { presetOf, roundLength, takeObjects, writeObjects, type Answers, type Kit, type Preset } from '@buildkit/framing';
 import { useCadEditor } from '@/cad';
 import { useEditor } from '@/tools/modeling/model/editor';
 import { tryOnProject } from '../assistant';
@@ -42,9 +42,19 @@ export function putObjectsIn(kit: Kit, instead = false): void {
   const ids = s.do([...before, act('put', writeObjects(kit))]).at(-1);
   arrived(ids as readonly string[]);
 }
-/** Runs a generator with these answers, as one step of plain commands; gives what is wrong, if anything. */
-export async function make(source: string, answers: Answers, instead = false): Promise<Trial> {
-  const trial = await tryOnProject(source, answers, instead ? [clearing(useProject.getState())] : undefined);
+/** What a generator would make with these answers. A drawing from above is in millimetres for everybody. */
+export function tryAnswers(source: string, answers: Answers, view: View, instead = false): Promise<Trial> {
+  const { model, design } = useProject.getState();
+  const { units } = presetOf(model.preset);
+  return tryOnProject(source, {
+    answers,
+    before: instead ? [clearing({ design })] : [],
+    ...(view === '3d' && { round: (mm: number) => roundLength(mm, units) }),
+  });
+}
+/** Makes it, as one step of plain commands; tells what is wrong, if anything. */
+export async function make(...what: Parameters<typeof tryAnswers>): Promise<Trial> {
+  const trial = await tryAnswers(...what);
   if (!trial.error && trial.commands.length) {
     useProject.getState().do(trial.commands);
     arrived(trial.ids);
