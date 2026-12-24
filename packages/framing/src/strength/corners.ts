@@ -34,7 +34,9 @@ export function cornerPiles(
   const sticks = sticksOf(model, find);
   const posts = sticks.flatMap(({ m }) => (m.role === 'post' ? [low(m)] : []));
   // a post beside the container has its own pile, as near to the corner as that
-  const piles = sticks.filter(({ m }) => m.role === 'pile' && !posts.some((p) => Math.hypot(p.x - m.start.x, p.y - m.start.y) < TOUCHING));
+  const carriesPost = (m: Member) =>
+    posts.some((p) => Math.hypot(p.x - high(m).x, p.y - high(m).y) < TOUCHING && Math.abs(p.z - high(m).z) < TOUCHING);
+  const piles = sticks.filter(({ m }) => m.role === 'pile' && !carriesPost(m));
   const ground = firmGroundOf(model);
   const empty = ((Math.max(s.x, s.y) / 1000) * EMPTY_CONTAINER * G) / 4;
   const down = (cargo * G * 1.2 * margin + roof.down * UNEVEN) / 4;

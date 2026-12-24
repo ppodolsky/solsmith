@@ -1,6 +1,5 @@
 import { ScriptError, type Json } from '@buildkit/script';
-import { choices, finished, FREE, hasLoads, holds, worked, type Choice, type Design, type Found, type Wish } from '../design';
-import type { RoofBase } from '../generate/start';
+import { choices, finished, FREE, hasLoads, holds, wishAgain, worked, type Choice, type Design, type Found, type Wish } from '../design';
 import type { FramingModel, Made } from '../model/model';
 import { moneyOf } from '../prices';
 import { finder, type Given } from './read';
@@ -111,20 +110,23 @@ function bestOf(found: Found<Choice> | null): Design<Choice> | null {
   throw new ScriptError(`this cannot be built: ${why?.code === 'spec' ? why.what : 'nothing on offer fits'}`);
 }
 
+/** What to say in a command to have a design: every size that came out, and which of them were worked out. */
+export const sayDesign = (before: Choice, { choice }: Design<Choice>, fields: readonly string[]): Choice => ({
+  ...cameOut(before, choice, fields),
+  auto: fields,
+});
+
 /** The few best designs for something that is there. */
-export function alternatives(model: FramingModel, group: { readonly id: string; readonly made: Made }, base?: RoofBase): Json {
-  const { by, with: old } = group.made;
-  const { auto, on: _, ...choice } = old;
-  const fields = (auto as readonly string[] | undefined) ?? FREE[by];
-  if (!FREE[by].length) throw new ScriptError('there is nothing to work out about this');
+export function alternatives(model: FramingModel, group: { readonly id: string; readonly made: Made }): Json {
+  const wish = wishAgain(model, group);
+  if (!wish.auto.length) throw new ScriptError('there is nothing to work out about this');
   if (!hasLoads(model)) return [UNLOADED];
-  const wish: Wish = { by, choice, auto: fields, instead: group.id, ...(base && { base }) };
   const found = finished(worked(wish, model, finder(model), { all: true }));
   return json(
     choices(found?.all ?? []).map(({ design, merits }) => ({
       best: merits,
       ...toldOf(model, design),
-      choice: pick(design.choice, fields),
+      choice: pick(design.choice, wish.auto),
     })),
   );
 }

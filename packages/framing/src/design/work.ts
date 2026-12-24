@@ -1,7 +1,7 @@
 import type { FramingModel, Made } from '../model/model';
 import { offered } from '../model/swap';
 import type { PileFieldSpec } from '../generate/piles';
-import type { RoofBase } from '../generate/start';
+import { roofBases, type RoofBase } from '../generate/start';
 import type { HouseSpec } from '../generate/walls';
 import { Measure, type Design, type Find } from './measure';
 import type { Plan } from './plan';
@@ -31,6 +31,20 @@ export interface Wish {
   readonly base?: RoofBase;
   /** Id of an earlier version of it, which is not to be there with it. */
   readonly instead?: string;
+}
+
+/** What something that is made stands on, or under. */
+export const baseOfMade = (model: Pick<FramingModel, 'items' | 'groups'>, { with: { on, under } }: Made): RoofBase | undefined =>
+  roofBases(model).find((b) => b.key === (on ?? under));
+
+/** To work out again what is there: what was worked out before, or all that can be when nothing was. */
+export function wishAgain(
+  model: FramingModel,
+  { id, made }: { readonly id: string; readonly made: Made },
+): Wish & { readonly auto: readonly string[] } {
+  const { auto, on: _, ...choice } = made.with;
+  const base = baseOfMade(model, made);
+  return { by: made.by, choice, auto: (auto as readonly string[] | undefined) ?? FREE[made.by], instead: id, ...(base && { base }) };
 }
 
 /** Whether there is anything to work a design out for: snow and wind have to be known. */

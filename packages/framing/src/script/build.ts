@@ -1,4 +1,5 @@
 import { CONTAINER_TYPES } from '@buildkit/pile-field';
+import { baseOfMade } from '../design';
 import { DoneWith, ScriptError, type Json, type Query } from '@buildkit/script';
 import { readItem } from '../file/file';
 import type { Generated } from '../generate/builder';
@@ -6,17 +7,7 @@ import { containerBox, type ContainerHeight } from '../generate/container';
 import { closePiles, cornerClamps } from '../generate/fixings';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
 import { generateRoof } from '../generate/roof';
-import {
-  freeSpot,
-  newBases,
-  roofBases,
-  roofOn,
-  usualHouse,
-  usualPiles,
-  usualRoof,
-  type RoofBase,
-  type RoofChoice,
-} from '../generate/start';
+import { baseFor, freeSpot, roofBases, roofOn, usualHouse, usualPiles, usualRoof, type RoofBase, type RoofChoice } from '../generate/start';
 import type { Coat } from '../generate/coats';
 import { generateLoop, LOOP_KINDS, type LoopSpec } from '../generate/loop';
 import { fillFor, footOf, HOUSE_FEET, usualBase, usualLoop, warmHouse, warmRoof, type HouseFoot } from '../generate/pies';
@@ -292,7 +283,7 @@ function remade(
     const design = solved(model, 'roof', choice, auto, { base, instead: id });
     return { ...buildRoof(model, base, design.choice, { id, name }), solved: design };
   }
-  const base = roofBases(model).find((b) => b.key === made.with.under);
+  const base = baseOfMade(model, made);
   const design = solved(model, made.by, choice, auto, { instead: id, ...(base && { base }) });
   const built = BUILDERS[made.by](model, design.choice, { id, name });
   const roof = roofOf(built.model, id);
@@ -339,23 +330,17 @@ export const BUILD = {
     takes: `{ on?, ${TAKES.roof}, warm?: rooms go up to it and it is insulated, name?, keep? }`,
     example: 'roof({ on: "House", shape: "gable", pitch: 30 })',
     run: (p, [given], id) => {
-      let { model } = p;
       const options = optionsOf(given, [...CHOICES.roof.names, ...AUTO_NAMES, 'on', 'name', 'keep', 'warm']);
       const { on, name, keep, warm, ...sizes } = options;
       const auto = autoIn('roof', sizes);
-      const spot = freeSpot(model.items, finder(model));
-      const bases = roofBases(model);
-      let base = on === undefined ? bases[0] : bases.find(isCalled(on));
-      const fresh = newBases(spot).find((b) => b.key === on);
-      if (fresh) {
-        const box = containerBox(id(), fresh.type, fresh.height, spot);
-        model = { ...model, items: [...model.items, box] };
-        base = { ...fresh, key: box.id, name: box.name };
-      }
-      if (!base) {
+      const bases = roofBases(p.model);
+      const target = on === undefined ? bases[0]?.key : on;
+      const found = typeof target === 'string' ? baseFor(p.model, finder(p.model), target, id) : null;
+      if (!found) {
         const can = bases.map((b) => `"${b.name}"`).join(', ');
         throw new ScriptError(`a roof can go on ${can || 'a container or a house: there is none yet'}`);
       }
+      const { model, base } = found;
       const usual = roofIdOn(base.key);
       const group = keep === true && model.groups.some((g) => g.id === usual) ? `roof-${id()}` : usual;
       const start = { ...usualRoof(model, finder(model)), ...(warm === true && warmRoof(model)) };
@@ -465,11 +450,8 @@ export const DESIGNS = {
     example: 'designs("Roof").map((d) => d.best + " " + d.cost)',
     answer: ({ model }, [what]) => {
       const group = madeGroup(model, what);
-      return alternatives(
-        model,
-        group,
-        group.made.by === 'roof' ? baseOf(model, group.made) : roofBases(model).find((b) => b.key === group.made.with.under),
-      );
+      if (group.made.by === 'roof') baseOf(model, group.made); // or it says that this is gone
+      return alternatives(model, group);
     },
   },
 } as const satisfies Readonly<Record<string, Query<Project>>>;

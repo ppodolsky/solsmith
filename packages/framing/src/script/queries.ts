@@ -9,7 +9,8 @@ import { offered } from '../model/swap';
 import { judge } from '../strength';
 import { regulated } from '../strength/regulated';
 import { asBought, protectionOf } from '../protect';
-import { takeoff, withCoats, withFixings } from '../order/takeoff';
+import { takeoff, withCoats, withFixings, type Takeoff } from '../order/takeoff';
+import { moneyOf, sumOf, withPrices, workLines } from '../prices';
 import { orderLines } from '../order/order';
 import { presetOf } from '../materials/presets';
 import { at, thingOf, worldOf } from '../file/world';
@@ -43,6 +44,15 @@ function jointsIn(model: FramingModel) {
   const isKnown = site && site.snow != null && site.wind != null;
   return jointsUnder(model, find, isKnown ? judge(model, site, find, offered(model), regulated(model, find)) : []);
 }
+
+/** Everything to buy, with what fastens it and what its wood is treated with. */
+function boughtFor(model: FramingModel): Takeoff {
+  const wood = protectionOf(model, finder(model));
+  const bought = asBought(model, finder(model), wood);
+  return withFixings(withCoats(takeoff(bought.model, bought.find), wood), model.settings.fasteners ? countFixings(jointsIn(model)) : []);
+}
+const WORDS = { fastener: FASTENER };
+const WORK_WORDS = { stick: 'Work: cutting and fixing a stick', pile: 'Work: putting a pile in' };
 
 export const QUERIES = {
   find: {
@@ -109,15 +119,30 @@ export const QUERIES = {
     says: 'what to buy: { name, length, count, unit, volume, area, mass, total }, `litres` of a can: `length` in mm, `volume` in m³, `area` in m², `mass` in kg, whatever the units of the project are',
     takes: '',
     example: 'order().map((l) => l.name + " " + l.count)',
+    answer: ({ model }) =>
+      json(
+        orderLines(boughtFor(model), 'en', WORDS, model.settings.prices).map(({ name, length, litres, count, unit, volume, area, mass, total }) => ({ name, length, litres, count, unit, volume, area, mass, total })), // prettier-ignore
+      ),
+  },
+  cost: {
+    says: 'what all of it comes to, with the work of putting up sticks and piles: { total, money, about, withoutPrice, lines: [{ name, length, count, total, usual }] }. By the prices of the project, and where there is none by what is `usual` in the country of the preset: then the total is only `about` right; `usual` is who says so, or "estimate". The total is without what nobody has a price for. A price of your own: price({ "work": { value: 1000, per: "pcs" } })',
+    takes: '',
+    example: 'cost().total',
     answer: ({ model }) => {
-      const { fasteners } = model.settings;
-      const wood = protectionOf(model, finder(model));
-      const bought = asBought(model, finder(model), wood);
-      const all = withFixings(withCoats(takeoff(bought.model, bought.find), wood), fasteners ? countFixings(jointsIn(model)) : []);
-      const lines = orderLines(all, 'en', { fastener: FASTENER }, model.settings.prices);
-      return json(
-        lines.map(({ name, length, litres, count, unit, volume, area, mass, total }) => ({ name, length, litres, count, unit, volume, area, mass, total })), // prettier-ignore
-      );
+      const bought = boughtFor(model);
+      const lines = [...orderLines(bought, 'en', WORDS), ...workLines(bought, WORK_WORDS, 'en')];
+      const cost = sumOf(withPrices(lines, model, finder(model)));
+      const nameOf = (id: string) => lines.find((l) => l.id === id)!.name;
+      return json({
+        total: round(cost.total, 1),
+        money: moneyOf(model),
+        ...(cost.isAbout && { about: true }),
+        ...(cost.missing.length && { withoutPrice: [...new Set(cost.missing.map(nameOf))] }),
+        lines: cost.lines.map(({ name, priceKey, length, count, total, usual }) => ({
+          ...{ name, price: priceKey, length, count, total: total && round(total) },
+          ...(usual && { usual: usual.by === 'estimate' ? 'estimate' : usual.clause }),
+        })),
+      });
     },
   },
   joints: {

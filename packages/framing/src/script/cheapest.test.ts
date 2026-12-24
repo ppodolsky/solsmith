@@ -2,7 +2,9 @@ import { ScriptError, Timeline, type Json } from '@buildkit/script';
 import { runScript } from '@buildkit/script/run';
 import { describe, expect, it } from 'vitest';
 import { emptyModel } from '../model/model';
+import { finished } from '../design';
 import { act, BUILDING, type Project } from './index';
+import { isMended, mended } from './mend';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
 const run = (source: string, on = EMPTY, step = 1) => runScript(source, on, BUILDING, { step });
@@ -110,5 +112,41 @@ describe('cheapest: true', () => {
   it('has nothing to say about walls of blocks', () => {
     const { value } = run(`${SITE}house({ warm: true, wall: "masonry", cheapest: true })`);
     expect((value as unknown as { design: { wants: string[] } }).design.wants).toHaveLength(1);
+  });
+
+  it('mends a roof that does not hold and the piles under it, as remake does, in small steps', () => {
+    const weak = run(`${SITE}site({ cargo: 4, snow: 0.5 })
+container({ size: "20", at: [0, 0, 300] })
+piles({ name: "Piles", under: "20′", material: "ru-pile-screw-76x3.5" })
+roof({ name: "Roof", rafter: "40x100", rafterSpacing: 900, pitch: 5 })`).state;
+    const states = (p: Project) => (run('check()', p).value as { state?: string }[]).flatMap((c) => c.state ?? []);
+    expect(states(weak)).toEqual(['no']);
+    const mending = finished(
+      mended(
+        weak,
+        weak.model.groups.map((g) => g.id),
+      ),
+    );
+    expect(isMended(mending)).toBe(true);
+    // the piles last: they carry the roof
+    expect(mending.made.map((m) => m.id.split('-')[0])).toEqual(['roof', 'piles']);
+    const t = new Timeline(BUILDING);
+    const { state } = t.do(t.begin(weak), mending.commands);
+    expect(states(state)).toEqual(['go']);
+    expect(state.model.items).toEqual(
+      run('remake("Roof", { cheapest: true }); remake("Piles", { cheapest: true })', weak, 9).state.model.items,
+    );
+  });
+
+  it('tells what all of it comes to, and who says so', () => {
+    type Bill = { total: number; about?: boolean; lines: { price: string; total?: number; usual?: string }[] };
+    const bill = run('cost()', made.state).value as unknown as Bill;
+    expect(bill.about).toBe(true);
+    expect(bill.lines.reduce((s, l) => s + (l.total ?? 0), 0)).toBeCloseTo(bill.total, -1);
+    expect(bill.lines.find((l) => l.price === 'work')).toMatchObject({ usual: expect.any(String) });
+    const cheap = run('price({ "work": { value: 0, per: "pcs" } }); cost()', made.state, 9).value as unknown as Bill;
+    expect(cheap.lines.find((l) => l.price === 'work')).toMatchObject({ total: 0 });
+    expect(cheap.lines.find((l) => l.price === 'work')).not.toHaveProperty('usual');
+    expect(cheap.total).toBeLessThan(bill.total);
   });
 });

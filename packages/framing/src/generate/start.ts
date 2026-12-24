@@ -168,6 +168,22 @@ export const newBases = (at: Vec3): (RoofBase & { readonly type: ContainerType; 
     })),
   );
 
+/** What a roof goes on, by its key, name or one of `newBases`, with the model it is in: a new container is put in first. */
+export function baseFor(
+  model: FramingModel,
+  find: Find,
+  on: string,
+  id: () => string,
+): { readonly model: FramingModel; readonly base: RoofBase } | null {
+  const there = roofBases(model).find((b) => b.key === on || b.name === on);
+  if (there) return { model, base: there };
+  const spot = freeSpot(model.items, find);
+  const fresh = newBases(spot).find((b) => b.key === on);
+  if (!fresh) return null;
+  const box = containerBox(id(), fresh.type, fresh.height, spot);
+  return { model: { ...model, items: [...model.items, box] }, base: boxBase(box) };
+}
+
 /** The roof as chosen, on something; `ground`: where its posts end, the usual place when left out. */
 export function roofOn(base: RoofBase, choice: RoofChoice, ground?: number | null): RoofSpec {
   const { mountBy: by, longPost: long, ...plain } = choice;

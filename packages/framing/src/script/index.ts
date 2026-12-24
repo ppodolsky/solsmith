@@ -15,6 +15,7 @@ export { checked, things, whatOf } from './read';
 export { commandInSi } from './project';
 export { prune, type Project } from './state';
 export { act, type VerbName } from './verbs';
+export { sayDesign } from './cheapest';
 
 /** Everything that can be done to a building project, and asked about it. */
 export const BUILDING: Language<Project> & { readonly verbs: Readonly<Record<VerbName, Verb<Project>>> } = {
