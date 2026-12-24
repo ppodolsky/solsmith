@@ -35,6 +35,17 @@ const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
 roof({ on: on || "new:20-standard", shape, pitch, safety });
 `;
 
+const TERRACE = `
+const at = ask("Beside", selected()[0], { thing: ["container", "house"] });
+const side = at ? ask("Sides", "front", { of: { front: "Front", corner: "Front and right", three: "All but the back", all: "All round" } }) : "front";
+const length = at ? undefined : ask("Length", 4000, { unit: "mm", min: 1000, max: 20000 });
+const width = ask("Width", at ? 2000 : 3000, { unit: "mm", min: 600, max: 10000 });
+const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
+const SIDES = { front: ["front"], corner: ["front", "right"], three: ["left", "front", "right"], all: ["front", "right", "back", "left"] };
+if (at) terrace({ around: at, sides: SIDES[side], width, safety });
+else terrace({ length, width, safety });
+`;
+
 const HOUSE = `
 const length = ask("Length", 6000, { unit: "mm", min: 2000, max: 20000 });
 const width = ask("Width", 4000, { unit: "mm", min: 2000, max: 12000 });
@@ -149,6 +160,7 @@ add({ role: "beam", material: stud, from: [x, y, z + 1275], to: [x + length, y, 
 export const BUILT_IN: readonly BuiltIn[] = [
   generator('roof', 'Roof', SPACE, ROOF),
   generator('house', 'House', SPACE, HOUSE),
+  generator('terrace', 'Terrace', SPACE, TERRACE),
   generator('container', 'Container', BOTH, CONTAINERS),
   generator('piles', 'Piles', BOTH, PILES),
   generator('loop', 'Heat from the ground', SPACE, LOOP),

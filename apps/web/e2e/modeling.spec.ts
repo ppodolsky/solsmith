@@ -150,6 +150,46 @@ test.describe('3D modeling', () => {
     await expect(canopy).toContainText('At the back');
   });
 
+  test('a terrace goes round a container on the sides that are chosen, keeps clear of its doors, and is framed anew round what is put in its way', async ({
+    page,
+  }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    await run('site({ code: "ru", snow: 1.5, wind: 0.23, soil: "firm" }); container({ size: "20" })');
+    await page.getByRole('button', { name: 'Terrace', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Terrace' });
+    const build = dialog.getByRole('button', { name: 'Build the terrace' });
+    await expect(dialog.getByLabel('Beside')).toContainText('Container 20′');
+    await expect(build).toBeEnabled(WORKED);
+    await noHorizontalOverflow(page);
+    // on the ground its doors would not open over a deck, and that is said
+    await dialog.getByRole('button', { name: 'Right' }).click();
+    await expect(dialog.getByText('The doors would not open over it')).toBeVisible(WORKED);
+    await expect(build).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await run('move("container", [0, 0, 400])');
+    await page.getByRole('button', { name: 'Terrace', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Right' }).click();
+    await expect(dialog.getByText('Cheapest that holds')).toBeVisible(WORKED);
+    await expect(build).toBeEnabled(WORKED);
+    await build.click();
+    await expect(dialog).toBeHidden();
+    const boards = () => run('count("decking")') as Promise<number>;
+    const whole = await boards();
+    expect(whole).toBeGreaterThan(20);
+    expect(await run('check().every((v) => v.state === "go")')).toBe(true);
+
+    // a post nobody asked the terrace about
+    await run('add({ role: "post", material: "200x200", from: [3000, -1000, 0], to: [3000, -1000, 3000] }); remake("Terrace: Container 20′")'); // prettier-ignore
+    expect(await run('find("decking").some((b) => b.notches || b.from[0] > 3000)')).toBe(true);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => run('count("post")')).toBe(0);
+    expect(await boards()).toBe(whole);
+  });
+
   test('what was changed by hand in a roof is still there when the roof is changed, until somebody drops it', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await page.waitForFunction(() => 'solsmith' in window);

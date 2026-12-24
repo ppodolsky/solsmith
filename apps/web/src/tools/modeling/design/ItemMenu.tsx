@@ -1,4 +1,4 @@
-import { ArrowDownToLine, BookmarkPlus, Copy, Move3d, Triangle } from 'lucide-react';
+import { ArrowDownToLine, BookmarkPlus, Copy, Fence, Move3d, Triangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { baseAmong } from '@buildkit/framing';
 import type { Action } from '@/components/actions';
@@ -101,6 +101,9 @@ export function ItemMenu({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => show({ do: 'make', id: 'piles' })}>
               <ArrowDownToLine /> {t('menu.piles')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => show({ do: 'make', id: 'terrace' })}>
+              <Fence /> {t('menu.terrace')}
             </DropdownMenuItem>
           </>
         )}

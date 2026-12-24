@@ -37,6 +37,10 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   windows: { place: ['count'], seal: [] },
   outer: { wind: [], gap: [] },
   coatOut: { primer: ['primed'], coat: ['area', 'coats', 'apart'], weather: ['cold', 'wet', 'dry'], again: ['sun', 'shade'] },
+  deckFrame: { beams: [], joists: ['spacing'], hang: ['hung'], splice: ['spliced'], tape: [] },
+  decking: { gap: ['gap', 'wall'], clips: ['clips'], first: [], metal: [] },
+  stairs: { even: ['rise'], foot: [], ends: [] },
+  railing: { posts: [], test: [] },
   insulation: { dry: [], fit: [] },
   vapour: { lap: ['lap', 'ends'], seal: [] },
   lining: { last: [] },
@@ -57,7 +61,7 @@ const WRITTEN: Readonly<Partial<Record<Fact, (v: number, u: Units) => string>>> 
   shade: years,
   wet: (v) => `${fmt(v * 100, 0)} %`,
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards', 'posts', 'hung', 'girder', 'halved', 'twin']; // prettier-ignore
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards', 'posts', 'hung', 'girder', 'halved', 'twin', 'clips']; // prettier-ignore
 /** Rules of thumb. */
 const ABOUT: readonly Fact[] = ['edges', 'middle', 'slack', 'sag', 'lap', 'ends', 'layer', 'cover', 'bears', 'settles', 'braceOver'];
 

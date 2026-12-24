@@ -6,7 +6,7 @@ what to order, and how to put it together step by step. It runs in the browser. 
 blank sheet or from presets (shipping containers, pile grids). Piles can then be set out on site with a
 tape: what to measure next, which piles to move and where, minimal move plans, misread detection.
 **3D modeling** builds anything from sticks and sheets in the standard sizes of a country, from scratch or from
-presets (roof, house, container, piles, heat from the ground), puts it on a survey of the land, checks it under snow and
+presets (roof, house, terrace, container, piles, heat from the ground), puts it on a survey of the land, checks it under snow and
 wind by the code of the country, tells how warm and dry a house will be, and turns it into volumes, a cutting plan and an order list. It also opens, edits and saves models for 3D printing.
 
 Live: https://ppodolsky.github.io/solsmith/ · works offline once opened (installable PWA).
@@ -116,7 +116,7 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
   framing/                    the building
     materials/                standard sizes by country, sheets, piles, hardware, containers
     model/                    the document, its geometry, the ground under it, ways to change it
-    generate/                 roofs, houses, containers, piles
+    generate/                 roofs, houses, terraces, containers, piles
     strength/                 loads on it and whether it stands
     joints/  assembly/        what holds the parts together; the step-by-step guide
     protect/                  where wood gets wet, and what is put on it against that
@@ -249,7 +249,7 @@ deleting a preset changes no project. A length asked with `along: "x"` can be pu
 those of houses, roofs and piles.
 
 Those of the app are in `project/presets/built-in.ts`, in English; `i18n/presets.ts` puts their quoted words into other
-languages. Roof, house, container, piles and loop have a dialog of their own in 3D (`FORMS` in
+languages. Roof, house, terrace, container, piles and loop have a dialog of their own in 3D (`FORMS` in
 `tools/modeling/design/PresetsCard.tsx`); any other entry gets the form made of its questions. The user's own are in the library
 under the tool id `piles-template`, which is what they were called when they could only keep a drawing; entries from that
 time are read as objects. As a file a preset is JSON with `solsmithPreset`, checked like any file; `solsmith` in it is the
@@ -300,6 +300,11 @@ covered, and the pages say so: an engineer has to check the design before anybod
   concrete piles by Russian and US standards (`materials/presets/piles.ts`), clamps for container corner fittings, rail
   brackets and bolts (`materials/parts.ts`). A roof over a container lies on it, tied down
   to those clamps, or stands beside it on long posts; canopy posts stand on piles.
+- **Terraces** — one generator (`generate/terrace.ts`) for any outline with square corners and whatever stands in it. An
+  `Obstacle` (`generate/obstacles.ts`) is only an outline in plan over some heights, found from the shapes of the model, so it
+  needs no code for what is there. `frameAround()` (`generate/around.ts`) frames round them. "Beside" something is `round()`
+  in `generate/region.ts`, which gives an outline; what a container or a house wants (a level, room for doors) is data from
+  `generate/bases.ts`.
 - **2D ⇄ 3D** — one project seen two ways, see "State". `model/plan.ts` keeps what only one side knows (levels and pile
   lengths in 3D, relations in 2D).
 - **Standard sizes** — `packages/framing/src/materials/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
@@ -312,7 +317,7 @@ covered, and the pages say so: an engineer has to check the design before anybod
 - **Sizes that are worked out** — `packages/framing/src/design`: a `Plan` says in one place what is open about a thing (steps that repeat,
   sizes that follow from forces) and `search` finds the cheapest that holds. Whether it holds is asked of the same judge as
   everywhere (`tried()` in `strength/judge.ts` finds the forces once and tries other sizes under them); what no force would
-  forbid but nobody would build is in `limits.ts`. Roofs, frame houses and piles under a container are made this way as soon as
+  forbid but nobody would build is in `limits.ts`. Roofs, frame houses, terraces and piles under a container are made this way as soon as
   snow and wind are known; before, in the usual sizes.
   - `safety` is the one thing to say about strength: 1, as the code asks, unless the project (`site({ safety: 1.25 })`, kept as
     `margin: 0.25`) or the thing itself (`roof({ safety: 1.5 })`) asks for more; the higher one counts, and the judge holds

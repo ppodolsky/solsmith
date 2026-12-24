@@ -11,6 +11,7 @@ import { HouseDialog } from './HouseDialog';
 import { LoopDialog } from './LoopDialog';
 import { PilesDialog } from './PilesDialog';
 import { RoofDialog } from './RoofDialog';
+import { TerraceDialog } from './TerraceDialog';
 import { baseName, useGroupName, wholeOf } from './selection';
 
 /** There is one loop for a project: another one takes its place. */
@@ -25,9 +26,10 @@ const FORMS: OwnForms = {
   container: ContainerDialog,
   piles: PilesDialog,
   loop: OnlyLoopDialog,
+  terrace: TerraceDialog,
 };
 
-/** The presets in 3D. A roof and piles go to the container or house that is selected. */
+/** The presets in 3D. A roof, piles and a terrace go to the container or house that is selected. */
 export function PresetsCard() {
   const { t } = useTranslation('framing');
   const { notes, selection } = useEditor();
@@ -39,7 +41,8 @@ export function PresetsCard() {
     model.items.filter((i) => selection.includes(i.id)),
     model,
   );
-  const about = (id: string) => (base && (id === 'roof' || id === 'piles') ? t(`add.to.${id}`, { name: baseName(t, base) }) : undefined);
+  const about = (id: string) =>
+    base && (id === 'roof' || id === 'piles' || id === 'terrace') ? t(`add.to.${id}`, { name: baseName(t, base) }) : undefined;
   return (
     <Presets view="3d" selected={selection.length} selectedName={whole && groupName(whole)} forms={FORMS} about={about}>
       {notes.length > 0 && (

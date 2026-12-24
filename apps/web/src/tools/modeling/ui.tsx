@@ -56,7 +56,10 @@ export function MaterialSelect({
   // a material from another preset stays visible while something uses it
   const current = value ? find(value) : undefined;
   const all = current && !offered.includes(current) ? [current, ...offered] : offered;
-  const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles && (!only || only(m)))));
+  // boards of terraces are no use for frames
+  const isDeck = (m: Material) => m.kind === 'stick' && !!m.deck;
+  const fits = only ?? ((m: Material) => !isDeck(m) || (!!current && isDeck(current)));
+  const groups = grouped(all.filter((m) => m === current || (kinds.includes(m.kind) && isPileMaterial(m) === piles && fits(m))));
   return (
     <NativeSelect className="[&>select]:font-sans" value={value ?? ''} onChange={(e) => onValue(e.target.value || null)} {...rest}>
       {(none != null || !value) && <option value="">{none ?? '—'}</option>}

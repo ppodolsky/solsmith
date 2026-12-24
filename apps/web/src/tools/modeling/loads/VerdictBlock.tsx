@@ -203,7 +203,9 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
               : [
                   p.better ? t('verdict.better', { name: name(p.better) }) : t('verdict.noBetter'),
                   p.closer &&
-                    t(`verdict.closer.${p.kind === 'rafter' || p.kind === 'joist' ? p.kind : 'beam'}`, { value: u.atMost(p.closer) }),
+                    t(`verdict.closer.${p.kind === 'rafter' || p.kind === 'joist' ? p.kind : p.kind === 'board' ? 'joist' : 'beam'}`, {
+                      value: u.atMost(p.closer),
+                    }),
                 ]
           )
             .filter(Boolean)
@@ -236,14 +238,16 @@ function CheckLine({ c }: { c: Check }) {
           ? t('verdict.sagLine', { value: part(c.value), allowed: part(c.allowed) })
           : c.kind === 'depth' || c.kind === 'frost'
             ? t('verdict.depthLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
-            : c.unit
-              ? t(
-                  `verdict.shakeLine.${c.unit}`,
-                  c.unit === 'span'
-                    ? { value: u.len(c.value), allowed: u.len(c.allowed) }
-                    : { value: fmt(c.value, 1), allowed: fmt(c.allowed, 1) },
-                )
-              : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
+            : c.kind === 'reach'
+              ? t('verdict.reachLine', { value: u.len(c.value), allowed: u.len(c.allowed) })
+              : c.unit
+                ? t(
+                    `verdict.shakeLine.${c.unit}`,
+                    c.unit === 'span'
+                      ? { value: u.len(c.value), allowed: u.len(c.allowed) }
+                      : { value: fmt(c.value, 1), allowed: fmt(c.allowed, 1) },
+                  )
+                : t('verdict.stressLine', { value: by(c.value), allowed: by(c.allowed) })}
         <br />
         {c.how && (
           <>

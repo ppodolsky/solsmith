@@ -215,12 +215,29 @@ export function AutoChip<S>({ w, field, onFix }: { w: WorkedOut<S>; field: strin
     if (isOn) onFix({ [field]: (w.shown as Choice)[field] });
     else w.setAuto([...w.auto, field]);
   };
+  const title = t(isGuess ? 'worked.noPiles' : isOn ? 'worked.isAuto' : 'worked.makeAuto');
+  return <Chip isOn={isOn} isGuess={isGuess} title={title} onToggle={toggle} />;
+}
+
+/** Says that a field is filled in by itself, or lets it be. */
+export function Chip({
+  isOn,
+  isGuess = false,
+  title,
+  onToggle,
+}: {
+  isOn: boolean;
+  isGuess?: boolean;
+  title: string;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation('framing');
   return (
     <button
       type="button"
       aria-pressed={isOn}
-      title={t(isGuess ? 'worked.noPiles' : isOn ? 'worked.isAuto' : 'worked.makeAuto')}
-      onClick={toggle}
+      title={title}
+      onClick={onToggle}
       className={cn(
         'shrink-0 rounded-full border px-2 py-0.5 text-xs leading-none font-medium',
         isGuess ? 'border-warn/50 bg-warn/10' : isOn ? 'border-ok/50 bg-ok/10' : 'text-muted-foreground hover:bg-accent',

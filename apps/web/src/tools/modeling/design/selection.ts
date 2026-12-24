@@ -20,6 +20,12 @@ export function useTitle(items: readonly Item[]): string {
   return titleOf(t, useMaterialLanguage(), items);
 }
 
+export function useTitleOf(): (items: readonly Item[]) => string {
+  const { t } = useTranslation('framing');
+  const lang = useMaterialLanguage();
+  return (items) => titleOf(t, lang, items);
+}
+
 /** What a container or a house is called where one is chosen. */
 export const baseName = (t: TFunction<'framing'>, b: Pick<RoofBase, 'name' | 'isBox'>): string =>
   b.isBox ? t('role.box', { name: b.name }) : b.name;

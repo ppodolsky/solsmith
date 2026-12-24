@@ -40,7 +40,7 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Roles worth a word in the summary of a design, with the field that says how far apart they are. */
-const TOLD = { rafter: 'rafterSpacing', beam: null, post: null, stud: 'studSpacing', header: null, pile: null } as const satisfies Partial<Record<Role, string | null>>; // prettier-ignore
+const TOLD = { joist: 'joistSpacing', rafter: 'rafterSpacing', beam: null, post: null, stud: 'studSpacing', header: null, pile: null } as const satisfies Partial<Record<Role, string | null>>; // prettier-ignore
 
 /** A design in a line: what its parts are made of, and how far apart they are. */
 export function useSummary(): (d: Design<Choice>) => string {
@@ -52,6 +52,8 @@ export function useSummary(): (d: Design<Choice>) => string {
       const alike = sticks.filter((m) => m.role === role);
       const [one] = alike;
       const m = one && find(one.material);
+      // floors of houses are not told about
+      if (role === 'joist' && !sticks.some((x) => x.role === 'decking')) return [];
       if (!m) return [];
       const by = TOLD[role];
       const step = by ? choice[by] : 0;

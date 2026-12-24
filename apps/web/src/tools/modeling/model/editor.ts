@@ -42,6 +42,7 @@ export function layerOf(role: Role | 'box' | 'part'): Layer {
     case 'window':
     case 'door':
       return 'windows';
+    case 'decking':
     case 'cladding':
     case 'lining':
     case 'furring':

@@ -17,6 +17,7 @@ export function useOrder(): { readonly goods: readonly CostLine[]; readonly work
     nail: t('fastener.nail'),
     bolt: t('fastener.bolt'),
     strap: t('fastener.strap', { size: STRAP.sold[units] }),
+    clip: t('fastener.clip'),
     staples: t('fastener.staples'),
   };
   const all = withFixings(takeoffOf(model), model.settings.fasteners ? countFixings(fixedOf(model)) : []);

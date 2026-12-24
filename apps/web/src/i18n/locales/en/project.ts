@@ -107,6 +107,7 @@ export const project = {
       roof: 'Roof',
       house: 'House',
       piles: 'Piles',
+      terrace: 'Terrace',
       loop: 'Ground loop',
       warmth: 'Heating and air',
       make: 'Made',
