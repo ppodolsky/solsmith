@@ -28,6 +28,8 @@ export interface StepPiece {
   readonly material?: string;
   readonly part?: string;
   readonly length?: number;
+  /** What the cutting map calls it, and what is written on it. */
+  readonly mark?: string;
   /** How it is bought besides its size, for treated wood. */
   readonly yard?: Localized;
   /** Paint or preservative, in cans of so many litres. */
@@ -150,8 +152,8 @@ function sheetsFirst(steps: ReadonlyMap<StepKind, readonly Item[]>): boolean {
 }
 const SHEETS_FIRST = STEP_KINDS.filter((k) => k !== 'sheathing').flatMap((k): StepKind[] => (k === 'membrane' ? ['sheathing', k] : [k]));
 
-/** The steps of building a model; none for an empty one. */
-export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[]): Step[] {
+/** The steps of building a model; none for an empty one. `marks` are those of the cutting map, by stick. */
+export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[], marks: ReadonlyMap<string, string> = new Map()): Step[] {
   const { units } = presetOf(model.preset);
   const stepOf = sorter(model, find);
   // short posts on a beam wait for that beam
@@ -338,7 +340,7 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   const steps = kinds.flatMap((kind): Step[] => {
     const items = byStep.get(kind);
     if (!items) return coated.has(kind) ? [coated.get(kind)!] : [];
-    const pieces = piecesOf(items, find, units, wood);
+    const pieces = piecesOf(items, find, units, wood, marks);
     return [{ kind, ids: items.map((i) => i.id), pieces, joints: jointsOf.get(kind) ?? [], ...facts(kind, items) }];
   });
   return [...before, ...steps];
@@ -372,16 +374,23 @@ const cut = (m: Member, find: Find): number => {
   return mat?.kind === 'stick' ? cutLength(m, mat) : 0;
 };
 
-function piecesOf(items: readonly Item[], find: Find, units: LengthUnits, wood: Protection | null): StepPiece[] {
+function piecesOf(
+  items: readonly Item[],
+  find: Find,
+  units: LengthUnits,
+  wood: Protection | null,
+  marks: ReadonlyMap<string, string>,
+): StepPiece[] {
   const rows = new Map<string, StepPiece>();
   const add = (p: Omit<StepPiece, 'count'>) => {
-    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}`;
+    const key = `${p.material ?? p.part}@${p.length ?? 0}@${p.yard?.en ?? ''}@${p.mark ?? ''}`;
     rows.set(key, { ...p, count: (rows.get(key)?.count ?? 0) + 1 });
   };
   for (const i of items) {
     const yard = wood && yardOf(wood, i.id);
     const as = yard ? { yard } : {};
-    if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units), ...as });
+    const mark = marks.get(i.id);
+    if (i.kind === 'member') add({ material: i.material, length: cutMark(cut(i, find), units), ...(mark && { mark }), ...as });
     else if (i.kind === 'panel') add({ material: i.material, ...as });
     else if (i.kind === 'part') add({ part: i.part, ...(i.length && { length: i.length }) });
   }

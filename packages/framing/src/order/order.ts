@@ -258,7 +258,6 @@ const COLUMNS: Readonly<
 
 /** CSV with a byte order mark, so Excel reads Cyrillic. Columns: name, length, count, unit, volume, area, mass, price, priced per, total. */
 export function orderCsv(lines: readonly OrderLine[], o: CsvOptions): string {
-  const sep = o.decimal === ',' ? ';' : ',';
   const { poured, volume, area, mass, can } = COLUMNS[o.in];
   const num = (v: number | undefined, digits: number, unit = 1) =>
     v == null ? '' : String(Math.round((v / unit) * 10 ** digits) / 10 ** digits).replace('.', o.decimal);
@@ -276,7 +275,13 @@ export function orderCsv(lines: readonly OrderLine[], o: CsvOptions): string {
     l.price ? o.per[l.price.per] : '',
     num(l.total, 2),
   ]);
-  return `\uFEFF${[o.headers, ...rows].map((r) => r.map((c) => cell(c, sep)).join(sep)).join('\r\n')}\r\n`;
+  return csvOf([o.headers, ...rows], o.decimal);
+}
+
+/** Rows as a file that spreadsheets open: with a decimal comma its cells are separated by ";". */
+export function csvOf(rows: readonly (readonly string[])[], decimal: string): string {
+  const sep = decimal === ',' ? ';' : ',';
+  return `\uFEFF${rows.map((r) => r.map((c) => cell(c, sep)).join(sep)).join('\r\n')}\r\n`;
 }
 
 /** Quotes a cell where needed; text that a spreadsheet would run as a formula gets a leading apostrophe. */

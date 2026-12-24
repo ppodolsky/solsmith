@@ -5,6 +5,8 @@ import { containerSolid } from '../materials/iso-container';
 import { panelThickness, type Material, type StickMaterial } from '../materials/materials';
 import type { Box, Item, Member, Panel } from './model';
 import { partSolid } from '../materials/parts';
+import { ownCutouts, type Cutout, type Cutouts } from '../joints/cutout';
+import { sawnSolid } from './sawn';
 import { blade, merge, placed, prism, spike, type Solid } from './solid';
 
 /** Orthonormal axes of a member: `dir` along it, `up` along the larger side, `side` along the smaller. */
@@ -106,46 +108,33 @@ export function memberCorners(m: Member, mat: StickMaterial): Vec3[] {
 /** Thickness of the plate on the head of a pile, mm; typical, for drawing only. */
 export const CAP_THICKNESS = 5;
 
-export function memberSolid(m: Member, mat: StickMaterial): Solid {
+/** The body of a stick; `asked` is sawn out of it for its joints, besides its own notches. */
+export function memberSolid(m: Member, mat: StickMaterial, asked: readonly Cutout[] = []): Solid {
   if (mat.pile) return pileSolid(m, mat);
-  if (m.notches?.length) return notchedSolid(m, mat);
   const f = memberFrame(m);
-  const { outline, holes } = outlineOf(mat);
   const [t0, t1] = [Math.tan(m.cutStart * RAD), Math.tan(m.cutEnd * RAD)];
+  const cutouts = mat.profile ? [] : [...ownCutouts(m, mat), ...asked];
+  if (cutouts.length) {
+    const on = (face: Cutout['face']) => cutouts.filter((c) => c.face === face).map((c) => c.outline);
+    const [far, w] = [memberLength(m) + mat.height * (Math.abs(t0) + Math.abs(t1)), mat.width / 2];
+    const sawn = sawnSolid(
+      { outline: wideOutline(m, mat), cutouts: on('wide') },
+      { outline: rect(-far, 2 * far, -w, w), cutouts: on('narrow') },
+      (along, up, side) => add(add(m.start, scale(f.dir, along)), add(scale(f.up, up), scale(f.side, side))),
+    );
+    if (sawn) return sawn;
+  }
+  const { outline, holes } = outlineOf(mat);
   // side × up = dir, so the outline runs anticlockwise seen from the end
   return prism(outline, holes, ([s, u], end) =>
     add(add(end ? m.end : m.start, scale(f.side, s)), add(scale(f.up, u), scale(f.dir, u * (end ? t1 : t0)))),
   );
 }
-
-/** A board with pieces cut out of its edges. */
-function notchedSolid(m: Member, mat: StickMaterial): Solid {
-  const f = memberFrame(m);
-  return prism(notchedOutline(m, mat), [], ([along, up], end) =>
-    add(add(m.start, scale(f.dir, along)), add(scale(f.up, up), scale(f.side, ((end ? -1 : 1) * mat.width) / 2))),
-  );
-}
-/** The larger face of a board with its notches: along it from its start, and up from its middle line. */
-export function notchedOutline(m: Member, mat: StickMaterial): Flat[] {
-  const [length, h] = [memberLength(m), mat.height / 2];
-  const edge = (sign: 1 | -1): Flat[] =>
-    (m.notches ?? [])
-      .filter((n) => Math.sign(n.deep) === sign)
-      .sort((a, b) => a.from - b.from)
-      .flatMap(({ from, to, deep }): Flat[] => {
-        const [a, b, in_] = [Math.max(0, from), Math.min(length, to), sign * h - deep];
-        return [...(a > 0 ? [[a, sign * h] as const] : []), [a, in_], [b, in_], ...(b < length ? [[b, sign * h] as const] : [])];
-      });
-  const [low, high] = [edge(-1), edge(1)];
-  const at = (list: readonly Flat[], x: number) => list.some((p) => p[0] === x);
-  return [
-    ...(at(low, 0) ? [] : [[0, -h] as const]),
-    ...low,
-    ...(at(low, length) ? [] : [[length, -h] as const]),
-    ...(at(high, length) ? [] : [[length, h] as const]),
-    ...high.reverse(),
-    ...(at(high, 0) ? [] : [[0, h] as const]),
-  ];
+/** The larger face of a stick with its ends cut: along it from its start, and up from its middle line. */
+export function wideOutline(m: Pick<Member, 'start' | 'end' | 'cutStart' | 'cutEnd'>, { height }: Pick<StickMaterial, 'height'>): Flat[] {
+  const [length, h] = [memberLength(m), height / 2];
+  const at = (from: number, cut: number, up: number): Flat => [from + up * Math.tan(cut * RAD), up];
+  return [at(0, m.cutStart, -h), at(length, m.cutEnd, -h), at(length, m.cutEnd, h), at(0, m.cutStart, h)];
 }
 
 /** How far below its head a screw pile's blade starts, mm; null for a pile without one. */
@@ -204,13 +193,13 @@ export function boxCorners(b: Pick<Box, 'origin' | 'size'>): Vec3[] {
   );
 }
 
-/** Closed solid of a drawn item; null when its material is unknown. */
-export function itemSolid(item: Item, find: (id: string) => Material | undefined): Solid | null {
+/** Closed solid of a drawn item, with what its joints ask to be sawn out of it; null when its material is unknown. */
+export function itemSolid(item: Item, find: (id: string) => Material | undefined, asked?: Cutouts): Solid | null {
   if (item.kind === 'box') return containerSolid(item) ?? boxSolid(item);
   if (item.kind === 'part') return partSolid(item);
   const mat = find(item.material);
   if (!mat) return null;
-  if (item.kind === 'member') return mat.kind === 'stick' ? memberSolid(item, mat) : null;
+  if (item.kind === 'member') return mat.kind === 'stick' ? memberSolid(item, mat, asked?.get(item.id)) : null;
   return mat.kind === 'stick' ? null : panelSolid(item, panelThickness(item, mat));
 }
 

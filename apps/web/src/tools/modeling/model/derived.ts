@@ -34,9 +34,9 @@ export function perModel<T>(work: (m: FramingModel) => T): (m: FramingModel) => 
 /** The take-off of a model with what its wood is treated with, computed once per change however many components ask. */
 export const takeoffOf = lastOf(
   (m) => {
-    const { kerf, sheetWaste, maxStock, fasteners } = m.settings;
+    const { kerf, trim, sheetWaste, maxStock, fasteners } = m.settings;
     // prices do not matter here
-    return [...(m.protect ? [protectionFor(m)] : []), m.items, kerf, sheetWaste, maxStock, fasteners, m.customMaterials, m.preset];
+    return [...(m.protect ? [protectionFor(m)] : []), m.items, kerf, trim, sheetWaste, maxStock, fasteners, m.customMaterials, m.preset];
   },
   (m): Takeoff => {
     if (!m.protect) return takeoff(m, findIn(m));

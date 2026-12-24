@@ -790,18 +790,14 @@ export const framing = {
   settings: {
     title: 'How it is counted',
     kerf: 'Saw cut',
+    trim: 'Off every crooked end',
+    trimSpare: 'from what is left',
     sheetWaste: 'Extra on sheets and rolls',
     maxStock: 'Longest I can carry',
     noLimit: 'no limit',
     currency: 'Currency',
     fasteners: 'Count screws, nails and bolts',
     how: 'Parts are laid out on the lengths sold so that little is left over. Roofing is ordered in whole sheets as long as the slope. Screws, nails and bolts of the frame are counted joint by joint, as Assembly shows them; those of roofing, sheets and membranes by area.',
-  },
-  cut: {
-    title: 'Cutting list',
-    waste: '{{value}} % left over',
-    boardFeet: '{{value}} board ft to buy',
-    bar: 'Pieces {{pieces}}, left over {{rest}}',
   },
   fastener: {
     roofScrews: 'Roofing screws',

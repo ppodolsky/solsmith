@@ -523,6 +523,7 @@ export function readSettings(v: unknown): TakeoffSettings {
     kerf: within(o.kerf, 50, DEFAULT_SETTINGS.kerf),
     sheetWaste: within(o.sheetWaste, 100, DEFAULT_SETTINGS.sheetWaste),
     maxStock: o.maxStock == null ? null : number(o.maxStock),
+    ...(o.trim != null && within(o.trim, 200, 0) > 0 && { trim: within(o.trim, 200, 0) }),
     fasteners: o.fasteners !== false,
     currency: typeof o.currency === 'string' ? o.currency : '',
     prices,

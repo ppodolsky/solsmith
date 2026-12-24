@@ -47,6 +47,22 @@ describe('the language of the building site', () => {
     }
   });
 
+  it('gives the cutting map, and the guide calls pieces the same', () => {
+    const made = run('add({ role: "stud", material: "50x150", from: [0, 0, 0], to: [0, 0, 2400] }); copy("stud", [600, 0, 0], 2); add({ role: "stud", material: "50x150", from: [3000, 0, 0], to: [3000, 0, 1200] })').state; // prettier-ignore
+    const [board] = run('cuts()', made, 2).value as [{ pieces: unknown; sticks: { count: number; pieces: string[]; lines: unknown }[] }];
+    expect(board.pieces).toMatchObject([{ mark: 'A1', count: 3, length: 2400, angles: [0, 0], cutouts: [] }, { mark: 'A2', count: 1, length: 1200 }]); // prettier-ignore
+    expect(board.sticks.reduce((n, s) => n + s.count * s.pieces.length, 0)).toBe(4);
+    expect(board.sticks[0]!.lines).toContainEqual({ at: 2400, angle: 0, side: 'beyond' });
+    expect(run('guide().flatMap((s) => s.pieces.map((p) => p.mark))', made, 2).value).toEqual(['A1', 'A2']);
+  });
+
+  it('keeps what is taken off crooked ends only when somebody asked for it', () => {
+    const asked = run('settings({ trim: 15 })').state;
+    expect(asked.model.settings.trim).toBe(15);
+    expect(fromFile(toFile('', asked.model)).model.settings).toEqual(asked.model.settings);
+    expect(run('settings({ trim: 0 })', asked, 2).state.model.settings).toEqual(EMPTY.model.settings);
+  });
+
   it('doubles the number of beams, and of rafters', () => {
     const beams = run('add({ role: "beam", material: "50x200", from: [0, 0, 0], to: [4000, 0, 0] }); copy("beam", [0, 600, 0], 3)').state;
     const r = run('spread("beam", { times: 2 }); count("beam")', beams, 2);

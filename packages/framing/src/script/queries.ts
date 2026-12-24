@@ -12,6 +12,7 @@ import { asBought, protectionOf } from '../protect';
 import { takeoff, withCoats, withFixings, type Takeoff } from '../order/takeoff';
 import { moneyOf, sumOf, withPrices, workLines } from '../prices';
 import { orderLines } from '../order/order';
+import { askedByJoints, marksOf, pieceFacts, sawPlans } from '../sawing';
 import { presetOf } from '../materials/presets';
 import { at, thingOf, worldOf } from '../file/world';
 import { finder, idsOf, some, things } from './read';
@@ -51,6 +52,11 @@ function boughtFor(model: FramingModel): Takeoff {
   const wood = protectionOf(model, finder(model));
   const bought = asBought(model, finder(model), wood);
   return withFixings(withCoats(takeoff(bought.model, bought.find), wood), model.settings.fasteners ? countFixings(jointsIn(model)) : []);
+}
+/** How to saw what is bought, for all of its sticks. */
+function sawnFor(model: FramingModel) {
+  const { model: bought, find } = asBought(model, finder(model), protectionOf(model, finder(model)));
+  return sawPlans(bought, find, takeoff(bought, find).sticks, askedByJoints(model, finder(model)));
 }
 const WORDS = { fastener: FASTENER };
 const WORK_WORDS = { stick: 'Work: cutting and fixing a stick', pile: 'Work: putting a pile in' };
@@ -146,6 +152,29 @@ export const QUERIES = {
       });
     },
   },
+  cuts: {
+    says: 'the cutting map, by material: { material, pieces, sticks }. Pieces of one shape have one mark: { mark, count, length, near, far, angles, cutouts, things }, `length` from tip to tip, `near` and `far` along the two edges of the larger face, angles in degrees from square, above 0 where the far edge reaches further; cutouts { kind, face, edge, from, to, deep } along their edge from its start. Sticks sawn alike: { stock, count, pieces, lines, rest }, lines { at, angle, side } along the near edge from one end, the blade goes "beyond" or "before" the line; mm',
+    takes: '',
+    example: 'cuts()[0].pieces.map((p) => p.mark + " " + p.length + " × " + p.count)',
+    answer: ({ model }) =>
+      json(
+        sawnFor(model).map(({ material, kinds, sticks }) => ({
+          material: material.id,
+          pieces: kinds.map((k) => {
+            const { length, near, far, cutouts } = pieceFacts(k);
+            return {
+              ...{ mark: k.mark, count: k.ids.length, length: round(length), near: round(near), far: round(far), angles: k.angles },
+              cutouts: cutouts.map(({ cutout: { kind, face }, edge, from, to, deep }) => ({ kind, face, edge, from: round(from), to: round(to), deep: round(deep) })), // prettier-ignore
+              things: k.ids,
+            };
+          }),
+          sticks: sticks.map(({ stock, ids, pieces, lines, rest }) => ({
+            ...{ stock, count: ids.length, pieces: pieces.map((p) => p.kind.mark), rest: round(rest) },
+            lines: lines.map((l) => ({ ...l, at: round(l.at) })),
+          })),
+        })),
+      ),
+  },
   joints: {
     says: 'how sticks are fastened to each other, the same ones together: { kind, places, by, d, length, count or every, force, holds, state }; `d`, `length` and `every` in mm, forces in kN, "weak" does not hold, "uncounted" cannot be relied on against the force',
     takes: 'what?',
@@ -172,7 +201,7 @@ export const QUERIES = {
     example: 'guide().map((s) => s.step)',
     answer: ({ model }) =>
       json(
-        guideOf(model, finder(model), jointsIn(model)).map((s) => ({
+        guideOf(model, finder(model), jointsIn(model), marksOf(sawnFor(model))).map((s) => ({
           step: s.kind,
           things: s.ids.length,
           pieces: s.pieces,

@@ -22,6 +22,20 @@ export function SettingsCard() {
         <Field label={named(t('settings.kerf'))} htmlFor="s-kerf">
           <LengthInput id="s-kerf" value={s.kerf} min={0} max={50} digits={1} onValue={(v) => v != null && set({ kerf: v })} />
         </Field>
+        <Field label={named(t('settings.trim'))} htmlFor="s-trim">
+          <LengthInput
+            id="s-trim"
+            value={s.trim ?? null}
+            min={0}
+            max={200}
+            digits={1}
+            allowEmpty
+            placeholder={t('settings.trimSpare')}
+            onValue={(v) => set({ trim: v ?? 0 })}
+          />
+        </Field>
+      </FieldRow>
+      <FieldRow cols={2}>
         <Field label={`${t('settings.sheetWaste')}, %`} htmlFor="s-waste">
           <NumberInput
             id="s-waste"
@@ -32,8 +46,6 @@ export function SettingsCard() {
             onValue={(v) => v != null && set({ sheetWaste: v })}
           />
         </Field>
-      </FieldRow>
-      <FieldRow cols={2}>
         <Field label={named(t('settings.maxStock'))} htmlFor="s-max">
           <LengthInput
             id="s-max"
@@ -46,6 +58,8 @@ export function SettingsCard() {
             onValue={(v) => set({ maxStock: v })}
           />
         </Field>
+      </FieldRow>
+      <FieldRow cols={2}>
         <Field label={t('settings.currency')} htmlFor="s-currency">
           <Input
             id="s-currency"

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FOOT, INCH, inches } from '@buildkit/geometry/units';
 import { sizeOf, type Material } from './materials';
 import { PRESETS } from './presets';
-import { cutMark, feetInches, feetInchesTyped, parseFeetInches, thicknessText } from './units';
+import { cutMark, feetInches, feetInchesTyped, markText, parseFeetInches, thicknessText } from './units';
 
 /** 7, 16 → 7/16; whole numbers of inches and feet in front. */
 function written(all: number, parts: number): string {
@@ -59,6 +59,11 @@ describe('a length in feet and inches', () => {
     expect([2000, 2000.005, 2000.2].map((v) => cutMark(v, 'mm'))).toEqual([2000, 2000, 2001]);
     expect([8 * FOOT, 3 * FOOT + 0.03, 3 * FOOT + 0.5].map((v) => feetInches(cutMark(v, 'ftin')))).toEqual(["8'", "3'", `3' 1/16"`]);
     expect(cutMark(16 * FOOT, 'ftin')).toBe(16 * FOOT);
+  });
+
+  it('reads a mark as finely as it was made', () => {
+    expect([1204, 1204.5, 1204.33].map((v) => markText(v, 'mm'))).toEqual(['1204', '1204.5', '1204.3']);
+    expect([30, 30 + 3 / 32, 30 + 5 / 64].map((v) => markText(v * INCH, 'ftin'))).toEqual([`2' 6"`, `2' 6 3/32"`, `2' 6 5/64"`]);
   });
 });
 

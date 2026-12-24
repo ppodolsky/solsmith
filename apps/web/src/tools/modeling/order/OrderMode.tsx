@@ -15,7 +15,7 @@ import { useEditor } from '../model/editor';
 import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
 import { WoodCard } from '../wood/WoodCard';
-import { CuttingList } from './CuttingList';
+import { CuttingMap } from '../sawing/CuttingMap';
 import { useMoney } from '../design/said';
 import { useOrder } from './lines';
 import { pricedByLine, priceUnits, reprice, typedOf, unitOf } from './prices';
@@ -184,7 +184,7 @@ export default function OrderMode() {
           {cost.isAbout && <p className="text-xs text-muted-foreground">{t('order.usual')}</p>}
         </Section>
         <WoodCard />
-        <CuttingList take={take} />
+        <CuttingMap />
         <SettingsCard />
         <NotStructural />
       </div>

@@ -728,6 +728,56 @@ test.describe('Assembly', () => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
   });
 
+  test('the cutting map says where to saw, draws a piece, keeps what is done and goes on paper', async ({ page }) => {
+    test.slow(); // 3D without a graphics card
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run: (s: string) => Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    // three of 1900, and two braces at 45° that share a cut: 1540 + 5.66 + 1340 from a stick of 3 m
+    await run(`for (let i = 0; i < 3; i++) add({ role: "stud", material: "50x150", from: [i * 600, 0, 0], to: [i * 600, 0, 1900] });
+      for (let i = 0; i < 2; i++) add({ role: "stick", material: "50x100", from: [0, 500 * (i + 1), 0], to: [1440, 500 * (i + 1), 0], cutStart: 45, cutEnd: -45 })`);
+    await page.goto('./#/modeling/order');
+    await page.getByRole('heading', { name: 'Cutting map' }).click();
+    const studs = page.getByRole('region', { name: /^Board.* 50×150$/ });
+    await expect(studs.getByText('1,900 · 3,804 · 5,708')).toBeVisible();
+    const braces = page.getByRole('region', { name: /^Board.* 50×100$/ });
+    await expect(braces.getByText('start 0 /45° · 1,540 \\45° · 2,886 /45°')).toBeVisible();
+    await braces.getByRole('button', { name: 'B1: 1,540, 2 pcs' }).click();
+    await expect(page.getByRole('img', { name: 'Piece B1' })).toBeVisible();
+    await expect(page.getByText('Both ends: 45° from square: 100 over the width')).toBeVisible();
+    await noHorizontalOverflow(page);
+
+    // what is sawn stays ticked on this device
+    await studs.getByRole('checkbox').check();
+    await expect(page.getByText('1 of 2 sticks sawn')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('1 of 2 sticks sawn')).toBeVisible();
+
+    await page.getByRole('heading', { name: 'Cutting map' }).click();
+    const card = page.getByRole('button', { name: 'Print', exact: true });
+    const csv = await saved(page, () => card.locator('..').getByRole('button', { name: 'CSV' }).click());
+    expect(csv.name).toBe('pieces.csv');
+    expect(csv.data.toString()).toMatch(/^B1,"Board.* 50×100",2,1540,1540,1340,45,-45,/m);
+    await page.evaluate(() => (window.print = () => document.body.setAttribute('data-printed', '')));
+    await card.click();
+    await expect(page.locator('body[data-printed]')).toHaveCount(1);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.print-sheet').getByRole('img', { name: 'Piece B1' })).toBeVisible();
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+
+    // the same mark on what is selected in 3D, and in the guide
+    await braces.getByRole('button', { name: 'B1: 1,540, 2 pcs' }).click();
+    await page.getByRole('link', { name: 'Show in 3D' }).click();
+    await page.getByText('Piece B1').click();
+    await expect(page.getByRole('img', { name: 'Piece B1' })).toBeVisible();
+    await page.goto('./#/modeling/assembly');
+    await page.getByRole('combobox', { name: 'Steps' }).selectOption('walls');
+    await page.getByText(/^Take/).click();
+    await expect(page.getByRole('listitem').filter({ hasText: /A1.*Board.* 50×150/ })).toBeVisible();
+  });
+
   test('wood is treated by where it stands: one choice, in the order, in the guide, and piece by piece', async ({ page }) => {
     test.slow(); // 3D without a graphics card
     await fresh(page, '/modeling/design');
