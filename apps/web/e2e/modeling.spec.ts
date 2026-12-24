@@ -248,16 +248,12 @@ test.describe('3D modeling', () => {
     // another device: nothing saved there
     await fresh(page, '/modeling/design');
     await expect(sizes).toHaveValue('ru');
-    await page
-      .getByRole('banner')
-      .locator('input[type=file]')
-      .setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
+    const projectFile = page.getByRole('banner').locator('input[type=file]');
+    await projectFile.setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
     await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
     await expect(page.getByText('In total')).toBeVisible();
 
-    await page
-      .locator('input[type=file][accept*=json]')
-      .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
+    await projectFile.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
     await expect(page.getByText('It belongs to another program.')).toBeVisible();
   });
 

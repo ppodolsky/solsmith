@@ -22,6 +22,8 @@ const section = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click();
 };
 
+/** Where the project menu takes a file; presets have their own. */
+const projectFile = (page: Page) => page.getByRole('banner').locator('input[type=file]');
 const presets = (page: Page) => page.getByRole('region', { name: 'Presets' });
 /** Opens the form of a preset. */
 const preset = async (page: Page, name: string) => {
@@ -283,7 +285,6 @@ test.describe('2D drawing without piles', () => {
     await fresh(page, '/drawing/design');
     await presets(page).getByRole('button', { name: 'New preset' }).click();
     await page.getByRole('menuitem', { name: 'Clear the drawing' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Use', exact: true }).click();
     await expect(page.getByText(/^Piles \(/)).toHaveCount(0);
     /** Clicks the canvas at a fraction of its width and height (the page may have scrolled since the last click). */
     return async (x: number, y: number) => {
@@ -420,7 +421,7 @@ test('exports DXF and opens it again as a new project', async ({ page, isMobile 
   // DXF keeps geometry only — the app says what was dropped
   await expect(page.getByText(/constraint/i).first()).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
-  await page.locator('input[type=file]').setInputFiles({ name: 'plan.dxf', mimeType: 'image/vnd.dxf', buffer: readFileSync(path) });
+  await projectFile(page).setInputFiles({ name: 'plan.dxf', mimeType: 'image/vnd.dxf', buffer: readFileSync(path) });
   await expect(page.getByText('Piles (6)')).toBeVisible();
   await page.getByRole('button', { name: 'Project menu' }).click();
   await page.getByRole('menuitem', { name: 'Projects…' }).click();
@@ -602,7 +603,7 @@ test.describe('nothing gets lost', () => {
   test('opens a file of the previous version, and says so when a file is damaged', async ({ page }) => {
     await fresh(page, '/drawing/fieldwork');
     const open = (name: string, content: unknown) =>
-      page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });
+      projectFile(page).setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });
     await open('v4.json', { kind: 'buildkit.pile-field', version: 4, name: 'From a file', ...oldItem });
     await expect(page.locator('[data-reading]').first()).toHaveValue('5858');
     await open('bad.json', { kind: 'buildkit.pile-field', version: 9, design: { something: 'else' } });
@@ -661,9 +662,11 @@ test.describe('nothing gets lost', () => {
 
   test('asks what the numbers of a point list mean', async ({ page }) => {
     await fresh(page, '/drawing/design');
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({ name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('A;100,5;100\nB;5958;100\nC;100;2338\n') });
+    await projectFile(page).setInputFiles({
+      name: 'points.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('A;100,5;100\nB;5958;100\nC;100;2338\n'),
+    });
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('radio', { name: 'millimetres' })).toHaveAttribute('aria-checked', 'true');
     await expect(dialog.getByText('3 points, 5.86 × 2.24 m')).toBeVisible();
