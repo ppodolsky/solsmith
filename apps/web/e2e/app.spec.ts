@@ -430,8 +430,10 @@ test('exports DXF and opens it again as a new project', async ({ page, isMobile 
 
 test('speaks Russian: menus, plurals and numbers', async ({ page }) => {
   await fresh(page, '/drawing/fieldwork');
-  await page.getByRole('button', { name: 'Language' }).click();
-  await page.getByRole('menuitemradio', { name: 'Русский' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'App', exact: true }).click();
+  await page.getByRole('radio', { name: 'Русский' }).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: 'Разбивка' })).toBeVisible();
   await expect(page.getByText('Следующий замер')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');

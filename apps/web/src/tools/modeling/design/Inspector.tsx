@@ -1,4 +1,4 @@
-import { FlipVertical2, RotateCw, Scissors, SlidersHorizontal, Trash2, Ungroup } from 'lucide-react';
+import { FlipVertical2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,79 +11,113 @@ import {
   boundsOf,
   memberLength,
   memberVolume,
-  piecesOf,
-  recipeOf,
   panelArea,
   panelThickness,
   whatOf,
+  type Item,
   type Member,
   type Panel,
   type Part,
   type PanelMaterial,
   type StickMaterial,
 } from '@buildkit/framing';
+import { ActionButtons } from '@/components/actions';
 import { Field, FieldRow } from '@/components/field';
 import { Fold } from '@/components/fold';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
 import { ShopLink } from '@/tools/shop/ShopLink';
 import { JointRows } from '../assembly/JointRows';
 import { useFixed } from '../assembly/joints';
-import { deleteSelection, setItems, splitInHalf, turnSelection } from '../model/actions';
+import { setItems } from '../model/actions';
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
-import { usePresetDialog } from '@/project/presets/open';
 import { doing, findIn, useProject } from '@/project/store';
 import { SubjectFields } from '../loads/SubjectFields';
-import { MaterialSelect, Section } from '../ui';
+import { MaterialSelect } from '../ui';
 import { WoodLine } from '../wood/WoodLine';
-import { MadeDialog } from './MadeDialog';
-import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
+import { useItemActions } from './itemActions';
+import { useLevelName, useLevels } from './selection';
 
 const PANEL_KINDS = ['sheet', 'cover', 'roll', 'slab'] as const;
 
-/** What is selected, and everything about it that can be typed. */
+/**
+ * What is selected: which of what it belongs to, what can be done with it, and what can be typed about
+ * it. The first two are always the same and in the same place, whatever is selected.
+ */
 export function Inspector() {
   const { t } = useTranslation('framing');
-  const { t: ta } = useTranslation('assembly');
-  const groupName = useGroupName();
-  const u = useUnits();
   const model = useProject((s) => s.model);
   const { selection, select } = useEditor();
+  const { levels, now } = useLevels();
+  const nameOf = useLevelName();
+  const actions = useItemActions();
   const items = useMemo(() => {
     const ids = new Set(selection);
     return model.items.filter((i) => ids.has(i.id));
   }, [model.items, selection]);
-  const title = useTitle(items);
-  const { show } = usePresetDialog();
-  const [remaking, setRemaking] = useState<string | null>(null);
-  const find = findIn(model);
-  const [first] = items;
-  if (!first) return null;
+  if (!items.length || !now) return null;
+  const [remove, others] = [actions.find((a) => a.isDestructive)!, actions.filter((a) => !a.isDestructive)];
+  const title = nameOf(now);
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm" aria-label={t('inspect.title')}>
+      <div className="flex h-9 items-center gap-2 pointer-coarse:h-11">
+        <h2 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', levels.length > 1 && 'sr-only')}>{title}</h2>
+        {levels.length > 1 && (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            className="min-w-0 flex-1"
+            value={now.kind}
+            onValueChange={(kind) => {
+              const next = levels.find((l) => l.kind === kind);
+              if (next) select(next.ids, levels[0]!.ids);
+            }}
+            aria-label={t('inspect.scope')}
+          >
+            {levels.map((l) => (
+              <ToggleGroupItem
+                key={l.kind}
+                value={l.kind}
+                title={nameOf(l)}
+                // the names of wholes are long, and give way
+                className={cn('px-2.5 text-xs', l.group || l.recipe ? 'min-w-0 shrink' : 'max-w-32')}
+              >
+                <span className="truncate">{nameOf(l)}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+        <Button variant="ghost" size="icon" className="shrink-0 text-destructive" onClick={remove.run} aria-label={t('inspect.delete')}>
+          <Trash2 />
+        </Button>
+      </div>
+      <ActionButtons actions={others} label={t('inspect.actions')} />
+      <Properties items={items} />
+    </section>
+  );
+}
 
+/** All that is known of what is selected, and can be typed. */
+function Properties({ items }: { items: readonly Item[] }) {
+  const { t } = useTranslation('framing');
+  const { t: ta } = useTranslation('assembly');
+  const u = useUnits();
+  const model = useProject((s) => s.model);
+  const find = findIn(model);
+  const first = items[0]!;
   const ids = items.map((i) => i.id);
   const members = items.filter((i): i is Member => i.kind === 'member');
   const panels = items.filter((i): i is Panel => i.kind === 'panel');
   const same = new Set(items.map(materialOf));
   const material = same.size === 1 ? [...same][0]! : null;
   const piles = members.filter((m) => isPileMaterial(find(m.material)));
-  const recipe = recipeOf(model, ids);
-  const own = wholeOf(items, model);
-  // a group that is all a generator made is that
-  const group = own && recipe?.made.groups.some((g) => g.id === own.id && !g.made) ? undefined : own;
-  const alike = alikeIn(model.items, first);
   const bounds = boundsOf(items.flatMap((i) => [...itemPoints(i, find)]));
-
   return (
-    <Section
-      title={title}
-      action={
-        <Button variant="ghost" size="icon-sm" className="text-destructive" onClick={deleteSelection} aria-label={t('inspect.delete')}>
-          <Trash2 />
-        </Button>
-      }
-    >
+    <>
       {first.kind === 'part' && items.every((i) => i.kind === 'part' && i.part === first.part) && (
         <ShopLink part={first.part} sets={items.length} />
       )}
@@ -99,10 +133,15 @@ export function Inspector() {
         </label>
       )}
       {panels.length === items.length && (
-        <label className="grid gap-1.5 text-sm font-medium">
-          {t('draw.material')}
-          <MaterialSelect kinds={PANEL_KINDS} value={material} onValue={(id) => id && setItems(ids, { material: id })} />
-        </label>
+        <div className="flex items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium">
+            {t('draw.material')}
+            <MaterialSelect kinds={PANEL_KINDS} value={material} onValue={(id) => id && setItems(ids, { material: id })} />
+          </label>
+          <Button variant="outline" className="h-9 shrink-0" onClick={() => doing.now('flip', whatOf(model, ids))}>
+            <FlipVertical2 /> {t('inspect.flip')}
+          </Button>
+        </div>
       )}
       {panels.length > 0 && <SubjectFields panels={panels} />}
       {items.length === 1 && first.kind === 'member' && <MemberFields m={first} mat={find(first.material) as StickMaterial | undefined} />}
@@ -110,6 +149,7 @@ export function Inspector() {
       {items.length === 1 && first.kind === 'panel' && <PanelFields p={first} mat={find(first.material) as PanelMaterial | undefined} />}
       {bounds && (
         <p className="text-xs text-muted-foreground">
+          {items.length > 1 && `${t('inspect.many', { count: items.length })} · `}
           {t('inspect.size')}{' '}
           <span className="font-mono">{(['x', 'y', 'z'] as const).map((k) => u.bare(bounds.max[k] - bounds.min[k])).join(' × ')}</span>
         </p>
@@ -120,53 +160,7 @@ export function Inspector() {
         </Fold>
       )}
       <WoodLine ids={ids} />
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={turnSelection}>
-          <RotateCw /> {t('inspect.turn')}
-        </Button>
-        {items.length === 1 && first.kind === 'member' && !piles.length && (
-          <Button variant="outline" size="sm" onClick={() => splitInHalf(first.id)}>
-            <Scissors /> {t('inspect.split')}
-          </Button>
-        )}
-        {panels.length > 0 && panels.length === items.length && (
-          <Button variant="outline" size="sm" onClick={() => doing.now('flip', whatOf(model, ids))}>
-            <FlipVertical2 /> {t('inspect.flip')}
-          </Button>
-        )}
-        {alike.length > items.length && (
-          <Button variant="outline" size="sm" onClick={() => select(alike)} title={material ? u.name(find(material)!) : undefined}>
-            {t('inspect.alike', { count: alike.length })}
-          </Button>
-        )}
-        {group && (
-          <>
-            <Button variant="outline" size="sm" onClick={() => select(group.ids)}>
-              {t('inspect.whole', { name: groupName(group) })}
-            </Button>
-            {group.made && (
-              <Button variant="outline" size="sm" onClick={() => setRemaking(group.id)}>
-                <SlidersHorizontal /> {t('add.change')}
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" onClick={() => doing.now('ungroup', group.id)}>
-              <Ungroup /> {t('inspect.ungroup')}
-            </Button>
-          </>
-        )}
-      </div>
-      {recipe && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="max-w-full" onClick={() => select(piecesOf(model, recipe).map((i) => i.id))}>
-            <span className="truncate">{t('inspect.whole', { name: recipe.name })}</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => show({ do: 'remake', recipe })}>
-            <SlidersHorizontal /> {t('add.change')}
-          </Button>
-        </div>
-      )}
-      {remaking && <MadeDialog id={remaking} onClose={() => setRemaking(null)} />}
-    </Section>
+    </>
   );
 }
 

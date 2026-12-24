@@ -30,7 +30,7 @@ import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Sa
 import { ByHandLine } from './ByHandLine';
 import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
-import { baseName } from './selection';
+import { baseName, selectMade } from './selection';
 
 type Spec = RoofChoice & Safe & { readonly ground?: number | null };
 
@@ -122,7 +122,8 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
     if (!made) return;
     if (!group) remembered = { preset, said: difference(usual, chosen), auto: w.auto };
     useProject.getState().do([...opened, command]);
-    useEditor.getState().select([]);
+    if (group) selectMade(group.id);
+    else useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();
   };

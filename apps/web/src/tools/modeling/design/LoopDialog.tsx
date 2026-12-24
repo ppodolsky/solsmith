@@ -9,6 +9,7 @@ import { heatIn, useHeatUnits } from '../heat/report';
 import { useEditor } from '../model/editor';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
+import { selectMade } from './selection';
 
 /** Pipes in the ground for a heat pump; with `group` other ones in place of those that are there. */
 export function LoopDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
@@ -31,7 +32,8 @@ export function LoopDialog({ group, onClose }: { group?: Group; onClose: () => v
   const add = () => {
     if (!made) return;
     useProject.getState().do([command]);
-    useEditor.getState().select([]);
+    if (group) selectMade(group.id);
+    else useEditor.getState().select([]);
     onClose();
   };
   const len = (k: 'deep' | 'apart' | 'length' | 'width' | 'step' | 'depth', min: number, max: number) => (

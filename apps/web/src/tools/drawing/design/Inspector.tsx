@@ -120,11 +120,29 @@ export function Inspector({ ops }: { ops: CadOps }) {
       : oneLine
         ? t('inspector.line')
         : t('inspector.selected', { n: String(selection.length) });
+  const removeLabel =
+    selection.length > 1
+      ? t('inspector.deleteItems', { count: selection.length })
+      : t(pile ? 'inspector.deletePile' : onePoint ? 'inspector.deletePoint' : 'inspector.deleteLine');
   const pointName = (id: string) => labelOf(id) || t('inspector.pointItem');
 
   return (
     <Card className="gap-4 py-4">
-      <CardHeader className="px-4">
+      <CardHeader className="relative px-4 pr-14">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute -top-2 right-3 text-destructive"
+          aria-label={removeLabel}
+          title={removeLabel}
+          onClick={() => {
+            const elements = piles.filter((p) => pointIds.includes(p.point)).map((p) => p.id);
+            ops.remove({ points: pointIds, lines: lineIds, elements });
+            select([]);
+          }}
+        >
+          <Trash2 />
+        </Button>
         <CardTitle className="flex flex-wrap items-center gap-2">
           {title}
           {pile?.shared && <Badge variant="secondary">{t('inspector.sharedJoint')}</Badge>}
@@ -162,6 +180,11 @@ export function Inspector({ ops }: { ops: CadOps }) {
         )}
       </CardHeader>
       <CardContent className="space-y-4 px-4">
+        {onePoint && !pile && (
+          <Button variant="outline" size="sm" className="w-full" onClick={() => addPileOn(onePoint.id)}>
+            <LandPlot /> {t('inspector.putPile')}
+          </Button>
+        )}
         {onePoint && (
           <FieldRow cols={pile ? 3 : 2}>
             {pile && (
@@ -310,11 +333,6 @@ export function Inspector({ ops }: { ops: CadOps }) {
           </div>
         ))}
         {oneLine && helper(oneLine.construction, (construction) => updateLine(oneLine.id, { construction }))}
-        {onePoint && !pile && (
-          <Button variant="outline" size="sm" className="w-full" onClick={() => addPileOn(onePoint.id)}>
-            <LandPlot /> {t('inspector.putPile')}
-          </Button>
-        )}
         <div className="space-y-1.5">
           <Label>
             {selection.length > 1
@@ -327,25 +345,6 @@ export function Inspector({ ops }: { ops: CadOps }) {
             <p className="text-xs text-muted-foreground">{t('inspector.noConstraints')}</p>
           )}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full text-destructive hover:text-destructive"
-          onClick={() => {
-            const elements = piles.filter((p) => pointIds.includes(p.point)).map((p) => p.id);
-            ops.remove({ points: pointIds, lines: lineIds, elements });
-            select([]);
-          }}
-        >
-          <Trash2 />{' '}
-          {selection.length === 1
-            ? pile
-              ? t('inspector.deletePile')
-              : onePoint
-                ? t('inspector.deletePoint')
-                : t('inspector.deleteLine')
-            : t('inspector.deleteItems', { count: selection.length })}
-        </Button>
       </CardContent>
     </Card>
   );

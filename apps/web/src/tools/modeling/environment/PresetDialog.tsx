@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LengthInput } from '../LengthInput';
 import { useMaterialLanguage, usePriceUnit } from '../model/derived';
-import { Choice, FormDialog, Part } from './form';
+import { Choice, FormDialog, Part } from '../design/form';
 import { MaterialDialog } from './MaterialDialog';
 
 /** Changes an own preset: what parts start with, which sizes are offered, units and currency. */

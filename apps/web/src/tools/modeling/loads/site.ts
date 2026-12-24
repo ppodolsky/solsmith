@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   groundOf,
@@ -16,6 +16,7 @@ import {
 import { emptySite, frostDepth, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator } from '@/lib/format';
 import { perModel, useUnits, type ProjectUnits } from '../model/derived';
+import { OtherSurroundings, useSurroundings } from '../model/surroundings';
 import { doing, findIn, useProject } from '@/project/store';
 
 const BY_PRESET: Readonly<Record<string, CodeId | null>> = { ru: 'ru', eu: 'eu', uk: 'eu', us: 'us', ca: 'ca', au: null };
@@ -25,11 +26,10 @@ export const baseOf = (preset: FramingModel['preset']): string => (typeof preset
 
 /** The site as the user set it, else an empty one under the code of the project's preset. */
 export function useSite(): LoadSite | null {
-  const site = useProject((s) => s.model.site);
-  const preset = useProject((s) => s.model.preset);
+  const { site, preset } = useSurroundings();
   return useMemo(() => siteOf({ site, preset }), [site, preset]);
 }
-function siteOf({ site, preset }: Pick<FramingModel, 'site' | 'preset'>): LoadSite | null {
+export function siteOf({ site, preset }: Pick<FramingModel, 'site' | 'preset'>): LoadSite | null {
   const code = site?.code ?? BY_PRESET[baseOf(preset)] ?? null;
   return site ?? (code && { code, ...emptySite(code) });
 }
@@ -44,6 +44,10 @@ export function setSite(site: LoadSite): void {
     .map((k) => (k === 'margin' ? (['safety', safetyOf(site)] as const) : ([k, site[k] ?? null] as const)));
   if (said.length) doing.typed('site', Object.fromEntries(said));
 }
+
+/** Takes over a changed site, wherever the one that is looked at belongs. */
+export const useSetSite = (): ((site: LoadSite) => void) => useContext(OtherSurroundings)?.setSite ?? setSite;
+export const isKnown = (site: LoadSite | null) => site?.snow != null && site.wind != null;
 
 /** What of the site matters to this model: the soil under what stands in or on it, the weight of a container. */
 export const mattersIn = perModel((model): { readonly soil: boolean; readonly box: boolean } => {
@@ -107,4 +111,10 @@ export function useLoadUnits(): LoadUnits {
   };
 }
 
-export const usePresetBase = (): string => baseOf(useProject((s) => s.model.preset));
+/** What of the site to ask for. Of a project that is not there yet nobody knows whether it has a container. */
+export function useMatters(): ReturnType<typeof mattersIn> {
+  const own = mattersIn(useProject((s) => s.model));
+  return useContext(OtherSurroundings) ? { soil: true, box: false } : own;
+}
+
+export const usePresetBase = (): string => baseOf(useSurroundings().preset);

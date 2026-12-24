@@ -19,6 +19,7 @@ export const project = {
   menu: {
     label: 'Project menu',
     savedOnDevice: 'Saved automatically on this device',
+    environment: 'Its environment…',
     openFile: 'Open file…',
     saveFile: 'Save as file',
     saveDrawing: 'Drawing for other CAD',

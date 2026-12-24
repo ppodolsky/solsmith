@@ -11,6 +11,13 @@ export const common = {
   close: 'Close',
   theme: { label: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
   language: { label: 'Language' },
+  settings: {
+    title: 'Settings',
+    description: 'What projects are built in, and how the app looks.',
+    environment: 'Environment',
+    project: 'This project',
+    app: 'App',
+  },
   /** The same project in 2D or 3D. */
   view: {
     label: '2D or 3D',

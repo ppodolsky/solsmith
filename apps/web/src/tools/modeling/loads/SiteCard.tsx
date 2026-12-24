@@ -22,13 +22,12 @@ import {
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
-import { useProject } from '@/project/store';
 import { Section } from '../ui';
 import { useUnits } from '../model/derived';
 import type { Quantity } from '../model/units';
 import { QuantityInput } from '../QuantityInput';
 import { SafetyField } from '../SafetyField';
-import { frostOf, mattersIn, setSite, usePresetBase, useSite } from './site';
+import { frostOf, isKnown, mattersIn, useMatters, usePresetBase, useSetSite, useSite } from './site';
 
 /** Where the numbers of the site are looked up. */
 const SOURCE: Readonly<Record<CodeId, DocId>> = { ru: 'sp20', eu: 'en1991-1-3', us: 'asce7-22', ca: 'nbc2020' };
@@ -47,10 +46,20 @@ const kept = (site: LoadSite | null): Partial<LoadSite> => {
 /** The code, and what its maps say about the place; with what is needed less often folded away. */
 export function SiteCard() {
   const { t } = useTranslation('loads');
-  const site = useSite();
-  const matters = mattersIn(useProject((s) => s.model));
   return (
     <Section title={t('site.title')}>
+      <SiteForm />
+    </Section>
+  );
+}
+
+/** The same without a frame of its own, for the settings: of the project, or of those to come. */
+export function SiteForm() {
+  const site = useSite();
+  const setSite = useSetSite();
+  const matters = useMatters();
+  return (
+    <>
       <SiteFields matters={matters} />
       {site && (
         <>
@@ -62,7 +71,7 @@ export function SiteCard() {
           <More key={site.code} site={site} matters={matters} />
         </>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -104,14 +113,17 @@ export function SiteLine({ model }: { model: FramingModel }) {
 
 type Matters = ReturnType<typeof mattersIn>;
 
-const isKnown = (site: LoadSite | null) => site?.snow != null && site.wind != null;
 const measured = (code: CodeId, load: 'snow' | 'wind') => (CODES[code].site[load].unit === 'm/s' ? 'speed' : 'pressure');
-const change = (site: LoadSite, patch: Partial<LoadSite>) => setSite({ ...site, ...patch });
+function useChange(site: LoadSite): (patch: Partial<LoadSite>) => void {
+  const setSite = useSetSite();
+  return (patch) => setSite({ ...site, ...patch });
+}
 
 /** All that has to be said about the place. */
 function SiteFields({ matters }: { matters: Matters }) {
   const { t } = useTranslation('loads');
   const site = useSite();
+  const setSite = useSetSite();
   const base = usePresetBase();
   return (
     <>
@@ -158,6 +170,7 @@ function Named({ label, q }: { label: string; q: Quantity }) {
 }
 
 function Weather({ site }: { site: LoadSite }) {
+  const change = useChange(site);
   const { t } = useTranslation('loads');
   const u = useUnits();
   const spec = CODES[site.code].site;
@@ -173,7 +186,7 @@ function Weather({ site }: { site: LoadSite }) {
           max={max}
           allowEmpty
           placeholder="—"
-          onValue={(v) => change(site, { [load]: v })}
+          onValue={(v) => change({ [load]: v })}
         />
       );
     const options = districts.map((d) => (
@@ -189,7 +202,7 @@ function Weather({ site }: { site: LoadSite }) {
           id="l-wind"
           className="[&>select]:font-sans"
           value={chosen}
-          onChange={(e) => change(site, { wind: districts.find((d) => d.name === e.target.value)?.value ?? null })}
+          onChange={(e) => change({ wind: districts.find((d) => d.name === e.target.value)?.value ?? null })}
         >
           <option value="">{t('site.choose')}</option>
           {options}
@@ -203,7 +216,7 @@ function Weather({ site }: { site: LoadSite }) {
         onChange={(e) => {
           const town = RU_TOWNS.find(([name]) => name === e.target.value);
           const snow = town?.[1] ?? districts.find((d) => d.name === e.target.value)?.value ?? null;
-          change(site, { snow, ...(town && { place: town[0] }) });
+          change({ snow, ...(town && { place: town[0] }) });
         }}
       >
         <option value="">{t('site.choose')}</option>
@@ -238,7 +251,7 @@ function Weather({ site }: { site: LoadSite }) {
             max={spec.rain.max}
             allowEmpty
             placeholder="—"
-            onValue={(rain) => change(site, { rain })}
+            onValue={(rain) => change({ rain })}
           />
         </Field>
       )}
@@ -250,6 +263,7 @@ const asksFrost = (site: LoadSite) => !!site.soil && site.soil !== 'gravel' && s
 
 /** What it stands in, and how deep that freezes. */
 function Ground({ site }: { site: LoadSite }) {
+  const change = useChange(site);
   const { t } = useTranslation('loads');
   const frost = frostOf(site);
   return (
@@ -259,7 +273,7 @@ function Ground({ site }: { site: LoadSite }) {
           id="l-soil"
           className="[&>select]:font-sans"
           value={site.soil ?? ''}
-          onChange={(e) => change(site, { soil: SOILS.find((s) => s === e.target.value) })}
+          onChange={(e) => change({ soil: SOILS.find((s) => s === e.target.value) })}
         >
           <option value="">{t('site.choose')}</option>
           {SOILS.map((s) => (
@@ -280,7 +294,7 @@ function Ground({ site }: { site: LoadSite }) {
                 value={site.water ?? 'usual'}
                 onChange={(e) => {
                   const water = GROUND_WATER.find((w) => w === e.target.value);
-                  change(site, { water: water === 'usual' ? undefined : water });
+                  change({ water: water === 'usual' ? undefined : water });
                 }}
               >
                 {GROUND_WATER.map((w) => (
@@ -301,6 +315,7 @@ function Ground({ site }: { site: LoadSite }) {
 }
 
 function FrostField({ site }: { site: LoadSite }) {
+  const change = useChange(site);
   const { t } = useTranslation('loads');
   const frost = frostOf(site);
   return (
@@ -314,7 +329,7 @@ function FrostField({ site }: { site: LoadSite }) {
         allowEmpty
         placeholder="—"
         usual={frost?.depth}
-        onValue={(v) => change(site, { frost: v ?? undefined })}
+        onValue={(v) => change({ frost: v ?? undefined })}
       />
       {frost == null && <p className="text-xs leading-relaxed text-muted-foreground">{t('site.frostHint')}</p>}
     </Field>
@@ -341,6 +356,7 @@ function Help({ code }: { code: CodeId }) {
 
 /** What has a usual answer. */
 function More({ site, matters }: { site: LoadSite; matters: Matters }) {
+  const change = useChange(site);
   const { t } = useTranslation('loads');
   const spec = CODES[site.code].site;
   const terrains = t(`site.terrains.${site.code}`, { returnObjects: true }) as Record<string, string>;
@@ -357,7 +373,7 @@ function More({ site, matters }: { site: LoadSite; matters: Matters }) {
           id="l-terrain"
           className="[&>select]:font-sans"
           value={site.terrain}
-          onChange={(e) => change(site, { terrain: e.target.value })}
+          onChange={(e) => change({ terrain: e.target.value })}
         >
           {spec.terrains.map((x) => (
             <option key={x} value={x}>
@@ -367,12 +383,7 @@ function More({ site, matters }: { site: LoadSite; matters: Matters }) {
         </NativeSelect>
       </Field>
       <Field label={t('site.timber')} htmlFor="l-timber">
-        <NativeSelect
-          id="l-timber"
-          className="[&>select]:font-sans"
-          value={grade}
-          onChange={(e) => change(site, { timber: e.target.value })}
-        >
+        <NativeSelect id="l-timber" className="[&>select]:font-sans" value={grade} onChange={(e) => change({ timber: e.target.value })}>
           {grades.map((g) => (
             <option key={g.id} value={g.id}>
               {gradeName(g.id)}
@@ -392,7 +403,7 @@ function More({ site, matters }: { site: LoadSite; matters: Matters }) {
             max={40}
             allowEmpty
             usual={ISO1496.rating.value}
-            onValue={(v) => change(site, { cargo: v ?? undefined })}
+            onValue={(v) => change({ cargo: v ?? undefined })}
           />
         </Field>
       )}
@@ -403,6 +414,7 @@ function More({ site, matters }: { site: LoadSite; matters: Matters }) {
 
 /** The nearest place whose frost is known, by region. */
 function FrostPlaces({ site }: { site: LoadSite }) {
+  const change = useChange(site);
   const { t } = useTranslation('loads');
   const regions = useMemo(() => {
     const by = new Map<string, FrostPlace[]>();
@@ -415,7 +427,7 @@ function FrostPlaces({ site }: { site: LoadSite }) {
         id="l-nearest"
         className="[&>select]:font-sans"
         value={site.place ?? ''}
-        onChange={(e) => setSite({ ...site, place: e.target.value || undefined, frost: undefined })}
+        onChange={(e) => change({ place: e.target.value || undefined, frost: undefined })}
       >
         <option value="">{t('site.choose')}</option>
         {regions.map(([region, places]) => (

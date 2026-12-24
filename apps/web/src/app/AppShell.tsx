@@ -1,4 +1,4 @@
-import { Languages, Monitor, Moon, Sun } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useParams } from 'react-router';
@@ -8,27 +8,26 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { useStorageTrouble } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { AccountMenu } from './AccountMenu';
 import type { ToolDescriptor } from './registry';
-import { useTheme, type ThemePref } from './theme';
+import { useSettings } from './settings';
+import { SettingsDialog } from './SettingsDialog';
+import { useTheme } from './theme';
 import { toolById, TOOLS } from './tools';
 
-/** Top bar: product, current tool, its modes (Design / Field work …), project menu and theme. */
+/** Top bar: product, current tool, its modes (Design / Field work …), project menu and settings. */
 export function AppShell() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { toolId } = useParams();
   const tool = toolById(toolId) ?? TOOLS[0]!;
   const [theme, setTheme] = useTheme();
+  const { show } = useSettings();
   const { unsaved } = useStorageTrouble();
-  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const ProjectMenu = tool.ProjectMenu;
   const nameOf = (o: ToolDescriptor) => t(`tools.${o.id}.name` as 'tools.drawing.name', { defaultValue: o.name });
   const toolName = nameOf(tool);
@@ -37,14 +36,6 @@ export function AppShell() {
   }, [toolName, t]);
 
   const logo = <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-7 rounded-md" />;
-  const themeChoices = (
-    <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePref)}>
-      <DropdownMenuRadioItem value="light">{t('theme.light')}</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="dark">{t('theme.dark')}</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="system">{t('theme.system')}</DropdownMenuRadioItem>
-    </DropdownMenuRadioGroup>
-  );
-
   return (
     <div className="flex h-full flex-col">
       <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
@@ -132,36 +123,15 @@ export function AppShell() {
             </nav>
             {ProjectMenu && <ProjectMenu />}
             <AccountMenu />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t('language.label')}>
-                  <Languages />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup value={i18n.language} onValueChange={(v) => setLanguage(v as Language)}>
-                  {LANGUAGES.map((l) => (
-                    <DropdownMenuRadioItem key={l.code} value={l.code} lang={l.code}>
-                      {l.name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-                {/* phones: the theme lives here too, so the bar has room */}
-                <div className="sm:hidden">
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>{t('theme.label')}</DropdownMenuLabel>
-                  {themeChoices}
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('theme.label')}>
-                  <ThemeIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">{themeChoices}</DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('settings.title')}
+              title={t('settings.title')}
+              onClick={() => show('environment')}
+            >
+              <Settings />
+            </Button>
           </div>
         </div>
       </header>
@@ -173,6 +143,7 @@ export function AppShell() {
       <main className="min-h-0 flex-1">
         <Outlet />
       </main>
+      <SettingsDialog theme={theme} onTheme={setTheme} />
     </div>
   );
 }

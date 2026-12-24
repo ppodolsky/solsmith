@@ -9,7 +9,7 @@ import { parseNum } from '@/lib/format';
 import { uid } from '@/lib/id';
 import { useUnits } from '../model/derived';
 import { QuantityInput } from '../QuantityInput';
-import { Choice, FormDialog, Len, Part } from './form';
+import { Choice, FormDialog, Len, Part } from '../design/form';
 
 /** What can be typed in; blocks, windows and what is poured come from the catalogue. */
 const KINDS = ['stick', 'metal', 'sheet', 'cover', 'roll', 'slab'] as const;

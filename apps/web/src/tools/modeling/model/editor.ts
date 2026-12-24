@@ -68,6 +68,8 @@ export type StickAlign = 'bottom' | 'centre' | 'top';
 interface EditorState {
   readonly tool: FrameTool;
   readonly selection: readonly string[];
+  /** What was picked in the drawing: from there the panel goes up to all of its kind or the whole roof, and back. */
+  readonly origin: readonly string[];
   /** Taps add to the selection (phones have no Shift). */
   readonly multi: boolean;
   /** Points picked so far with the current tool. */
@@ -83,15 +85,30 @@ interface EditorState {
   readonly surface: string;
   readonly hidden: readonly Layer[];
   readonly message: string | null;
+  /** The group whose choices are being changed. */
+  readonly changing: string | null;
   /** What there is to know about the last thing made from a preset. */
   readonly notes: readonly Note[];
   setTool(tool: FrameTool): void;
-  select(ids: readonly string[]): void;
+  /** `origin`: what it was picked by, when that is not all of it. */
+  select(ids: readonly string[], origin?: readonly string[]): void;
   patch(
     p: Partial<
       Pick<
         EditorState,
-        'multi' | 'hover' | 'lock' | 'level' | 'grid' | 'align' | 'copies' | 'stick' | 'surface' | 'picked' | 'message' | 'notes'
+        | 'multi'
+        | 'hover'
+        | 'lock'
+        | 'level'
+        | 'grid'
+        | 'align'
+        | 'copies'
+        | 'stick'
+        | 'surface'
+        | 'picked'
+        | 'message'
+        | 'notes'
+        | 'changing'
       >
     >,
   ): void;
@@ -108,6 +125,7 @@ export function drawWith(preset: FramingModel['preset']): Pick<EditorState, 'sti
 export const useEditor = create<EditorState>()((set) => ({
   tool: 'select',
   selection: [],
+  origin: [],
   multi: false,
   picked: [],
   hover: null,
@@ -118,9 +136,10 @@ export const useEditor = create<EditorState>()((set) => ({
   ...drawWith(useProject.getState().model.preset),
   hidden: [],
   message: null,
+  changing: null,
   notes: [],
   setTool: (tool) => set({ tool, picked: [], hover: null, lock: null, message: null }),
-  select: (selection) => set({ selection }),
+  select: (selection, origin = selection) => set({ selection, origin }),
   patch: (p) => set(p),
   toggleLayer: (layer) => set((s) => ({ hidden: s.hidden.includes(layer) ? s.hidden.filter((l) => l !== layer) : [...s.hidden, layer] })),
 }));

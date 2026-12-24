@@ -1,9 +1,10 @@
-import { Box, Download, FilePlus2, FolderOpen, MoreVertical, Upload } from 'lucide-react';
+import { Box, Download, MapPin, FilePlus2, FolderOpen, MoreVertical, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { emptyModel, FileError } from '@buildkit/framing';
+import { FileError } from '@buildkit/framing';
 import { FORMATS, type FormatId } from '@buildkit/interop/formats';
 import type { MeshFormat } from '@buildkit/mesh';
+import { useSettings } from '@/app/settings';
 import { useLibrary } from '@/app/sketches';
 import {
   AlertDialog,
@@ -30,7 +31,7 @@ import { warningText } from '@/i18n/interop';
 import { download, fileBase } from '@/lib/file';
 import type { ImportedDesign, PointList } from '@/tools/drawing/model/interop';
 import { blankProject } from '@/tools/drawing/model/project';
-import { startPreset } from '@/tools/modeling/model/presets';
+import { startModel } from '@/tools/modeling/model/presets';
 import { joined, readFile, writeProject } from './language';
 import { openAsNew, startAutosave, startNew } from './library';
 import { LibrarySheet } from './LibrarySheet';
@@ -42,7 +43,6 @@ const FORMATS_3D: readonly MeshFormat[] = ['3mf', 'stl', 'obj'];
 const OPENED = ['json', ...FORMATS.filter((x) => x.canImport).flatMap((x) => x.extensions)];
 
 const baseName = (file: string) => file.replace(/\.[^.]+$/, '');
-const start = () => emptyModel(startPreset());
 
 // the converters are only needed once a file is opened or exported
 const interop = () => import('@/tools/drawing/model/interop');
@@ -77,13 +77,13 @@ export function ProjectMenu() {
 
   const openDrawing = (from: string, { doc, warnings }: ImportedDesign) => {
     const sheet = blankProject();
-    openAsNew(joined({ name: baseName(from), model: start() }, { ...sheet, design: { ...sheet.design, doc } }));
+    openAsNew(joined({ name: baseName(from), model: startModel() }, { ...sheet, design: { ...sheet.design, doc } }));
     if (warnings.length) setNotice({ title: t('menu.opened', { file: from }), lines: warnings.map(warningText) });
   };
   const openFile = async (f: File) => {
     try {
       if (/\.json$/i.test(f.name)) {
-        const project = readFile(await f.text(), start());
+        const project = readFile(await f.text(), startModel());
         openAsNew({ ...project, name: project.name || baseName(f.name) });
       } else {
         const r = await (await interop()).importDesign(f, { head: useProject.getState().design.defaults.head });
@@ -125,6 +125,9 @@ export function ProjectMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={startNew}>
             <FilePlus2 /> {t('new')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => useSettings.getState().show('project')}>
+            <MapPin /> {t('menu.environment')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => file.current?.click()}>

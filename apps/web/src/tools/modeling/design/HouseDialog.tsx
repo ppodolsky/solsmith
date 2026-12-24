@@ -36,6 +36,7 @@ import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Sa
 import { ByHandLine } from './ByHandLine';
 import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
+import { selectMade } from './selection';
 
 /** A house as it is being chosen: `warm` has all of its layers, else it is a frame of studs. */
 interface Draft {
@@ -129,7 +130,8 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
     if (!made) return;
     if (!group) remembered = { preset, place: model.site?.place, draft: { warm, spec: chosen }, auto: w.auto };
     useProject.getState().do([command]);
-    useEditor.getState().select([]);
+    if (group) selectMade(group.id);
+    else useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();
   };

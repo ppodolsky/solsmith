@@ -27,6 +27,12 @@ const saved = async (page: Page, click: () => Promise<void>) => {
   const [file] = await Promise.all([page.waitForEvent('download'), click()]);
   return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
 };
+/** The sizes of the project, in the settings; Esc goes back to the drawing. */
+const openSizes = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'This project' }).click();
+  return page.getByRole('combobox', { name: 'Standard sizes' });
+};
 const buildRoof = async (page: Page) => {
   await page.getByRole('button', { name: 'Roof', exact: true }).click();
   await page.getByRole('button', { name: 'Build the roof' }).click();
@@ -36,7 +42,8 @@ const buildRoof = async (page: Page) => {
 test.describe('3D modeling', () => {
   test('a roof over a container becomes an order list with volumes, prices and CSV', async ({ page }) => {
     await fresh(page, '/modeling/design');
-    await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue('ru');
+    await expect(await openSizes(page)).toHaveValue('ru');
+    await page.keyboard.press('Escape');
     await expect(page.getByText('Sizes are a starting point, not proof of strength')).toBeVisible();
     await buildRoof(page);
     await page.getByText('Check before you build:').click();
@@ -173,6 +180,80 @@ test.describe('3D modeling', () => {
     await expect.poll(rafters).toBe(all);
   });
 
+  test('new projects start with the environment of the settings, and each can have its own', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    const [sizes, snow] = [page.getByLabel('Standard sizes'), page.locator('#l-snow')];
+    const tab = (name: string) => settings.getByRole('radio', { name, exact: true }).click();
+    const startNew = async () => {
+      await page.getByRole('button', { name: 'Project menu' }).click();
+      await page.getByRole('menuitem', { name: 'New project' }).click();
+    };
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await sizes.selectOption('eu');
+    await snow.fill('1.8');
+    await snow.press('Tab');
+    await noHorizontalOverflow(page);
+    // the open project has nothing in it and nothing of its own yet
+    await tab('This project');
+    await expect(sizes).toHaveValue('eu');
+    await expect(snow).toHaveValue('1.8');
+    await expect(settings.getByRole('button', { name: 'Take my defaults' })).toBeDisabled();
+
+    await snow.fill('3');
+    await snow.press('Tab');
+    await tab('Environment');
+    await expect(snow).toHaveValue('1.8');
+    await tab('This project');
+    await expect(snow).toHaveValue('3');
+    await settings.getByRole('button', { name: 'Take my defaults' }).click();
+    await expect(snow).toHaveValue('1.8');
+    await snow.fill('2.4');
+    await snow.press('Tab');
+    await settings.getByRole('button', { name: 'Make my defaults' }).click();
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+
+    await page.reload();
+    await buildRoof(page);
+    await startNew();
+    await expect.poll(async () => (await model(page)).items.length).toBe(0);
+    const { preset, site } = await model(page);
+    expect([preset, site.code, site.snow]).toEqual(['eu', 'eu', 2.4]);
+  });
+
+  test('from a piece to its roof and back the actions stay where they are, and nothing below moves', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await buildRoof(page);
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.4 } });
+    const panel = page.getByRole('region', { name: 'Selected' });
+    const steps = panel.getByRole('radio');
+    const actions = panel.getByRole('group', { name: 'What to do with it' }).getByRole('button');
+    const places = async () => {
+      const lower = await page.getByRole('heading', { name: 'In total' }).boundingBox();
+      const own = await Promise.all((await actions.all()).map(async (b) => [await b.innerText(), await b.boundingBox()]));
+      return JSON.stringify([own, lower]);
+    };
+    const piece = await panel.getByRole('heading').innerText();
+    const before = await places();
+    const whole = (await model(page)).groups[0].name as string;
+    await steps.last().click();
+    await expect(panel.getByRole('heading')).toHaveText(whole);
+    expect(await places()).toBe(before);
+    await steps.first().click();
+    await expect(panel.getByRole('heading')).toHaveText(piece);
+    expect(await places()).toBe(before);
+
+    // what is of the whole roof says so by going to it, and it is still there afterwards
+    await actions.filter({ hasText: 'Change' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(panel.getByRole('heading')).toHaveText(whole);
+    await noHorizontalOverflow(page);
+  });
+
   test('the menu of a post copies it to where the next click is', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);
@@ -185,10 +266,10 @@ test.describe('3D modeling', () => {
     await canvas.click({ button: 'right', position: middle });
     const menu = page.getByRole('menu');
     // one part first, the whole roof one step further
-    await menu.getByRole('menuitem', { name: /^All of/ }).click();
-    await expect(page.getByRole('heading', { name: /^\d+ parts$/ })).toBeVisible();
+    await menu.getByRole('menuitemradio', { name: /^Roof/ }).last().click();
+    await expect(page.getByRole('heading', { name: (await model(page)).groups[0].name })).toBeVisible();
     await canvas.click({ button: 'right', position: middle });
-    await menu.getByRole('menuitem', { name: /^Only this/ }).click();
+    await menu.getByRole('menuitemradio').first().click();
     await canvas.click({ button: 'right', position: middle });
     await menu.getByRole('menuitem', { name: 'Copy' }).click();
     await canvas.hover({ position: { x: middle.x + 40, y: middle.y + 60 } });
@@ -275,7 +356,7 @@ test.describe('3D modeling', () => {
   test('changing the country asks about parts, shows what gets smaller, and can be undone', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);
-    const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
+    const sizes = await openSizes(page);
     const materials = async () => new Set<string>((await model(page)).items.map((i: { material?: string }) => i.material ?? 'box'));
     await sizes.selectOption('us');
     const ask = page.getByRole('alertdialog');
@@ -286,12 +367,15 @@ test.describe('3D modeling', () => {
     await expect(sizes).toHaveValue('us');
     expect((await materials()).has('ru-50x200')).toBe(true);
 
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Undo' }).click();
+    await openSizes(page);
     await expect(sizes).toHaveValue('ru');
     await sizes.selectOption('us');
     await ask.getByRole('button', { name: 'Swap the parts too' }).click();
     await expect.poll(async () => (await materials()).has('na-2x8')).toBe(true);
     expect([...(await materials())].filter((m) => m.startsWith('ru-'))).toEqual([]);
+    await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Order list' }).click();
     await expect(page.getByText('Lumber 2×8').first()).toBeVisible();
     await expect(page.getByText(/ft³/).first()).toBeVisible();
@@ -299,14 +383,14 @@ test.describe('3D modeling', () => {
 
   test('an own preset is kept on the device and travels in the project file', async ({ page }) => {
     await fresh(page, '/modeling/design');
-    await page.getByText('My sizes and materials').click();
+    const sizes = await openSizes(page);
     await page.getByRole('button', { name: 'Save as my sizes' }).click();
     await page.getByLabel('Name', { exact: true }).fill('My sawmill');
     await page.getByLabel('Rafters', { exact: true }).selectOption({ label: 'Board 50×150' });
     await page.getByLabel('Rafter spacing, mm').fill('500');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    const sizes = page.getByRole('combobox', { name: 'Standard sizes' });
     await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Roof', exact: true }).click();
     await page.getByText('Frame Board 50×150').click();
     await expect(page.getByLabel('Rafters', { exact: true }).locator('option:checked')).toHaveText('Board 50×150');
@@ -319,10 +403,14 @@ test.describe('3D modeling', () => {
     const file = await saved(page, () => menu('Save as file'));
     // another device: nothing saved there
     await fresh(page, '/modeling/design');
+    await openSizes(page);
     await expect(sizes).toHaveValue('ru');
+    await page.keyboard.press('Escape');
     const projectFile = page.getByRole('banner').locator('input[type=file]');
     await projectFile.setInputFiles({ name: 'roof.json', mimeType: 'application/json', buffer: file.data });
+    await openSizes(page);
     await expect(sizes.locator('option:checked')).toHaveText('My sawmill');
+    await page.keyboard.press('Escape');
     await expect(page.getByText('In total')).toBeVisible();
 
     await projectFile.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"x"}') });
@@ -343,11 +431,12 @@ test.describe('3D modeling', () => {
     await expect.poll(async () => (await model(page)).items.length).toBe(15);
 
     // an own steel section is drawn with like any other
-    await page.getByText('My sizes and materials').click();
+    await openSizes(page);
     await page.getByRole('button', { name: 'Add my own' }).click();
     await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Steel by length' });
     await page.getByLabel('Name', { exact: true }).fill('My tube');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Draw a stick' }).click();
     await page.getByLabel('Material', { exact: true }).selectOption({ label: 'My tube 60×60×3' });
     const canvas = page.locator('canvas');
@@ -885,7 +974,7 @@ test.describe('loads by building codes', () => {
       const context = await browser.newContext({ baseURL, timezoneId, locale: 'ru-RU' });
       const page = await context.newPage();
       await fresh(page, '/modeling/design');
-      await expect(page.getByRole('combobox', { name: 'Standard sizes' })).toHaveValue(sizes);
+      await expect(await openSizes(page)).toHaveValue(sizes);
       await context.close();
     }
   });

@@ -12,7 +12,7 @@ export const reachOf = (e: TapEvent): number => (e.touch ? 14 : 5);
 export function take(id: string, add: boolean): void {
   const s = useEditor.getState();
   const whole = madeTogether(useProject.getState().model.items, id);
-  if (!add) s.select(whole);
+  if (!add) s.select(whole, [id]);
   else if (s.selection.includes(id)) s.select(s.selection.filter((x) => !whole.includes(x)));
   else s.select([...new Set([...s.selection, ...whole])]);
 }

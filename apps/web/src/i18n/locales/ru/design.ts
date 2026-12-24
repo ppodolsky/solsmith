@@ -77,7 +77,7 @@ export const design: Translation<typeof en> = {
     constraintsBetween_few: '{{count}} ограничения между ними',
     constraintsBetween_many: '{{count}} ограничений между ними',
     constraintsBetween_other: '{{count}} ограничения между ними',
-    noConstraints: 'Пока нет — используйте панель инструментов над чертежом.',
+    noConstraints: 'Пока нет — кнопки для связей — на чертеже.',
     circle: 'Окружность',
     text: 'Текст',
     radius: 'Радиус, мм',

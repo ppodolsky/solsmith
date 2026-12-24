@@ -6,6 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Steady } from '@/components/steady';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useAssistant } from '@/project/assistant';
@@ -189,7 +190,9 @@ export default function DesignMode() {
       }
       panel={
         <>
-          <Inspector ops={ops} />
+          <Steady by={selection} isEmpty={!selection.length}>
+            <Inspector ops={ops} />
+          </Steady>
           <LayersCard />
           <PresetsCard view="2d" selected={selection.length} />
           <Suspense>

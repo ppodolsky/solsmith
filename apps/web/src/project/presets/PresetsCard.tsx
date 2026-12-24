@@ -98,7 +98,8 @@ export function PresetsCard({ view, selected, selectedName = '', forms = NO_FORM
           const Icon = ICONS[id] ?? Package;
           const said = about?.(id);
           return (
-            <Button key={id} variant="outline" className="h-auto min-w-0 flex-col py-3 whitespace-normal" onClick={() => use(id)}>
+            // as high with a line about the selected thing as without, so that nothing below moves
+            <Button key={id} variant="outline" className="h-auto min-h-24 min-w-0 flex-col py-3 whitespace-normal" onClick={() => use(id)}>
               <Icon /> {name}
               {said && <span className="max-w-full truncate text-xs font-normal text-muted-foreground">{said}</span>}
             </Button>

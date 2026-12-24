@@ -13,6 +13,13 @@ export const common: Translation<typeof en> = {
   close: 'Закрыть',
   theme: { label: 'Тема', light: 'Светлая', dark: 'Тёмная', system: 'Как в системе' },
   language: { label: 'Язык' },
+  settings: {
+    title: 'Настройки',
+    description: 'Условия, в которых строятся проекты, и вид приложения.',
+    environment: 'Окружение',
+    project: 'Этот проект',
+    app: 'Приложение',
+  },
   view: {
     label: '2D или 3D',
     to2d: 'Плоско, сверху (2D)',

@@ -3,7 +3,7 @@ import { uid } from '@/lib/id';
 import { migrateV1, V1_KEY } from '@/tools/drawing/model/migrate';
 import { parseProject } from '@/tools/drawing/model/parse';
 import { blankProject, newProject, type ProjectData } from '@/tools/drawing/model/project';
-import { startPreset } from '@/tools/modeling/model/presets';
+import { startModel, startPreset } from '@/tools/modeling/model/presets';
 import { joined, type Whole } from './language';
 import type { OpenProject } from './store';
 
@@ -114,7 +114,7 @@ function startsIn3d(): boolean {
 }
 
 /** What a new project starts with: its wood gets the usual treatment. Those that are there already are asked first. */
-const start = () => ({ ...emptyModel(startPreset()), protect: DEFAULT_PROTECT });
+const start = () => ({ ...startModel(), protect: DEFAULT_PROTECT });
 /** The very first drawing is an example, a 20′ container on piles; in 3D the site is empty. */
 export const example = (): Whole => joined({ name: '', model: start() }, newProject());
 export const blank = (): Whole => joined({ name: '', model: start() }, null);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { anchors, pick, v3, type Snap, type Vec3, withAll, withClamps } from '@buildkit/framing';
+import { Steady } from '@/components/steady';
 import { Workbench } from '@/components/workbench';
 import { useCoarsePointer } from '@/lib/pointer';
 import { useAssistant } from '@/project/assistant';
@@ -17,7 +18,7 @@ import { PresetsCard } from './PresetsCard';
 import { GripLayer } from './Grips';
 import { useGrips } from './pulling';
 import { Inspector } from './Inspector';
-import { SizesCard } from './SizesCard';
+import { MadeDialog } from './MadeDialog';
 import { itemLayer, shapesOf } from './scene';
 import { SummaryCard } from './SummaryCard';
 import { Toolbar } from './Toolbar';
@@ -33,7 +34,7 @@ const selectedIds = () => useEditor.getState().selection;
 export default function DesignMode() {
   const { t } = useTranslation('framing');
   const model = useProject((s) => s.model);
-  const { tool, selection, picked, hover, lock, level, hidden, message } = useEditor();
+  const { tool, selection, origin, picked, hover, lock, level, hidden, message, changing, patch } = useEditor();
   const seen = useProject((s) => s.seen);
   const { preset, customMaterials } = model;
   const find = useMemo(() => findIn({ preset, customMaterials }), [preset, customMaterials]);
@@ -46,8 +47,9 @@ export default function DesignMode() {
   // an undo can take selected items away
   useEffect(() => {
     const known = new Set(model.items.map((i) => i.id));
-    if (selection.some((id) => !known.has(id))) useEditor.getState().select(selection.filter((id) => known.has(id)));
-  }, [model.items, selection]);
+    const there = (ids: readonly string[]) => ids.filter((id) => known.has(id));
+    if (selection.some((id) => !known.has(id))) useEditor.getState().select(there(selection), there(origin));
+  }, [model.items, selection, origin]);
 
   const shapes = useMemo(() => shapesOf(model, selection, hidden), [model, selection, hidden]);
   const snaps = useMemo(
@@ -239,15 +241,17 @@ export default function DesignMode() {
         }
         panel={
           <>
-            <Inspector />
+            <Steady by={selection} isEmpty={!selection.length}>
+              <Inspector />
+            </Steady>
             <SummaryCard />
             <PresetsCard />
-            <SizesCard />
             <HistoryCard />
             <NotStructural />
           </>
         }
       />
+      {changing && <MadeDialog id={changing} onClose={() => patch({ changing: null })} />}
       {menu && <ItemMenu {...menu} onCarry={(tool) => carrying.hang(tool, menu.point, menu.sight)} onClose={() => setMenu(null)} />}
     </div>
   );

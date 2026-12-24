@@ -22,7 +22,7 @@ import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Sa
 import { ByHandLine } from './ByHandLine';
 import { useByHand } from './byhand';
 import { AutoChip, WorkedLine } from './WorkedLine';
-import { baseName } from './selection';
+import { baseName, selectMade } from './selection';
 
 /** Piles in rows: which, how long, how far apart; with `group` other ones in place of those made here. */
 export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
@@ -57,7 +57,8 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const add = () => {
     if (!made) return;
     useProject.getState().do([command]);
-    useEditor.getState().select([]);
+    if (group) selectMade(group.id);
+    else useEditor.getState().select([]);
     onClose();
   };
   return (

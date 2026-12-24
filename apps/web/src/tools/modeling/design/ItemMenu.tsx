@@ -1,38 +1,24 @@
-import {
-  ArrowDownToLine,
-  BookmarkPlus,
-  BoxSelect,
-  Copy,
-  FlipHorizontal2,
-  FlipVertical2,
-  Layers2,
-  Move3d,
-  RotateCw,
-  Scissors,
-  SquareMousePointer,
-  Trash2,
-  Triangle,
-} from 'lucide-react';
+import { ArrowDownToLine, BookmarkPlus, Copy, Move3d, Triangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { baseAmong, isPileMaterial, MIRRORS, type Mirror } from '@buildkit/framing';
+import { baseAmong } from '@buildkit/framing';
+import type { Action } from '@/components/actions';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { deleteSelection, mirrorSelection, splitInHalf, turnSelection } from '../model/actions';
 import { useEditor } from '../model/editor';
 import { kitHere, usePresetDialog } from '@/project/presets/open';
-import { findIn, useProject } from '@/project/store';
-import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
+import { useProject } from '@/project/store';
+import { useItemActions } from './itemActions';
+import { levelsOf, useGroupName, useLevelName, useTitle, wholeOf } from './selection';
 import { TOOL_KEYS } from './tools';
-
-/** By their looks: lucide names them after the line in the middle. */
-const MIRROR_ICONS = { frontBack: FlipHorizontal2, leftRight: FlipVertical2 } as const;
 
 /** What can be done with a thing, where it was right-clicked (or pressed and held). */
 export function ItemMenu({
@@ -50,24 +36,21 @@ export function ItemMenu({
 }) {
   const { t } = useTranslation('framing');
   const groupName = useGroupName();
+  const nameOf = useLevelName();
   const model = useProject((s) => s.model);
   const { selection, select } = useEditor();
   const { show } = usePresetDialog();
+  const actions = useItemActions();
   const items = model.items.filter((i) => selection.includes(i.id));
   const title = useTitle(items);
   const one = model.items.find((i) => i.id === id);
-  const oneTitle = useTitle(one ? [one] : []);
   if (!one || !items.length) return null;
   const whole = wholeOf(items, model);
   // on a container or a house, not on the roof over it
   const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
-  const alike = alikeIn(model.items, one);
-  const canSplit = items.length === 1 && one.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
-  // one rafter in a mirror is hardly what anybody means: it is the roof
-  const mirror = (way: Mirror) => {
-    if (whole && !whole.plan) select(whole.ids);
-    mirrorSelection(way);
-  };
+  // from the thing that was clicked, whatever was selected before
+  const levels = levelsOf(model, [id]);
+  const now = levels.find((l) => l.ids.length === selection.length && l.ids.every((x) => selection.includes(x)));
   const keep = () => {
     const kit = kitHere('3d', true);
     if (kit) show({ do: 'keep', kit, name: whole ? groupName(whole) : '' });
@@ -83,32 +66,36 @@ export function ItemMenu({
         className="max-w-72 min-w-52 pointer-coarse:[&_[data-slot=dropdown-menu-shortcut]]:hidden pointer-coarse:[&_[role=menuitem]]:py-2.5"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{title}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => onCarry('copy')}>
-          <Copy /> {t('menu.copy')} <DropdownMenuShortcut>{TOOL_KEYS.copy}</DropdownMenuShortcut>
-        </DropdownMenuItem>
+        {/* the same as in the panel: what, then what to do with it, what goes away last */}
+        {levels.length > 1 ? (
+          <DropdownMenuRadioGroup
+            value={now?.kind ?? ''}
+            onValueChange={(kind) => select(levels.find((l) => l.kind === kind)?.ids ?? selection, [id])}
+          >
+            {levels.map((l) => (
+              <DropdownMenuRadioItem key={l.kind} value={l.kind}>
+                <span className="truncate">{nameOf(l)}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        ) : (
+          <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{title}</DropdownMenuLabel>
+        )}
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => onCarry('move')}>
           <Move3d /> {t('tool.move')} <DropdownMenuShortcut>{TOOL_KEYS.move}</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={turnSelection}>
-          <RotateCw /> {t('inspect.turn')}
+        <DropdownMenuItem onSelect={() => onCarry('copy')}>
+          <Copy /> {t('menu.copy')} <DropdownMenuShortcut>{TOOL_KEYS.copy}</DropdownMenuShortcut>
         </DropdownMenuItem>
-        {MIRRORS.map((way) => {
-          const Icon = MIRROR_ICONS[way];
-          return (
-            <DropdownMenuItem key={way} onSelect={() => mirror(way)}>
-              <Icon /> {t(`menu.mirror.${way}`)}
-            </DropdownMenuItem>
-          );
-        })}
-        {canSplit && (
-          <DropdownMenuItem onSelect={() => splitInHalf(one.id)}>
-            <Scissors /> {t('inspect.split')}
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuSeparator />
+        {actions
+          .filter((a) => !a.isDestructive)
+          .flatMap(plain)
+          .map(entry)}
+        <DropdownMenuSeparator />
         {base && (
           <>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => show({ do: 'make', id: 'roof' })}>
               <Triangle /> {t('menu.roof')}
             </DropdownMenuItem>
@@ -117,30 +104,20 @@ export function ItemMenu({
             </DropdownMenuItem>
           </>
         )}
-        <DropdownMenuSeparator />
-        {items.length > 1 && (
-          <DropdownMenuItem onSelect={() => select([one.id])}>
-            <SquareMousePointer /> <span className="truncate">{t('menu.only', { name: oneTitle })}</span>
-          </DropdownMenuItem>
-        )}
-        {whole && whole.ids.length > items.length && (
-          <DropdownMenuItem onSelect={() => select(whole.ids)}>
-            <BoxSelect /> <span className="truncate">{t('inspect.whole', { name: groupName(whole) })}</span>
-          </DropdownMenuItem>
-        )}
-        {alike.length > 1 && (
-          <DropdownMenuItem onSelect={() => select(alike)}>
-            <Layers2 /> {t('inspect.alike', { count: alike.length })}
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem onSelect={keep}>
           <BookmarkPlus /> {t('menu.keep')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={deleteSelection}>
-          <Trash2 /> {t('menu.delete')}
-        </DropdownMenuItem>
+        {actions.filter((a) => a.isDestructive).map(entry)}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
+
+/** In a menu every way of doing something is a line of its own. */
+const plain = (a: Action): readonly Action[] => a.ways ?? [a];
+const entry = ({ id, icon: Icon, label, run, isOff, isDestructive }: Action) => (
+  <DropdownMenuItem key={id} disabled={isOff} onSelect={run} {...(isDestructive && { variant: 'destructive' as const })}>
+    <Icon /> {label}
+  </DropdownMenuItem>
+);

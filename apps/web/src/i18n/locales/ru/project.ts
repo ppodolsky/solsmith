@@ -30,6 +30,7 @@ export const project: Translation<typeof en> = {
   menu: {
     label: 'Меню проекта',
     savedOnDevice: 'Сохраняется автоматически на этом устройстве',
+    environment: 'Окружение проекта…',
     openFile: 'Открыть файл…',
     saveFile: 'Сохранить в файл',
     saveDrawing: 'Чертёж для других программ',

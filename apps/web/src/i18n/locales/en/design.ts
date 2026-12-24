@@ -69,7 +69,7 @@ export const design = {
     constraints_other: '{{count}} constraints',
     constraintsBetween_one: '{{count}} constraint between them',
     constraintsBetween_other: '{{count}} constraints between them',
-    noConstraints: 'None yet — use the toolbar above the drawing.',
+    noConstraints: 'None yet — use the buttons on the drawing.',
     circle: 'Circle',
     text: 'Text',
     radius: 'Radius, mm',

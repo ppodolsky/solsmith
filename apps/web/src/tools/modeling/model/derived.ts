@@ -16,6 +16,7 @@ import {
 } from '@buildkit/framing';
 import { findIn, useProject } from '@/project/store';
 import { boughtOf, lastOf, protectionFor } from './protection';
+import { useSurroundings } from './surroundings';
 import { unitsIn, type Units } from './units';
 
 /** Keeps what is worked out from a model for as long as that model is there, however many components ask. */
@@ -54,13 +55,13 @@ export function useMaterialLanguage(): Language {
 
 /** The preset of the project, own changes applied. */
 export function usePreset(): StandardSizes {
-  const preset = useProject((s) => s.model.preset);
+  const { preset } = useSurroundings();
   return useMemo(() => presetOf(preset), [preset]);
 }
 
 /** Currency of the prices: typed in the project, else the preset's. */
 export function useCurrency(): string {
-  const own = useProject((s) => s.model.settings.currency);
+  const { currency: own } = useSurroundings();
   const { currency } = usePreset();
   return own || currency;
 }
@@ -86,7 +87,6 @@ export function usePriceUnit(): (u: PriceUnit) => string {
 
 /** Materials on offer: the preset's and the project's own. */
 export function useMaterials(): readonly Material[] {
-  const preset = useProject((s) => s.model.preset);
-  const customMaterials = useProject((s) => s.model.customMaterials);
+  const { preset, customMaterials } = useSurroundings();
   return useMemo(() => offered({ preset, customMaterials }), [preset, customMaterials]);
 }
