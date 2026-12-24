@@ -60,7 +60,14 @@ export type DocId =
   | 'iso13788'
   | 'recuperator'
   | 'ashrae'
-  | 'power';
+  | 'power'
+  | 'en335'
+  | 'wpa'
+  | 'awpa'
+  | 'ircWood'
+  | 'nbcWood'
+  | 'sp28'
+  | 'sp2';
 
 /** Whether its numbers are used here: in full, through published excerpts, or not at all. */
 export type DocUse = 'read' | 'excerpts' | 'none';
@@ -99,6 +106,8 @@ export interface NormDoc {
       | 'air'
       | 'sun'
       | 'damp'
+      | 'decay'
+      | 'fire'
       | 'climate';
     readonly clause: string;
   }[];
@@ -139,7 +148,10 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://meganorm.ru/mega_doc/norm/grafik/0/sp_64_13330_2017_svod_pravil_derevyannye_konstruktsii.html',
     free: true,
     use: 'read',
-    clauses: [{ about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10, 8.13, T 18' }],
+    clauses: [
+      { about: 'timber', clause: '6.1, T 3, T 4, 6.10, 7.2, 7.3, 7.9, 7.10, 8.13, T 18' },
+      { about: 'decay', clause: '9.50' },
+    ],
   },
   sp15: {
     id: 'sp15',
@@ -901,5 +913,88 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: false,
     use: 'excerpts',
     clauses: [{ about: 'heat', clause: 'T 1, 8.1, 9.1' }],
+  },
+  en335: {
+    id: 'en335',
+    code: 'eu',
+    number: 'EN 335:2013',
+    title: { en: 'Durability of wood: use classes', ru: 'Долговечность древесины: классы использования' },
+    edition: { en: '2013, as told by the Wood Protection Association', ru: '2013, в изложении Wood Protection Association' },
+    url: 'https://standards.iteh.ai/catalog/standards/cen/e5d368b1-2232-47e2-8349-ee85cb6c895b/en-335-2013',
+    free: false,
+    use: 'excerpts',
+    clauses: [{ about: 'decay', clause: 'T 1' }],
+  },
+  wpa: {
+    id: 'wpa',
+    code: 'eu',
+    number: 'WPA TW 8–10',
+    title: { en: 'Treated wood: classes, penetration and service life', ru: 'Пропитанная древесина: классы, глубина и срок службы' },
+    edition: { en: 'guidance notes of the Wood Protection Association', ru: 'памятки Wood Protection Association' },
+    url: 'https://www.metsagroup.com/globalassets/metsa-wood/attachments/uk-docs/understanding-use-class-4.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'decay', clause: 'TW 8, TW 9, TW 10' }],
+  },
+  awpa: {
+    id: 'awpa',
+    code: 'us',
+    number: 'AWPA U1',
+    title: { en: 'Use categories of treated wood', ru: 'Категории применения пропитанной древесины' },
+    edition: { en: 'U1-25, excerpt', ru: 'U1-25, выдержки' },
+    url: 'https://awpa.com/images/2025/U1-25_excerpt.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'decay', clause: '2, UC1–UC4A' }],
+  },
+  ircWood: {
+    id: 'ircWood',
+    code: 'us',
+    number: 'IRC R317',
+    title: {
+      en: 'International Residential Code: protection against decay',
+      ru: 'Международный жилищный кодекс: защита дерева от гниения',
+    },
+    edition: { en: '2018–2021, as told by JLC; R317.3 as printed by ICC', ru: '2018–2021, в изложении JLC; R317.3 в публикации ICC' },
+    url: 'https://www.iccsafe.org/wp-content/uploads/2018SC-IRC_R317.3.pdf',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'decay', clause: 'R317.1, R317.3' }],
+  },
+  nbcWood: {
+    id: 'nbcWood',
+    code: 'ca',
+    number: 'NBC 9.3.2.9',
+    title: { en: 'National Building Code of Canada: wood near the ground', ru: 'Национальный строительный кодекс Канады: дерево у земли' },
+    edition: {
+      en: 'intents of the 2005 code; 9.23.2.3 by the code of Ontario',
+      ru: 'пояснения к кодексу 2005 года; 9.23.2.3 по кодексу Онтарио',
+    },
+    url: 'https://codes-guides.nrc.ca/IA/05NBC/nbc05ei005091.html',
+    free: true,
+    use: 'excerpts',
+    clauses: [{ about: 'decay', clause: '9.3.2.9, 9.23.2.3' }],
+  },
+  sp28: {
+    id: 'sp28',
+    code: 'ru',
+    number: 'СП 28.13330.2017',
+    title: { en: 'Protection of structures against corrosion', ru: 'Защита строительных конструкций от коррозии' },
+    edition: { en: 'with amendments, as of May 2022', ru: 'с изменениями, на май 2022' },
+    url: 'https://polus-user-doc.readthedocs.io/ru/latest/_downloads/98794e915492ec41fec1586edace5dfe/8.%20%D0%A1%D0%9F%2028.13330.2017.%20%D0%A1%D0%B2%D0%BE%D0%B4%20%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D0%BB.%20%D0%97%D0%B0%D1%89%D0%B8%D1%82%D0%B0%20%D1%81%D1%82%D1%80%D0%BE%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D1%85%20%D0%BA%D0%BE%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%86.rtf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'decay', clause: '6.5–6.14, T Р.1, T С.1, T Т.1' }],
+  },
+  sp2: {
+    id: 'sp2',
+    code: 'ru',
+    number: 'СП 2.13130.2020',
+    title: { en: 'Fire protection: fire resistance of buildings', ru: 'Системы противопожарной защиты: огнестойкость' },
+    edition: { en: 'with changes to November 2025', ru: 'с изменениями на ноябрь 2025' },
+    url: 'https://legalacts.ru/doc/prikaz-mchs-rossii-ot-12032020-n-151-ob-utverzhdenii/',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'fire', clause: '5.4.5, 6.5.6' }],
   },
 };

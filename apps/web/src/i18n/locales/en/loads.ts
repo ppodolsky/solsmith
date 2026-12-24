@@ -319,6 +319,8 @@ export const loads = {
       air: 'air',
       sun: 'sunlight',
       damp: 'damp',
+      decay: 'rot',
+      fire: 'fire',
       climate: 'climate',
     },
   },

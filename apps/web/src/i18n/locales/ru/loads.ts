@@ -332,6 +332,8 @@ export const loads: Translation<typeof en> = {
       air: 'воздух',
       sun: 'солнце',
       damp: 'влага',
+      decay: 'гниение',
+      fire: 'огонь',
       climate: 'климат',
     },
   },

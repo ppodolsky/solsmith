@@ -38,6 +38,7 @@ import { SP71 } from './sp71';
 import { BFS, DIN1946, EN16798, EN17037, FI1009, FI1010, GEG, ISO13788, ISO6946, LBN002, RECUPERATOR, WT } from './warm/eu';
 import { STO012 } from './warm/frost';
 import { IECC, IRC_AIR, NBC936 } from './warm/na';
+import { AWPA, EN335, IRC_WOOD, NBC_WOOD, SP2, SP28, WPA } from './wood';
 import { GOST30494, SANPIN, SP50, SP55, SP60 } from './warm/ru';
 
 export type { Entry } from './entry';
@@ -101,6 +102,13 @@ export {
   SP55,
   SP60,
   STO012,
+  AWPA,
+  EN335,
+  IRC_WOOD,
+  NBC_WOOD,
+  SP2,
+  SP28,
+  WPA,
 };
 export { BTU } from './warm/na';
 export type { MostHeat } from './warm/eu';
@@ -158,4 +166,11 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   iso6946: ISO6946,
   iso13788: ISO13788,
   recuperator: RECUPERATOR,
+  en335: EN335,
+  wpa: WPA,
+  awpa: AWPA,
+  ircWood: IRC_WOOD,
+  nbcWood: NBC_WOOD,
+  sp28: SP28,
+  sp2: SP2,
 };

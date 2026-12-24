@@ -32,4 +32,5 @@ export const SP64 = {
     crush: 0.3,
     ofThicker: 0.6,
   }),
+  pad: entry('9.50', 'between wood and concrete or masonry it lies on', 'a layer of waterproofing'),
 };

@@ -44,4 +44,14 @@ export const PRACTICE = {
   ),
   blocks: entry('makers of aerated blocks', 'every which row gets bars, and mm a lintel lies on the wall', { bars: 4, lintel: 200 }),
   curve: entry('usual', '°C of the heating water when it is 20 °C outside', 24),
+  // protection of wood
+  rainSlope: entry('DIN 68800-2, from memory', '° from level at which driven rain is taken to come under an eave', 60),
+  splash: entry('DIN 68800-2, from memory', 'mm above the ground that rain splashes up to', 300),
+  trims: entry('own estimate', 'mm that ridge caps and trims cover past the edges of roofing', 100),
+  clear: entry('IRC R317.1 (5), taken for all', 'mm that boards of walls have to be off the ground at least', 152),
+  ledge: entry('own estimate', 'mm: on a face up as wide as that water stays', 45),
+  sunny: entry('own estimate', '° either side of south-west within which sun and rain wear a wall out sooner', 100),
+  spare: entry('own estimate', 'share of paint and preservative that stays in cans and on brushes', 0.1),
+  grooves: entry('own estimate', 'how much more there is to paint on boards with profiles than the wall they cover', 1.1),
+  canSize: entry('own estimate', 'what a can costs grows as its litres to this power, so large ones are cheaper by the litre', 0.7),
 } as const;
