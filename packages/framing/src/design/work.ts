@@ -126,7 +126,7 @@ const lately = new Map<string, { readonly choice: Choice; readonly found: Found<
 function keyOf(wish: Wish, { around }: Plan<Choice>, looking?: Looking): string {
   const { by, auto, base, instead } = wish;
   const { origin, on: _, under: __, ...choice } = wish.choice;
-  const { items, groups, heat: ___, protect: ____, ...rest } = around;
+  const { items, groups, heat: ___, protect: ____, energy: _____, ...rest } = around;
   const from = around.land ? { x: 0, y: 0 } : ((base?.footprint.origin ?? origin ?? { x: 0, y: 0 }) as { x: number; y: number });
   const { site } = around;
   const safe = new Map(groups.map((g) => [g.id, safetyAsked(site, g.made?.with.safety)]));

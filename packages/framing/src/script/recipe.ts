@@ -78,7 +78,7 @@ export function withoutRecipe<P extends Project>(p: P, r: Recipe): P {
 }
 
 /** Parts of a project that a generator may ask about but has no business to change, or it cannot be run again. */
-const AROUND = ['preset', 'site', 'heat', 'land', 'joints', 'settings'] as const;
+const AROUND = ['preset', 'site', 'heat', 'energy', 'land', 'joints', 'settings'] as const;
 const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** What these commands made, unless they did something else as well. */

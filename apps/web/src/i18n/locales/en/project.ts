@@ -110,6 +110,7 @@ export const project = {
       terrace: 'Terrace',
       loop: 'Ground loop',
       warmth: 'Heating and air',
+      energy: 'Heating and energy prices',
       make: 'Made',
       remake: 'Made again',
       cheapen: 'Made cheaper',

@@ -147,6 +147,8 @@ export interface World {
   readonly site?: LoadSite;
   /** Who lives there, how it is aired and heated. */
   readonly heat?: FramingModel['heat'];
+  /** What warms it, and money for a kWh. */
+  readonly energy?: FramingModel['energy'];
   readonly land?: FramingModel['land'];
   readonly joints?: FramingModel['joints'];
   /** How wood is protected and finished. */
@@ -198,6 +200,7 @@ export function worldOf(name: string, m: FramingModel): World {
     sizes: m.preset,
     ...(m.site && { site: m.site }),
     ...(m.heat && { heat: m.heat }),
+    ...(m.energy && { energy: m.energy }),
     ...(m.land && { land: m.land }),
     ...(m.joints && { joints: m.joints }),
     ...(m.protect && { protect: m.protect }),
@@ -225,6 +228,7 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
       settings: raw.settings ?? {},
       site: raw.site,
       heat: raw.heat,
+      energy: raw.energy,
       land: raw.land,
       joints: raw.joints,
       protect: raw.protect,

@@ -52,6 +52,7 @@ export * from './generate/bases';
 export { lengthOf, placeTerrace, usualTerrace, type PlacedTerrace, type TerraceChoice } from './generate/terrace-choice';
 export { SIDES, type Side } from './generate/region';
 export * from './heat';
+export * from './energy';
 export * from './protect';
 export * from './strength/regulated';
 export * from './strength';

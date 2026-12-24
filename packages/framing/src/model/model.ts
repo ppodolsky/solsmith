@@ -1,5 +1,5 @@
 import type { GroundWater, SoilId } from '@buildkit/physics';
-import type { CodeId, FloorUse, RecuperatorKind, Site, Subject } from '@buildkit/norms';
+import type { CodeId, FloorUse, Fuel, RecuperatorKind, Site, Subject } from '@buildkit/norms';
 import type { Land } from '@buildkit/terrain';
 import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { JointSpecs } from '../joints';
@@ -268,6 +268,16 @@ export const DEFAULT_HEAT: HeatPlan = {
   flow: 35,
 };
 
+/** What can warm a house beside a loop in the ground, which is drawn. */
+export const HEAT_SOURCES = ['electric', 'air', 'gas', 'pellets', 'district'] as const;
+export type HeatSource = (typeof HEAT_SOURCES)[number];
+/** What is said about the energy of a house; what is left out is as usual in its country. */
+export interface EnergyPlan {
+  readonly source?: HeatSource;
+  /** Money for a kWh, in that of the project. */
+  readonly prices?: Readonly<Partial<Record<Fuel, number>>>;
+}
+
 export interface FramingModel {
   /** Whose sizes and habits it uses. An own preset travels inside, so a file opens the same anywhere. */
   readonly preset: BuiltInId | OwnPreset;
@@ -279,6 +289,8 @@ export interface FramingModel {
   readonly site?: LoadSite;
   /** Left out until somebody has said something about warmth. */
   readonly heat?: HeatPlan;
+  /** What warms it and what a kWh costs, where that is not as usual. */
+  readonly energy?: EnergyPlan;
   /** The surveyed ground it stands on; level at 0 when left out. */
   readonly land?: Land;
   /** How sticks are fastened, where that is not as usual. */

@@ -43,6 +43,7 @@ export type DocId =
   | 'iso13370'
   | 'sp131new'
   | 'sp50'
+  | 'sp50old'
   | 'gost30494'
   | 'sp55'
   | 'sp60'
@@ -62,6 +63,11 @@ export type DocId =
   | 'iso6946'
   | 'iso13788'
   | 'recuperator'
+  | 'recs'
+  | 'ceud'
+  | 'need'
+  | 'ember'
+  | 'boilers'
   | 'ashrae'
   | 'power'
   | 'en335'
@@ -666,9 +672,23 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: true,
     use: 'read',
     clauses: [
-      { about: 'heat', clause: 'T 3, T 4, T 5, T 6, T М.1' },
+      { about: 'heat', clause: 'T 3, T 4, T 5, T 6, T М.1, T 14, Б.1–Б.7' },
       { about: 'damp', clause: '5.7, T Ж.1' },
     ],
+  },
+  sp50old: {
+    id: 'sp50old',
+    code: 'ru',
+    number: 'СП 50.13330.2012',
+    title: { en: 'Thermal protection of buildings, the edition before', ru: 'Тепловая защита зданий, прежняя редакция' },
+    edition: {
+      en: 'only for the letters of energy classes, which the edition of 2024 has no more',
+      ru: 'только ради букв классов энергосбережения: в редакции 2024 года их нет',
+    },
+    url: 'https://mpkm.org/attachments/get/835/sp50.13330.2012-teplovaya-zaschita-zdaniy.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'T 15' }],
   },
   gost30494: {
     id: 'gost30494',
@@ -775,7 +795,7 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     url: 'https://www.gesetze-im-internet.de/geg/BJNR172810020.html',
     free: true,
     use: 'read',
-    clauses: [{ about: 'heat', clause: 'Anlage 1' }],
+    clauses: [{ about: 'heat', clause: '§ 82, Anlage 1, Anlage 9, Anlage 10' }],
   },
   fi1010: {
     id: 'fi1010',
@@ -886,6 +906,61 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     free: false,
     use: 'excerpts',
     clauses: [{ about: 'damp', clause: 'T 2, 4.2' }],
+  },
+  recs: {
+    id: 'recs',
+    code: 'us',
+    number: 'EIA RECS 2020',
+    title: { en: 'What homes in the USA use', ru: 'Сколько тратят дома в США' },
+    edition: { en: 'tables CE1.1 and CE3.1, homes of 2020', ru: 'таблицы CE1.1 и CE3.1, дома 2020 года' },
+    url: 'https://www.eia.gov/consumption/residential/data/2020/index.php?view=consumption',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'T CE1.1, CE3.1' }],
+  },
+  ceud: {
+    id: 'ceud',
+    code: 'ca',
+    number: 'NRCan CEUD',
+    title: { en: 'What homes in Canada use', ru: 'Сколько тратят дома в Канаде' },
+    edition: { en: 'table 40, 2023', ru: 'таблица 40, 2023 год' },
+    url: 'https://oee.nrcan.gc.ca/corporate/statistics/neud/dpa/showTable.cfm?type=CP&sector=res&juris=ca&year=2023&rn=40&page=0',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'T 40' }],
+  },
+  need: {
+    id: 'need',
+    code: 'eu',
+    number: 'NEED 2019',
+    title: { en: 'What homes in England and Wales use', ru: 'Сколько тратят дома в Англии и Уэльсе' },
+    edition: { en: 'annex D, June 2019', ru: 'приложение D, июнь 2019' },
+    url: 'https://assets.publishing.service.gov.uk/media/5d13839740f0b635c76dfc88/Annex_D_Determinants_of_household_gas_use.pdf',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'annex D' }],
+  },
+  ember: {
+    id: 'ember',
+    code: 'any',
+    number: 'Ember, Our World in Data',
+    title: { en: 'CO₂ of electricity by country', ru: 'CO₂ электричества по странам' },
+    edition: { en: '2025', ru: '2025 год' },
+    url: 'https://ourworldindata.org/grapher/carbon-intensity-electricity',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: '2025' }],
+  },
+  boilers: {
+    id: 'boilers',
+    code: 'any',
+    number: 'EU 813/2013, EU 2015/1189',
+    title: { en: 'What boilers make of their fuel', ru: 'КПД котлов' },
+    edition: { en: 'least efficiency of new boilers', ru: 'наименьший КПД новых котлов' },
+    url: 'https://eur-lex.europa.eu/eli/reg/2013/813/oj',
+    free: true,
+    use: 'read',
+    clauses: [{ about: 'heat', clause: 'annex II' }],
   },
   recuperator: {
     id: 'recuperator',

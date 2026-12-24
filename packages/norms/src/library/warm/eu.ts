@@ -12,6 +12,19 @@ export interface MostHeat {
 }
 export const GEG = {
   most: entry('Anlage 1', 'the house others are compared with', { wall: 0.28, roof: 0.2, floor: 0.35, slab: 0.35, window: 1.3, door: 1.8 }),
+  letters: entry('Anlage 10', 'kWh of energy brought to a house in a year for each m² of its useful area, at most', [
+    ['A+', 30],
+    ['A', 50],
+    ['B', 75],
+    ['C', 100],
+    ['D', 130],
+    ['E', 160],
+    ['F', 200],
+    ['G', 250],
+    ['H', Infinity],
+  ]),
+  useful: entry('§ 82', 'useful area of a small house for each m² that people live on', 1.2),
+  carbon: entry('Anlage 9', 'g of CO₂ and the like for a kWh by its lower heating value', { gas: 240, pellets: 20, district: 180 }),
 } as const;
 export const FI1010 = {
   most: entry('reference values', 'the house others are compared with', {

@@ -37,10 +37,11 @@ import { SP516 } from './sp516';
 import { SP64 } from './sp64';
 import { SP71 } from './sp71';
 import { BFS, DIN1946, EN16798, EN17037, FI1009, FI1010, GEG, ISO13788, ISO6946, LBN002, RECUPERATOR, WT } from './warm/eu';
+import { BOILERS, CEUD, EMBER, NEED, RECS } from './warm/energy';
 import { STO012 } from './warm/frost';
 import { IECC, IRC_AIR, NBC936 } from './warm/na';
 import { AWPA, EN335, IRC_WOOD, NBC_WOOD, SP2, SP28, WPA } from './wood';
-import { GOST30494, SANPIN, SP50, SP55, SP60 } from './warm/ru';
+import { GOST30494, SANPIN, SP50, SP50_2012, SP55, SP60 } from './warm/ru';
 
 export type { Entry } from './entry';
 export { DOCS, type DocId, type DocUse, type NormDoc } from './docs';
@@ -103,9 +104,15 @@ export {
   GOST30494,
   SANPIN,
   SP50,
+  SP50_2012,
   SP55,
   SP60,
   STO012,
+  BOILERS,
+  CEUD,
+  EMBER,
+  NEED,
+  RECS,
   AWPA,
   EN335,
   IRC_WOOD,
@@ -152,6 +159,7 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   decking: DECKING,
   metalTile: METAL_TILE,
   sp50: SP50,
+  sp50old: SP50_2012,
   gost30494: GOST30494,
   sp55: SP55,
   sp60: SP60,
@@ -172,6 +180,11 @@ export const LIBRARY: Readonly<Partial<Record<DocId, Readonly<Record<string, Ent
   iso6946: ISO6946,
   iso13788: ISO13788,
   recuperator: RECUPERATOR,
+  recs: RECS,
+  ceud: CEUD,
+  need: NEED,
+  ember: EMBER,
+  boilers: BOILERS,
   en335: EN335,
   wpa: WPA,
   awpa: AWPA,

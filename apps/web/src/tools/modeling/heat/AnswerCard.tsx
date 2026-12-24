@@ -1,21 +1,27 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HeatReport } from '@buildkit/framing';
+import type { EnergyReport, HeatReport } from '@buildkit/framing';
+import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { doing } from '@/project/store';
 import { MadeDialog } from '../design/MadeDialog';
+import { useMoney } from '../design/said';
 import { VERDICT_LOOK } from '../loads/VerdictBlock';
 import { Section } from '../ui';
+import { Figure } from './Figure';
 import { useRefit } from './loop';
+import { Rated, Running } from './Running';
 import { partsOf, useHeatUnits, usePartName } from './report';
 
+export { Figure };
 export const LOOK = { ok: VERDICT_LOOK.go, bad: VERDICT_LOOK.no, open: VERDICT_LOOK.unclear } as const;
 
-/** Warm and dry or not, what is wrong, and the three numbers everybody asks for. */
-export function AnswerCard({ r }: { r: HeatReport }) {
+/** Warm and dry or not, what is wrong, and the three numbers everybody asks for: how good, how dear, how strong a heater. */
+export function AnswerCard({ r, energy }: { r: HeatReport; energy: EnergyReport }) {
   const { t } = useTranslation('heat');
   const units = useHeatUnits(r.code);
+  const money = useMoney();
   const [choosing, setChoosing] = useState(false);
   const { Icon, text, box } = LOOK[r.verdict];
   const wrong = useProblems(r);
@@ -58,18 +64,21 @@ export function AnswerCard({ r }: { r: HeatReport }) {
         )
       )}
       <dl className="grid gap-3 sm:grid-cols-3">
-        <Figure name={t('answer.peak', { value: units.temp(r.weather.design) })} value={units.power(r.peak)} />
-        <Figure name={t('answer.year')} value={units.energy(r.year)} more={units.energyPerArea(r.perMetre)} />
-        {ground ? (
-          <Figure
-            name={t('answer.power')}
-            value={units.energy(r.electricity.air + (r.electricity.pump ?? 0))}
-            more={t('answer.powerMore')}
-          />
+        <Rated r={r} energy={energy} />
+        {energy.cost === null ? (
+          <Figure name={t('answer.energy')} value={units.energy(energy.total)} more={t(`source.kinds.${energy.warmer}`)} />
         ) : (
-          <Figure name={t('answer.air')} value={units.flow(r.air.always)} more={t('answer.airMore', { value: units.flow(r.air.boost) })} />
+          <Figure
+            name={t('answer.cost')}
+            value={money({ total: energy.cost, isAbout: true })}
+            more={`${units.energy(energy.total)}, ${t(`source.kinds.${energy.warmer}`)}`}
+          />
         )}
+        <Figure name={t('answer.peak', { value: units.temp(r.weather.design) })} value={units.power(r.peak)} />
       </dl>
+      <Fold title={t('running.title')}>
+        <Running r={r} energy={energy} />
+      </Fold>
       {choosing && <MadeDialog id={r.house} onClose={() => setChoosing(false)} />}
     </Section>
   );
@@ -102,14 +111,4 @@ function useProblems(r: HeatReport): string[] {
   const g = r.ground;
   if (g && !g.ok) out.push(t('answer.loop', { years: String(g.years), is: units.temp(g.coldest), least: units.temp(g.least) }));
   return out;
-}
-
-export function Figure({ name, value, more }: { name: string; value: string; more?: string }) {
-  return (
-    <div className="rounded-lg bg-muted/60 px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{name}</dt>
-      <dd className="font-mono text-lg font-semibold">{value}</dd>
-      {more && <dd className="text-xs text-muted-foreground">{more}</dd>}
-    </div>
-  );
 }

@@ -31,7 +31,14 @@ const SPARE = 1.002;
 /** What is left of it after boards are taken away. */
 const CLEAR = 1.02;
 
-const isBoard = (find: Find) => (c: Coat) => c.material !== null && find(c.material)?.kind === 'slab' && !c.batten;
+export const isBoard = (find: Find) => (c: Coat) => c.material !== null && find(c.material)?.kind === 'slab' && !c.batten;
+
+/** Coats with other boards in place of theirs; the first ones go next to what holds them up. */
+export function withBoards(find: Find, coats: readonly Coat[], boards: readonly Coat[]): readonly Coat[] {
+  const rest = coats.filter((c) => !isBoard(find)(c));
+  const i = Math.max(0, coats.findIndex(isBoard(find)));
+  return [...rest.slice(0, i), ...boards, ...rest.slice(i)];
+}
 
 /**
  * Null when nothing has to change or nothing more can be done. Boards that are too thick get thinner as well, so
@@ -50,7 +57,7 @@ export function fit(
   const lambda = (id: string) => lambdaOf(find(id)!, r.code);
 
   /** Boards of a pile of coats so thick that the whole holds as well as it has to. */
-  const boards = (f: WarmFace, coats: readonly Coat[], fallback: string, at: (c: readonly Coat[]) => number): readonly Coat[] | null => {
+  const boards = (f: WarmFace, coats: readonly Coat[], fallback: string): readonly Coat[] | null => {
     if (!f.want) return null;
     const mine = coats.filter(isBoard(find));
     const like = mine[0]?.material ?? fallback;
@@ -62,9 +69,7 @@ export function fit(
     // a board less only when that surely holds, or it would come and go for ever
     const sum = next.reduce((s, c) => s + thick(find(c.material!)), 0);
     if (sum < have && without + sum / 1000 / lambda(like) < f.want.r * CLEAR) return null;
-    const rest = coats.filter((c) => !isBoard(find)(c));
-    const i = mine.length ? coats.findIndex(isBoard(find)) : at(rest);
-    return [...rest.slice(0, i), ...next, ...rest.slice(i)];
+    return withBoards(find, coats, next);
   };
 
   const worst = (kind: WarmFace['face']['kind']) =>
@@ -73,7 +78,7 @@ export function fit(
   const wall = worst('wall');
   if (wall) {
     // next to the wall itself, under the film that keeps the wind out
-    const next = boards(wall, spec.outside ?? [], usual.firm, () => 0);
+    const next = boards(wall, spec.outside ?? [], usual.firm);
     if (next) house.outside = next;
     else if (isRendered(find, spec.outside) && r.faces.some((f) => f.face.kind === 'wall' && f.damp?.state === 'wet'))
       house.outside = [...spec.outside!.slice(0, -1), ...ventedFace(usual)];
@@ -97,7 +102,7 @@ export function fit(
   }
   const floor = worst('floor');
   if (floor) {
-    const next = boards(floor, spec.under ?? [], usual.firm, () => 0);
+    const next = boards(floor, spec.under ?? [], usual.firm);
     if (next) house.under = next;
   }
   const slab = worst('slab');
@@ -112,7 +117,7 @@ export function fit(
     }
   }
   const slope = worst('roof');
-  if (slope && roof) under = boards(slope, roof, usual.thin, () => 0);
+  if (slope && roof) under = boards(slope, roof, usual.thin);
 
   for (const kind of ['window', 'door'] as const) {
     const mine = r.units.filter((x) => x.unit.kind === kind);

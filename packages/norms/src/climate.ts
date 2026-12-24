@@ -72,6 +72,11 @@ export function weatherAt(code: CodeId, place: string | undefined): Weather | nu
 }
 export const weatherPlaces = (code: CodeId): readonly string[] => [...known(code).keys()];
 
+const COUNTRY: Readonly<Record<Exclude<CodeId, 'eu'>, string>> = { ru: 'Russia', us: 'United States', ca: 'Canada' };
+/** The country a place is in, in English. */
+export const countryOf = (code: CodeId, w: Pick<Weather, 'place'>): string =>
+  code === 'eu' ? w.place.slice(w.place.lastIndexOf(', ') + 2) : COUNTRY[code];
+
 /** °C over the year, and from that to the coldest month. */
 export function yearOf(w: Weather): { readonly mean: number; readonly swing: number } {
   const mean = w.monthly.reduce((s, t) => s + t, 0) / 12;

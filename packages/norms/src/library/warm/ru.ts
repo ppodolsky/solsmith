@@ -23,6 +23,38 @@ export const SP50 = {
   outside: entry('T 6', 'W/(m²·K) from a surface to the air: outside, and to a ventilated gap or an attic', { open: 23, sheltered: 12 }),
   damp: entry('5.7', 'relative humidity in dwellings for the dew point', 0.55),
   cold: entry('5.2', 'the season: days whose mean is under this, °C', 8),
+  /** Heat for a house over the season, by annex Б. */
+  spends: entry('T 14', 'W/(m³·°C) a house for one family may take: m² of floor; with one storey, two, three, four', [
+    [50, 0.579, 0.579, 0.579, 0.579],
+    [100, 0.517, 0.558, 0.558, 0.558],
+    [150, 0.455, 0.496, 0.538, 0.538],
+    [250, 0.414, 0.434, 0.455, 0.476],
+    [400, 0.372, 0.372, 0.393, 0.414],
+    [600, 0.359, 0.359, 0.359, 0.372],
+    [1000, 0.336, 0.336, 0.336, 0.336],
+  ]),
+  steers: entry('(Б.2)', 'part of the free heat that heating with thermostats and a boiler that minds the weather makes use of', 0.9),
+  lives: entry('Б.5', 'W for every m² of living rooms: with so many m² of floor for each person, and between', [
+    [20, 17],
+    [45, 10],
+  ]),
+  aired: entry('Б.3', 'part of the volume that is air, walls inside counted', 0.85),
+} as const;
+
+/** SP 50.13330.2012, the edition before: the only one with letters for how much a house takes. */
+export const SP50_2012 = {
+  letters: entry('T 15', '% more or less than the norm, at most', [
+    ['A++', -60],
+    ['A+', -50],
+    ['A', -40],
+    ['B+', -30],
+    ['B', -15],
+    ['C+', -5],
+    ['C', 5],
+    ['C-', 15],
+    ['D', 50],
+    ['E', Infinity],
+  ]),
 } as const;
 
 /** GOST 30494-2011: air in dwellings. */

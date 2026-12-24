@@ -1,4 +1,4 @@
-import { GROUND_LOOP } from '../matter/heat';
+import { AIR_PUMP, GROUND_LOOP } from '../matter/heat';
 import { lineResponse, neighbours, pumpFactor, type Ground } from './borehole';
 import { groundTemperature } from './ground';
 
@@ -137,6 +137,13 @@ export function pumpYears(loop: Loop, place: Place, want: Demand, years: number)
     };
   };
   return { first: year(0), last: year(n - 12) };
+}
+
+/** The same for a heat pump that takes its heat from the air outside, °C; never less than a plain heater gives. */
+export function airPumpFactor(air: number, sink: number): number {
+  const [a, b, c] = AIR_PUMP.curve.value;
+  const k = Math.max(AIR_PUMP.least.value, sink - air);
+  return Math.max(1, AIR_PUMP.real.value * (a + b * k + c * k * k));
 }
 
 /** kWh in a month to warm so many litres a day from cold. */

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { loopOf, type GroundHeat, type HeatReport, type LoopKind } from '@buildkit/framing';
+import { act, loopOf, type GroundHeat, type HeatReport, type LoopKind } from '@buildkit/framing';
+import { FoldCard } from '@/components/fold';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
 import { useProject } from '@/project/store';
 import { MadeDialog } from '../design/MadeDialog';
 import { Section } from '../ui';
-import { Figure } from './AnswerCard';
+import { Figure } from './Figure';
 import { MonthLines } from './charts';
 import { loopCommand, useFits, useLoopSize, useRefit } from './loop';
 import { useHeatUnits } from './report';
@@ -21,10 +22,13 @@ function Offers({ r }: { r: HeatReport }) {
   const units = useHeatUnits(r.code);
   const size = useLoopSize();
   const fits = useFits(r);
-  const add = (kind: LoopKind) => useProject.getState().do([loopCommand(kind, t('ground.title'))]);
+  // pipes are put in to warm the house with them, whatever warmed it before
+  const isOther = !!useProject((s) => s.model.energy?.source);
+  const add = (kind: LoopKind) =>
+    useProject.getState().do([loopCommand(kind, t('ground.title')), ...(isOther ? [act('energy', { source: null })] : [])]);
   return (
-    <Section title={t('ground.title')}>
-      <p className="text-sm text-muted-foreground">{t('ground.offer', { years: String(fits[0]?.years ?? 25) })}</p>
+    <FoldCard title={t('ground.title')}>
+      <p className="text-muted-foreground">{t('ground.offer', { years: String(fits[0]?.years ?? 25) })}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {fits.map((g) => (
           <Button
@@ -47,7 +51,7 @@ function Offers({ r }: { r: HeatReport }) {
           </Button>
         ))}
       </div>
-    </Section>
+    </FoldCard>
   );
 }
 

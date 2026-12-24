@@ -69,6 +69,10 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   without a recuperator, its ice and fans counted (`airing.ts`), sun by latitude and in the rooms (`sunlight.ts`), and a heat pump on
   pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
   `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
+- **Energy** — `energy/report.ts` says what a house takes in a year and what that costs, by what warms it, with the class
+  of its country: Russia by SP 50.13330 (letters of the 2012 edition), the EU by the scale of Germany's GEG, others beside
+  usual homes there. `ways.ts` lists what could be better, and `improve.ts` tries each on the model itself, in turns, and
+  puts the best together. Scales, CO₂ and boilers are in `norms`, prices of energy and of machines in `prices/energy.ts`.
 
 ### Units
 

@@ -60,7 +60,7 @@ export function groundOfSoil(soil: SoilId | undefined): Ground {
 }
 
 /** °C of the heating water in a month: the colder it is, the warmer. */
-const flowIn = (t: number, h: PumpHouse, flow: number): number => {
+export const flowIn = (t: number, h: Pick<PumpHouse, 'inside' | 'design'>, flow: number): number => {
   const { value: mild } = PRACTICE.curve;
   const share = Math.min(1, Math.max(0, (h.inside - t) / (h.inside - h.design)));
   return mild + (flow - mild) * share;
