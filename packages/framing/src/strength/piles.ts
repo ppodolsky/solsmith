@@ -37,7 +37,12 @@ export function checkPile(
   piles: readonly PileLoad[],
   { code, soil, frost, side, margin }: PileSite,
   catalogue: readonly Material[],
-): { parts: PartVerdict[]; checked: ReadonlySet<string> } {
+): {
+  parts: PartVerdict[];
+  checked: ReadonlySet<string>;
+  /** The checks of a pile if it were of another size and `length` long, mm. */
+  other: (p: PileLoad, mat: StickMaterial, length?: number) => readonly Check[] | null;
+} {
   /** As it is, or `longer` by so many mm, or of another size. */
   const check = (
     { m, mat: own, down, up, weight: posts, rests, ground }: PileLoad,
@@ -124,5 +129,9 @@ export function checkPile(
       ...(helps ? { more: Math.ceil(alike.length * use) } : {}),
     };
   });
-  return { parts, checked: new Set(judged.map((j) => j.p.m.id)) };
+  const other = (p: PileLoad, mat: StickMaterial, length = memberLength(p.m)) => {
+    const now = check(p, mat, length - memberLength(p.m));
+    return now && now.depth > 0 ? now.checks : null;
+  };
+  return { parts, checked: new Set(judged.map((j) => j.p.m.id)), other };
 }

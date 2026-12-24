@@ -1,5 +1,5 @@
 import { CONTAINER_TYPES } from '@buildkit/pile-field';
-import { DoneWith, ScriptError, type Json } from '@buildkit/script';
+import { DoneWith, ScriptError, type Json, type Query } from '@buildkit/script';
 import { readItem } from '../file/file';
 import type { Generated } from '../generate/builder';
 import { containerBox, type ContainerHeight } from '../generate/container';
@@ -28,6 +28,7 @@ import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
 import type { FramingModel, Group, Made } from '../model/model';
 import { rawItem } from '../file/world';
+import { alternatives, AUTO_NAMES, autoIn, solved, type Auto, type Solved } from './cheapest';
 import { checked, finder, materialIn, numberOf, oneOf, optionsOf, pointIn, textOf, type Given } from './read';
 import { change, prune, type Project, type Verbs } from './state';
 
@@ -48,8 +49,10 @@ const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; 
   piles: { names: ['material', 'length', 'cap', 'columns', 'rows', 'stepX', 'stepY', 'at'], materials: ['material'] },
   loop: { names: ['kind', 'pipe', 'holes', 'deep', 'apart', 'length', 'width', 'step', 'depth', 'at'], materials: ['pipe'] },
 };
+const CHEAPEST =
+  'cheapest?: true works out the cheapest sizes that hold under the loads of the site, for all that is not said here; "auto" in place of a size does so for that one';
 const TAKES = {
-  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters', // prettier-ignore
+  roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + CHEAPEST, // prettier-ignore
   house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks', // prettier-ignore
   piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?',
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?',
@@ -240,8 +243,11 @@ export const difference = (usual: object, choice: object): Choice =>
   Object.fromEntries(Object.entries(choice).filter(([k, v]) => JSON.stringify((usual as Choice)[k]) !== JSON.stringify(v)));
 
 const plainChoice = (o: object): Choice => ({ ...o });
-const done = (p: Project, { model, notes }: Built, id: string) =>
-  new DoneWith<Project>({ ...p, model }, { id, notes: notes.map((n) => ({ ...n })) });
+const done = (p: Project, { model, notes }: Built, id: string, design?: Json, args?: readonly Json[]) =>
+  new DoneWith<Project>({ ...p, model }, { id, notes: notes.map((n) => ({ ...n })), ...(design !== undefined && { design }) }, args);
+/** How a command goes into the history when something was worked out for it: with what came out. */
+const settled = ({ cheapest: _, ...given }: Given, { isAsked }: Auto, { found }: Solved): Given | undefined =>
+  isAsked ? { ...given, ...found } : undefined;
 
 function newId(m: FramingModel, given: Json | undefined, id: () => string): string {
   if (given === undefined) return id();
@@ -251,7 +257,7 @@ function newId(m: FramingModel, given: Json | undefined, id: () => string): stri
 }
 
 /** The group a name or an id means, if it was made as a whole and can be made again. */
-function madeGroup(m: FramingModel, what: Json | undefined): Group & { readonly made: Made } {
+export function madeGroup(m: FramingModel, what: Json | undefined): MadeGroup {
   const can = m.groups.filter((g): g is Group & { made: Made } => g.made !== undefined);
   const said = textOf(what, 'what to remake');
   const found = can.find((g) => g.id === said) ?? can.find((g) => g.name.toLowerCase() === said.toLowerCase());
@@ -259,21 +265,32 @@ function madeGroup(m: FramingModel, what: Json | undefined): Group & { readonly 
   throw new ScriptError(`what can be made again: ${can.map((g) => `"${g.name}"`).join(', ') || 'nothing here'}`);
 }
 
-/** Makes a group again; a roof on it follows it. */
-function remade(model: FramingModel, { id, name, made }: Group & { readonly made: Made }, said: Given): Built {
-  const choice = chosen(model, made.by, made.with, said);
+/** What a roof stands on. */
+function baseOf(model: FramingModel, { with: { on } }: Made): RoofBase {
+  const base = roofBases(model).find((b) => b.key === on);
+  if (!base) throw new ScriptError('what this roof stood on is gone');
+  return base;
+}
+const autoOf = ({ with: { auto } }: Made) => (auto as readonly string[] | undefined) ?? [];
+
+/** Makes a group again; a roof on it follows it, in the sizes it has. */
+function remade(
+  model: FramingModel,
+  { id, name, made }: MadeGroup,
+  auto: Auto = { fields: autoOf(made), isAsked: false, said: {} },
+): Built & { readonly solved: Solved } {
+  const { on: _, ...choice } = chosen(model, made.by, made.with, auto.said);
   if (made.by === 'roof') {
-    const { on, ...rest } = choice;
-    const base = roofBases(model).find((b) => b.key === on);
-    if (!base) throw new ScriptError('what this roof stood on is gone');
-    return buildRoof(model, base, rest, { id, name });
+    const base = baseOf(model, made);
+    const design = solved(model, 'roof', choice, auto, { base, instead: id });
+    return { ...buildRoof(model, base, design.choice, { id, name }), solved: design };
   }
-  const built = BUILDERS[made.by](model, choice, { id, name });
+  const design = solved(model, made.by, choice, auto, { instead: id });
+  const built = BUILDERS[made.by](model, design.choice, { id, name });
   const roof = roofOf(built.model, id);
-  if (!roof) return choice.fit ? fitted(built, id) : built;
-  const above = remade(built.model, roof, {});
-  const all = { model: above.model, notes: [...built.notes, ...above.notes] };
-  return choice.fit ? fitted(all, id) : all;
+  const above = roof && remade(built.model, roof);
+  const all = above ? { model: above.model, notes: [...built.notes, ...above.notes] } : built;
+  return { ...(choice.fit ? fitted(all, id) : all), solved: design };
 }
 const BUILDERS = { house: buildHouse, piles: buildPiles, loop: buildLoop };
 
@@ -315,7 +332,9 @@ export const BUILD = {
     example: 'roof({ on: "House", shape: "gable", pitch: 30 })',
     run: (p, [given], id) => {
       let { model } = p;
-      const { on, name, keep, warm, ...said } = optionsOf(given, [...CHOICES.roof.names, 'on', 'name', 'keep', 'warm']);
+      const options = optionsOf(given, [...CHOICES.roof.names, ...AUTO_NAMES, 'on', 'name', 'keep', 'warm']);
+      const { on, name, keep, warm, ...sizes } = options;
+      const auto = autoIn('roof', sizes);
       const spot = freeSpot(model.items, finder(model));
       const bases = roofBases(model);
       let base = on === undefined ? bases[0] : bases.find((b) => b.key === on || b.name === on);
@@ -332,10 +351,11 @@ export const BUILD = {
       const usual = roofIdOn(base.key);
       const group = keep === true && model.groups.some((g) => g.id === usual) ? `roof-${id()}` : usual;
       const start = { ...usualRoof(model, finder(model)), ...(warm === true && warmRoof(model)) };
-      const choice = chosen(model, 'roof', plainChoice(start), said);
-      const built = buildRoof(model, base, choice, { id: group, name: textOf(name, 'name', `Roof on ${base.name}`) });
+      const design = solved(model, 'roof', chosen(model, 'roof', plainChoice(start), auto.said), auto, { base, instead: group });
+      const built = buildRoof(model, base, design.choice, { id: group, name: textOf(name, 'name', `Roof on ${base.name}`) });
       const below = model.groups.find((g) => g.id === base.key);
-      return done(p, wantsFit(below) ? fitted(built, base.key) : built, group);
+      const said = settled(options, auto, design);
+      return done(p, wantsFit(below) ? fitted(built, base.key) : built, group, design.design, said && [said as Json]);
     },
   },
   house: {
@@ -389,13 +409,14 @@ export const BUILD = {
     },
   },
   remake: {
-    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Changes made in it by hand are lost',
+    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again; `cheapest: true` does so for all that is not said here, `cheapest: false` leaves them as they are from now on. Changes made in it by hand are lost',
     takes: 'name or id, { what is different, as for roof, house, piles or loop }',
     example: 'remake("Roof", { rafterSpacing: 400 })',
     run: (p, [what, given]) => {
       const group = madeGroup(p.model, what);
       const isHouse = group.made.by === 'house';
-      const { wall, foot, warm, ...said } = optionsOf(given, [...CHOICES[group.made.by].names, ...(isHouse ? ['foot', 'warm'] : [])]);
+      const options = optionsOf(given, [...CHOICES[group.made.by].names, ...AUTO_NAMES, ...(isHouse ? ['foot', 'warm'] : [])]);
+      const { wall, foot, warm, ...said } = options;
       // walls of another kind and other foundations come with their own layers
       const { made } = group;
       const old = made.with as unknown as HouseSpec;
@@ -403,13 +424,33 @@ export const BUILD = {
       const under = foot === undefined ? footOf(old) : oneOf(foot, HOUSE_FEET, 'foot');
       const layers = !isHouse ? {} : warm === true ? warmed(p.model, old, kind, under) : layersFrom(p.model, old, kind, under);
       const turned = { ...group, made: { ...made, with: { ...made.with, ...layers } } };
-      const built = remade(p.model, turned, said);
+      const auto = autoIn(made.by, said, autoOf(made));
+      const built = remade(p.model, turned, auto);
+      const args = settled(options, auto, built.solved);
       // boards under rafters are as thick as the house below wants them
       const below = made.by === 'roof' ? p.model.groups.find((g) => g.id === made.with.on) : undefined;
-      return done(p, below && wantsFit(below) ? fitted(built, below.id) : built, group.id);
+      return done(
+        p,
+        below && wantsFit(below) ? fitted(built, below.id) : built,
+        group.id,
+        built.solved.design,
+        args && [what!, args as Json],
+      );
     },
   },
 } as const satisfies Verbs;
+
+export const DESIGNS = {
+  designs: {
+    says: 'other ways to make a roof that is there so that it holds the loads of the site: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
+    takes: 'name or id',
+    example: 'designs("Roof").map((d) => d.best + " " + d.cost)',
+    answer: ({ model }, [what]) => {
+      const group = madeGroup(model, what);
+      return alternatives(model, group, group.made.by === 'roof' ? baseOf(model, group.made) : undefined);
+    },
+  },
+} as const satisfies Readonly<Record<string, Query<Project>>>;
 
 /** A house that is there with everything a warm one has; its size, its openings and its frame stay. */
 export function warmed(model: FramingModel, old: HouseSpec, wall: WallKind, foot: HouseFoot): Partial<HouseSpec> {

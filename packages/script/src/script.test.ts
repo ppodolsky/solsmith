@@ -8,6 +8,7 @@ import {
   Timeline,
   writeCommand,
   writeScript,
+  type Json,
   type Language,
   type ReadCommand,
 } from './index';
@@ -147,6 +148,30 @@ describe('a log', () => {
     // another document than the log leads to counts, and begins anew
     expect(fresh.restore(stored, EMPTY, (b) => b as Doc).steps).toEqual([]);
     expect(fresh.restore({ steps: 'x' }, EMPTY, (b) => b as Doc)).toMatchObject({ base: EMPTY, steps: [], at: 0 });
+  });
+
+  it('keeps what was worked out, not that it had to be', () => {
+    let best = 7;
+    const says = { says: '', takes: '', example: '' };
+    const guess = {
+      ...language,
+      verbs: {
+        ...language.verbs,
+        best: {
+          ...says,
+          run: (d: Doc, [n]: readonly Json[], id: () => string) => {
+            const found = (n as number | undefined) ?? best;
+            return new DoneWith({ items: [...d.items, { id: id(), n: found }] }, found, [found]);
+          },
+        },
+      },
+    };
+    const clever = new Timeline(guess);
+    const { log } = clever.do(clever.begin(EMPTY), [command('best')]);
+    expect(log.steps[0]!.commands).toEqual([command('best', 7)]);
+    expect(runScript('best()', EMPTY, guess, { step: 1 }).commands).toEqual([command('best', 7)]);
+    best = 8;
+    expect(numbers(new Timeline(guess).at(JSON.parse(JSON.stringify(log)) as typeof log))).toEqual([7]);
   });
 
   it('forgets the oldest steps, and never gives an id twice', () => {

@@ -11,13 +11,12 @@ export function interpolate(rows: readonly (readonly [number, number])[], x: num
 }
 
 /** Every column of a table at `x`; the first column is where the rows stand. */
-export const rowAt = (rows: readonly (readonly number[])[], x: number): number[] =>
-  rows[0]!.slice(1).map((_, c) =>
-    interpolate(
-      rows.map((r) => [r[0]!, r[c + 1]!] as const),
-      x,
-    ),
-  );
+export function rowAt(rows: readonly (readonly number[])[], x: number): number[] {
+  const i = rows.findIndex((r) => r[0]! >= x);
+  const [a, b] = [rows[Math.max(0, i - 1)]!, rows.at(i)!];
+  if (i < 1) return b.slice(1);
+  return a.slice(1).map((v, c) => v + ((b[c + 1]! - v) * (x - a[0]!)) / (b[0]! - a[0]!));
+}
 
 /** A number as formulas show it: 1.5, 0.38, 12. */
 export const n = (v: number, digits = 2): string => String(Number(v.toFixed(digits))).replace('-', '−');

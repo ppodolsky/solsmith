@@ -68,16 +68,18 @@ export class Timeline<S extends object> {
     return { base, first: used.reduce((a, b) => Math.max(a, b), 0) + 1, steps: [], at: 0 };
   }
 
-  private after(state: S, step: Step, number: number): { state: S; values: Json[] } {
+  private after(state: S, step: Step, number: number): { state: S; values: Json[]; step: Step } {
     const ids = new Ids(number);
     const values: Json[] = [];
+    const commands: Command[] = [];
     let now = state;
     for (const c of step.commands) {
       const r = perform(this.language, now, c, ids);
       now = r.state;
       values.push(r.value);
+      commands.push(r.command);
     }
-    return { state: now, values };
+    return { state: now, values, step: commands.every((c, i) => c === step.commands[i]) ? step : { commands } };
   }
 
   /** The document at a place of the log. */
@@ -97,9 +99,8 @@ export class Timeline<S extends object> {
     const last = log.at ? log.steps[log.at - 1] : undefined;
     const again = join && log.at === log.steps.length && last && sameTopic(last.commands, commands);
     const place = again ? log.at - 1 : log.at;
-    const step: Step = { commands };
     const before = this.at(log, place);
-    const { state, values } = this.after(before, step, log.first + place);
+    const { state, values, step } = this.after(before, { commands }, log.first + place);
     // what changed nothing is not worth a step
     if (state === before && !again) return { log, state, values };
     this.known.set(step, state);

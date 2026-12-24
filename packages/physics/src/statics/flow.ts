@@ -1,6 +1,6 @@
 import { solveBeam, type BeamResult } from '../mechanics';
 import { axis, crossing, isAlong, locate, over, under, within, type Bar, type Post } from './bodies';
-import { FLAT, SIDE, type Contact, type Contacts, type Rest } from './contacts';
+import { FLAT, known, SIDE, type Contact, type Contacts, type Rest } from './contacts';
 
 /** What presses on the sticks right under a surface. */
 export interface Pressed {
@@ -128,6 +128,10 @@ export function follow(contacts: Contacts, surfaces: readonly Pressed[], grain =
   return down.toTheGround();
 }
 
+/** The rows of battens on every surface and the strip each carries: the same for every way the load acts. */
+type Rows = readonly { readonly row: Row; readonly step: number }[];
+const rowsOf = new WeakMap<Contacts, Map<string, Rows>>();
+
 /** What has come to something so far, and from which surfaces. */
 interface Come {
   readonly points: { at: number; force: number }[];
@@ -167,7 +171,7 @@ class WayDown {
     });
     if (!rafters.length) this.doubt('bearers');
     const bars = rafters.map((r) => r.bar);
-    this.intoBattens(bars, q, from);
+    this.intoBattens(id, bars, q, from);
     const shared = rafters.length >= 3 && (spacing ?? Infinity) <= 610;
     for (const { bar, width } of rafters) this.intoRafter(bar, (width / 1000) * q, bars, shared, from);
   }
@@ -197,10 +201,13 @@ class WayDown {
   // ---- one kind of stick after another
 
   /** A row of battens takes the strip up to the next one. */
-  private intoBattens(rafters: readonly Bar[], q: number, from: ReadonlySet<string>): void {
-    const rows = battenRows(this.battens, rafters);
-    for (const row of rows) {
-      const step = stripOf(row, rows);
+  private intoBattens(surface: string, rafters: readonly Bar[], q: number, from: ReadonlySet<string>): void {
+    const all = known(rowsOf, this.contacts, () => new Map<string, Rows>());
+    const rows = known(all, surface, () => {
+      const found = battenRows(this.battens, rafters);
+      return found.map((row) => ({ row, step: stripOf(row, found) }));
+    });
+    for (const { row, step } of rows) {
       const beam = step ? solveBeam(row.bar.run, row.line, { even: (step / 1000) * q, points: [] }) : null;
       if (!beam) continue;
       this.battenStep = Math.max(this.battenStep, step / row.bar.cos);

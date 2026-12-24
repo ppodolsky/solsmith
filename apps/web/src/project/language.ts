@@ -118,9 +118,9 @@ function inStep<S, V extends Readonly<Record<string, Verb<S>>>>(verbs: V, follow
     ...v,
     run: (p, args, id) => {
       const r = v.run(p as unknown as S, args, id);
-      const { state, value } = r instanceof DoneWith ? (r as DoneWith<S>) : { state: r as S, value: null };
-      if ((state as unknown) === p) return new DoneWith(p, value);
-      return new DoneWith(follow({ ...p, ...state }, id), value);
+      const { state, value, args: said } = r instanceof DoneWith ? (r as DoneWith<S>) : new DoneWith(r as S, null);
+      if ((state as unknown) === p) return new DoneWith(p, value, said);
+      return new DoneWith(follow({ ...p, ...state }, id), value, said);
     },
   });
   return Object.fromEntries(Object.entries(verbs).map(([k, v]) => [k, lift(v)])) as Words<V>;

@@ -121,6 +121,8 @@ packages/                     framework-free TypeScript, unit-tested (Vitest)
     joints/  assembly/        what holds the parts together; the step-by-step guide
     protect/                  where wood gets wet, and what is put on it against that
     order/                    cutting plan, order list
+    prices/                   what things usually cost in each country, and the work
+    design/                   the cheapest sizes that hold
     script/  file/            the verbs that build; the project as a file and as text
   script/                     commands, their history, and scripts that give them
   terrain/                    the surface of the land from a survey: levels, contours, cut and fill
@@ -259,9 +261,18 @@ covered, and the pages say so: an engineer has to check the design before anybod
 - **2D ⇄ 3D** — one project seen two ways, see "State". `model/plan.ts` keeps what only one side knows (levels and pile
   lengths in 3D, relations in 2D).
 - **Standard sizes** — `packages/framing/src/materials/presets`: Russia, Europe, USA, Canada, UK, Australia. Every
-  material names its source, or is marked as typical. No prices are built in. A size that people add,
+  material names its source, or is marked as typical. A size that people add,
   or a whole preset of their own, travels inside the project file. Material ids are saved in projects:
   never rename or reuse one.
+- **Prices** — `packages/framing/src/prices`: what things usually cost in each country a preset is for, every one with who
+  says so, when it was seen and whether it was found on the page, only in a list, or is an estimate. A price that people type
+  always wins; a total with a usual one in it is "about", and what nobody has a price for is said, never counted as free.
+- **Cheapest design** — `packages/framing/src/design`: a `Plan` says in one place what is open about a thing (steps that repeat,
+  sizes that follow from forces) and `search` finds the cheapest that holds. Whether it holds is asked of the same judge as
+  everywhere (`tried()` in `strength/judge.ts` finds the forces once and tries other sizes under them); what no force would
+  forbid but nobody would build is in `limits.ts`. In a script: `roof({ cheapest: true })`, `"auto"` for one size, `designs("Roof")`
+  to compare. The history keeps the sizes that came out and which of them were worked out (`auto`), not the wish, so it leads
+  to the same thing when prices change.
 - **Order** — `takeoff()`: cut lengths are packed into stock lengths with the saw cut counted; surfaces
   become sheets, rolls or square metres with waste. What fits no stock length is reported, not hidden.
 - **3D print** — `packages/mesh`: `readMeshFile()` treats files as untrusted (size limits, own errors).

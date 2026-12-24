@@ -274,6 +274,7 @@ export function regulated(model: Part, find: Find): Regulated[] {
     });
     const plan = flat ? area * Math.abs(c.normal.z) : 0;
     const roof = c.subject === 'roof' || c.subject === 'canopy';
+    let supports: readonly Support[] | undefined;
     result.push({
       id: panels.map((p) => p.id).sort()[0]!, // prettier-ignore
       subject: c.subject,
@@ -282,7 +283,10 @@ export function regulated(model: Part, find: Find): Regulated[] {
       plan,
       spacing: median(steps),
       bearers: strips,
-      supports: roof ? supportsOf(model, panels, bounds, boxes, plan) : [],
+      // only shown, and slow to find: not before somebody asks
+      get supports() {
+        return (supports ??= roof ? supportsOf(model, panels, bounds, boxes, plan) : []);
+      },
       surface: {
         subject: c.subject,
         use: c.use,

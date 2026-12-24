@@ -25,6 +25,12 @@ export interface Contact {
 const touches = (gap: number) => gap > -TOUCH.over && gap < TOUCH.under;
 const clamp = (t: number, b: Bar) => Math.min(b.run, Math.max(0, t));
 
+/** What was found before, else what `find` finds. */
+export function known<K, V>(all: { has(k: K): boolean; get(k: K): V | undefined; set(k: K, v: V): unknown }, key: K, find: () => V): V {
+  if (!all.has(key)) all.set(key, find());
+  return all.get(key)!;
+}
+
 /** How far inside each of the four sides of a block a place is, mm. */
 const sidesOf = ({ min, max }: Block, p: { readonly x: number; readonly y: number }): readonly number[] => [
   p.x - min.x,
@@ -38,6 +44,8 @@ export class Contacts {
   private readonly bars: readonly Bar[];
   private readonly byId: ReadonlyMap<string, Bar | Post>;
   private readonly found = new Map<Bar, readonly Contact[]>();
+  private readonly beds = new Map<Bar, Rest | 'stacked' | null>();
+  private readonly feet = new Map<Post, Rest | null>();
 
   constructor(readonly bodies: Bodies) {
     this.byId = new Map([...bodies.bars, ...bodies.posts].map((b) => [b.id, b]));
@@ -56,6 +64,9 @@ export class Contacts {
 
   /** Lies along what is under it, all the way: `wall` for the plates of a wall, `box` for a block. */
   bed(b: Bar): Rest | 'stacked' | null {
+    return known(this.beds, b, () => this.searchBed(b));
+  }
+  private searchBed(b: Bar): Rest | 'stacked' | null {
     // a short end past the support is held by the rest of the stick
     const free = Math.max(0.1 * b.run, Math.min(0.25 * b.run, 3 * b.height));
     const n = Math.max(1, Math.ceil((b.run - 2 * free) / 400));
@@ -98,9 +109,7 @@ export class Contacts {
 
   /** Everything a bar rests on at a point, from its lower end up. */
   below(b: Bar): readonly Contact[] {
-    const known = this.found.get(b) ?? this.search(b, this.bars);
-    this.found.set(b, known);
-    return known;
+    return known(this.found, b, () => this.search(b, this.bars));
   }
   private search(b: Bar, bars: readonly Bar[]): Contact[] {
     const found: Contact[] = [];
@@ -133,6 +142,9 @@ export class Contacts {
 
   /** What a post stands on; null when it hangs in the air. */
   foot(p: Post): Rest | null {
+    return known(this.feet, p, () => this.searchFoot(p));
+  }
+  private searchFoot(p: Post): Rest | null {
     const pile = this.bodies.posts.find(
       (o) => o.role === 'pile' && Math.hypot(o.head.x - p.foot.x, o.head.y - p.foot.y) < 200 && Math.abs(o.head.z - p.foot.z) < 100,
     );

@@ -2,15 +2,15 @@ import { frostDepth, gradeOf, ISO1496, loadsOn, neverThaws, windFactor, type Rep
 import { Contacts, type Bar, follow, G, RAD, type Flow, type KnownSoil, type Loaded, type Pressed } from '@buildkit/physics';
 import { firmGroundOf } from '../model/ground';
 import { containerKind } from '../materials/iso-container';
-import type { Material } from '../materials/materials';
+import type { Material, StickMaterial } from '../materials/materials';
 import type { Box, FramingModel, LoadSite } from '../model/model';
 import { regulated, type Regulated } from './regulated';
 import { RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import { containerPart, needsOf } from './needs';
-import { checkPile, type PileLoad } from './piles';
-import { StickChecks, type Brought, type Piece } from './sticks';
-import { most, type Ask, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
+import { checkPile, type PileLoad, type PileSite } from './piles';
+import { StickChecks, type Brought, type Cases as Stressed, type Piece } from './sticks';
+import { most, worstOf, type Ask, type Check, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
 import { isSolid, racking, solids, studs, wallLines } from './walls';
 
 type Model = Pick<FramingModel, 'items' | 'land'>;
@@ -34,13 +34,44 @@ export const frostAt = (site: LoadSite): number | null =>
   site.soil === 'gravel' ? 0 : (site.frost ?? (site.soil ? (frostDepth(site.code, site.place, site.soil)?.depth ?? null) : null));
 
 /** Every regulated surface with its loads, and for roofs whether what carries them holds. */
-export function judge(
+export const judge = (
   model: Model,
   site: LoadSite,
   find: Find,
   catalogue: readonly Material[],
   surfaces: readonly Regulated[] = regulated(model, find),
-): Judged[] {
+): Judged[] => tried(model, site, find, catalogue, surfaces).judged;
+
+/** A verdict, and what would become of it with other sizes in the same places. */
+export interface Trial {
+  readonly judged: Judged[];
+  /**
+   * How much of its strength a stick or a pile would use under the forces there are now if it were of
+   * another material, and a pile of another length, mm; 1 is the limit. Null where the code has no
+   * values for it, undefined where no load comes to it. `alone`: by itself, without how hard it
+   * presses on what it lies on, which goes by the size of both.
+   */
+  use(id: string, mat: StickMaterial, length?: number, alone?: boolean): number | null | undefined;
+  /** Of some sticks or piles, one for each way that they are loaded: most are alike. */
+  distinct(ids: readonly string[]): readonly string[];
+}
+interface Use {
+  readonly of: (mat: StickMaterial, length?: number, alone?: boolean) => number | null;
+  /** The same for all that bear the same. */
+  readonly load: string;
+}
+/** Numbers as a name, near ones the same. */
+const loadName = (...numbers: readonly number[]) => numbers.map((v) => v.toPrecision(5)).join();
+const stressName = (x: Piece) =>
+  `${x.kind} ${x.turned} ${x.shared} ${[...x.from].join('+')} ${loadName(x.push, x.cos, x.length, x.pressed * x.mat.width, x.beam?.moment ?? 0, x.beam?.shear ?? 0, ...(x.beam?.spans.flatMap((s) => [s.span, s.bend]) ?? []))}`;
+
+export function tried(
+  model: Model,
+  site: LoadSite,
+  find: Find,
+  catalogue: readonly Material[],
+  surfaces: readonly Regulated[] = regulated(model, find),
+): Trial {
   const all = surfaces.map((r): Roof => ({ r, report: loadsOn(r.surface, site.code, site) }));
   const wallWind = Math.max(
     0,
@@ -55,13 +86,27 @@ export function judge(
   const contacts = new Contacts(bodiesOf(model, find));
   const verdicts = new Map<Roof, Verdict>();
   const later = new Set<Roof>();
+  const uses = new Map<string, Use>();
   for (const together of structures(roofs, contacts)) {
-    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind).verdict());
+    verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind).verdict(uses));
     together.slice(1).forEach((x) => later.add(x));
   }
   const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
-  return all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) }));
+  return {
+    judged: all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) })),
+    use: (id, mat, length, alone) => uses.get(id)?.of(mat, length, alone),
+    distinct: (ids) => {
+      const seen = new Set<string>();
+      return ids.filter((id) => {
+        const load = uses.get(id)?.load;
+        return load !== undefined && !seen.has(load) && seen.add(load);
+      });
+    },
+  };
 }
+
+const worstUse = (checks: readonly Check[] | null, alone = false) =>
+  checks && worstOf(alone ? checks.filter((c) => c.kind !== 'crushing') : checks);
 
 /** Walls of one material as one line, by the worst of them. */
 function alike(parts: readonly PartVerdict[]): PartVerdict[] {
@@ -197,7 +242,8 @@ class Structure {
     return beams.size > 0 && [...beams].every(isOnPosts);
   }
 
-  verdict(): Verdict {
+  /** Leaves in `uses` what every stick and pile would bear if it were another one. */
+  verdict(uses: Map<string, Use>): Verdict {
     const { site, model, find, margin, flows, sideways, roofs, catalogue } = this;
     const [pressing, lifting] = flows;
     if (roofs.every(({ r }) => !r.bearers.length))
@@ -215,10 +261,10 @@ class Structure {
     const [firm, framed] = [lines.filter(isSolid), lines.filter((l) => !isSolid(l))];
     const wall = studs(model, find, framed, wallWind);
     wall.doubts.forEach((d) => doubt(d.code, d.id));
-    const { parts, unknown } = checks.parts(
-      [...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!)]), ...wall.sticks],
-      spacing,
-    );
+    const sticks: Stressed[] = [...pressing.sticks.map((x, i) => [this.piece(x), this.piece(lifting.sticks[i]!)]), ...wall.sticks];
+    const { parts, unknown } = checks.parts(sticks, spacing);
+    for (const cases of sticks)
+      uses.set(cases[0]!.id, { of: (mat, _, alone) => worstUse(checks.of(cases, mat), alone), load: cases.map(stressName).join(' / ') });
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
     unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
     const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin }) : null;
@@ -243,7 +289,14 @@ class Structure {
     const onPosts = !boxEnds.length && !lines.length;
     const posts = piles.length + feet.length;
     const side = onPosts && piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
-    const inSoil = soil && checkPile(piles, { code: site.code, soil, frost, side, margin }, catalogue);
+    const ground: PileSite | null = soil && { code: site.code, soil, frost, side, margin };
+    const inSoil = ground && checkPile(piles, ground, catalogue);
+    if (inSoil)
+      for (const p of piles) {
+        const head = Math.max(p.m.start.z, p.m.end.z) - p.ground;
+        const load = loadName(p.down, p.up, p.weight, p.rests, head);
+        uses.set(p.m.id, { of: (mat, length) => worstUse(inSoil.other(p, mat, length)), load });
+      }
     parts.push(...(inSoil ? inSoil.parts : []));
 
     const walls = lines.length

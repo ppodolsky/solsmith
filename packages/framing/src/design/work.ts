@@ -1,0 +1,76 @@
+import type { FramingModel, Made } from '../model/model';
+import { offered } from '../model/swap';
+import type { RoofBase } from '../generate/start';
+import { Measure, type Design, type Find } from './measure';
+import type { Plan } from './plan';
+import { ROOF_FREE, roofPlan, type RoofWish } from './roof';
+import { search, type Found, type Looking } from './search';
+
+/** What was chosen about something that is made as a whole. */
+export type Choice = Readonly<Record<string, unknown>>;
+
+/** What can be worked out about each thing that is made as a whole; the rest is for people to say. */
+export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
+  roof: ROOF_FREE,
+  house: [],
+  piles: [],
+  loop: [],
+};
+
+/** Something to be worked out: its choices, with usual ones where nobody has said anything. */
+export interface Wish {
+  readonly by: Made['by'];
+  readonly choice: Choice;
+  /** Fields the search decides; all others stay as they are. */
+  readonly auto: readonly string[];
+  /** What a roof goes on. */
+  readonly base?: RoofBase;
+  /** Id of an earlier version of it, which is not to be there with it. */
+  readonly instead?: string;
+}
+
+/** Whether there is anything to work a design out for: snow and wind have to be known. */
+export const hasLoads = ({ site }: Pick<FramingModel, 'site'>): boolean => site?.snow != null && site.wind != null;
+
+function planOf({ by, choice, auto, base, instead }: Wish, model: FramingModel, find: Find): Plan<Choice> | null {
+  const fixed = new Set(FREE[by].filter((f) => !auto.includes(f)));
+  const without = new Set(instead ? [instead] : []);
+  const on = { model, find, fixed };
+  if (by === 'roof' && base) return roofPlan(on, base, choice as unknown as RoofWish, without) as unknown as Plan<Choice>;
+  return null;
+}
+
+/**
+ * Works a wish out, a judging at a time: whoever runs it can let others have their turn in between.
+ * Null when there are no loads to do it for, or nothing about it is open.
+ */
+export function* worked(wish: Wish, model: FramingModel, find: Find, looking?: Looking): Generator<void, Found<Choice> | null, void> {
+  const plan = hasLoads(model) && wish.auto.length ? planOf(wish, model, find) : null;
+  if (!plan) return null;
+  return yield* search(plan, new Measure(plan.around, find, offered(model)), looking);
+}
+
+/** Runs something to its end in one go. */
+export function finished<R>(work: Generator<void, R, void>): R {
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+
+export type Merit = 'cheapest' | 'fewest' | 'lightest';
+/** The best of all designs by each measure; one that is best by two of them comes once, with both. */
+export function choices<C>(all: readonly Design<C>[]): { readonly design: Design<C>; readonly merits: readonly Merit[] }[] {
+  const holding = all.filter((d) => !d.problems.length);
+  const among = holding.length ? holding : all.slice(0, 1);
+  const least = (by: (d: Design<C>) => number) =>
+    among.reduce<Design<C> | null>((best, d) => (best && (by(best) - by(d) || best.cost.total - d.cost.total) <= 0 ? best : d), null);
+  const picked: [Merit, Design<C> | null][] = [
+    ['cheapest', among[0] ?? null],
+    ['fewest', least((d) => d.pieces)],
+    ['lightest', least((d) => Math.round(d.mass))],
+  ];
+  const out = new Map<Design<C>, Merit[]>();
+  for (const [merit, d] of picked) if (d) out.set(d, [...(out.get(d) ?? []), merit]);
+  return [...out].map(([design, merits]) => ({ design, merits }));
+}

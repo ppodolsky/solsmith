@@ -8,7 +8,7 @@
  * - `heat` whether it is warm and dry: layers, air, sun and the ground, by the same model
  * - `protect` where wood gets wet, and what is put on it against that
  * - `joints` and `assembly` what holds the parts together, and the order to put them up in
- * - `order` cutting plan and what to buy
+ * - `order` cutting plan and what to buy, `prices` what it usually costs, `design` the cheapest sizes that hold
  * - `script` the verbs that build, and `file` the model as a file and as text
  */
 export * as v3 from '@buildkit/geometry/vec3';
@@ -51,6 +51,8 @@ export * from './assembly/guide';
 export * from './order/packing';
 export * from './order/takeoff';
 export * from './order/order';
+export * from './prices';
+export * from './design';
 export * from './script';
 export * from './file/file';
 export * from './file/world';

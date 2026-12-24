@@ -20,8 +20,8 @@ import { feetInches, type LengthUnits } from '../materials/units';
 
 export type OrderUnit = 'pcs' | 'sheets' | 'rolls' | 'packs' | 'm3' | 'cans';
 
-/** `stick`: timber; `metal`: steel by length; `plate`: steel sheets; `part`: hardware; `coat`: paint and preservative. */
-export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'pipe' | 'mortar' | 'part' | 'fastener' | 'coat';
+/** `stick`: timber; `metal`: steel by length; `plate`: steel sheets; `part`: hardware; `coat`: paint and preservative; `work`: hours at a usual rate. */
+export type OrderKind = MaterialKind | 'metal' | 'plate' | 'pile' | 'pipe' | 'mortar' | 'part' | 'fastener' | 'coat' | 'work';
 
 /** How a kind of material can be priced, the usual way first. */
 export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
@@ -41,6 +41,7 @@ export const PRICED_BY: Readonly<Record<OrderKind, readonly PriceUnit[]>> = {
   part: ['pcs'],
   fastener: ['pcs'],
   coat: ['pcs', 'l', 'gal'],
+  work: ['pcs'],
 };
 
 /** One thing to buy. */

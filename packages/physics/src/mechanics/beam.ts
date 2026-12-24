@@ -21,12 +21,48 @@ export interface BeamResult {
 const PARTS = 24;
 const SAME = 1; // mm
 
+/** Under an even load of 1 N/mm, by length and supports: rafters and battens are many and alike. */
+const evenly = new Map<string, BeamResult>();
+const KEPT = 2000;
+
 /**
  * Solves it by the stiffness method with EI = 1. Needs two supports or more, ascending and inside
  * the beam; null when there are fewer.
  */
 export function solveBeam(length: number, supports: readonly number[], load: BeamLoad): BeamResult | null {
   if (supports.length < 2 || !(length > 0)) return null;
+  if (load.points.length) return solve(length, supports, load);
+  const key = [length, ...supports].map((v) => Math.round(v * 1000)).join();
+  const known = evenly.get(key);
+  const one = known ?? solve(length, supports, { even: 1, points: [] });
+  if (!known) {
+    if (evenly.size >= KEPT) evenly.clear();
+    evenly.set(key, one);
+  }
+  // everything is in proportion to the load
+  const size = Math.abs(load.even);
+  return {
+    moment: one.moment * size,
+    shear: one.shear * size,
+    reactions: one.reactions.map((r) => r * load.even),
+    spans: one.spans.map((s) => ({ ...s, bend: s.bend * size })),
+  };
+}
+
+/** Stiffness of a piece `l` long. */
+function element(l: number): readonly (readonly number[])[] {
+  const [a, b, c, d] = [12 / l ** 3, 6 / l ** 2, 4 / l, 2 / l];
+  return [
+    [a, b, -a, b],
+    [b, c, -b, d],
+    [-a, -b, a, -b],
+    [b, d, -b, c],
+  ];
+}
+/** What an even load puts on the four unknowns of a piece. */
+const spread = (l: number, even: number) => [(even * l) / 2, (even * l ** 2) / 12, (even * l) / 2, (-even * l ** 2) / 12];
+
+function solve(length: number, supports: readonly number[], load: BeamLoad): BeamResult {
   const stops = [0, length, ...supports, ...load.points.map((p) => p.at)].sort((a, b) => a - b);
   const xs: number[] = [];
   for (const x of stops) {
@@ -39,28 +75,17 @@ export function solveBeam(length: number, supports: readonly number[], load: Bea
   }
   const near = (x: number) => xs.reduce((best, v, i) => (Math.abs(v - x) < Math.abs(xs[best]! - x) ? i : best), 0);
 
-  // two unknowns a node, sag and turn; the matrix is a band of four, kept as its upper half
+  // two unknowns a node, sag and turn; the matrix is a band of four, kept as its upper half, row after row
   const size = xs.length * 2;
-  const k = Array.from({ length: size }, () => [0, 0, 0, 0]);
-  const f = new Array<number>(size).fill(0);
-  const element = (l: number): readonly (readonly number[])[] => {
-    const [a, b, c, d] = [12 / l ** 3, 6 / l ** 2, 4 / l, 2 / l];
-    return [
-      [a, b, -a, b],
-      [b, c, -b, d],
-      [-a, -b, a, -b],
-      [b, d, -b, c],
-    ];
-  };
-  /** What an even load puts on the four unknowns of an element. */
-  const spread = (l: number) => [(load.even * l) / 2, (load.even * l ** 2) / 12, (load.even * l) / 2, (-load.even * l ** 2) / 12];
+  const k = new Float64Array(size * 4);
+  const f = new Float64Array(size);
   for (let e = 0; e + 1 < xs.length; e++) {
     const l = xs[e + 1]! - xs[e]!;
+    const q = spread(l, load.even);
     const m = element(l);
-    const q = spread(l);
     for (let i = 0; i < 4; i++) {
       f[2 * e + i]! += q[i]!;
-      for (let j = i; j < 4; j++) k[2 * e + i]![j - i]! += m[i]![j]!;
+      for (let j = i; j < 4; j++) k[(2 * e + i) * 4 + j - i]! += m[i]![j]!;
     }
   }
   for (const p of load.points) f[2 * near(p.at)]! += p.force;
@@ -69,24 +94,24 @@ export function solveBeam(length: number, supports: readonly number[], load: Bea
   const fixed = new Set(held.map((i) => 2 * i));
   for (const i of fixed) {
     for (let d = 1; d < 4; d++) {
-      k[i]![d] = 0;
-      if (i >= d) k[i - d]![d] = 0;
+      k[i * 4 + d] = 0;
+      if (i >= d) k[(i - d) * 4 + d] = 0;
     }
-    k[i]![0] = 1;
+    k[i * 4] = 1;
     f[i] = 0;
   }
   for (let i = 0; i < size; i++)
     for (let d = 1; d < 4 && i + d < size; d++) {
-      const factor = k[i]![d]! / k[i]![0]!;
+      const factor = k[i * 4 + d]! / k[i * 4]!;
       if (!factor) continue;
-      for (let j = d; j < 4; j++) k[i + d]![j - d]! -= factor * k[i]![j]!;
+      for (let j = d; j < 4; j++) k[(i + d) * 4 + j - d]! -= factor * k[i * 4 + j]!;
       f[i + d]! -= factor * f[i]!;
     }
-  const u = new Array<number>(size).fill(0);
+  const u = new Float64Array(size);
   for (let i = size - 1; i >= 0; i--) {
     let v = f[i]!;
-    for (let d = 1; d < 4 && i + d < size; d++) v -= k[i]![d]! * u[i + d]!;
-    u[i] = v / k[i]![0]!;
+    for (let d = 1; d < 4 && i + d < size; d++) v -= k[i * 4 + d]! * u[i + d]!;
+    u[i] = v / k[i * 4]!;
   }
 
   let [moment, shear] = [0, 0];
@@ -94,7 +119,7 @@ export function solveBeam(length: number, supports: readonly number[], load: Bea
   for (let e = 0; e + 1 < xs.length; e++) {
     const l = xs[e + 1]! - xs[e]!;
     const m = element(l);
-    const q = spread(l);
+    const q = spread(l, load.even);
     const [v0, m0, v1, m1] = m.map((row, i) => row.reduce((s, c, j) => s + c * u[2 * e + j]!, 0) - q[i]!) as [
       number,
       number,

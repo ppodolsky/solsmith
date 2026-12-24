@@ -75,9 +75,9 @@ class Run<S> {
     for (const name of Object.keys(language.verbs))
       this.calls.set(name, (...args) => {
         const c: Command = { do: name, args: args.map(plain) };
-        const { state: next, value } = perform(language, this.state, c, ids);
+        const { state: next, value, command } = perform(language, this.state, c, ids);
         this.state = next;
-        this.commands.push(c);
+        this.commands.push(command);
         return value;
       });
     for (const [name, q] of Object.entries(language.queries)) this.asks(name, (state, args) => q.answer(state, args));

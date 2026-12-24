@@ -20,6 +20,11 @@ export interface Done<S> {
   readonly state: S;
   /** What the call gives back to a script. */
   readonly value: Json;
+  /**
+   * What goes into the history in place of what was said, where something had to be worked out: run
+   * again it gives the same, even if by then it would be worked out in another way.
+   */
+  readonly args?: readonly Json[];
 }
 /** Tells something about a document and leaves it alone. */
 export interface Query<S> extends Word {
@@ -35,6 +40,7 @@ export class DoneWith<S> implements Done<S> {
   constructor(
     readonly state: S,
     readonly value: Json,
+    readonly args?: readonly Json[],
   ) {}
 }
 
@@ -55,13 +61,14 @@ export class Ids {
   }
 }
 
-/** Runs one command on a document. */
-export function perform<S>(language: Language<S>, state: S, c: Command, ids: Ids): Done<S> {
+/** Runs one command on a document; `command` is how it goes into the history. */
+export function perform<S>(language: Language<S>, state: S, c: Command, ids: Ids): Done<S> & { readonly command: Command } {
   if (!Object.hasOwn(language.verbs, c.do)) throw new ScriptError(`there is no command "${c.do}"`);
   const verb = language.verbs[c.do]!;
   const r = verb.run(state, c.args, () => ids.next(state));
   if (verb.replaces) ids.startOver();
-  return r instanceof DoneWith ? r : { state: r as S, value: null };
+  if (!(r instanceof DoneWith)) return { state: r as S, value: null, command: c };
+  return { state: r.state, value: r.value, command: r.args ? { do: c.do, args: r.args } : c };
 }
 
 const SYNTAX = `A script is a small part of JavaScript: calls, const and let, + - * / %, comparisons, && || !, if, for (const x of list),

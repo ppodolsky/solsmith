@@ -14,8 +14,8 @@ import {
 import { feetInches, thicknessText, type LengthUnits } from './units';
 
 /**
- * Materials as data. Sizes are millimetres. There are no prices here on purpose: they differ by
- * shop and by week, so the user types them.
+ * Materials as data. Sizes are millimetres. Prices are not part of them: they differ by shop and by
+ * week. The user types them, and `prices` knows what is usual where nobody has.
  */
 export interface Localized {
   readonly en: string;
