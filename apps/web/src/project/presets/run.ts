@@ -1,8 +1,9 @@
-import { emptyModel, Questions, writeObjects, type Answers, type Kit, type Question } from '@buildkit/framing';
+import { emptyModel, player, Questions, writeObjects, type Answers, type Kit, type Question } from '@buildkit/framing';
 import { isPile } from '@buildkit/pile-field';
 import { patiently, ScriptError, type Command, type Json } from '@buildkit/script';
 import { inTurns } from '@/lib/turns';
-import { act, joined, LANGUAGE, newHistory, type Whole } from '../language';
+import { act, joined, LANGUAGE, newHistory, without, type Whole } from '../language';
+import { findPreset, presetList } from './collection';
 
 /** How many things there are of what people count, stored language-neutral. */
 export interface Counts {
@@ -48,12 +49,17 @@ export async function tryScript(
   // the parser is only loaded once there is a script
   const { runScript } = await import('@buildkit/script/run');
   let questions = new Questions(answers, round);
+  const prepare = player<Whole>({ run: runScript, language: LANGUAGE, find: findPreset, without, selected });
   try {
     // one line, so that the numbers of the lines stay right
     const first = before.map(({ do: verb, args }) => `${verb}(${args.map((a) => JSON.stringify(a)).join(', ')}); `).join('');
     const run = () => {
       questions = new Questions(answers, round);
-      return runScript(first + source, on, LANGUAGE, { step, queries: { selected: () => selected(), ask: questions.ask } });
+      return runScript(first + source, on, LANGUAGE, {
+        step,
+        prepare,
+        queries: { selected: () => selected(), ask: questions.ask, presets: presetList },
+      });
     };
     const { state, commands, value } = await patiently(run, inTurns);
     return { questions: questions.asked, commands, answer: value, ...madeBetween(on, state) };

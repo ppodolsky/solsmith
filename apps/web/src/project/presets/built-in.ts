@@ -86,9 +86,9 @@ piles({ under: box, safety });
 `;
 
 const WORKBENCH = `
-const length = ask("Length", 1800, { unit: "mm", min: 800, max: 2400 });
-const width = ask("Width", 600, { unit: "mm", min: 400, max: 1200 });
-const height = ask("Height", 900, { unit: "mm", min: 500, max: 1200 });
+const length = ask("Length", 1800, { unit: "mm", min: 800, max: 2400, along: "x" });
+const width = ask("Width", 600, { unit: "mm", min: 400, max: 1200, along: "y" });
+const height = ask("Height", 900, { unit: "mm", min: 500, max: 1200, along: "z" });
 const wood = ask("Wood", usual().stud, { material: "stick" });
 // the thickest board of the usual kind
 const boards = materials(usual().sheathing.split("-").slice(0, 2).join("-") + "-").sort((a, b) => b.thickness - a.thickness);
@@ -137,7 +137,7 @@ const CAR = kitOf({
 
 /** What a new generator begins with: short, and it works. */
 export const EXAMPLE = `
-const length = ask("Length", 6000, { unit: "mm", min: 1000, max: 30000 });
+const length = ask("Length", 6000, { unit: "mm", min: 1000, max: 30000, along: "x" });
 const posts = ask("Posts", 4, { whole: true, min: 2, max: 30 });
 const { post, stud } = usual();
 const [x, y, z] = freeSpot();

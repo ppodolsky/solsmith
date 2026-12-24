@@ -7,6 +7,7 @@ import type { Material } from '../materials/materials';
 import type { PartId } from '../materials/parts';
 import type { ProtectPlan } from '../protect/plan';
 import type { PlanLink } from './plan';
+import type { Pose } from './pose';
 import type { BuiltInId, OwnPreset } from '../materials/presets';
 
 /** What a piece does — for names, colours and the order list, never for calculations. */
@@ -144,6 +145,34 @@ export interface Made {
   readonly with: Readonly<Record<string, unknown>>;
 }
 
+/** A length that something made can be pulled to: along its own X to the right, Y to the back, or up. */
+export interface Grip {
+  /** The choice, or the words of the question. */
+  readonly name: string;
+  readonly along: 'x' | 'y' | 'z';
+  readonly min: number;
+  readonly max: number;
+}
+/** What a script made, with all it takes to make it again with other answers to its questions. */
+export interface Recipe {
+  readonly id: string;
+  readonly name: string;
+  readonly script: string;
+  readonly answers: Readonly<Record<string, unknown>>;
+  /** Where the first thing went that nothing said a place for. */
+  readonly at: Vec3;
+  /** Where all of it was taken since, by a move, a turn or a mirror. */
+  readonly pose?: Pose;
+  /** Questions whose answer is how long all of it is one way. */
+  readonly grips?: readonly Grip[];
+  /** How it came out. What is not so any more was changed by hand. */
+  readonly made: {
+    /** Pieces, but for those of groups that have choices of their own. */
+    readonly items: readonly Item[];
+    readonly groups: readonly Pick<Group, 'id' | 'made'>[];
+  };
+}
+
 export interface TakeoffSettings {
   /** Saw cut, mm. */
   readonly kerf: number;
@@ -240,6 +269,8 @@ export interface FramingModel {
   readonly joints?: JointSpecs;
   /** How wood is protected and finished; left out, nothing of it is ordered. */
   readonly protect?: ProtectPlan;
+  /** What scripts made; left out when nothing is. */
+  readonly recipes?: readonly Recipe[];
 }
 
 export const DEFAULT_SETTINGS: TakeoffSettings = {

@@ -9,6 +9,6 @@ import { WARMTH } from './warmth';
 
 export const VERBS = { ...BUILD, ...CHANGE, ...OBJECTS, ...GROUND, ...PROJECT, ...WARMTH, ...PROTECT } as const;
 
-export type VerbName = keyof typeof VERBS;
+export type VerbName = keyof typeof VERBS | 'make';
 /** A command of this language. */
 export const act = (verb: VerbName, ...args: readonly unknown[]): Command => command(verb, ...args);

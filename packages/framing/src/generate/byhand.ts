@@ -58,8 +58,11 @@ const changedIn = (was: Item, now: Item): readonly string[] => {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !isSame(a[k], b[k]));
 };
 
-/** What is different from what was made; none when so much is that it was made in another way. */
-export function byHand(made: readonly Item[], now: readonly Item[]): ByHand {
+/**
+ * What is different from what was made; none when so much is that it was made in another way. `isSure`:
+ * that it was not, whatever is different.
+ */
+export function byHand(made: readonly Item[], now: readonly Item[], isSure = false): ByHand {
   const there = new Map(now.map((i) => [i.id, i]));
   const changes = made.flatMap((was): Change[] => {
     const own = there.get(was.id) ?? null;
@@ -67,7 +70,7 @@ export function byHand(made: readonly Item[], now: readonly Item[]): ByHand {
   });
   const known = new Set(made.map((i) => i.id));
   const isMoved = changes.filter(({ was, now: n }) => !n || !isThere(was, n)).length;
-  if (isMoved > made.length / 2) return { changes: [], more: [] };
+  if (!isSure && isMoved > made.length / 2) return { changes: [], more: [] };
   return { changes, more: now.filter((i) => !known.has(i.id)) };
 }
 export const countOf = ({ changes, more }: ByHand): number => changes.length + more.length;

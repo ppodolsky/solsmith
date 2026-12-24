@@ -40,7 +40,7 @@ export function FormDialog({
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="flex max-h-[92dvh] flex-col gap-3 p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="max-sm:px-6">{title}</DialogTitle>
           <DialogDescription className="sr-only">{description}</DialogDescription>
         </DialogHeader>
         <form

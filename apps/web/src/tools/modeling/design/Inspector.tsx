@@ -11,6 +11,8 @@ import {
   boundsOf,
   memberLength,
   memberVolume,
+  piecesOf,
+  recipeOf,
   panelArea,
   panelThickness,
   whatOf,
@@ -31,6 +33,7 @@ import { deleteSelection, setItems, splitInHalf, turnSelection } from '../model/
 import { LengthInput } from '../LengthInput';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
+import { usePresetDialog } from '@/project/presets/open';
 import { doing, findIn, useProject } from '@/project/store';
 import { SubjectFields } from '../loads/SubjectFields';
 import { MaterialSelect, Section } from '../ui';
@@ -53,6 +56,7 @@ export function Inspector() {
     return model.items.filter((i) => ids.has(i.id));
   }, [model.items, selection]);
   const title = useTitle(items);
+  const { show } = usePresetDialog();
   const [remaking, setRemaking] = useState<string | null>(null);
   const find = findIn(model);
   const [first] = items;
@@ -64,7 +68,10 @@ export function Inspector() {
   const same = new Set(items.map(materialOf));
   const material = same.size === 1 ? [...same][0]! : null;
   const piles = members.filter((m) => isPileMaterial(find(m.material)));
-  const group = wholeOf(items, model);
+  const recipe = recipeOf(model, ids);
+  const own = wholeOf(items, model);
+  // a group that is all a generator made is that
+  const group = own && recipe?.made.groups.some((g) => g.id === own.id && !g.made) ? undefined : own;
   const alike = alikeIn(model.items, first);
   const bounds = boundsOf(items.flatMap((i) => [...itemPoints(i, find)]));
 
@@ -148,6 +155,16 @@ export function Inspector() {
           </>
         )}
       </div>
+      {recipe && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="max-w-full" onClick={() => select(piecesOf(model, recipe).map((i) => i.id))}>
+            <span className="truncate">{t('inspect.whole', { name: recipe.name })}</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => show({ do: 'remake', recipe })}>
+            <SlidersHorizontal /> {t('add.change')}
+          </Button>
+        </div>
+      )}
       {remaking && <MadeDialog id={remaking} onClose={() => setRemaking(null)} />}
     </Section>
   );

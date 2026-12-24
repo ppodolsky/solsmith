@@ -1,5 +1,5 @@
 import { Box, Maximize } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Stage, type Carry, type Grid, type GuideLine, type Point3, type Shape, type TapEvent, type ViewName } from './Stage';
@@ -21,6 +21,8 @@ export interface StageViewProps {
   readonly carry?: Carry | null;
   /** The view is fitted again whenever this changes. */
   readonly fitKey?: string | number;
+  /** What lies over the picture and follows the view. */
+  readonly over?: (stage: Stage) => ReactNode;
 }
 
 const NO_GUIDES: readonly GuideLine[] = [];
@@ -41,6 +43,7 @@ export function StageView({
   onDrag,
   onDrop,
   fitKey,
+  over,
 }: StageViewProps) {
   const { t } = useTranslation('framing');
   const host = useRef<HTMLDivElement>(null);
@@ -82,6 +85,7 @@ export function StageView({
   return (
     <div className="relative h-full min-h-0 w-full overflow-hidden rounded-lg">
       <div ref={host} className="absolute inset-0" />
+      {stage && over?.(stage)}
       <div
         className="absolute top-1.5 right-1.5 flex gap-1 rounded-md bg-card/80 p-0.5 backdrop-blur"
         role="group"

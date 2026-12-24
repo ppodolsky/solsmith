@@ -1,4 +1,4 @@
-import { FileError, WORLD_VERSION } from '../file/file';
+import { FileError, LONGEST_SCRIPT, WORLD_VERSION } from '../file/file';
 import { findMaterial } from '../materials/presets';
 import { readObjects, writeObjects, type Kit, type Objects } from './objects';
 
@@ -28,9 +28,6 @@ export interface PresetFile {
 }
 export const PRESET_VERSION = 1;
 
-/** No script a person writes is longer, characters. */
-const LONGEST = 100_000;
-
 export function writePreset({ name, about, makes }: Omit<Preset, 'id'>): PresetFile {
   return {
     solsmithPreset: PRESET_VERSION,
@@ -58,7 +55,7 @@ export function readPresetFile(raw: unknown, id: string): Preset {
   if (!isText(name, 200) || (about !== undefined && typeof about !== 'string')) throw new FileError('damaged');
   const head = { id, name, ...(about && { about: about.slice(0, 500) }) };
   if (script !== undefined) {
-    if (!isText(script, LONGEST) || objects !== undefined) throw new FileError('damaged');
+    if (!isText(script, LONGEST_SCRIPT) || objects !== undefined) throw new FileError('damaged');
     return { ...head, makes: { kind: 'script', source: script } };
   }
   const kit = readObjects(objects);

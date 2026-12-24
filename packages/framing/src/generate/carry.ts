@@ -1,7 +1,8 @@
 import { lerp, vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material } from '../materials/materials';
 import { boundsOf, itemPoints } from '../model/geometry';
-import type { Footprint, FramingModel, Group, Made } from '../model/model';
+import type { Footprint, FramingModel, Group, Made, Recipe } from '../model/model';
+import { isMadeOn, isWhole, poseWith } from '../model/recipes';
 import { after, facingAbout, posedItem, posedPlan, undone, type Facing, type Pose } from '../model/pose';
 import { choicesAt, facingOf, placeOn, poseAt, standingOn, type PlacedAs } from './place';
 import { withClamps } from '../model/edit';
@@ -9,7 +10,7 @@ import { baseAmong, roofBases } from './start';
 
 /** Moving, turning and mirroring: one way for whatever there is, made as a whole or not. */
 
-type Model = Pick<FramingModel, 'items' | 'groups'>;
+type Model = Pick<FramingModel, 'items' | 'groups' | 'recipes'>;
 type Find = (id: string) => Material | undefined;
 
 const groupsIn = (model: Model, ids: ReadonlySet<string>): ReadonlySet<string> => {
@@ -50,25 +51,45 @@ const plainOf = ({ origin, length, width, top }: Footprint): Footprint => ({ ori
 export function carried(model: Model, ids: ReadonlySet<string>, move: Pose, find: Find, isLoose = false): Model {
   const items = model.items.map((i) => (ids.has(i.id) ? posedItem(i, move, find) : i));
   const whole = groupsIn(model, ids);
+  /** What stands by itself, by its new origin. */
+  const moved = (made: Made): Made => {
+    const { origin, place } = made.with as Chosen;
+    return origin ? withPlace(made, choicesAt(after(move, poseAt(origin, place)))) : made;
+  };
   const stood = model.groups.map((g): Group => {
     if (!whole.has(g.id)) return g;
     const { made, footprint, ...rest } = g;
-    const { origin, place } = (made?.with ?? {}) as Chosen;
-    const now = made && (origin ? withPlace(made, choicesAt(after(move, poseAt(origin, place)))) : made);
+    const now = made && moved(made);
     const isForgotten = isLoose && move.turn > 0;
     const plan = footprint && isForgotten ? plainOf(footprint) : footprint;
     return { ...rest, ...(plan && { footprint: posedPlan(move, plan) }), ...(now && !isForgotten && { made: now }) };
   });
   if (isLoose) return { items, groups: stood };
   const [before, now] = [roofBases(model), roofBases({ items, groups: stood })];
-  const groups = stood.map((g): Group => {
+  /** What is on something, as seen from that. */
+  const movedOn = <G extends Pick<Group, 'made'>>(g: G): G => {
     const on = madeOn(g);
     const [from, to] = [before, now].map((bases) => bases.find((b) => b.key === on)?.standing);
-    if (!whole.has(g.id) || !from || !to) return g;
+    if (!from || !to) return g;
     const place = placeOn(to, after(move, standingOn(from, g.made!.with.place as PlacedAs | undefined)));
     return { ...g, made: withPlace(g.made!, place ? { place } : {}) };
+  };
+  const groups = stood.map((g) => (whole.has(g.id) ? movedOn(g) : g));
+  if (!model.recipes) return { items, groups };
+  const keys = new Set([...ids, ...whole]);
+  const recipes = model.recipes.map((r): Recipe => {
+    if (!isWhole(model, r, ids)) return r;
+    const { made } = r;
+    return {
+      ...r,
+      ...(!isMadeOn(r, keys) && { pose: poseWith(r, move) }),
+      made: {
+        items: made.items.map((i) => posedItem(i, move, find)),
+        groups: made.groups.map((g) => movedOn(g.made ? { ...g, made: moved(g.made) } : g)),
+      },
+    };
   });
-  return { items, groups };
+  return { items, groups, recipes };
 }
 
 /** Which two sides change places in a mirror. */

@@ -241,8 +241,12 @@ A preset is a named entry of one collection, and it is one of two things (`packa
   on the way becomes the fields, so a question may depend on an earlier answer. `ask` takes a length (`unit: "mm"`), a
   number, `true` / `false`, a list (`of`), a `material` or a `thing` of the project (`presets/ask.ts`).
 
-What a generator did goes into the history as plain commands. Undo, reopening and saved files need neither the preset nor
-the answers, and changing or deleting a preset changes no project.
+In 3D it is one command, `make("Workbench", { Length: 2000 })`, and what it made is one thing afterwards: `model.recipes` keeps
+its script, the answers and how it came out, so `remake("Workbench", { Length: 2400 })` makes it again where it stands, with
+what was changed by hand (`script/recipe.ts`). Only `script/play.ts` runs the script; the plain commands that came out go into
+the history inside of `make`. So undo, reopening and saved files need neither the preset nor its interpreter, and changing or
+deleting a preset changes no project. A length asked with `along: "x"` can be pulled at in the drawing (`script/pull.ts`), like
+those of houses, roofs and piles.
 
 Those of the app are in `project/presets/built-in.ts`, in English; `i18n/presets.ts` puts their quoted words into other
 languages. Roof, house, container, piles and loop have a dialog of their own in 3D (`FORMS` in

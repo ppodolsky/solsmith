@@ -14,6 +14,8 @@ import { useUnits } from '../model/derived';
 import { useEditor, type FrameTool } from '../model/editor';
 import { NotStructural } from '../ui';
 import { PresetsCard } from './PresetsCard';
+import { GripLayer } from './Grips';
+import { useGrips } from './pulling';
 import { Inspector } from './Inspector';
 import { SizesCard } from './SizesCard';
 import { itemLayer, shapesOf } from './scene';
@@ -160,6 +162,7 @@ export default function DesignMode() {
     return () => window.removeEventListener('keydown', onKey);
   }, [t]);
 
+  const grips = useGrips();
   const last = picked.at(-1);
   const target = hover?.point;
   const guides = useMemo<GuideLine[]>(() => {
@@ -219,7 +222,8 @@ export default function DesignMode() {
                 label={t('stage.model')}
                 shapes={shapes}
                 grid={grid}
-                guides={guides}
+                guides={grips.guides.length ? grips.guides : guides}
+                over={(stage) => <GripLayer stage={stage} grips={grips} />}
                 marker={target ?? last ?? null}
                 onTap={onTap}
                 onHover={onHover}

@@ -29,6 +29,7 @@ export * from './model/ground';
 export * from './model/stands';
 export * from './model/pose';
 export * from './model/edit';
+export { piecesOf, recipeOf } from './model/recipes';
 export * from './model/infer';
 export * from './model/swap';
 export * from './generate/layout';

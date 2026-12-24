@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAKERS, things, type FramingModel } from '@buildkit/framing';
+import { MAKERS, recipeNamed, things, type FramingModel } from '@buildkit/framing';
 import { isPile } from '@buildkit/pile-field';
 import { ScriptError, type Command, type Json } from '@buildkit/script';
 import { FoldCard } from '@/components/fold';
@@ -74,7 +74,7 @@ function StepName({ commands, before }: { commands: readonly Command[]; before: 
   const group = picked.length > 1 ? wholeOf(picked, before.model) : undefined;
   const whole = group && groupName(group);
   const parts = picked.length > 1 ? t('history.parts', { count: picked.length }) : title;
-  const about = nameIn(first!) ?? pileIn(first!, before) ?? whole ?? parts;
+  const about = nameIn(first!, before.model) ?? pileIn(first!, before) ?? whole ?? parts;
   return (
     <>
       {t(`history.did.${first!.do as VerbName}`)}
@@ -96,8 +96,9 @@ function pickedBy({ do: verb, args }: Command, model: FramingModel) {
 const pileIn = ({ args: [id] }: Command, { design }: Whole): string | null =>
   design.doc.elements.find((e) => isPile(e) && (e.id === id || e.label === id))?.label ?? null;
 /** The name something new was given. */
-function nameIn({ do: verb, args: [given] }: Command): string | null {
-  if (verb === 'rename') return typeof given === 'string' ? given : null;
+function nameIn({ do: verb, args: [given] }: Command, before: FramingModel): string | null {
+  if (verb === 'rename' || verb === 'make') return typeof given === 'string' ? given : null;
+  if (verb === 'remake') return recipeNamed(before, given)?.name ?? null;
   if (!MAKERS.some((m) => m === verb) || given === null || typeof given !== 'object') return null;
   const { name } = given as { readonly name?: Json };
   return typeof name === 'string' ? name : null;

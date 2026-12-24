@@ -27,9 +27,12 @@ import {
   placeFor,
   putObjects,
   readObjects,
+  recipeVerbs,
+  withoutRecipe,
   FileError,
   type FramingModel,
   type Project,
+  type Recipe,
   type Vec3,
 } from '@buildkit/framing';
 import {
@@ -173,6 +176,16 @@ const VERBS = {
   ...inStep<Sheet, typeof DRAWING.verbs>(DRAWING.verbs, raised),
   load,
   put,
+  ...recipeVerbs<Whole>(
+    () => LANGUAGE,
+    inStep<Project, Pick<typeof BUILDING.verbs, 'remake'>>({ remake: BUILDING.verbs.remake }, flattened).remake,
+    flattened,
+  ),
+};
+/** The project without something a generator made, its drawing too. */
+export const without = (p: Whole, r: Recipe): Whole => {
+  let n = 0;
+  return flattened(withoutRecipe(p, r), () => `gone-${++n}`);
 };
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Json;
 

@@ -5,8 +5,9 @@ import { turnBy } from '../materials/parts';
 import { facingAbout, moving, type Pose } from '../model/pose';
 import { readItem } from '../file/file';
 import type { FramingModel, Item } from '../model/model';
+import { piecesOf } from '../model/recipes';
 import { checked, finder, idsOf, materialIn, numberOf, oneOf, optionsOf, pointIn, some, type Given } from './read';
-import { change, type Project, type Verbs } from './state';
+import { change, prune, withRecipes, type Project, type Verbs } from './state';
 
 /** Verbs that change what stands on the site. */
 
@@ -58,7 +59,9 @@ export const CHANGE = {
       const n = numberOf(times, 'how many', 1);
       if (!Number.isInteger(n) || n < 1 || n > 500) throw new ScriptError('the number of copies is a whole number up to 500');
       const c = copyItems(p.model, withClamps(p.model, idsOf(some(p.model, what))), pointIn(by, 'how far'), n, id);
-      return new DoneWith(change(p, { items: [...p.model.items, ...c.items], groups: [...p.model.groups, ...c.groups] }), c.items.map((i) => i.id)); // prettier-ignore
+      const all = { ...p.model, items: [...p.model.items, ...c.items], groups: [...p.model.groups, ...c.groups] };
+      const model = withRecipes(all, [...(p.model.recipes ?? []), ...c.recipes]);
+      return new DoneWith({ ...p, model: prune(model) }, c.items.map((i) => i.id)); // prettier-ignore
     },
   },
   spread: {
@@ -137,7 +140,9 @@ export const CHANGE = {
     example: 'ungroup("Roof")',
     run: (p, [what]) => {
       const ids = idsOf(some(p.model, what));
-      return change(p, { items: p.model.items.map((i) => (ids.has(i.id) ? { ...i, group: undefined } : i)) });
+      const recipes = p.model.recipes?.filter((r) => !piecesOf(p.model, r).some((i) => i.group && ids.has(i.id)));
+      const items = p.model.items.map((i) => (ids.has(i.id) ? { ...i, group: undefined } : i));
+      return { ...p, model: prune(withRecipes({ ...p.model, items }, recipes)) };
     },
   },
   remove: {

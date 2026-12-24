@@ -1,5 +1,6 @@
 import type { Verb } from '@buildkit/script';
-import type { FramingModel } from '../model/model';
+import type { FramingModel, Recipe } from '../model/model';
+import { piecesOf } from '../model/recipes';
 import type { PlanSheet } from '../model/plan';
 
 /** A project as scripts and the history see it. */
@@ -15,7 +16,17 @@ export function prune(m: FramingModel): FramingModel {
   const drawn = ({ piles, boxes }: PlanSheet) => Object.keys(piles).length + Object.keys(boxes).length > 0;
   const keep = ({ id, plan }: FramingModel['groups'][number]) => used.has(id) || (!!plan && (m.items.length > 0 || drawn(plan.last)));
   const kept = m.groups.every(keep) ? m : { ...m, groups: m.groups.filter(keep) };
-  return forgetting(kept);
+  return forgetting(
+    withRecipes(
+      kept,
+      m.recipes?.filter((r) => piecesOf(m, r).length > 0),
+    ),
+  );
+}
+/** The model with these recipes; without any it says nothing about them. */
+export function withRecipes({ recipes: old, ...m }: FramingModel, recipes: readonly Recipe[] | undefined): FramingModel {
+  if (!recipes?.length) return m;
+  return { ...m, recipes: old && old.length === recipes.length && old.every((r, i) => r === recipes[i]) ? old : recipes };
 }
 /** Without what was chosen for pieces that are gone. */
 function forgetting(m: FramingModel): FramingModel {

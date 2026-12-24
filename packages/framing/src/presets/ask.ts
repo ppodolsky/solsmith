@@ -24,13 +24,17 @@ export interface Candidate {
 export type MaterialSort = MaterialKind | 'pile';
 export const MATERIAL_SORTS = ['stick', 'pile', 'sheet', 'cover', 'roll', 'slab', 'block', 'bulk', 'unit'] as const satisfies readonly MaterialSort[]; // prettier-ignore
 
+/** Which way of its own something gets longer with an answer: to the right, to the back, up. */
+export const ALONG = ['x', 'y', 'z'] as const;
+export type Along = (typeof ALONG)[number];
+
 export type Question = {
   /** The words of the question; it is known by them. */
   readonly label: string;
   /** The answer that counts now: the one given, or the usual one. */
   readonly value: Json;
 } & (
-  | { readonly kind: 'length'; readonly min?: number; readonly max?: number }
+  | { readonly kind: 'length'; readonly min?: number; readonly max?: number; readonly along?: Along }
   | { readonly kind: 'number'; readonly min?: number; readonly max?: number; readonly whole?: true }
   | { readonly kind: 'yesNo' }
   | { readonly kind: 'choice'; readonly of: readonly { readonly value: string | number; readonly label: string }[] }
@@ -41,7 +45,7 @@ export type Answers = Readonly<Record<string, Json>>;
 
 /** How `ask` is explained to those who write scripts, people and assistants. */
 export const ABOUT_ASKING = `ask(words, usual, options?): asks whoever runs the script, and gives the answer; the usual one when nobody says otherwise. A script with questions is a generator: saved as a preset, it shows them as a form
-  options for a length { unit: "mm", min?, max? }; for a number { min?, max?, whole?: true }; one of several { of: ["a", "b"] } or { of: { a: "What is shown for a" } };
+  options for a length { unit: "mm", min?, max?, along?: "x" | "y" | "z" }, where along says which way all of it gets longer with that, so that it can be pulled at in the drawing; for a number { min?, max?, whole?: true }; one of several { of: ["a", "b"] } or { of: { a: "What is shown for a" } };
   something of the project { thing: "container" }, by role, or "house", "roof", "piles", "loop" for one made as a whole, or a list of these: gives its id, null when there is none;
   a material { material: "${MATERIAL_SORTS.join('" | "')}" }: gives its id. With true or false as usual, no options: yes or no
   const n = ask("Posts", 4, { whole: true, min: 2, max: 20 }); if (ask("With a roof", true)) { const pitch = ask("Pitch, °", 10, { min: 1, max: 45 }) }`;
@@ -49,7 +53,7 @@ export const ABOUT_ASKING = `ask(words, usual, options?): asks whoever runs the 
 /** A form of more fields than this is a mistake, or meant to harm. */
 const MOST = 50;
 const LISTED = 200;
-const OPTIONS = ['unit', 'min', 'max', 'whole', 'of', 'thing', 'material'];
+const OPTIONS = ['unit', 'along', 'min', 'max', 'whole', 'of', 'thing', 'material'];
 
 /** The questions of one run of a script, in order, with the answers given to them. */
 export class Questions {
@@ -132,8 +136,10 @@ function numbered(label: string, value: Json, o: Given): Asked {
   const { min = -Infinity, max = Infinity } = range;
   const isLength = o.unit === 'mm';
   const whole = !isLength && o.whole === true;
+  const along = ALONG.find((a) => a === o.along);
+  if (o.along !== undefined && (!along || !isLength)) throw new ScriptError('along is "x", "y" or "z", for a length');
   const question: Question = isLength
-    ? { kind: 'length', label, value, ...range }
+    ? { kind: 'length', label, value, ...range, ...(along && { along }) }
     : { kind: 'number', label, value, ...range, ...(whole && { whole }) };
   const unit = isLength ? ' mm' : '';
   const wrong =

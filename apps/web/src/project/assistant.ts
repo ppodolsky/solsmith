@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { writeScript, type Command, type Json } from '@buildkit/script';
-import { projectManual } from './language';
+import { projectManual, without } from './language';
+import type { Recipe } from '@buildkit/framing';
 import { tryScript, type Trial, type Trying } from './presets/run';
 import { history, redo, undo, useProject } from './store';
 
@@ -17,10 +18,11 @@ let selected = NOTHING;
 /** Says where scripts find what is selected: in the view that is open. */
 export const selectedIn = (view: Selection = NOTHING): void => void (selected = view);
 
-/** What a script would do to the open project now. */
-export function tryOnProject(source: string, how: Omit<Trying, 'step' | 'selected'> = {}): Promise<Trial> {
+/** What a script would do to the open project now, or to what is left of it without something it made before. */
+export function tryOnProject(source: string, how: Omit<Trying, 'step' | 'selected'> = {}, again?: Recipe): Promise<Trial> {
   const { log } = useProject.getState();
-  return tryScript(source, history.at(log), { ...how, step: log.first + log.at, selected: () => selected() });
+  const now = history.at(log);
+  return tryScript(source, again ? without(now, again) : now, { ...how, step: log.first + log.at, selected: () => selected() });
 }
 
 /** Runs a script on the open project as one step of its history; throws a `ScriptError`. */
@@ -38,7 +40,8 @@ export function historyScript(): string {
   return writeScript(commands);
 }
 
-const SELECTED = 'selected(): ids of what is selected on the screen\n  move(selected(), [0, 0, 100])';
+const SELECTED =
+  "selected(): ids of what is selected on the screen\n  move(selected(), [0, 0, 100])\npresets(): names of what make() can make, of the app and the user's own\n  presets().map((p) => p.name)";
 export const manualText = (): string => `${projectManual()}\n${SELECTED}`;
 
 const ASSISTANT = { run: runOnProject, help: manualText, history: historyScript, undo, redo };

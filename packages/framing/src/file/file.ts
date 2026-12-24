@@ -13,12 +13,14 @@ import {
   PRICE_UNITS,
   ROLES,
   type Footprint,
+  type Grip,
   type FramingModel,
   type Group,
   type Item,
   type LoadSite,
   type Made,
   type Price,
+  type Recipe,
   type TakeoffSettings,
 } from '../model/model';
 import { PART_IDS, turnBy } from '../materials/parts';
@@ -50,9 +52,10 @@ export class FileError extends Error {
  * - 8: houses may have a line that bears them along their middle, and closer nails in their walls. What was said before says the same;
  * - 9: whatever was made has a place of its own, `place`, which moving, turning and mirroring change. Until then a canopy had a
  *   side, a moved roof went back when it was made again, and what stood on a thing or under it stayed when that went;
- * - 10: what was changed by hand in something is still there when that is made again. Until then it was lost.
+ * - 10: what was changed by hand in something is still there when that is made again. Until then it was lost;
+ * - 11: what a script made can be made again with other answers: `recipes`.
  */
-export const WORLD_VERSION = 10;
+export const WORLD_VERSION = 11;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
 /** The first that works sizes out. */
@@ -91,6 +94,7 @@ export function readModel(raw: unknown, version = WORLD_VERSION): FramingModel {
     ...(raw.land == null ? {} : { land: readLand(raw.land) }),
     ...(raw.joints == null ? {} : { joints: readJoints(raw.joints) }),
     ...(raw.protect == null ? {} : { protect: readProtect(raw.protect) }),
+    ...(raw.recipes == null || !list(raw.recipes).length ? {} : { recipes: list(raw.recipes).map((r) => readRecipe(r, version)) }),
   };
 }
 
@@ -229,6 +233,37 @@ const readFootprint = (o: Raw): Footprint => ({
   ...(o.piles == null ? {} : { piles: readRows(object(o.piles)) }),
 });
 const readRows = (o: Raw): NonNullable<Footprint['piles']> => ({ bay: size(o.bay), rows: o.rows === 3 ? 3 : 2 });
+
+export const readGrips = (v: unknown): Grip[] =>
+  list(v).map((g) => {
+    const { name, along, min, max } = object(g);
+    return { name: text(name), along: (['x', 'y', 'z'] as const).find((a) => a === along) ?? fail(), min: number(min), max: number(max) };
+  });
+/** No script a person writes is longer, characters. */
+export const LONGEST_SCRIPT = 100_000;
+/** The script is only read here: it runs in its interpreter and nowhere else. */
+function readRecipe(v: unknown, version: number): Recipe {
+  const o = object(v);
+  const made = object(o.made);
+  const script = text(o.script);
+  const { mirror, turn, by } = o.pose == null ? {} : object(o.pose);
+  return {
+    id: text(o.id),
+    name: text(o.name),
+    script: script.length <= LONGEST_SCRIPT ? script : fail(),
+    answers: object(o.answers),
+    at: point(o.at),
+    ...(by !== undefined && { pose: { mirror: mirror === true, turn: turnBy(0, Math.round(number(turn))), by: point(by) } }),
+    ...(o.grips == null ? {} : { grips: readGrips(o.grips) }),
+    made: {
+      items: list(made.items).map(readItem),
+      groups: list(made.groups).map((g) => {
+        const { id, made: choices } = object(g);
+        return { id: text(id), ...(choices != null && { made: readMade(object(choices), version) }) };
+      }),
+    },
+  };
+}
 
 /** The choices themselves are checked when something is made of them. */
 const readMade = (o: Raw, version: number): Made => {

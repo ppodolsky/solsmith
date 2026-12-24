@@ -77,14 +77,14 @@ export const QUERIES = {
     },
   },
   project: {
-    says: 'what there is in short: name, sizes, site, how many things of each role, groups, and what a roof can go on',
+    says: 'what there is in short: name, sizes, site, how many things of each role, groups, what generators made and with which answers, and what a roof can go on',
     takes: '',
     example: 'project()',
     answer: ({ name, model }) => {
       const roles: Record<string, number> = {};
       for (const i of model.items) roles[thingOf(i).role] = (roles[thingOf(i).role] ?? 0) + 1;
       const sizes = typeof model.preset === 'string' ? model.preset : model.preset.name;
-      return json({ name, sizes, site: model.site, land: model.land?.name, things: roles, groups: model.groups.map((g) => g.name), bases: roofBases(model).map((b) => b.name) }); // prettier-ignore
+      return json({ name, sizes, site: model.site, land: model.land?.name, things: roles, groups: model.groups.map((g) => g.name), made: model.recipes?.map(({ name, answers }) => ({ name, answers })), bases: roofBases(model).map((b) => b.name) }); // prettier-ignore
     },
   },
   world: {

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { presetOf, roundLength, takeObjects, writeObjects, type Answers, type Kit, type Preset } from '@buildkit/framing';
+import { presetOf, roundLength, takeObjects, writeObjects, type Answers, type Kit, type Preset, type Recipe } from '@buildkit/framing';
 import { useCadEditor } from '@/cad';
 import { useEditor } from '@/tools/modeling/model/editor';
 import { tryOnProject } from '../assistant';
@@ -12,6 +12,8 @@ import { clearing, type Trial } from './run';
 /** Which dialog about presets is open; the card shows it, whoever asked for it. */
 export type Open =
   | { readonly do: 'make'; readonly id: string }
+  /** Something a generator made, with other answers. */
+  | { readonly do: 'remake'; readonly recipe: Recipe }
   /** A generator to change, or a new one. */
   | { readonly do: 'write'; readonly preset?: Preset; readonly isOwn?: boolean }
   | { readonly do: 'keep'; readonly kit: Kit; readonly name: string }
@@ -42,22 +44,47 @@ export function putObjectsIn(kit: Kit, instead = false): void {
   const ids = s.do([...before, act('put', writeObjects(kit))]).at(-1);
   arrived(ids as readonly string[]);
 }
+export interface Making {
+  /** In place of what is drawn. */
+  readonly instead?: boolean;
+  /** What it is called. */
+  readonly name?: string;
+  /** What it made before, to be made again. */
+  readonly again?: Recipe | undefined;
+  /** Without what was changed by hand in that. */
+  readonly isDropped?: boolean;
+}
 /** What a generator would make with these answers. A drawing from above is in millimetres for everybody. */
-export function tryAnswers(source: string, answers: Answers, view: View, instead = false): Promise<Trial> {
+export function tryAnswers(source: string, answers: Answers, view: View, { instead = false, again }: Making = {}): Promise<Trial> {
   const { model, design } = useProject.getState();
   const { units } = presetOf(model.preset);
-  return tryOnProject(source, {
+  const how = {
     answers,
     before: instead ? [clearing({ design })] : [],
     ...(view === '3d' && { round: (mm: number) => roundLength(mm, units) }),
-  });
+  };
+  return tryOnProject(source, how, again);
 }
-/** Makes it, as one step of plain commands; tells what is wrong, if anything. */
-export async function make(...what: Parameters<typeof tryAnswers>): Promise<Trial> {
-  const trial = await tryAnswers(...what);
+/**
+ * Makes it, as one step; tells what is wrong, if anything. With a name it is one thing in 3D, which can
+ * be made again with other answers; what is only drawn is not.
+ */
+export async function make(source: string, answers: Answers, view: View, how: Making = {}): Promise<Trial> {
+  let trial = await tryAnswers(source, answers, view, how);
+  const { name, again, isDropped } = how;
+  if (!trial.error && trial.commands.length && (again || (name && view === '3d' && !trial.made.shapes))) {
+    const said = JSON.stringify(Object.fromEntries(trial.questions.map((q) => [q.label, q.value])));
+    trial = await tryOnProject(
+      again
+        ? `remake(${JSON.stringify(again.id)}, ${said}, ${JSON.stringify(isDropped ? { edits: 'drop' } : {})})`
+        : `make(${JSON.stringify(name)}, ${said}, ${JSON.stringify({ script: source })})`,
+    );
+  }
   if (!trial.error && trial.commands.length) {
     useProject.getState().do(trial.commands);
-    arrived(trial.ids);
+    // what was made again has the names it had
+    const { things = trial.ids } = (trial.answer ?? {}) as { readonly things?: readonly string[] };
+    arrived(again ? things : trial.ids);
   }
   return trial;
 }

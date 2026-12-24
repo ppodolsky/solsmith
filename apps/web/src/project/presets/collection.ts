@@ -61,6 +61,18 @@ export function loadPreset(id: string): Preset | null {
     throw e;
   }
 }
+/** For scripts: a preset by its name, in the language of the app or in English, or by its id. */
+export function findPreset(name: string): Preset | null {
+  const isIt = (p: { readonly id: string; readonly name: string }) => p.id === name || p.name.toLowerCase() === name.trim().toLowerCase();
+  const own = library.list(PRESET_TOOL).find(isIt);
+  const id = own?.id ?? (builtIns().find(isIt) ?? BUILT_IN.find(isIt))?.id;
+  return id === undefined ? null : loadPreset(id);
+}
+export const presetList = () => [
+  ...library.list(PRESET_TOOL).map(({ name }) => ({ name, own: true })),
+  ...builtIns('3d').map(({ name }) => ({ name })),
+];
+
 /** An entry of this version, or a drawing that an earlier one kept. */
 function readEntry(data: unknown, id: string): Preset {
   if (typeof data === 'object' && data !== null && 'solsmithPreset' in data) return readPresetFile(data, id);

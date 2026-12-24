@@ -46,8 +46,27 @@ export class DoneWith<S> implements Done<S> {
   ) {}
 }
 
+/** Gives names to what commands make, the same ones every time they are run at their place. */
+export interface NewIds {
+  next(document: unknown): string;
+  /** Another document came: it may have some of these. */
+  startOver(): void;
+}
+
+/** Names under one of their own, `n5-1-1`, `n5-1-2`: what was made by all the commands under it gets the same ones wherever they run. */
+export class IdsUnder implements NewIds {
+  private last = 0;
+  constructor(private readonly id: string) {}
+  next(): string {
+    return `${this.id}-${++this.last}`;
+  }
+  startOver(): void {
+    this.last = 0;
+  }
+}
+
 /** Ids for what one step of a history makes: `n<step>-1`, `n<step>-2`, past those that are in the document already. */
-export class Ids {
+export class Ids implements NewIds {
   private last: number | null = null;
   constructor(private readonly step: number) {}
   next(document: unknown): string {
@@ -57,14 +76,13 @@ export class Ids {
     }
     return `n${this.step}-${++this.last}`;
   }
-  /** Another document came: it may have some of these. */
   startOver(): void {
     this.last = null;
   }
 }
 
 /** Runs one command on a document; `command` is how it goes into the history. */
-export function perform<S>(language: Language<S>, state: S, c: Command, ids: Ids): Done<S> & { readonly command: Command } {
+export function perform<S>(language: Language<S>, state: S, c: Command, ids: NewIds): Done<S> & { readonly command: Command } {
   if (!Object.hasOwn(language.verbs, c.do)) throw new ScriptError(`there is no command "${c.do}"`);
   const verb = language.verbs[c.do]!;
   const r = verb.run(state, c.args, () => ids.next(state));

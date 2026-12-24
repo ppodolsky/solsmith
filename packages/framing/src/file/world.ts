@@ -1,7 +1,15 @@
 import type { Subject, FloorUse } from '@buildkit/norms';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { FileError, readModel, WORLD_VERSION } from './file';
-import { DEFAULT_SETTINGS, type FramingModel, type Group, type Item, type LoadSite, type TakeoffSettings } from '../model/model';
+import {
+  DEFAULT_SETTINGS,
+  type FramingModel,
+  type Group,
+  type Item,
+  type LoadSite,
+  type Recipe,
+  type TakeoffSettings,
+} from '../model/model';
 import { materialName } from '../materials/materials';
 import { PART_IDS, type PartId } from '../materials/parts';
 import { findMaterial } from '../materials/presets';
@@ -141,10 +149,31 @@ export interface World {
   readonly things: readonly Thing[];
   /** What was made together, by id. */
   readonly groups: Readonly<Record<string, Omit<Group, 'id'>>>;
+  /** What scripts made, by id: the script, the answers to its questions, and how it came out. */
+  readonly recipes?: Readonly<Record<string, Said>>;
   readonly materials: FramingModel['customMaterials'];
   readonly names: Readonly<Record<string, string>>;
   readonly settings: Partial<TakeoffSettings>;
 }
+
+/** A recipe in these words; its pieces are things like all the others. */
+type Said = Omit<Recipe, 'id' | 'made'> & {
+  readonly made: { readonly things: readonly Thing[]; readonly groups: Recipe['made']['groups'] };
+};
+export const recipesSaid = (recipes: readonly Recipe[]): Readonly<Record<string, Said>> =>
+  Object.fromEntries(
+    recipes.map(({ id, made: { items, groups }, ...r }) => [id, { ...r, made: { things: items.map(thingOf), groups } }] as const),
+  );
+/** Back again, to be checked like the rest of a file. */
+export const recipesOf = (said: Readonly<Record<string, unknown>>): readonly unknown[] =>
+  Object.entries(said).map(([id, r]) => {
+    const { things, groups } = (isObject(r) && isObject(r.made) ? r.made : {}) as { things?: unknown; groups?: unknown };
+    return {
+      ...(isObject(r) ? r : {}),
+      id,
+      made: { items: Array.isArray(things) ? things.map((t: unknown) => (isObject(t) ? rawItem(t) : t)) : undefined, groups },
+    };
+  });
 
 /** The whole project in the words of the world. */
 export function worldOf(name: string, m: FramingModel): World {
@@ -169,6 +198,7 @@ export function worldOf(name: string, m: FramingModel): World {
     ...(m.protect && { protect: m.protect }),
     things: m.items.map(thingOf),
     groups: Object.fromEntries(m.groups.map(({ id, ...g }) => [id, g])),
+    ...(m.recipes?.length && { recipes: recipesSaid(m.recipes) }),
     materials: m.customMaterials,
     names: Object.fromEntries(names),
     settings: Object.fromEntries(changed),
@@ -193,6 +223,7 @@ export function modelOf(raw: unknown): { name: string; model: FramingModel } {
       land: raw.land,
       joints: raw.joints,
       protect: raw.protect,
+      recipes: isObject(raw.recipes) ? recipesOf(raw.recipes) : undefined,
     },
     raw.solsmith,
   );

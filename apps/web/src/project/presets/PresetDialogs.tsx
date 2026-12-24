@@ -24,6 +24,8 @@ export default function PresetDialogs({ open, view, forms, onClose }: { open: Op
         <PresetForm preset={preset} source={preset.makes.source} view={view} onClose={onClose} />
       ) : null;
     }
+    case 'remake':
+      return <PresetForm preset={open.recipe} source={open.recipe.script} view={view} again={open.recipe} onClose={onClose} />;
     case 'write':
       return <GeneratorEditor {...(open.preset && { preset: open.preset })} view={view} onClose={onClose} />;
     case 'keep':

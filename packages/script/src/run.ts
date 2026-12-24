@@ -1,7 +1,7 @@
 import { parse } from 'acorn';
 import type * as E from 'acorn';
 import { plain, ScriptError, type Command, type Json } from './command';
-import { Ids, perform, type Language } from './language';
+import { Ids, perform, type Language, type NewIds } from './language';
 import { isPause, timeWorked } from './patience';
 
 export interface Ran<S> {
@@ -17,6 +17,10 @@ export interface Around<S> {
   readonly queries?: Readonly<Record<string, (state: S, args: readonly Json[]) => Json>>;
   /** Number of the step this will be, for the ids of what it makes; see `Timeline`. */
   readonly step: number;
+  /** Names for what it makes, when not by that number. */
+  readonly ids?: NewIds;
+  /** The last word on a command before it is done: what only a script can work out goes into it here. */
+  readonly prepare?: (c: Command, state: S, ids: NewIds) => Command;
 }
 
 type Value = unknown;
@@ -75,10 +79,11 @@ class Run<S> {
     language: Language<S>,
     around: Around<S>,
   ) {
-    const ids = new Ids(around.step);
+    const ids = around.ids ?? new Ids(around.step);
     for (const name of Object.keys(language.verbs))
       this.calls.set(name, (...args) => {
-        const c: Command = { do: name, args: args.map(plain) };
+        const said: Command = { do: name, args: args.map(plain) };
+        const c = around.prepare?.(said, this.state, ids) ?? said;
         const { state: next, value, command } = perform(language, this.state, c, ids);
         this.state = next;
         this.commands.push(command);

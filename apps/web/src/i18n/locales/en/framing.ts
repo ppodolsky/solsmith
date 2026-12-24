@@ -436,6 +436,17 @@ export const framing = {
     vented: 'Render would keep water in these walls here. They got cladding over an air gap instead.',
     settles: 'Timber walls sink as they dry: Assembly says how much room to leave over windows and doors.',
   },
+  /** What can be pulled at in the drawing. */
+  grip: {
+    length: 'Length',
+    width: 'Width',
+    height: 'Height of the walls',
+    raise: 'Raised by',
+    eaves: 'Overhang',
+    canopySpan: 'Canopy',
+    stepX: 'Step along',
+    stepY: 'Step across',
+  },
   byHand: {
     stays_one: '{{count}} change made by hand stays',
     stays_other: '{{count}} changes made by hand stay',

@@ -2,7 +2,8 @@ import { add, dist, lerp, scale, sub, vec, type Vec3 } from '@buildkit/geometry/
 import { boundsOf, itemPoints } from './geometry';
 import { fittingPoints } from '../materials/iso-container';
 import type { Material } from '../materials/materials';
-import type { FramingModel, Group, Item, Made, Member } from './model';
+import type { FramingModel, Group, Item, Made, Member, Recipe } from './model';
+import { copiedRecipe, isWhole } from './recipes';
 
 /** The item with every point passed through `f`. */
 function mapPoints(item: Item, f: (p: Vec3) => Vec3): Item {
@@ -39,12 +40,12 @@ export function withClamps(model: Pick<FramingModel, 'items' | 'groups'>, ids: R
  * own; copies of some of its items stand alone.
  */
 export function copyItems(
-  model: Pick<FramingModel, 'items' | 'groups'>,
+  model: Pick<FramingModel, 'items' | 'groups' | 'recipes'>,
   ids: ReadonlySet<string>,
   step: Vec3,
   count: number,
   newId: () => string,
-): Pick<FramingModel, 'items' | 'groups'> {
+): Pick<FramingModel, 'items' | 'groups'> & { readonly recipes: readonly Recipe[] } {
   const picked = model.items.filter((i) => ids.has(i.id));
   const whole = model.groups.filter((g) => {
     const own = model.items.filter((i) => i.group === g.id);
@@ -72,9 +73,18 @@ export function copyItems(
         ...(again && { made: again }),
       };
     });
-    return { items, groups };
+    const recipes = (model.recipes ?? []).flatMap((r) => {
+      if (!isWhole(model, r, ids)) return [];
+      names.set(r.id, newId());
+      return [copiedRecipe(r, by, names)];
+    });
+    return { items, groups, recipes };
   });
-  return { items: copies.flatMap((c) => c.items), groups: copies.flatMap((c) => c.groups) };
+  return {
+    items: copies.flatMap((c) => c.items),
+    groups: copies.flatMap((c) => c.groups),
+    recipes: copies.flatMap((c) => c.recipes),
+  };
 }
 
 /** Cuts a member in two at `t` (0–1) of its length, square. */

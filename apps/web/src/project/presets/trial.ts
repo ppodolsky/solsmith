@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Answers } from '@buildkit/framing';
+import type { Answers, Recipe } from '@buildkit/framing';
 import { misfit } from '@/i18n/presets';
 import { useProject } from '../store';
 import type { View } from './built-in';
@@ -15,6 +15,7 @@ export function useScriptTrial(
   source: string,
   answers: Answers,
   view: View,
+  again?: Recipe,
 ): { readonly trial: Trial | null; readonly isWorking: boolean } {
   const log = useProject((s) => s.log);
   const [trial, setTrial] = useState<Trial | null>(null);
@@ -27,7 +28,7 @@ export function useScriptTrial(
       setWorking(false);
     };
     setWorking(true);
-    const timer = setTimeout(() => void tryAnswers(source, answers, view).then(settle), trial ? PAUSE : 0);
+    const timer = setTimeout(() => void tryAnswers(source, answers, view, { again }).then(settle), trial ? PAUSE : 0);
     return () => {
       isOver = true;
       clearTimeout(timer);

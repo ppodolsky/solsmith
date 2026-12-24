@@ -1,13 +1,15 @@
 import type { Json } from '@buildkit/script';
 import { add, scale, vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { FileError, readMaterial, WORLD_VERSION } from '../file/file';
-import { modelOf, thingOf, type Thing, type World } from '../file/world';
+import { modelOf, recipesSaid, thingOf, type Thing, type World } from '../file/world';
 import type { Material } from '../materials/materials';
 import { findMaterial } from '../materials/presets';
 import { madeAt, moveItem, renamedMade, withClamps } from '../model/edit';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
 import type { FramingModel, Group, Item, Made } from '../model/model';
+import { copiedRecipe, isWhole as isWholeRecipe } from '../model/recipes';
+import { withRecipes } from '../script/state';
 import { ownMaterials } from '../model/swap';
 
 /**
@@ -19,6 +21,8 @@ export interface Objects {
   readonly solsmith?: number;
   readonly things?: readonly Thing[];
   readonly groups?: World['groups'];
+  /** Scripts that made some of them, as in a project file. */
+  readonly recipes?: World['recipes'];
   /** Those of the user's own that the things are made of. */
   readonly materials?: readonly Material[];
   /** What only a drawing from above has, as `drawing` of a project file; checked by those who know drawings. */
@@ -26,7 +30,7 @@ export interface Objects {
 }
 
 /** The same, read and checked. */
-export interface Kit extends Pick<FramingModel, 'items' | 'groups'> {
+export interface Kit extends Pick<FramingModel, 'items' | 'groups' | 'recipes'> {
   readonly materials: readonly Material[];
   readonly drawing?: Json;
 }
@@ -37,18 +41,25 @@ const MOST = 20_000;
 /** Checks objects from outside like any file; throws a `FileError`. */
 export function readObjects(raw: unknown): Kit {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new FileError('damaged');
-  const { solsmith = WORLD_VERSION, things = [], groups = {}, materials = [], drawing } = raw as Objects;
+  const { solsmith = WORLD_VERSION, things = [], groups = {}, recipes, materials = [], drawing } = raw as Objects;
   if (!Array.isArray(things) || things.length > MOST) throw new FileError('damaged');
   // written by hand they need no ids; what they go into has nothing to do with whose sizes they are
   const named = things.map((t: unknown, i) => (typeof t === 'object' ? { id: `thing-${i + 1}`, ...t } : t));
-  const { model } = modelOf({ solsmith, sizes: 'eu', things: named, groups, materials });
-  return { items: model.items, groups: model.groups, materials: model.customMaterials, ...(drawing != null && { drawing }) };
+  const { model } = modelOf({ solsmith, sizes: 'eu', things: named, groups, recipes, materials });
+  return {
+    items: model.items,
+    groups: model.groups,
+    ...(model.recipes && { recipes: model.recipes }),
+    materials: model.customMaterials,
+    ...(drawing != null && { drawing }),
+  };
 }
 
-export const writeObjects = ({ items, groups, materials, drawing }: Kit): Objects => ({
+export const writeObjects = ({ items, groups, recipes, materials, drawing }: Kit): Objects => ({
   solsmith: WORLD_VERSION,
   ...(items.length && { things: items.map(thingOf) }),
   ...(groups.length && { groups: Object.fromEntries(groups.map(({ id, ...g }) => [id, g])) }),
+  ...(recipes?.length && { recipes: recipesSaid(recipes) }),
   ...(materials.length && { materials }),
   ...(drawing !== undefined && { drawing }),
 });
@@ -76,8 +87,10 @@ export function takeObjects(model: FramingModel, picked: ReadonlySet<string>): K
     .map(({ made, ...g }) => ({ ...movedGroup(g, by), ...(made && (made.by !== 'roof' || has(standsOn(made))) && { made: madeAt(made, (p) => add(p, by)) }) })); // prettier-ignore
   const known = new Set(groups.map((g) => g.id));
   const moved = items.map((i): Item => ({ ...moveItem(i, by), group: i.group && known.has(i.group) ? i.group : undefined }));
-  const words = JSON.stringify([moved, groups]);
-  return { items: moved, groups, materials: own.filter((m) => words.includes(JSON.stringify(m.id))) };
+  const same = new Map([...ids, ...kept].map((id) => [id, id]));
+  const recipes = (model.recipes ?? []).filter((r) => isWholeRecipe(model, r, ids)).map((r) => copiedRecipe(r, by, same));
+  const words = JSON.stringify([moved, groups, recipes]);
+  return { items: moved, groups, ...(recipes.length && { recipes }), materials: own.filter((m) => words.includes(JSON.stringify(m.id))) };
 }
 
 /**
@@ -124,13 +137,20 @@ export function putObjects(model: FramingModel, kit: Kit, at: Vec3, newId: () =>
     const moved = { ...moveItem(i, at), id: names.get(i.id)!, group: i.group && names.get(i.group) };
     return 'material' in moved ? { ...moved, material: renamed.get(moved.material) ?? moved.material } : moved;
   });
+  const recipes = (kit.recipes ?? []).map((r) => {
+    names.set(r.id, newId());
+    return copiedRecipe(r, at, names, (v) => renamedIn(v, renamed));
+  });
   return {
-    model: {
-      ...model,
-      items: [...model.items, ...items],
-      groups: [...model.groups, ...groups],
-      ...(added.length && { customMaterials: [...model.customMaterials, ...added] }),
-    },
+    model: withRecipes(
+      {
+        ...model,
+        items: [...model.items, ...items],
+        groups: [...model.groups, ...groups],
+        ...(added.length && { customMaterials: [...model.customMaterials, ...added] }),
+      },
+      [...(model.recipes ?? []), ...recipes],
+    ),
     ids: items.map((i) => i.id),
   };
 }

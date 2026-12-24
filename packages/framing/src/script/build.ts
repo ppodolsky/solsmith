@@ -34,7 +34,8 @@ import { fitLoop, groundOfSoil } from '../heat/ground';
 import { heatOf, heatPlanOf, pumpHouse, type HeatReport } from '../heat/report';
 import { offered } from '../model/swap';
 import { presetOf } from '../materials/presets';
-import type { FramingModel, Group, Made } from '../model/model';
+import type { FramingModel, Group, Made, Recipe } from '../model/model';
+import { piecesOf } from '../model/recipes';
 import { rawItem } from '../file/world';
 import { alternatives, AUTO_NAMES, autoIn, autoOf, solved, type Auto, type Solved } from './worked';
 import { checked, finder, materialIn, numberOf, oneOf, optionsOf, pointIn, textOf, type Given } from './read';
@@ -358,7 +359,7 @@ function asChosen(model: FramingModel, group: MadeGroup): Stood | null {
   }
 }
 const itemsOf = (m: FramingModel, id: string) => m.items.filter((i) => i.group === id);
-function poseOf(model: FramingModel, { made }: MadeGroup): Pose {
+export function poseOf(model: FramingModel, { made }: { readonly made: Made }): Pose {
   const { origin, place } = made.with as { readonly origin?: Vec3; readonly place?: PlacedAs };
   return made.by === 'roof' ? standingOn(baseOf(model, made).standing, place) : poseAt(origin!, place);
 }
@@ -369,20 +370,38 @@ export function changedByHand(model: FramingModel, id: string): number {
   return made ? countOf(byHand(made.items, itemsOf(model, id))) : 0;
 }
 
+/** What came in place of a group, with what had been changed by hand in that. */
+export function editsKept(before: FramingModel, group: Group, model: FramingModel, id: string): { model: FramingModel; lost: number } {
+  const next = model.groups.find((g): g is MadeGroup => g.id === id && !!g.made);
+  const made = next && group.made ? asChosen(before, group as MadeGroup) : null;
+  const changes = made && byHand(made.items, itemsOf(before, group.id));
+  if (!next || !changes || !countOf(changes)) return { model, lost: 0 };
+  const { items, lost } = withByHand(changes, made, { items: itemsOf(model, id), pose: poseOf(model, next) }, finder(model));
+  return { model: { ...model, items: [...model.items.filter((i) => i.group !== id), ...items] }, lost };
+}
+/** A group made again by these choices. */
+export const redoneWith = (model: FramingModel, group: Group & { readonly made: Made }, choices: Made['with']): FramingModel =>
+  remade(model, { ...group, made: { ...group.made, with: choices } }).model;
+/** What stands on something that a script made again, or under it, follows it if it is not part of that itself. */
+export function followed(before: FramingModel, now: FramingModel, recipe: Recipe): FramingModel {
+  const own = new Set(recipe.made.groups.map((g) => g.id));
+  const keys = new Set([...own, ...piecesOf(now, recipe).map((i) => i.id)]);
+  return now.groups.reduce((model, g) => {
+    if (own.has(g.id) || g.made?.by !== 'roof' || !keys.has(String(g.made.with.on))) return model;
+    return withChanges(remade(model, g as MadeGroup), before).model;
+  }, now);
+}
+
 /** What was made again, one thing or a house with all that goes with it, with what had been changed by hand in each. */
 function withChanges(built: Built, before: FramingModel): Built {
   const was = new Set(before.items);
   let [{ model }, all] = [built, 0];
   for (const group of before.groups) {
     const now = itemsOf(model, group.id);
-    const next = model.groups.find((g): g is MadeGroup => g.id === group.id && !!g.made);
-    if (!group.made || !next || !now.length || now.some((i) => was.has(i))) continue;
-    const made = asChosen(before, group as MadeGroup);
-    const changes = made && byHand(made.items, itemsOf(before, group.id));
-    if (!changes || !countOf(changes)) continue;
-    const { items, lost } = withByHand(changes, made, { items: now, pose: poseOf(model, next) }, finder(model));
-    model = { ...model, items: [...model.items.filter((i) => i.group !== group.id), ...items] };
-    all += lost;
+    if (!group.made || !now.length || now.some((i) => was.has(i))) continue;
+    const kept = editsKept(before, group, model, group.id);
+    model = kept.model;
+    all += kept.lost;
   }
   return { model, notes: all ? [...built.notes, { code: 'byHand', value: all }] : built.notes };
 }

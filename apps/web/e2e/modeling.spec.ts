@@ -1085,6 +1085,45 @@ test.describe('presets of the user', () => {
     await expect(presets(page).getByRole('alert')).toHaveCount(0);
   });
 
+  test('what a generator made is changed by its questions, or pulled longer, and stays one thing', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await presets(page).getByRole('button', { name: 'Workbench' }).click();
+    await page.getByRole('dialog', { name: 'Workbench' }).getByRole('button', { name: 'Add', exact: true }).click();
+    const all = 9;
+    await expect.poll(() => count(page)).toBe(all);
+    const long = async () => {
+      const { items } = (await model(page)) as { items: { role: string; start: { x: number }; end: { x: number } }[] };
+      return Math.max(...items.filter((i) => i.role === 'beam').map((i) => Math.abs(i.end.x - i.start.x)));
+    };
+
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Workbench' });
+    await expect(form.getByLabel('Length, mm')).toHaveValue('1800');
+    await form.getByLabel('Length, mm').fill('1500');
+    await form.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect.poll(long).toBe(1500);
+
+    const grip = page.getByRole('slider', { name: 'Length' });
+    await page.locator('canvas').scrollIntoViewIfNeeded();
+    await grip.focus();
+    await grip.press('ArrowRight');
+    await grip.press('ArrowRight');
+    await expect(grip).toHaveAttribute('aria-valuetext', '1,600 mm');
+    await grip.press('Enter');
+    await expect.poll(long).toBe(1600);
+    // with a finger or a mouse
+    const at = (await grip.boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 30, y + 14, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(long).toBeLessThan(1600);
+    expect(await count(page)).toBe(all);
+    await page.getByRole('button', { name: 'Undo' }).first().click();
+    await expect.poll(long).toBe(1600);
+  });
+
   test('the menu of a thing keeps it as a preset', async ({ page, isMobile }) => {
     test.skip(isMobile, 'the menu is opened with the right button here');
     await fresh(page, '/modeling/design');

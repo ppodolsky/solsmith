@@ -99,6 +99,8 @@ export class Stage {
   onDrag: ((e: TapEvent) => void) | null = null;
   /** The end of such a drag; null when it was called off. */
   onDrop: ((e: TapEvent | null) => void) | null = null;
+  /** After everything was drawn, from wherever it is looked at now. */
+  onDrawn: (() => void) | null = null;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -316,6 +318,7 @@ export class Stage {
     this.camera.far = distance * 4 + reach * 6;
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
+    this.onDrawn?.();
   }
 
   private redraw(): void {
