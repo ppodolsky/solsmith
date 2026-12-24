@@ -124,8 +124,9 @@ export function* search<C extends object>(plan: Plan<C>, measure: Measure, { all
       }
     }
   }
-  if (!all && found.length)
-    for (const choice of seeker.nearly(found[0]!)) {
+  // and what there was at the start: usual sizes that hold are never given up for dearer ones
+  if (found.length)
+    for (const choice of [...(all ? [] : seeker.nearly(found[0]!)), plan.start]) {
       const solved = yield* seeker.judge(choice, isBeaten);
       if (solved) keep(solved);
     }

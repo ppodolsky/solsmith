@@ -45,6 +45,16 @@ describe('the cheapest roof', () => {
     if (!usual.problems.length) expect(best!.cost.total).toBeLessThanOrEqual(usual.cost.total);
   });
 
+  it('gives up usual sizes only for cheaper ones, also where the search by itself stops a little short', () => {
+    const model = onBox('uk', { code: 'eu', snow: 1, wind: 28, frost: 0.45, soil: 'sand' });
+    const { find, start, plan } = planOn(model, { shape: 'mono', pitch: 10 });
+    const measure = new Measure(plan.around, find, offered(model));
+    const { items } = plan.build(start);
+    const usual = measure.design(start, items, measure.tried(items));
+    expect(usual.problems).toEqual([]);
+    expect(finished(search(plan, measure)).best!.cost.total).toBeLessThanOrEqual(usual.cost.total);
+  });
+
   it('does not rest beams on nothing: what no verdict can follow does not win for being cheap', () => {
     const start = onBox('us', { code: 'us', snow: 0, wind: 76, frost: 0 });
     const find = finder(start);
