@@ -3,6 +3,7 @@ import {
   BookmarkPlus,
   BoxSelect,
   Copy,
+  FlipHorizontal2,
   Layers2,
   Move3d,
   RotateCw,
@@ -12,7 +13,7 @@ import {
   Triangle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { baseAmong, isPileMaterial } from '@buildkit/framing';
+import { baseAmong, isPileMaterial, otherSide } from '@buildkit/framing';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +26,7 @@ import {
 import { deleteSelection, splitInHalf, turnSelection } from '../model/actions';
 import { useEditor } from '../model/editor';
 import { kitHere, usePresetDialog } from '@/project/presets/open';
-import { findIn, useProject } from '@/project/store';
+import { doing, findIn, useProject } from '@/project/store';
 import { alikeIn, useTitle, wholeOf, useGroupName } from './selection';
 import { TOOL_KEYS } from './tools';
 
@@ -56,8 +57,14 @@ export function ItemMenu({
   const whole = wholeOf(items, model);
   // on a container or a house, not on the roof over it
   const base = one.kind === 'box' || model.groups.some((g) => g.id === one.group && g.footprint) ? baseAmong(model, selection) : null;
+  const roof = model.groups.find((g) => g.id === one.group);
+  const mirrored = roof?.made && otherSide(roof.made);
   const alike = alikeIn(model.items, one);
   const canSplit = items.length === 1 && one.kind === 'member' && !isPileMaterial(findIn(model)(one.material));
+  const mirror = (id: string, choice: object) => {
+    doing.now('remake', id, choice);
+    select([]);
+  };
   const keep = () => {
     const kit = kitHere('3d', true);
     if (kit) show({ do: 'keep', kit, name: whole ? groupName(whole) : '' });
@@ -83,6 +90,11 @@ export function ItemMenu({
         <DropdownMenuItem onSelect={turnSelection}>
           <RotateCw /> {t('inspect.turn')}
         </DropdownMenuItem>
+        {mirrored && (
+          <DropdownMenuItem onSelect={() => mirror(roof.id, mirrored)}>
+            <FlipHorizontal2 /> {t('menu.mirror')}
+          </DropdownMenuItem>
+        )}
         {canSplit && (
           <DropdownMenuItem onSelect={() => splitInHalf(one.id)}>
             <Scissors /> {t('inspect.split')}

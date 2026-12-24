@@ -95,6 +95,12 @@ export function quarterTurn(items: readonly Item[], ids: ReadonlySet<string>, pi
   });
 }
 
+/** Turns items by 180° about the vertical through `pivot`. */
+export const halfTurn = (items: readonly Item[], pivot: Vec3): Item[] => {
+  const all = new Set(items.map((i) => i.id));
+  return quarterTurn(quarterTurn(items, all, pivot), all, pivot);
+};
+
 const tidy = (deg: number) => {
   const r = Math.round(deg * 1e6) / 1e6;
   return Object.is(r, -0) ? 0 : r;

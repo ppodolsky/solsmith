@@ -227,9 +227,10 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
     },
   ];
   const wide = f.width + start.canopySpan;
+  const y = start.canopySide === 'front' ? f.origin.y - start.canopySpan : f.origin.y;
   return {
     start,
-    around: nearby(model, find, { x: f.origin.x, y: f.origin.y, length: f.length, width: wide }, without),
+    around: nearby(model, find, { x: f.origin.x, y, length: f.length, width: wide }, without),
     steps: [...step('rafterSpacing', rafterSteps), ...(hasPosts ? step('postSpacing', postSteps) : [])],
     parts: parts.filter((p) => open(p.field)),
     build,

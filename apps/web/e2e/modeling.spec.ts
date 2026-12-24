@@ -106,6 +106,26 @@ test.describe('3D modeling', () => {
     await expect.poll(xs).toEqual([0]);
   });
 
+  test('a roof is mirrored to the other side from its menu, and back from its window', async ({ page }) => {
+    await fresh(page, '/modeling/design');
+    await page.waitForFunction(() => 'solsmith' in window);
+    const run = (source: string) =>
+      page.evaluate(async (s) => (await (window as unknown as { solsmith: { run(s: string): Promise<{ answer: unknown }> } }).solsmith.run(s)).answer, source); // prettier-ignore
+    await run('container({ size: "20" }); roof({ safety: null })');
+    const farthest = () => run('Math.max(...find("pile").map((p) => p.from[1]))') as Promise<number>;
+    expect(await farthest()).toBeGreaterThan(2438);
+    const canvas = page.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({ button: 'right', position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('menuitem', { name: 'Mirror to the other side' }).click();
+    await expect.poll(farthest).toBeLessThan(0);
+
+    await canvas.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+    await page.getByRole('button', { name: 'Change', exact: false }).first().click();
+    await expect(page.getByLabel('Canopy is')).toContainText('At the front');
+  });
+
   test('the menu of a post copies it to where the next click is', async ({ page }) => {
     await fresh(page, '/modeling/design');
     await buildRoof(page);

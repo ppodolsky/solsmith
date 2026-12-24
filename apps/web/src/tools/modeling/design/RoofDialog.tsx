@@ -154,6 +154,15 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         )}
         <Num id="r-pitch" label={t('roof.pitch')} value={spec.pitch} min={1} max={60} onValue={(pitch) => set({ pitch })} />
         <Len id="r-raise" label={t('roof.raise')} value={spec.raise ?? 0} max={10_000} onValue={(raise) => set({ raise })} />
+        {canopy && (
+          <Choice
+            id="r-canopy-side"
+            label={t('roof.canopySide')}
+            value={spec.canopySide ?? 'back'}
+            onValue={(canopySide) => set({ canopySide })}
+            options={(['back', 'front'] as const).map((s) => ({ value: s, label: t(`roof.canopySides.${s}`) }))}
+          />
+        )}
         {single && (
           <Choice
             id="r-fall"
