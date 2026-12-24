@@ -99,6 +99,12 @@ function sample(id: (typeof BUILT_IN)[number]): Item[] {
 }
 
 describe('built-in presets', () => {
+  it.each(BUILT_IN)('%s: what layers begin with is among its materials', (id) => {
+    const { shell } = PRESETS[id];
+    const missing = Object.entries(shell).filter(([, m]) => typeof m === 'string' && !findMaterial(m));
+    expect(missing).toEqual([]);
+  });
+
   it.each(BUILT_IN)('%s: every default is in its own list, of the right kind, and every size is usable', (id) => {
     const p = PRESETS[id];
     expect(brokenDefaults(p)).toEqual([]);

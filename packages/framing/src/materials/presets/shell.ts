@@ -296,7 +296,7 @@ export interface ShellDefaults {
 }
 const METRIC_DEFAULTS = {
   vapour: 'x-vapour',
-  smart: 'x-smart',
+  smart: 'x-vapour-smart',
   windproof: 'x-windproof',
   film: 'x-vapour',
   damp: 'x-bitumen',
