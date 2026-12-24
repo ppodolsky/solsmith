@@ -55,6 +55,7 @@ export * from './order/order';
 export * from './prices';
 export * from './design';
 export * from './script';
+export * from './script/mend';
 export * from './presets';
 export * from './file/file';
 export * from './file/world';

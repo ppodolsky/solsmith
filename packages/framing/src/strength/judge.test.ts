@@ -4,7 +4,7 @@ import { emptyModel, generateHouse, generatePiles, PRESETS, regulated, vec } fro
 import type { HouseSpec, Item, LoadSite, Member, RoofSpec, Verdict } from '../index';
 import { FITTING } from '../materials/iso-container';
 import { ask, box, check, codes, finder, judgeOne as judge, need, part, roofItems as roof } from './fixture';
-import { judge as judgeAll } from './judge';
+import { judge as judgeAll } from './safety';
 
 describe('verdict on a roof', () => {
   it('follows the load of a canopy on a container down to its piles', () => {

@@ -33,15 +33,6 @@ export interface Judged {
 
 type Roof = Surfaced;
 
-/** Every regulated surface with its loads, and for roofs whether what carries them holds. */
-export const judge = (
-  model: Model,
-  site: LoadSite,
-  find: Find,
-  catalogue: readonly Material[],
-  surfaces: readonly Regulated[] = regulated(model, find),
-): Judged[] => tried(model, site, find, catalogue, surfaces).judged;
-
 /** A verdict, and what would become of it with other sizes in the same places. */
 export interface Trial {
   readonly judged: Judged[];
@@ -57,6 +48,8 @@ export interface Trial {
   /** Of some sticks or piles, one for each way that they are loaded: most are alike. */
   distinct(ids: readonly string[]): readonly string[];
 }
+
+/** Every regulated surface with its loads, and whether what carries roofs and floors holds, all to the margin of the site. */
 export function tried(
   model: Model,
   site: LoadSite,

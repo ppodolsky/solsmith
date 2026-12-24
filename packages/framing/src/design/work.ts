@@ -1,8 +1,9 @@
 import type { FramingModel, Made } from '../model/model';
 import { offered } from '../model/swap';
 import type { PileFieldSpec } from '../generate/piles';
-import type { RoofBase } from '../generate/start';
+import { roofBases, type RoofBase } from '../generate/start';
 import type { HouseSpec } from '../generate/walls';
+import { safetyAsked } from '../strength';
 import { Measure, type Design, type Find } from './measure';
 import type { Plan } from './plan';
 import { HOUSE_FREE, housePlan } from './house';
@@ -25,12 +26,26 @@ export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
 export interface Wish {
   readonly by: Made['by'];
   readonly choice: Choice;
-  /** Fields the search decides; all others stay as they are. */
+  /** Fields the search decides; all others stay as they are. `safety` among the choices is how strong it has to be. */
   readonly auto: readonly string[];
   /** What a roof goes on, or piles stand under. */
   readonly base?: RoofBase;
   /** Id of an earlier version of it, which is not to be there with it. */
   readonly instead?: string;
+}
+
+/** What something that is made stands on, or under. */
+export const baseOfMade = (model: Pick<FramingModel, 'items' | 'groups'>, { with: { on, under } }: Made): RoofBase | undefined =>
+  roofBases(model).find((b) => b.key === (on ?? under));
+
+/** To work out again what is there: what was worked out before, or all that can be when nothing was. */
+export function wishAgain(
+  model: FramingModel,
+  { id, made }: { readonly id: string; readonly made: Made },
+): Wish & { readonly auto: readonly string[] } {
+  const { auto, on: _, ...choice } = made.with;
+  const base = baseOfMade(model, made);
+  return { by: made.by, choice, auto: (auto as readonly string[] | undefined) ?? FREE[made.by], instead: id, ...(base && { base }) };
 }
 
 /** Whether there is anything to work a design out for: snow and wind have to be known. */
@@ -59,25 +74,66 @@ function isLoaded(plan: Plan<Choice>, measure: Measure): boolean {
  * Null when there are no loads to do it for, or nothing about it is open.
  */
 export function* worked(wish: Wish, model: FramingModel, find: Find, looking?: Looking): Generator<void, Found<Choice> | null, void> {
-  const plan = hasLoads(model) && wish.auto.length ? planOf(wish, model, find) : null;
-  if (!plan) return null;
+  const open = hasLoads(model) && wish.auto.length ? planOf(wish, model, find) : null;
+  if (!open) return null;
+  const plan = { ...open, around: heldTo(open.around, wish) };
   const key = keyOf(wish, plan, looking);
   const known = lately.get(key);
-  if (known) return known;
+  if (known) {
+    // what is asked for again is kept longest
+    lately.delete(key);
+    lately.set(key, known);
+    return movedTo(wish.choice, known);
+  }
   const measure = new Measure(plan.around, find, offered(model));
   if (wish.by === 'piles' && !isLoaded(plan, measure)) return null;
-  const found = yield* search(plan, measure, looking);
+  const { best, all, why } = yield* search(plan, measure, looking);
+  // the others are many, and only for those who compare
+  const found = { best, all: looking?.all || !best ? all : [best], why };
   if (lately.size >= LATELY) lately.delete(lately.keys().next().value!);
-  lately.set(key, found);
+  lately.set(key, { choice: wish.choice, found });
   return found;
 }
 
-const LATELY = 8;
-/** What was worked out last: a form tries what it is going to do, and does it then. */
-const lately = new Map<string, Found<Choice>>();
-/** All that an answer depends on. */
-const keyOf = ({ by, choice, auto, base, instead }: Wish, { around }: Plan<Choice>, looking?: Looking): string =>
-  JSON.stringify([by, choice, auto, base, instead, looking, { ...around, heat: null, protect: null }]);
+/** More than a script waits for, see `patiently`. */
+const LATELY = 128;
+/** What was worked out last: a form tries what it is going to do, and does it then; a script may be run again for every answer. */
+const lately = new Map<string, { readonly choice: Choice; readonly found: Found<Choice> }>();
+/**
+ * All that an answer depends on. On level ground the same thing in the same surroundings comes to the
+ * same wherever it is, whatever it is called: twenty roofs in a yard are worked out once.
+ */
+function keyOf(wish: Wish, { around }: Plan<Choice>, looking?: Looking): string {
+  const { by, auto, base, instead } = wish;
+  const { origin, on: _, under: __, ...choice } = wish.choice;
+  const { items, groups, heat: ___, protect: ____, ...rest } = around;
+  const from = around.land ? { x: 0, y: 0 } : ((base?.footprint ?? origin ?? { x: 0, y: 0 }) as { x: number; y: number });
+  const { site } = around;
+  const safe = new Map(groups.map((g) => [g.id, safetyAsked(site, g.made?.with.safety)]));
+  const things = items.map(({ id: _id, group, ...i }) => ({ ...i, name: '', safe: (group && safe.get(group)) || 0 }));
+  const roof = groups.find((g) => g.made?.by === 'roof' && g.made.with.on === instead)?.made?.with;
+  const { key: _key, name: _called, ...under } = base ?? { key: '', name: '' };
+  return JSON.stringify([by, choice, origin, auto, under, roof && { ...roof, on: null }, looking, things, rest], (_k, v: unknown) =>
+    isPlace(v) ? { ...v, x: near(v.x - from.x), y: near(v.y - from.y) } : typeof v === 'number' ? near(v) : v,
+  );
+}
+const isPlace = (v: unknown): v is { x: number; y: number } =>
+  typeof v === 'object' && v !== null && 'x' in v && 'y' in v && typeof v.x === 'number' && typeof v.y === 'number';
+const near = (v: number) => Math.round(v * 1e4) / 1e4;
+
+/** The same answer for the same thing in another place: its sizes, with what is said about this one. */
+function movedTo(choice: Choice, { choice: was, found }: { readonly choice: Choice; readonly found: Found<Choice> }): Found<Choice> {
+  if (JSON.stringify(choice) === JSON.stringify(was)) return found;
+  const here = (d: Design<Choice>): Design<Choice> => ({
+    ...d,
+    choice: { ...choice, ...Object.fromEntries(Object.entries(d.choice).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k]))) },
+  });
+  return { ...found, best: found.best && here(found.best), all: found.all.map(here) };
+}
+/** With the margin of safety that is asked of it, for the judge to find. */
+function heldTo({ groups, ...around }: FramingModel, { by, choice: { safety } }: Wish): FramingModel {
+  return { ...around, groups: [...groups, { id: by, name: '', made: { by, with: { safety } } }] };
+}
 
 /** Runs something to its end in one go. */
 export function finished<R>(work: Generator<void, R, void>): R {

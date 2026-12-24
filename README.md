@@ -58,7 +58,7 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
 - **Verdict** — `framing/src/strength`: `bodies.ts` turns the model into bars, posts and blocks; `physics/src/statics`
   finds what rests on what (`Contacts`) and follows the load from battens to the ground (`follow`); `judge.ts` checks
   timber, steel, walls and screw piles against the code and frost, and says go, no-go or, when a part could not be
-  checked, neither. `margin` of the site asks for strength on top of the code. What joints and footings have to be it
+  checked, neither. A margin of safety (`margin` of the site, `safety` of a thing) is held to by `safety.ts`. What joints and footings have to be it
   works out (`needs`); the little that is left it lists with the forces (`asks`).
 
 - **Heat** — a house is made with all of its layers (`generate/pies.ts`: frame, timber or masonry walls on an insulated
@@ -300,13 +300,19 @@ covered, and the pages say so: an engineer has to check the design before anybod
 - **Prices** — `packages/framing/src/prices`: what things usually cost in each country a preset is for, every one with who
   says so, when it was seen and whether it was found on the page, only in a list, or is an estimate. A price that people type
   always wins; a total with a usual one in it is "about", and what nobody has a price for is said, never counted as free.
-- **Cheapest design** — `packages/framing/src/design`: a `Plan` says in one place what is open about a thing (steps that repeat,
+- **Sizes that are worked out** — `packages/framing/src/design`: a `Plan` says in one place what is open about a thing (steps that repeat,
   sizes that follow from forces) and `search` finds the cheapest that holds. Whether it holds is asked of the same judge as
   everywhere (`tried()` in `strength/judge.ts` finds the forces once and tries other sizes under them); what no force would
-  forbid but nobody would build is in `limits.ts`. In a script: `cheapest: true` for a
-  roof, a frame house, or piles under a container, `"auto"` for one size, `designs("Roof")`
-  to compare. The history keeps the sizes that came out and which of them were worked out (`auto`), not the wish, so it leads
-  to the same thing when prices change.
+  forbid but nobody would build is in `limits.ts`. Roofs, frame houses and piles under a container are made this way as soon as
+  snow and wind are known; before, in the usual sizes.
+  - `safety` is the one thing to say about strength: 1, as the code asks, unless the project (`site({ safety: 1.25 })`, kept as
+    `margin: 0.25`) or the thing itself (`roof({ safety: 1.5 })`) asks for more; the higher one counts, and the judge holds
+    each thing to its own (`strength/safety.ts`). `safety: null` gives the usual sizes, `"auto"` works out one size,
+    `designs("Roof")` compares a few.
+  - The history keeps the sizes that came out and which of them were worked out (`auto`), so it leads to the same thing when
+    prices change. Commands from before `WORLD_VERSION` 7 are read with `safety: null` (`commandNow()`).
+  - A search goes in small steps: `patiently()` runs a script that has to wait for one so that the page stays alive, and what
+    was worked out lately is remembered, wherever on level ground it stands.
 - **Order** — `takeoff()`: cut lengths are packed into stock lengths with the saw cut counted; surfaces
   become sheets, rolls or square metres with waste. What fits no stock length is reported, not hidden.
 - **3D print** — `packages/mesh`: `readMeshFile()` treats files as untrusted (size limits, own errors).

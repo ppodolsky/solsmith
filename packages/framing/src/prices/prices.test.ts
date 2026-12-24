@@ -4,7 +4,8 @@ import { readItem } from '../file/file';
 import { emptyModel, type FramingModel } from '../model/model';
 import { takeoff } from '../order/takeoff';
 import { finder } from '../script/read';
-import { costOf, PRICES, stickWork, usualPrice } from './index';
+import type { OrderLine } from '../order/order';
+import { costOf, PRICES, stickWork, usualPrice, withPrices, WORK } from './index';
 
 const stick = (id: string, material: string, length: number) =>
   readItem({
@@ -54,6 +55,20 @@ describe('usual prices', () => {
     expect(own.isAbout).toBe(false);
     expect(own.total).toBeCloseTo(2 * 0.05 * 0.15 * 6 * 10_000 + 200);
     expect(usual.lines.find((l) => l.id === 'work')!.total).toBeCloseTo(2 * stickWork('ru').price.value);
+  });
+
+  it('count hardware by the piece, by the steel in it, and leave out what nobody has a price for', () => {
+    const line = (id: string, count: number, mass?: number): OrderLine => ({
+      ...{ id, priceKey: id, kind: 'part', name: id, unit: 'pcs', count },
+      ...(mass && { mass }),
+    });
+    const model = emptyModel('ru');
+    const lines = [line('clamp', 1, 2), line('clamp-more', 4, 8), line('bracket', 4), { ...line('coat-deep@20', 1, 20), volume: 0.02 }];
+    const [one, four, brackets, coat] = withPrices(lines, model, finder(model));
+    expect(one!.total).toBeCloseTo(2 * WORK.welded.value.value * PRICES.ru.goods.plate![0]!.value.value);
+    expect(four!.total).toBeCloseTo(4 * one!.total!);
+    expect(brackets!.total).toBeCloseTo(2 * one!.total!);
+    expect(coat!.total).toBeUndefined();
   });
 
   it('are not taken in other money, and what has no price is not free', () => {

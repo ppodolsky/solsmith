@@ -1,4 +1,4 @@
-import { PRICED_BY, type OrderLine, type StandardSizes, type Price, type PriceUnit } from '@buildkit/framing';
+import { PRICED_BY, type CostLine, type OrderLine, type StandardSizes, type Price, type PriceUnit } from '@buildkit/framing';
 
 const IMPERIAL: readonly PriceUnit[] = ['ft', 'ft2', 'yd3', 'bf', 'lb', 'gal'];
 const METRIC: readonly PriceUnit[] = ['m', 'm2', 'm3', 'kg', 't', 'l'];
@@ -15,12 +15,15 @@ export function priceUnits(kind: OrderLine['kind'], preset: StandardSizes, now?:
 export const pricedByLine = (lines: readonly OrderLine[], per: PriceUnit): boolean =>
   per === 'pcs' && lines.some((l) => l.length != null || l.litres != null);
 
+/** The price somebody has typed; what a thing usually costs is not one. */
+export const typedOf = (l: CostLine | undefined): Price | undefined => (l?.usual ? undefined : l?.price);
 /** The unit a material's lines are priced by now, if any price is typed. */
-export const unitOf = (lines: readonly OrderLine[]): PriceUnit | undefined => lines.find((l) => l.price)?.price?.per;
+export const unitOf = (lines: readonly CostLine[]): PriceUnit | undefined => typedOf(lines.find(typedOf))?.per;
 
 /** Prices of a material after its unit changes: the number stays, except to and from "per piece", where it would mean something else. */
-export function reprice(lines: readonly OrderLine[], per: PriceUnit): Record<string, Price | null> {
+export function reprice(lines: readonly CostLine[], per: PriceUnit): Record<string, Price | null> {
   const first = lines[0]!;
-  const keep = first.price && !pricedByLine(lines, per) && !pricedByLine(lines, first.price.per) ? { ...first.price, per } : null;
+  const price = typedOf(first);
+  const keep = price && !pricedByLine(lines, per) && !pricedByLine(lines, price.per) ? { ...price, per } : null;
   return Object.fromEntries([...lines.map((l) => [l.id, null]), [first.priceKey, keep]]) as Record<string, Price | null>;
 }

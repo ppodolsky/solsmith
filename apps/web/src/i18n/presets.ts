@@ -31,6 +31,7 @@ const RU: Readonly<Record<string, string>> = {
   Masonry: 'Кладка',
   'With insulation': 'С утеплением',
   'With a roof': 'С крышей',
+  'Margin of safety': 'Запас прочности',
   'How many in a row': 'Сколько в ряд',
   'Container ': 'Контейнер ',
   'On piles': 'На сваях',

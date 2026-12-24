@@ -80,7 +80,7 @@ export function SurfaceCard({ r, report, v, ...beside }: Judged) {
       }
     >
       {!known && <p className="text-sm">{t('site.missing')}</p>}
-      {v ? <VerdictBlock v={v} notes={doubtful} show={show} /> : known && figures}
+      {v ? <VerdictBlock v={v} ids={r.ids} notes={doubtful} show={show} /> : known && figures}
       {known && why && <p className="text-xs text-muted-foreground">{t(`verdict.${why}`)}</p>}
       {known && (
         <Fold title={t(v ? 'loadsAndHow' : 'details')}>

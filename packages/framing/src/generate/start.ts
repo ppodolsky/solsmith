@@ -158,6 +158,17 @@ export function nextBase(model: Pick<FramingModel, 'items' | 'groups'>, picked: 
   return baseAmong(model, picked) ?? (all.length === 1 ? all[0]! : bare.length === 1 ? bare[0]! : null);
 }
 
+/** What new piles go under when nobody says: what is picked, else the only container that is off the ground with nothing under it. */
+export function nextToCarry(model: Pick<FramingModel, 'items' | 'groups' | 'land'>, picked: readonly string[]): RoofBase | null {
+  const ground = groundOf(model);
+  const heads = model.items.flatMap((i) => (i.kind === 'member' && i.role === 'pile' ? [i.start.z > i.end.z ? i.start : i.end] : []));
+  const inAir = roofBases(model).filter(({ isBox, footprint: { origin: o, length, width } }) => {
+    const isOver = (p: Vec3) => p.x > o.x && p.x < o.x + length && p.y > o.y && p.y < o.y + width;
+    return isBox && o.z > ground(o.x, o.y) + 1 && !heads.some(isOver);
+  });
+  return baseAmong(model, picked) ?? (inAir.length === 1 ? inAir[0]! : null);
+}
+
 /** Containers that could be added to carry a roof. */
 export const newBases = (at: Vec3): (RoofBase & { readonly type: ContainerType; readonly height: ContainerHeight })[] =>
   CONTAINER_TYPES.flatMap((type) =>
@@ -167,6 +178,22 @@ export const newBases = (at: Vec3): (RoofBase & { readonly type: ContainerType; 
       height,
     })),
   );
+
+/** What a roof goes on, by its key, name or one of `newBases`, with the model it is in: a new container is put in first. */
+export function baseFor(
+  model: FramingModel,
+  find: Find,
+  on: string,
+  id: () => string,
+): { readonly model: FramingModel; readonly base: RoofBase } | null {
+  const there = roofBases(model).find((b) => b.key === on || b.name === on);
+  if (there) return { model, base: there };
+  const spot = freeSpot(model.items, find);
+  const fresh = newBases(spot).find((b) => b.key === on);
+  if (!fresh) return null;
+  const box = containerBox(id(), fresh.type, fresh.height, spot);
+  return { model: { ...model, items: [...model.items, box] }, base: boxBase(box) };
+}
 
 /** The roof as chosen, on something; `ground`: where its posts end, the usual place when left out. */
 export function roofOn(base: RoofBase, choice: RoofChoice, ground?: number | null): RoofSpec {

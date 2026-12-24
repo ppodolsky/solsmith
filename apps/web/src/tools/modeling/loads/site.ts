@@ -1,6 +1,18 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { groundOf, judge, offered, regulated, type FramingModel, type Judged, type LoadSite, type Regulated } from '@buildkit/framing';
+import {
+  groundOf,
+  judge,
+  offered,
+  regulated,
+  safetyAsked,
+  safetyOf,
+  type FramingModel,
+  type Judged,
+  type LoadSite,
+  type Regulated,
+  type Verdict,
+} from '@buildkit/framing';
 import { emptySite, frostDepth, type CodeId, type Frost } from '@buildkit/norms';
 import { decimalSeparator } from '@/lib/format';
 import { perModel, useUnits, type ProjectUnits } from '../model/derived';
@@ -27,7 +39,9 @@ export function setSite(site: LoadSite): void {
   const old: Partial<LoadSite> = useProject.getState().model.site ?? {};
   const start = old.code === site.code ? old : {};
   const names = [...new Set([...Object.keys(old), ...Object.keys(site)])] as (keyof LoadSite)[];
-  const said = names.filter((k) => site[k] !== start[k] && (site[k] != null || old[k] != null)).map((k) => [k, site[k] ?? null] as const);
+  const said = names
+    .filter((k) => site[k] !== start[k] && (site[k] != null || old[k] != null))
+    .map((k) => (k === 'margin' ? (['safety', safetyOf(site)] as const) : ([k, site[k] ?? null] as const)));
   if (said.length) doing.typed('site', Object.fromEntries(said));
 }
 
@@ -69,6 +83,15 @@ export const judgedOf = perModel((m): readonly Judged[] => {
   return site ? judge(m, site, findIn(m), offered(m), regulatedIn(m)) : [];
 });
 export const useJudged = (): readonly Judged[] => judgedOf(useProject((s) => s.model));
+
+/** The margin of safety that all parts of a verdict were held to: that of the project, or more when more was asked for each of them. */
+export function useHeldTo(v: Verdict): number {
+  const { items, groups, site } = useProject((s) => s.model);
+  const ids = new Set(v.parts.map((p) => p.id));
+  const of = new Set(items.flatMap((i) => (ids.has(i.id) && i.group ? [i.group] : [])));
+  const asked = groups.filter((g) => of.has(g.id)).map((g) => safetyAsked(site, g.made?.with.safety));
+  return asked.length ? Math.min(...asked) : safetyOf(site);
+}
 
 /** Quantities as everywhere, and what only a check of loads writes. */
 export interface LoadUnits extends ProjectUnits {

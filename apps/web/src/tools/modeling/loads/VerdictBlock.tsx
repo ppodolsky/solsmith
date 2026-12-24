@@ -1,14 +1,15 @@
 import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { Ask, Check, CheckKind, Need, PartVerdict, Verdict } from '@buildkit/framing';
+import { SAFETY, type Ask, type Check, type CheckKind, type Need, type PartVerdict, type Verdict } from '@buildkit/framing';
 import { DOCS, SCREWS, SDPWS, type NoteCode } from '@buildkit/norms';
 import { Fold } from '@/components/fold';
 import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '@/project/store';
-import { useJudged, useLoadUnits, useRegulated, useSite } from './site';
+import { Mend } from './Mend';
+import { useHeldTo, useJudged, useLoadUnits, useRegulated, useSite } from './site';
 
 export const VERDICT_LOOK = {
   go: { Icon: CircleCheck, text: 'text-ok', box: 'border-ok/50 bg-ok/10', bar: 'bg-ok' },
@@ -17,11 +18,22 @@ export const VERDICT_LOOK = {
 } as const;
 
 /** Go or no-go for the timber of a roof or a floor, one line for each kind of part, and what somebody else has to confirm. */
-export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
+export function VerdictBlock({
+  v,
+  ids,
+  notes,
+  show,
+}: {
+  v: Verdict;
+  /** Of what the surface is made of. */
+  ids: readonly string[];
+  notes: readonly NoteCode[];
+  show: (ids: readonly string[]) => void;
+}) {
   const { t } = useTranslation('loads');
   const u = useUnits();
   const { Icon, text, box } = VERDICT_LOOK[v.state];
-  const margin = useSite()?.margin;
+  const safety = useHeldTo(v);
   const open = v.asks.length + notes.length;
   return (
     <>
@@ -30,12 +42,13 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
         <div>
           <p className="text-base font-semibold">{t(titleOf(v))}</p>
           <p className="text-sm">
-            {v.state === 'go' && margin
-              ? t('verdict.hint.margin', { value: percent(margin) })
+            {v.state === 'go' && safety > SAFETY.least
+              ? t('verdict.hint.safety', { value: fmt(safety, 2) })
               : t(`verdict.hint.${complete(v) ? 'all' : v.state}`)}
           </p>
         </div>
       </div>
+      <Mend v={v} ids={ids} />
       {v.doubts.map((d) => (
         <p key={d.code} className="text-sm">
           {t(`verdict.doubt.${d.code}`, { board: u.thick(SDPWS.sheathed.value.least) })}{' '}
@@ -56,7 +69,7 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
       {v.parts.length > 0 && (
         <ul>
           {v.parts.map((p) => (
-            <Part key={`${p.kind} ${p.material}`} p={p} show={show} />
+            <Part key={p.id} p={p} show={show} />
           ))}
         </ul>
       )}

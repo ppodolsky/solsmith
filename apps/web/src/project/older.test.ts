@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { boundsOf, emptyModel, FileError, fromFile, itemPoints, toFile, WORLD_VERSION, type FramingModel } from '@buildkit/framing';
 import { MPH, PSF } from '@buildkit/geometry/units';
-import { fromEntry, toEntry } from './language';
+import type { Json } from '@buildkit/script';
+import { act, fromEntry, toEntry } from './language';
 import { find, history, kept, restored } from './store';
 
 /**
@@ -68,7 +69,7 @@ describe.each([
   it('its file opens in SI units, and is written and read in them', () => {
     expect(model.site).toEqual(inSi(before.states.at(-1)!.site));
     const text = toFile('Cabin', model);
-    expect(JSON.parse(text)).toMatchObject({ solsmith: 6, site: { snow: 42.5 * PSF } });
+    expect(JSON.parse(text)).toMatchObject({ solsmith: WORLD_VERSION, site: { snow: 42.5 * PSF } });
     expect(fromFile(text).model).toEqual(model);
     // the kind of files before that had the fields of the model
     const old = { kind: 'buildkit.framing', version: 4, name: 'Cabin', model: before.session.model };
@@ -88,5 +89,61 @@ describe.each([
     const entry = fromEntry('Cabin', { ...old, ...rest }, emptyModel('us'), () => null)!;
     expect(entry.model).toEqual(now.model);
     expect(fromEntry('Cabin', again(toEntry(entry)), emptyModel('us'), () => null)!.model).toEqual(entry.model);
+  });
+});
+
+/**
+ * Projects from before sizes were worked out for the loads, written by the versions themselves: roofs,
+ * piles and a house in the usual sizes, though snow, wind, soil and cargo were known, one step undone.
+ */
+interface Usual {
+  readonly session: Before['session'];
+  readonly states: readonly { readonly things: number; readonly size: readonly number[] | null; readonly made: readonly Json[] }[];
+}
+describe.each([
+  // 9ffa1b9
+  ['roofs, piles and a house', 'usual-before-safety'],
+  // e9e6263
+  ['piles under a container too', 'usual-presets-before-safety'],
+])('from before sizes were worked out, %s:', (_, name) => {
+  const { session, states } = JSON.parse(readFileSync(new URL(`./__fixtures__/${name}.json`, import.meta.url), 'utf8')) as Usual;
+  const now = restored(again(session))!;
+  const { log } = now;
+  const placesOf = (l: NonNullable<typeof log>) => states.map((_, i) => history.at(history.go(l, i)).model);
+
+  it('it is as it was at every step, in the usual sizes', () => {
+    expect([log!.steps.length, log!.at]).toEqual([states.length - 1, session.log.at]);
+    expect(now.model).toEqual(session.model);
+    placesOf(log!).forEach((m, i) => {
+      const was = states[i]!;
+      expect(m.items, `things at ${i}`).toHaveLength(was.things);
+      expect(again(m.groups.map((g) => g.made)), `sizes at ${i}`).toEqual(was.made);
+      sizeOf(m)?.forEach((v, k) => expect(v, `size at ${i}`).toBeCloseTo(was.size![k]!, 6));
+    });
+    expect(history.at(log!).model.items).toEqual(session.model.items);
+  });
+
+  it('it is kept as this version says it, and is the same when it is read again', () => {
+    const stored = again(kept(now as never)) as Before['session'] & { readonly solsmith: number };
+    expect(stored.solsmith).toBe(WORLD_VERSION);
+    expect(JSON.stringify(stored.log)).toContain('"safety":null');
+    const next = restored(stored)!;
+    expect(next.log).toEqual(log);
+    expect(placesOf(next.log!)).toEqual(placesOf(log!));
+  });
+
+  it('what is made in it from now on is worked out, and the rest stays until somebody asks', () => {
+    const roof = now.model!.groups.find((g) => g.name === 'Top')!;
+    const steeper = history.do(log!, [act('remake', roof.id, { pitch: 12 })]);
+    const sizes = (m: FramingModel) => m.groups.find((g) => g.id === roof.id)!.made!.with;
+    expect(sizes(steeper.state.model)).toEqual({ ...sizes(now.model!), pitch: 12 });
+    const asked = history.do(log!, [act('remake', roof.id, { safety: 1 })]);
+    expect(sizes(asked.state.model).auto).toContain('rafter');
+  });
+
+  it('its entry in the library is as it was', () => {
+    const { log: _, model, ...rest } = session;
+    const entry = fromEntry('Yard', { solsmith: 6, ...model, ...rest }, emptyModel('ru'), () => null)!;
+    expect(entry.model).toEqual(session.model);
   });
 });

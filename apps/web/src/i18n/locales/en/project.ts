@@ -69,6 +69,7 @@ export const project = {
     fromHistory: 'What was done in this project',
     makes: 'Makes {{what}}',
     makesNothing: 'Makes nothing yet',
+    working: 'Working it out…',
     itsForm: 'Its form:',
     help: 'How it works',
     writeHint:
