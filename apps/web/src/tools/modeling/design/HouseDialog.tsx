@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   act,
   difference,
   footOf,
+  freeSpot,
   HOUSE_FEET,
   layersFrom,
   presetOf,
@@ -29,6 +30,8 @@ import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Part } from './form';
 import { CeilingPart, FloorPart, LayersPart, UnitFields, WallsPart } from './HouseParts';
 import { Openings } from './Openings';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { AutoChip, WorkedLine } from './WorkedLine';
 
 /** A house as it is being chosen: `warm` has all of its layers, else it is a frame of studs. */
 interface Draft {
@@ -48,17 +51,18 @@ const BARE: Partial<HouseChoice> = {
 };
 
 /** Its layers are for one place only. */
-let remembered: { preset: unknown; place: unknown; draft: Draft } | null = null;
+let remembered: { preset: unknown; place: unknown; draft: Draft; auto: readonly string[] } | null = null;
 
 /** All a command has to say for a draft: a new house, or what is different in one that is there. */
-function commandFor(model: FramingModel, { warm, spec }: Draft, name: string, group: Group | undefined): Command {
+function commandFor(model: FramingModel, { warm, spec }: Draft, name: string, group: Group | undefined, worked: object): Command {
   const [wall, foot] = [wallOf(spec), footOf(spec)];
-  if (!group) return act('house', { name, ...(warm && { warm, wall, foot }), ...difference(usual(model, warm, wall, foot), spec) });
+  if (!group)
+    return act('house', { name, ...(warm && { warm, wall, foot }), ...difference(usual(model, warm, wall, foot), spec), ...worked });
   const old = group.made!.with as unknown as HouseSpec;
   const isOther = wall !== wallOf(old) || foot !== footOf(old);
   // the command puts in the layers of other walls by itself; the rest is said
   const start = { ...old, ...(isOther && warm && layersFrom(model, old, wall, foot)) };
-  return act('remake', group.id, { ...(isOther && warm && { wall, foot }), ...difference(start, spec) });
+  return act('remake', group.id, { ...(isOther && warm && { wall, foot }), ...difference(start, spec), ...worked });
 }
 
 /** A new house, or with `group` another one in place of one made here. */
@@ -68,18 +72,30 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const model = useProject((s) => s.model);
   const { preset } = model;
   const { units } = presetOf(preset);
-  const [{ warm, spec }, setDraft] = useState<Draft>(() => {
-    const old = group?.made?.with as HouseChoice | undefined;
+  const [kept] = useState(() => (remembered?.preset === preset && remembered.place === model.site?.place ? remembered : null));
+  const [{ warm, spec: chosen }, setDraft] = useState<Draft>(() => {
+    const old = group && choiceOf<HouseChoice>(group.made!);
     if (old) return { warm: isWarm(old), spec: old };
-    return remembered?.preset === preset && remembered.place === model.site?.place
-      ? remembered.draft
-      : { warm: true, spec: roundHouse(warmHouse(model, find), units) };
+    return kept?.draft ?? { warm: true, spec: roundHouse(warmHouse(model, find), units) };
   });
-  const draft = { warm, spec };
-  const set = (patch: Partial<HouseChoice>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
+  const isFrame = wallOf(chosen) === 'frame';
+  const around = useMemo((): Around | null => (isFrame ? { model, ...(group && { instead: group.id }) } : null), [model, isFrame, group]);
+  const [spot] = useState(() => freeSpot(model.items, find));
+  const placed = useMemo(() => ({ origin: spot, ...chosen }), [spot, chosen]);
+  const start = group ? { start: autoOf(group.made) } : kept && { start: kept.auto };
+  const w = useWorkedOut('house', placed, around, { ...start, before: autoOf(group?.made) });
+  const { origin: _origin, ...rest } = w.shown;
+  const spec: HouseChoice = group ? w.shown : rest;
+  const put = (patch: Partial<HouseChoice>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
+  /** What somebody chooses stays as it is chosen. */
+  const set = (patch: Partial<HouseChoice>) => {
+    put(patch);
+    w.setAuto(without(w.auto, patch));
+  };
+  const chip = (field: string) => <AutoChip w={w} field={field} onFix={set} />;
   const [wall, foot] = [wallOf(spec), footOf(spec)];
   const rebuild = (nextWall: WallKind, nextFoot: HouseFoot) =>
-    set({ ...roundHouse(layersFrom(model, spec, nextWall, nextFoot), units), ...(spec.ceiling && { ceiling: spec.ceiling }) });
+    put({ ...roundHouse(layersFrom(model, spec, nextWall, nextFoot), units), ...(spec.ceiling && { ceiling: spec.ceiling }) });
   const setWarm = (next: boolean) =>
     setDraft({
       warm: next,
@@ -88,24 +104,25 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
 
   const n = model.groups.filter((g) => g.footprint).length + 1;
   const name = n > 1 ? `${t('house.name')} ${n}` : t('house.name');
-  const command = commandFor(model, draft, name, group);
+  const command = commandFor(model, { warm, spec }, name, group, w.said);
   const { made, model: next, error } = tried(command);
 
   const create = () => {
     if (!made) return;
-    if (!group) remembered = { preset, place: model.site?.place, draft };
+    if (!group) remembered = { preset, place: model.site?.place, draft: { warm, spec: chosen }, auto: w.auto };
     useProject.getState().do([command]);
     useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
     onClose();
   };
-  const parts = { spec, set };
+  const parts = { spec, set, chip };
   return (
     <FormDialog
       title={group ? group.name : t('house.title')}
       description={t(group ? 'add.remake' : 'house.description')}
       error={error}
       submit={t(group ? 'add.change' : 'house.submit')}
+      isReady={!w.isWorking}
       onSubmit={create}
       onClose={onClose}
     >
@@ -114,6 +131,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
         <Len id="h-width" label={t('house.width')} value={spec.width} min={500} onValue={(width) => set({ width })} />
         <Len id="h-height" label={t('house.height')} value={spec.height} min={500} max={6000} onValue={(height) => set({ height })} />
       </Part>
+      <WorkedLine by="house" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
       <label className="flex items-center gap-2 text-sm font-medium">
         <Switch checked={warm} onCheckedChange={setWarm} /> {t('house.warm')}
       </label>

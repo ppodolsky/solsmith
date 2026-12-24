@@ -2,7 +2,7 @@ import { Check, Copy, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { orderCsv, PRICE_UNITS, type OrderLine, type PriceUnit } from '@buildkit/framing';
+import { orderCsv, PRICE_UNITS, type CostLine, type OrderLine, type PriceUnit } from '@buildkit/framing';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
@@ -16,21 +16,23 @@ import { doing, useProject } from '@/project/store';
 import { NotStructural, Section } from '../ui';
 import { WoodCard } from '../wood/WoodCard';
 import { CuttingList } from './CuttingList';
-import { useOrderLines } from './lines';
-import { pricedByLine, priceUnits, reprice, unitOf } from './prices';
+import { useMoney } from '../design/said';
+import { useOrder } from './lines';
+import { pricedByLine, priceUnits, reprice, typedOf, unitOf } from './prices';
 import { SettingsCard } from './SettingsCard';
 
 /** What to buy, what to cut it into, and the list to send to a supplier. */
 export default function OrderMode() {
   const { t } = useTranslation('framing');
   const take = useTakeoff();
-  const lines = useOrderLines();
+  const { goods: lines, work, cost } = useOrder();
   const name = useProject((s) => s.name);
   const currency = useCurrency();
   const u = useUnits();
   const priceUnit = usePriceUnit();
   const grade = usePreset().grade[useMaterialLanguage()];
-  const [pricing, setPricing] = useState(() => lines.some((l) => l.price));
+  const [pricing, setPricing] = useState(() => [...lines, ...work].some(typedOf));
+  const money = useMoney();
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
 
   if (!lines.length && !take.oversize.length)
@@ -54,8 +56,7 @@ export default function OrderMode() {
   };
   const count = (l: OrderLine) => (l.unit === 'm3' ? u.bulk(l.count) : t(`qty.${l.unit}`, { count: l.count, n: fmt(l.count, 0) }));
   const long = (l: OrderLine) => sizeOf(l, u);
-  const total = lines.reduce((s, l) => s + (l.total ?? 0), 0);
-  const unpriced = lines.filter((l) => l.total == null).length;
+  const unpriced = cost.missing.length;
 
   const copy = async () => {
     const text = [
@@ -75,7 +76,9 @@ export default function OrderMode() {
   };
 
   const csv = () => {
-    const text = orderCsv(lines, {
+    // a guess of ours is nothing to send to a shop
+    const own = lines.map((l) => (l.usual ? { ...l, price: undefined, total: undefined } : l));
+    const text = orderCsv(own, {
       headers: [
         t('order.col.name'),
         `${t('order.col.length')}, ${u.units === 'mm' ? t('mm') : t('order.feetInches')}`,
@@ -98,12 +101,13 @@ export default function OrderMode() {
   };
 
   // lengths of one material follow each other
-  const groups = lines.reduce<OrderLine[][]>((all, l) => {
-    const same = all.at(-1);
-    if (same?.[0]!.priceKey === l.priceKey) same.push(l);
-    else all.push([l]);
-    return all;
-  }, []);
+  const grouped = (all: readonly CostLine[]) =>
+    all.reduce<CostLine[][]>((groups, l) => {
+      const same = groups.at(-1);
+      if (same?.[0]!.priceKey === l.priceKey) same.push(l);
+      else groups.push([l]);
+      return groups;
+    }, []);
 
   return (
     <div className="touch-targets mx-auto max-w-4xl p-3 sm:p-5">
@@ -139,12 +143,9 @@ export default function OrderMode() {
                 )}
               </span>
             )}
-            {total > 0 && (
+            {cost.total > 0 && (
               <span>
-                {t('order.total')}{' '}
-                <span className="font-mono font-semibold">
-                  {fmt(total, 2)} {currency}
-                </span>{' '}
+                {t(work.length ? 'order.totalWork' : 'order.total')} <span className="font-mono font-semibold">{money(cost)}</span>{' '}
                 {unpriced > 0 && <span className="text-xs text-muted-foreground">{t('order.unpriced', { count: unpriced })}</span>}
               </span>
             )}
@@ -166,10 +167,21 @@ export default function OrderMode() {
             </p>
           )}
           <ul className="divide-y" aria-label={t('order.title')}>
-            {groups.map((g) => (
+            {grouped(lines).map((g) => (
               <Group key={g[0]!.priceKey} lines={g} u={u} count={count} amount={amount} pricing={pricing} />
             ))}
           </ul>
+          {pricing && work.length > 0 && (
+            <>
+              <h3 className="border-t pt-3 text-sm font-semibold">{t('order.work.title')}</h3>
+              <ul className="divide-y" aria-label={t('order.work.title')}>
+                {grouped(work).map((g) => (
+                  <Group key={g[0]!.priceKey} lines={g} u={u} count={count} amount={amount} pricing />
+                ))}
+              </ul>
+            </>
+          )}
+          {cost.isAbout && <p className="text-xs text-muted-foreground">{t('order.usual')}</p>}
         </Section>
         <WoodCard />
         <CuttingList take={take} />
@@ -190,7 +202,7 @@ function Group({
   amount,
   pricing,
 }: {
-  lines: readonly OrderLine[];
+  lines: readonly CostLine[];
   u: ProjectUnits;
   count: (l: OrderLine) => string;
   amount: (l: OrderLine) => string;
@@ -202,17 +214,19 @@ function Group({
   const priceUnit = usePriceUnit();
   const preset = usePreset();
   const units = priceUnits(first.kind, preset, unitOf(lines));
-  const [chosen, setChosen] = useState<PriceUnit>(units[0]!);
+  const usual = first.usual && first.price && units.includes(first.price.per) ? first.price.per : undefined;
+  const [chosen, setChosen] = useState<PriceUnit>(usual ?? units[0]!);
   const per = unitOf(lines) ?? chosen;
   const byLine = pricedByLine(lines, per);
-  const price = (l: OrderLine, key: string, name: string) => (
+  const money = useMoney();
+  const price = (l: CostLine, key: string, name: string) => (
     <NumberInput
       className="w-24"
-      value={l.price?.value ?? null}
+      value={typedOf(l)?.value ?? null}
       min={0}
       max={1e9}
       allowEmpty
-      placeholder={t('order.price')}
+      placeholder={l.usual && l.price?.per === per ? `≈ ${fmt(l.price.value, l.price.value < 100 ? 2 : 0)}` : t('order.price')}
       aria-label={t('order.priceOf', { name })}
       onValue={(v) => doing.typed('price', { [key]: v == null ? null : { value: v, per } })}
     />
@@ -279,8 +293,8 @@ function Group({
             <span className="text-xs text-muted-foreground">{amount(l)}</span>
             <span className="ml-auto flex items-center gap-2">
               {l.total != null && (
-                <span className="font-mono text-xs">
-                  {fmt(l.total, 2)} {currency}
+                <span className="font-mono text-xs" title={l.usual?.clause}>
+                  {l.usual ? money({ total: l.total, isAbout: true }) : `${fmt(l.total, 2)} ${currency}`}
                 </span>
               )}
               {byLine && price(l, l.id, `${first.name} ${sizeOf(l, u)}`)}

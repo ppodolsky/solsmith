@@ -8,6 +8,7 @@ import { fmt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUnits } from '../model/derived';
 import { find } from '@/project/store';
+import { Mend } from './Mend';
 import { useJudged, useLoadUnits, useRegulated, useSite } from './site';
 
 export const VERDICT_LOOK = {
@@ -17,7 +18,18 @@ export const VERDICT_LOOK = {
 } as const;
 
 /** Go or no-go for the timber of a roof, one line for each kind of part, and what somebody else has to confirm. */
-export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly NoteCode[]; show: (ids: readonly string[]) => void }) {
+export function VerdictBlock({
+  v,
+  ids,
+  notes,
+  show,
+}: {
+  v: Verdict;
+  /** Of what the roof is made of. */
+  ids: readonly string[];
+  notes: readonly NoteCode[];
+  show: (ids: readonly string[]) => void;
+}) {
   const { t } = useTranslation('loads');
   const u = useUnits();
   const { Icon, text, box } = VERDICT_LOOK[v.state];
@@ -36,6 +48,7 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
           </p>
         </div>
       </div>
+      <Mend v={v} ids={ids} />
       {v.doubts.map((d) => (
         <p key={d.code} className="text-sm">
           {t(`verdict.doubt.${d.code}`, { board: u.thick(SDPWS.sheathed.value.least) })}{' '}
@@ -56,7 +69,7 @@ export function VerdictBlock({ v, notes, show }: { v: Verdict; notes: readonly N
       {v.parts.length > 0 && (
         <ul>
           {v.parts.map((p) => (
-            <Part key={`${p.kind} ${p.material}`} p={p} show={show} />
+            <Part key={p.id} p={p} show={show} />
           ))}
         </ul>
       )}

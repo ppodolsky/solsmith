@@ -1,12 +1,25 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { inches } from '@buildkit/geometry/units';
-import { act, at, baseAmong, difference, pileUnder, takesCap, usualPiles, type Group, type PileFieldSpec } from '@buildkit/framing';
+import {
+  act,
+  at,
+  baseAmong,
+  baseOfMade,
+  difference,
+  pileUnder,
+  takesCap,
+  usualPiles,
+  type Group,
+  type PileFieldSpec,
+} from '@buildkit/framing';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { AutoChip, WorkedLine } from './WorkedLine';
 
 /** Piles in rows: which, how long, how far apart; with `group` other ones in place of those made here. */
 export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
@@ -14,14 +27,28 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
   const u = useUnits();
   const tried = useTrial();
   const model = useProject((s) => s.model);
-  const usual = (group?.made?.with as PileFieldSpec | undefined) ?? usualPiles(model, find);
+  const [base] = useState(() => (group ? baseOfMade(model, group.made!) : baseAmong(model, useEditor.getState().selection)) ?? null);
+  const usual = useMemo(() => (group ? choiceOf<PileFieldSpec>(group.made!) : usualPiles(model, find, base)), [group, model, base]);
   const caps = CAPS[u.units];
-  const [spec, setSpec] = useState(() => (group ? usual : usualPiles(model, find, baseAmong(model, useEditor.getState().selection))));
-  const set = (patch: Partial<PileFieldSpec>) => setSpec((s) => ({ ...s, ...patch }));
+  const [chosen, setChosen] = useState(usual);
+  // only what a container brings to its corners is known
+  const around = useMemo(
+    (): Around | null => (base?.isBox ? { model, base, ...(group && { instead: group.id }) } : null),
+    [model, base, group],
+  );
+  const w = useWorkedOut('piles', chosen, around, group && { start: autoOf(group.made), before: autoOf(group.made) });
+  const spec = w.shown;
+  const set = (patch: Partial<PileFieldSpec>) => {
+    setChosen((s) => ({ ...s, ...patch }));
+    w.setAuto(without(w.auto, patch));
+  };
+  const chip = (field: string) => <AutoChip w={w} field={field} onFix={set} />;
   const steel = takesCap(find(spec.material));
   const { origin, ...said } = difference(usual, spec);
-  const options = { ...said, ...(origin !== undefined && { at: at(spec.origin) }) };
-  const command = group ? act('remake', group.id, options) : act('piles', { name: t('piles.name'), ...options });
+  const options = { ...said, ...(origin !== undefined && { at: at(spec.origin) }), ...w.said };
+  const command = group
+    ? act('remake', group.id, options)
+    : act('piles', { name: t('piles.name'), ...(base && { under: base.key }), ...options });
   const { made, error } = tried(command);
   const add = () => {
     if (!made) return;
@@ -35,9 +62,11 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
       description={t(group ? 'add.remake' : 'piles.description')}
       error={error}
       submit={t(group ? 'add.change' : 'add.submit')}
+      isReady={!w.isWorking}
       onSubmit={add}
       onClose={onClose}
     >
+      <WorkedLine by="piles" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
       <Part title={t('piles.pile')}>
         <Mat
           id="f-pile"
@@ -46,8 +75,17 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
           piles
           value={spec.material}
           onValue={(material) => material && set(pileUnder(model, find, material, spec.origin.z))}
+          aside={chip('material')}
         />
-        <Len id="f-length" label={t('inspect.length')} value={spec.length} min={300} max={60_000} onValue={(length) => set({ length })} />
+        <Len
+          id="f-length"
+          label={t('inspect.length')}
+          value={spec.length}
+          min={300}
+          max={60_000}
+          onValue={(length) => set({ length })}
+          aside={chip('length')}
+        />
       </Part>
       <Part title={t('piles.field')}>
         <Num
@@ -58,6 +96,7 @@ export function PilesDialog({ group, onClose }: { group?: Group; onClose: () => 
           max={100}
           digits={0}
           onValue={(columns) => set({ columns })}
+          aside={chip('columns')}
         />
         <Num id="f-rows" label={t('piles.rows')} value={spec.rows} min={1} max={100} digits={0} onValue={(rows) => set({ rows })} />
         <Len id="f-step-x" label={t('piles.stepX')} value={spec.stepX} min={100} onValue={(stepX) => set({ stepX })} />

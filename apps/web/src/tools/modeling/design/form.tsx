@@ -97,6 +97,7 @@ export function Num({
   min = 0,
   max = 50_000,
   digits = 1,
+  aside,
 }: {
   id: string;
   label: string;
@@ -105,9 +106,11 @@ export function Num({
   min?: number;
   max?: number;
   digits?: number;
+  /** See `Field`. */
+  aside?: ReactNode;
 }) {
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} aside={aside}>
       <NumberInput id={id} value={value} min={min} max={max} digits={digits} onValue={(v) => v != null && onValue(v)} />
     </Field>
   );
@@ -122,12 +125,13 @@ export function Len({
   max = 50_000,
   id,
   units: shown,
+  aside,
 }: Omit<Parameters<typeof Num>[0], 'digits'> & { units?: LengthUnits }) {
   const { t } = useTranslation('framing');
   const preset = usePreset();
   const units = shown ?? preset.units;
   return (
-    <Field label={units === 'mm' ? `${label}, ${t('mm')}` : label} htmlFor={id}>
+    <Field label={units === 'mm' ? `${label}, ${t('mm')}` : label} htmlFor={id} aside={aside}>
       <LengthInput id={id} units={units} value={value} min={min} max={max} digits={1} onValue={(v) => v != null && onValue(v)} />
     </Field>
   );
@@ -142,6 +146,7 @@ export function Mat({
   none,
   piles,
   only,
+  aside,
 }: {
   id: string;
   label: string;
@@ -151,9 +156,10 @@ export function Mat({
   none?: string;
   piles?: boolean;
   only?: (m: Material) => boolean;
+  aside?: ReactNode;
 }) {
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} aside={aside}>
       <MaterialSelect id={id} kinds={kinds} value={value} onValue={onValue} none={none} piles={piles} {...(only && { only })} />
     </Field>
   );

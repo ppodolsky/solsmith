@@ -2,6 +2,7 @@ import { parse } from 'acorn';
 import type * as E from 'acorn';
 import { plain, ScriptError, type Command, type Json } from './command';
 import { Ids, perform, type Language } from './language';
+import { isPause } from './patience';
 
 export interface Ran<S> {
   readonly state: S;
@@ -123,7 +124,7 @@ class Run<S> {
     try {
       return work();
     } catch (e) {
-      if (e instanceof ScriptError && e.line !== undefined) throw e;
+      if (isPause(e) || (e instanceof ScriptError && e.line !== undefined)) throw e;
       const message = e instanceof RangeError ? 'this calls itself too many times' : (e as Error).message;
       throw new ScriptError(message, node.loc?.start.line);
     }

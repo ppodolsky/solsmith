@@ -1,5 +1,5 @@
-import { ScriptError, type Json } from '@buildkit/script';
-import { choices, finished, FREE, hasLoads, holds, wishAgain, worked, type Choice, type Design, type Found, type Wish } from '../design';
+import { outcome, ScriptError, type Json } from '@buildkit/script';
+import { choices, FREE, hasLoads, holds, wishAgain, worked, type Choice, type Design, type Found, type Wish } from '../design';
 import type { FramingModel, Made } from '../model/model';
 import { moneyOf } from '../prices';
 import { finder, type Given } from './read';
@@ -100,7 +100,7 @@ export function solved(
   };
   if (!isAsked) return as(plain);
   if (!hasLoads(model)) return as(plain, UNLOADED);
-  const best = bestOf(finished(worked({ by, choice: plain, auto: fields, ...around }, model, finder(model))));
+  const best = bestOf(outcome(worked({ by, choice: plain, auto: fields, ...around }, model, finder(model))));
   return best ? as(best.choice, json(toldOf(model, best))) : as(plain, nothingOn(by, model));
 }
 function bestOf(found: Found<Choice> | null): Design<Choice> | null {
@@ -121,7 +121,7 @@ export function alternatives(model: FramingModel, group: { readonly id: string; 
   const wish = wishAgain(model, group);
   if (!wish.auto.length) throw new ScriptError('there is nothing to work out about this');
   if (!hasLoads(model)) return [UNLOADED];
-  const found = finished(worked(wish, model, finder(model), { all: true }));
+  const found = outcome(worked(wish, model, finder(model), { all: true }));
   return json(
     choices(found?.all ?? []).map(({ design, merits }) => ({
       best: merits,

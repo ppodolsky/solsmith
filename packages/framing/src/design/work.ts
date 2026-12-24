@@ -77,17 +77,24 @@ export function* worked(wish: Wish, model: FramingModel, find: Find, looking?: L
   if (!plan) return null;
   const key = keyOf(wish, plan, looking);
   const known = lately.get(key);
-  if (known) return known;
+  if (known) {
+    // what is asked for again is kept longest
+    lately.delete(key);
+    lately.set(key, known);
+    return known;
+  }
   const measure = new Measure(plan.around, find, offered(model));
   if (wish.by === 'piles' && !isLoaded(plan, measure)) return null;
-  const found = yield* search(plan, measure, looking);
+  const { best, all, why } = yield* search(plan, measure, looking);
+  // the others are many, and only for those who compare
+  const found = { best, all: looking?.all || !best ? all : [best], why };
   if (lately.size >= LATELY) lately.delete(lately.keys().next().value!);
   lately.set(key, found);
   return found;
 }
 
-const LATELY = 8;
-/** What was worked out last: a form tries what it is going to do, and does it then. */
+const LATELY = 32;
+/** What was worked out last: a form tries what it is going to do, and does it then; a script may be run again for every answer. */
 const lately = new Map<string, Found<Choice>>();
 /** All that an answer depends on. */
 const keyOf = ({ by, choice, auto, base, instead }: Wish, { around }: Plan<Choice>, looking?: Looking): string =>

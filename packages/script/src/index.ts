@@ -9,3 +9,4 @@
 export * from './command';
 export * from './language';
 export * from './timeline';
+export { outcome, patiently, type Work } from './patience';

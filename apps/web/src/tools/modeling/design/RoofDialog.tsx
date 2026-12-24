@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   act,
+  baseFor,
   difference,
   newBases,
   nextBase,
@@ -23,6 +24,8 @@ import { useTrial } from './attempt';
 import { HeatLine } from '../heat/HeatLine';
 import { Coats } from './Coats';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
+import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around } from './worked';
+import { AutoChip, WorkedLine } from './WorkedLine';
 import { baseName } from './selection';
 
 type Spec = RoofChoice & { readonly ground?: number | null };
@@ -31,7 +34,7 @@ type Spec = RoofChoice & { readonly ground?: number | null };
 const UNSAID = '';
 
 /** What was chosen for the last roof, so changing one number does not mean typing them all again. */
-let remembered: { preset: unknown; said: Partial<Spec> } | null = null;
+let remembered: { preset: unknown; said: Partial<Spec>; auto: readonly string[] } | null = null;
 
 /** A new roof, or with `group` another one in place of one made here. */
 export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
@@ -51,39 +54,53 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
     ],
     [model, t],
   );
-  const madeOn = (key: string) =>
-    (group ?? model.groups.find((g) => g.id === `roof-${key}`))?.made?.with as (Spec & { on: string }) | undefined;
+  const madeOn = (key: string) => (group ?? model.groups.find((g) => g.id === `roof-${key}`))?.made;
   const [baseKey, setBaseKey] = useState(() => {
-    if (group) return madeOn('')!.on;
+    if (group) return group.made!.with.on as string;
     const next = nextBase(model, useEditor.getState().selection);
     return next?.key ?? (roofBases(model).length ? UNSAID : 'new:20-standard');
   });
-  const [spec, setSpec] = useState<Spec>(() => madeOn(baseKey) ?? { ...usual, ...(remembered?.preset === preset ? remembered.said : {}) });
+  const [kept] = useState(() => (remembered?.preset === preset ? remembered : null));
+  const [there] = useState(() => madeOn(baseKey));
+  const [chosen, setChosen] = useState<Spec>(() => (there ? choiceOf<Spec>(there) : { ...usual, ...kept?.said }));
   const isUnsaid = baseKey === UNSAID;
   const base = bases.find((b) => b.key === baseKey) ?? bases[0]!;
-  const right = spec.right ?? spec.sides;
   const old = group || isUnsaid ? undefined : model.groups.find((g) => g.id === `roof-${base.key}`);
   const [replace, setReplace] = useState(true);
-  const set = (patch: Partial<Spec>) => setSpec((s) => ({ ...s, ...patch }));
+  const instead = group?.id ?? (replace ? old?.id : undefined);
+  const around = useMemo((): Around | null => {
+    const at = isUnsaid ? null : baseFor(model, find, baseKey, () => 'new');
+    return at && { ...at, ...(instead && { instead }) };
+  }, [model, baseKey, isUnsaid, instead]);
+  const start = there ? { start: autoOf(there) } : kept && { start: kept.auto };
+  const w = useWorkedOut('roof', chosen, around, { ...start, before: autoOf(group?.made) });
+  const spec = w.shown;
+  const right = spec.right ?? spec.sides;
+  const put = (patch: Partial<Spec>) => setChosen((s) => ({ ...s, ...patch }));
+  /** What somebody chooses stays as it is chosen. */
+  const set = (patch: Partial<Spec>) => {
+    put(patch);
+    w.setAuto(without(w.auto, patch));
+  };
+  const chip = (field: string) => <AutoChip w={w} field={field} onFix={set} />;
 
   const full = roofOn(base, spec, spec.ground);
   const mounted = !!base.clampable;
   const beside = mounted && spec.mountBy === 'posts';
-  const { on: _, ...choice } = spec as Spec & { on?: string };
   const name = t('roof.name', { name: base.name });
   // rooms can only go up to the roof of a house, and then there is no ceiling between them
   const house = model.groups.find((g) => g.id === base.key && g.made?.by === 'house');
   const isWarm = !!spec.inside?.length;
   const opened = house && isWarm && house.made!.with.ceiling ? [act('remake', house.id, { ceiling: null })] : [];
-  const setWarm = (next: boolean) => set(next ? warmRoof(model) : { inside: [], insulation: usual.insulation });
+  const setWarm = (next: boolean) => put(next ? warmRoof(model) : { inside: [], insulation: usual.insulation });
   const command = group
-    ? act('remake', group.id, difference(group.made!.with, choice))
-    : act('roof', { on: base.key, name, ...difference(usual, choice), ...(old && !replace && { keep: true }) });
+    ? act('remake', group.id, { ...difference(group.made!.with, spec), ...w.said })
+    : act('roof', { on: base.key, name, ...difference(usual, spec), ...w.said, ...(old && !replace && { keep: true }) });
   const { made, model: next, error } = isUnsaid ? { made: null, model: null, error: t('roof.sayBase') } : tried(...opened, command);
 
   const create = () => {
     if (!made) return;
-    if (!group) remembered = { preset, said: difference(usual, choice) };
+    if (!group) remembered = { preset, said: difference(usual, chosen), auto: w.auto };
     useProject.getState().do([...opened, command]);
     useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
@@ -101,6 +118,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
       description={t(group ? 'add.remake' : 'roof.description')}
       error={error}
       submit={t(group ? 'add.change' : 'roof.submit')}
+      isReady={!w.isWorking}
       onSubmit={create}
       onClose={onClose}
     >
@@ -157,6 +175,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           />
         )}
       </Part>
+      <WorkedLine by="roof" w={w} around={around} onTake={(choice) => set(pickFree(choice, w.auto))} onLeave={onClose} />
       {house && (
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-medium">
@@ -172,7 +191,14 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         <Len id="r-eaves" label={t('roof.eaves')} value={spec.eaves} max={2000} onValue={(eaves) => set({ eaves })} />
       </Part>
       <Part title={t('roof.part.frame')} note={named(spec.rafter)}>
-        <Mat id="r-rafter" label={t('roof.rafter')} kinds={['stick']} value={spec.rafter} onValue={(v) => v && set({ rafter: v })} />
+        <Mat
+          id="r-rafter"
+          label={t('roof.rafter')}
+          kinds={['stick']}
+          value={spec.rafter}
+          onValue={(v) => v && set({ rafter: v })}
+          aside={chip('rafter')}
+        />
         <Len
           id="r-rafter-step"
           label={t('roof.rafterSpacing')}
@@ -180,6 +206,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           min={100}
           max={3000}
           onValue={(rafterSpacing) => set({ rafterSpacing })}
+          aside={chip('rafterSpacing')}
         />
         <Mat
           id="r-beam"
@@ -188,6 +215,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           value={full.beam}
           none={canopy || mounted ? undefined : t('roof.noBeam')}
           onValue={(beam) => set({ beam })}
+          aside={chip('beam')}
         />
         <Mat
           id="r-post"
@@ -195,6 +223,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           kinds={['stick']}
           value={full.post}
           onValue={(v) => v && set(beside ? { longPost: v } : { post: v })}
+          aside={chip(beside ? 'longPost' : 'post')}
         />
         <Len
           id="r-post-step"
@@ -203,6 +232,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           min={200}
           max={12_000}
           onValue={(postSpacing) => set({ postSpacing })}
+          aside={chip('postSpacing')}
         />
         {!mounted && (
           <Len
@@ -254,6 +284,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
             value={pile?.material ?? null}
             none={t('none')}
             onValue={(id) => set({ piles: id ? pileUnder(model, find, id) : null })}
+            aside={chip('piles')}
           />
           {pile && (
             <Len
@@ -291,6 +322,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
           value={spec.batten}
           none={none}
           onValue={(batten) => set({ batten })}
+          aside={chip('batten')}
         />
         <Len
           id="r-batten-step"

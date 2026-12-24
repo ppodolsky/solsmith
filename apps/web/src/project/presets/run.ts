@@ -1,6 +1,7 @@
 import { emptyModel, Questions, writeObjects, type Answers, type Kit, type Question } from '@buildkit/framing';
 import { isPile } from '@buildkit/pile-field';
-import { ScriptError, type Command, type Json } from '@buildkit/script';
+import { patiently, ScriptError, type Command, type Json } from '@buildkit/script';
+import { inTurns } from '@/lib/turns';
 import { act, joined, LANGUAGE, newHistory, type Whole } from '../language';
 
 /** How many things there are of what people count, stored language-neutral. */
@@ -46,12 +47,15 @@ export async function tryScript(
 ): Promise<Trial> {
   // the parser is only loaded once there is a script
   const { runScript } = await import('@buildkit/script/run');
-  const questions = new Questions(answers, round);
+  let questions = new Questions(answers, round);
   try {
     // one line, so that the numbers of the lines stay right
     const first = before.map(({ do: verb, args }) => `${verb}(${args.map((a) => JSON.stringify(a)).join(', ')}); `).join('');
-    const queries = { selected: () => selected(), ask: questions.ask };
-    const { state, commands, value } = runScript(first + source, on, LANGUAGE, { step, queries });
+    const run = () => {
+      questions = new Questions(answers, round);
+      return runScript(first + source, on, LANGUAGE, { step, queries: { selected: () => selected(), ask: questions.ask } });
+    };
+    const { state, commands, value } = await patiently(run, inTurns);
     return { questions: questions.asked, commands, answer: value, ...madeBetween(on, state) };
   } catch (error) {
     if (!(error instanceof ScriptError)) throw error;

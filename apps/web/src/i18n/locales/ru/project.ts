@@ -80,6 +80,7 @@ export const project: Translation<typeof en> = {
     fromHistory: 'Сделанное в этом проекте',
     makes: 'Получится: {{what}}',
     makesNothing: 'Пока ничего не создаёт',
+    working: 'Считаю…',
     itsForm: 'Форма:',
     help: 'Как это работает',
     writeHint:

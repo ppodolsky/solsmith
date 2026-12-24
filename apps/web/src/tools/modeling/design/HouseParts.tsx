@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fillFor, footOf, type BaseSpec, type CeilingSpec, type HouseChoice, type Material, type UnitMaterial } from '@buildkit/framing';
 import { find, useProject } from '@/project/store';
@@ -9,6 +10,8 @@ import { Choice, Len, Mat, Num, Part } from './form';
 interface PartProps {
   readonly spec: HouseChoice;
   readonly set: (patch: Partial<HouseChoice>) => void;
+  /** Says that a size is worked out, see `AutoChip`. */
+  readonly chip: (field: string) => ReactNode;
 }
 const BOARDS = ['slab'] as const;
 const FILLS = ['slab', 'bulk'] as const;
@@ -21,7 +24,7 @@ const useNamed = () => {
 const opens = (what: UnitMaterial['opening']) => (m: Material) => m.kind === 'unit' && m.opening === what;
 
 /** What carries the walls. */
-export function WallsPart({ spec, set }: PartProps) {
+export function WallsPart({ spec, set, chip }: PartProps) {
   const { t } = useTranslation('framing');
   const named = useNamed();
   const model = useProject((s) => s.model);
@@ -87,6 +90,7 @@ export function WallsPart({ spec, set }: PartProps) {
             ...(spec.insulation && { insulation: fillFor(model, find, stud) }),
           })
         }
+        aside={chip('stud')}
       />
       <Len
         id="h-stud-step"
@@ -95,6 +99,7 @@ export function WallsPart({ spec, set }: PartProps) {
         min={150}
         max={1500}
         onValue={(studSpacing) => set({ studSpacing })}
+        aside={chip('studSpacing')}
       />
       <Choice
         id="h-plates"
@@ -107,7 +112,14 @@ export function WallsPart({ spec, set }: PartProps) {
         ]}
       />
       <Mat id="h-plate" label={t('house.plate')} kinds={['stick']} value={spec.plate} onValue={(v) => v && set({ plate: v })} />
-      <Mat id="h-header" label={t('house.header')} kinds={['stick']} value={spec.header} onValue={(v) => v && set({ header: v })} />
+      <Mat
+        id="h-header"
+        label={t('house.header')}
+        kinds={['stick']}
+        value={spec.header}
+        onValue={(v) => v && set({ header: v })}
+        aside={chip('header')}
+      />
       <Mat
         id="h-sheathing"
         label={t('house.sheathing')}
