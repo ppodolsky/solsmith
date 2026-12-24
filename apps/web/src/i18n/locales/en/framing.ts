@@ -680,6 +680,7 @@ export const framing = {
     makeAuto: 'Work it out',
     about: 'about {{value}}',
     holds: 'Cheapest that holds: {{value}}',
+    along: '{{names}}: made stronger with it, + {{value}}',
     nothing: 'Nothing on offer holds here',
     noPiles: 'Piles cannot be worked out for such soil',
     noSoil: 'Footings cannot be worked out for such soil',

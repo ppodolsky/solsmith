@@ -21,6 +21,7 @@ import {
 } from '@buildkit/framing';
 import { find, useProject } from '@/project/store';
 import { useEditor } from '../model/editor';
+import { useAlong } from './along';
 import { useTrial } from './attempt';
 import { useByHand } from './byhand';
 import { ByHandLine } from './ByHandLine';
@@ -111,9 +112,11 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
         ...options,
       }); // prettier-ignore
   const { made, model: next, error } = tried(command);
+  const commands = [command];
+  const along = useAlong(commands, w);
   const create = () => {
     if (!made) return;
-    useProject.getState().do([command]);
+    useProject.getState().do(along.along?.commands ?? commands);
     if (group) selectMade(group.id);
     else useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
@@ -131,7 +134,7 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
       description={t(group ? 'add.remake' : 'terrace.description')}
       error={error}
       submit={t(group ? 'add.change' : 'terrace.submit')}
-      isReady={!w.isWorking}
+      isReady={!w.isWorking && !along.isWorking}
       onSubmit={create}
       onClose={onClose}
     >
@@ -143,6 +146,7 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
         w={w}
         around={around}
         drawn={next}
+        along={along}
         onSafety={(safety) => put({ safety })}
         onTake={(choice) => set(pickFree(choice, w.auto))}
       />

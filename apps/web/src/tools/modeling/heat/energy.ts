@@ -49,7 +49,7 @@ export function useImprove(): { readonly isBusy: boolean; improve: (commands: re
     // a loop is called what the page calls it
     const named = commands.map((c) => (c.do === 'loop' ? { ...c, args: [{ ...(c.args[0] as object), name: t('ground.title') }] } : c));
     void inTurns(settled(project(), named), isOver).then((all) => {
-      if (all && !isOver()) useProject.getState().do(all);
+      if (all && !isOver()) useProject.getState().do(all.commands);
       setBusy(null);
     });
   };

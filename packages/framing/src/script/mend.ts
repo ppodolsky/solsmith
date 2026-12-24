@@ -55,20 +55,32 @@ export function* mended(p: Project, ids: readonly string[]): Generator<void, Men
   return { commands, made };
 }
 
+/** Commands with what they made too weak worked out again after them. */
+export interface Settled extends Mending {
+  /** Whether all that was too weak, and all that is new, holds then. */
+  readonly isSound: boolean;
+}
+
 /**
  * These commands, and after them others for what they made too weak: a house with more insulation weighs
- * more. Sizes that still do stay as they are, and so do those that somebody chose.
+ * more, and a terrace leans on the posts of a roof. Sizes that still do stay as they are, and so do
+ * those that somebody chose.
  */
-export function* settled(p: Project, commands: readonly Command[]): Generator<void, readonly Command[], void> {
-  const next = commands.reduce((now, c) => perform(BUILDING, now, c, new Ids(0)).state, p);
+export function* settled(p: Project, commands: readonly Command[]): Generator<void, Settled, void> {
+  const after = (from: Project, list: readonly Command[]) => list.reduce((now, c) => perform(BUILDING, now, c, new Ids(0)).state, from);
+  const next = after(p, commands);
   const weak: string[] = [];
   for (const { id, made } of next.model.groups) {
-    const was = p.model.groups.find((g) => g.id === id)?.made;
-    if (!was || !made || !autoOf(made).length || JSON.stringify(was.with) === JSON.stringify(made.with)) continue;
+    if (!made || !autoOf(made).length || !p.model.groups.some((g) => g.id === id && g.made)) continue;
     yield;
     if (faults(ownProblems(next.model, id)) > faults(ownProblems(p.model, id))) weak.push(id);
   }
-  return weak.length ? [...commands, ...(yield* mended(next, weak)).commands] : commands;
+  if (!weak.length) return { commands, made: [], isSound: true };
+  const mending = yield* mended(next, weak);
+  const { model } = after(next, mending.commands);
+  const fresh = next.model.groups.filter((g) => !p.model.groups.some((x) => x.id === g.id));
+  const isSound = mending.made.length === weak.length && isMended(mending) && fresh.every((g) => isSoundIn(model, g.id));
+  return { ...mending, commands: [...commands, ...mending.commands], isSound };
 }
 
 /** Whether a thing holds as it is there, with what was changed in it by hand. */

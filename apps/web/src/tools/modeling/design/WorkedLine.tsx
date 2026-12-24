@@ -24,6 +24,8 @@ import { findIn } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { SiteLine } from '../loads/SiteCard';
 import { SafetyField } from '../SafetyField';
+import { useGroupName } from './selection';
+import type { Along } from './along';
 import type { Around, Safe, WorkedOut } from './worked';
 
 /** The first thing a dialog says: where it will stand, the cheapest that holds and what it comes to, or why nothing does. */
@@ -32,6 +34,7 @@ export function WorkedLine<S>({
   w,
   around,
   drawn,
+  along,
   onSafety,
   onTake,
 }: {
@@ -40,6 +43,8 @@ export function WorkedLine<S>({
   around: Around | null;
   /** The model with it, as far as it can be made. */
   drawn: FramingModel | null;
+  /** What else is made stronger with it, and whether that is still being looked for. */
+  along?: { readonly isWorking: boolean; readonly along: Along | null };
   /** Undefined takes that of the project. */
   onSafety: (safety: number | undefined) => void;
   onTake: (choice: Choice) => void;
@@ -58,7 +63,13 @@ export function WorkedLine<S>({
             least={least}
             onValue={(v) => onSafety(v > least ? v : undefined)}
           />
-          <Answer by={by} w={w} around={around} onTake={onTake} />
+          <Answer
+            by={by}
+            w={along?.isWorking ? { ...w, isWorking: true } : w}
+            around={around}
+            along={along?.along ?? null}
+            onTake={onTake}
+          />
           <Chosen by={by} w={w} />
         </>
       )}
@@ -72,7 +83,19 @@ const isSoilUnknown = ({ problems }: Pick<Design<Choice>, 'problems'>) => {
   return open.length > 0 && open.every((p) => p.code === 'doubt' && p.what === 'soil');
 };
 
-function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>; around: Around; onTake: (choice: Choice) => void }) {
+function Answer<S>({
+  by,
+  w,
+  around,
+  along,
+  onTake,
+}: {
+  by: Made['by'];
+  w: WorkedOut<S>;
+  around: Around;
+  along: Along | null;
+  onTake: (choice: Choice) => void;
+}) {
   const { t } = useTranslation('framing');
   const money = useMoney();
   const summary = useSummary();
@@ -110,7 +133,7 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
       </div>
     );
   }
-  const isGood = holds(best);
+  const isGood = holds(best) || !!along;
   const Icon = isGood ? CircleCheck : CircleX;
   return (
     <div className="space-y-1">
@@ -122,7 +145,8 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
         <div className="min-w-0 text-sm">
           <p className="font-semibold">{isGood ? t('worked.holds', { value: money(best.cost) }) : t('worked.nothing')}</p>
           <p>{isGood ? summary(best) : problem(best.problems)}</p>
-          {isGood && best.problems.length > 0 && <p>{t('worked.joints')}</p>}
+          {along && <Stronger along={along} model={around.model} />}
+          {isGood && best.problems.some((p) => p.code === 'joint') && <p>{t('worked.joints')}</p>}
         </div>
       </div>
       {isGood && (
@@ -132,6 +156,14 @@ function Answer<S>({ by, w, around, onTake }: { by: Made['by']; w: WorkedOut<S>;
       )}
     </div>
   );
+}
+
+function Stronger({ along: { ids, more }, model }: { along: Along; model: FramingModel }) {
+  const { t } = useTranslation('framing');
+  const money = useMoney();
+  const nameOf = useGroupName();
+  const names = model.groups.filter((g) => ids.includes(g.id)).map(nameOf);
+  return <p className="font-medium">{t('worked.along', { names: names.join(', '), value: money(more) })}</p>;
 }
 
 /** Sizes somebody has chosen are never swapped for cheaper ones: that is said, with the way out of it. */

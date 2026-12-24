@@ -6,7 +6,7 @@ import { finished } from '../design';
 import { offered } from '../model/swap';
 import { judge } from '../strength';
 import { act, BUILDING, type Project } from './index';
-import { isMended, mended } from './mend';
+import { isMended, mended, settled } from './mend';
 import { finder } from './read';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
@@ -154,6 +154,22 @@ roof({ name: "Roof", safety: null, rafter: "40x100", rafterSpacing: 900, pitch: 
     const { state } = t.do(t.begin(weak), mending.commands);
     expect(states(state)).toEqual(['go']);
     expect(state.model.items).toEqual(run('remake("Roof", { safety: 1 }); remake("Piles", { safety: 1 })', weak, 9).state.model.items);
+  });
+
+  it('makes a roof stronger that a terrace leans on too much', () => {
+    const p = run(`site({ code: "ru", place: "Москва", snow: 1.5, wind: 0.23, soil: "firm", cargo: 5 })
+container({ size: "20" })
+roof({ name: "Roof", shape: "canopy", rafter: "40x150", rafterSpacing: 900, beam: "100x150", post: "100x100", postSpacing: 2000, batten: "50x50" })`).state; // prettier-ignore
+    const terrace = run(`terrace({ around: "20′", sides: ["back"], width: 2400, joist: "40x100", joistSpacing: 400, beam: "40x100", plies: 1, beams: 2, bay: 1200, trimmers: 1,
+  piles: { material: "ru-pile-screw-76x3.5", length: 2500, cap: 250 } })`, p, 2); // prettier-ignore
+    const states = (q: Project) => new Set((run('check()', q, 9).value as { state?: string }[]).flatMap((c) => c.state ?? []));
+    expect(states(p)).toEqual(new Set(['go']));
+    expect(states(terrace.state)).toEqual(new Set(['no']));
+    const out = finished(settled(p, terrace.commands));
+    expect(out.isSound).toBe(true);
+    expect(out.made.map(({ id }) => id)).toEqual([p.model.groups.find((g) => g.name === 'Roof')!.id]);
+    const t = new Timeline(BUILDING);
+    expect(states(t.do(t.begin(p), out.commands).state)).toEqual(new Set(['go']));
   });
 
   // many whole roofs are worked out in each

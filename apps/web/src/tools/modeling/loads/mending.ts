@@ -44,6 +44,15 @@ export function useMend(ids: readonly string[]): { readonly state: MendState; re
   return { state: now?.state ?? 'idle', left: now?.left ?? null, mend };
 }
 
+/** What things came to before they were made again, and after; both without what their joints take, which is only known for the new ones. */
+export function costsOf(model: FramingModel, { made }: Mending): { readonly before: number; readonly after: Cost } {
+  const find = findIn(model);
+  const cost = (items: readonly Item[]) => costOf(takeoff({ items, settings: model.settings, preset: model.preset }, find), model, find);
+  const sum = (list: readonly Cost[]) => list.reduce((s, c) => s + c.total, 0);
+  const after = made.map(({ design }) => cost(design.items));
+  return { before: sum(made.map(({ id }) => cost(model.items.filter((i) => i.group === id)))), after: { ...after[0]!, total: sum(after) } };
+}
+
 /** Typing of a site goes on for a moment. */
 const PAUSE = 600; // ms
 /** What is not worth a word, as a share of the cost. */
@@ -64,15 +73,9 @@ export function useCheaper(ids: ReadonlySet<string>, isWanted: boolean): { reado
     const look = async () => {
       const mending = await inTurns(mended({ name: '', model }, key.split(',')), () => isOver);
       if (!mending || isOver || !isMended(mending)) return;
-      const find = findIn(model);
-      // both without what their joints take, which is only known for the new ones
-      const total = (items: readonly Item[]) =>
-        costOf(takeoff({ items, settings: model.settings, preset: model.preset }, find), model, find);
-      const before = mending.made.map(({ id }) => total(model.items.filter((i) => i.group === id)));
-      const after = mending.made.map(({ design }) => total(design.items));
-      const sum = (list: readonly Cost[]) => list.reduce((s, c) => s + c.total, 0);
-      const less = sum(before) - sum(after);
-      if (less > LITTLE * sum(before)) setFound({ model, mending, less: { ...after[0]!, total: less } });
+      const { before, after } = costsOf(model, mending);
+      const less = before - after.total;
+      if (less > LITTLE * before) setFound({ model, mending, less: { ...after, total: less } });
     };
     const timer = setTimeout(() => void look(), PAUSE);
     return () => {

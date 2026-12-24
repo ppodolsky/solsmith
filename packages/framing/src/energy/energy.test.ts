@@ -134,13 +134,13 @@ describe('what to make better', () => {
   it('keeps sizes that still hold and works out the others again, and the history repeats it', () => {
     const house = make('ru', '', ', snow: 1.5, wind: 0.23');
     const wall = outcome(improvementsOf(project(house), undefined, BUILDING)).find((i) => i.key === 'wall')!;
-    expect(outcome(settled(project(house), wall.commands))).toEqual(wall.commands);
+    expect(outcome(settled(project(house), wall.commands)).commands).toEqual(wall.commands);
     const loads = 'site({ code: "ru", snow: 1.5, wind: 0.23, soil: "firm" }); container({ size: "10" }); roof({ shape: "mono" })';
     const m = run(loads, emptyModel('ru')).state.model;
     const roof = m.groups.find((g) => g.made?.by === 'roof')!;
     const { auto, rafterSpacing } = roof.made!.with as { auto: string[]; rafterSpacing: number };
     const sparse = [{ do: 'remake', args: [roof.id, { rafterSpacing: 4 * rafterSpacing, auto }] }];
-    const commands = outcome(settled(project(m), sparse));
+    const { commands } = outcome(settled(project(m), sparse));
     expect(commands).toHaveLength(2);
     const source = commands.map((c) => `${c.do}(...${JSON.stringify(c.args)});`).join('\n');
     const again = run(source, m).state.model;

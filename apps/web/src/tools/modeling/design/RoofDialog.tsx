@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { find, useProject } from '@/project/store';
+import { useAlong } from './along';
 import { useTrial } from './attempt';
 import { HeatLine } from '../heat/HeatLine';
 import { Coats } from './Coats';
@@ -118,10 +119,12 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
     : act('roof', { on: base.key, name, ...difference(usual, spec), ...w.said, ...(old && !replace && { keep: true }) });
   const { made, model: next, error } = isUnsaid ? { made: null, model: null, error: t('roof.sayBase') } : tried(...opened, command);
 
+  const commands = [...opened, command];
+  const along = useAlong(commands, w);
   const create = () => {
     if (!made) return;
     if (!group) remembered = { preset, said: difference(usual, chosen), auto: w.auto };
-    useProject.getState().do([...opened, command]);
+    useProject.getState().do(along.along?.commands ?? commands);
     if (group) selectMade(group.id);
     else useEditor.getState().select([]);
     useEditor.getState().patch({ notes: made.notes });
@@ -139,7 +142,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
       description={t(group ? 'add.remake' : 'roof.description')}
       error={error}
       submit={t(group ? 'add.change' : 'roof.submit')}
-      isReady={!w.isWorking}
+      isReady={!w.isWorking && !along.isWorking}
       onSubmit={create}
       onClose={onClose}
     >
@@ -222,6 +225,7 @@ export function RoofDialog({ group, onClose }: { group?: Group; onClose: () => v
         w={w}
         around={around}
         drawn={next}
+        along={along}
         onSafety={(safety) => put({ safety })}
         onTake={(choice) => set(pickFree(choice, w.auto))}
       />
