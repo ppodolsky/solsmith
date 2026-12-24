@@ -87,7 +87,7 @@ export interface FixingCount {
   readonly length: number;
   readonly count: number;
 }
-const WHAT = { screws: 'screw', nails: 'nail', bolts: 'bolt', straps: 'bolt' } as const;
+const WHAT = { screws: 'screw', nails: 'nail', bolts: 'bolt', straps: 'bolt', clips: 'clip' } as const;
 export function countFixings(all: readonly Fixed[]): FixingCount[] {
   const rows = new Map<string, FixingCount>();
   const add = (what: FixingCount['what'], d: number, length: number, count: number) => {

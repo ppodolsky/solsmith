@@ -115,9 +115,9 @@ export function spansRafters(batten: StickMaterial, spacing: number): boolean {
  * a search must not find it cheap for that.
  */
 const WEAKER = ['uk-cls-38x89', 'uk-cls-38x140', 'au-240x45', 'au-290x45'];
-/** Logs and glued timbers with grooves are for walls. */
+/** Logs and glued timbers with grooves are for walls, and decking is to walk on. */
 const FOR_WALLS = /^(x-glulam|x-log|na-log)/;
-export const isForFrames = (m: StickMaterial): boolean => !WEAKER.includes(m.id) && !FOR_WALLS.test(m.id);
+export const isForFrames = (m: StickMaterial): boolean => !WEAKER.includes(m.id) && !FOR_WALLS.test(m.id) && !m.deck;
 
 /** Whether a pile of its Ø is made so long: a thin shaft twists on its way down. */
 export const isPileSoLong = (m: StickMaterial, length: number): boolean =>

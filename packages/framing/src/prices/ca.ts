@@ -673,6 +673,7 @@ export const ca: RegionPrices = {
     ],
     nail: [guess('Nail 3 1/2 in; 3 in nails at Kent are 19.99 CAD per 1.5 kg = 13.3 per kg, about 110 per kg', 0.12, 'pcs')],
     bolt: [guess('Bolt 1/2 x 6 in galvanized with nut and washers', 4, 'pcs')],
+    clip: [guess('Decking clip with its screw; US price 0.40 USD', 0.55, 'pcs')],
     strap: [guess('Steel strap tie about 12 in long', 4, 'pcs')],
     roofScrews: [
       seen(

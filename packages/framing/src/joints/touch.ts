@@ -26,6 +26,10 @@ export const JOINT_KINDS = [
   'counter', // batten along a rafter
   'batten', // batten across rafters
   'fascia', // board on the ends of rafters
+  'deck', // board of a terrace on what bears it
+  'guard', // post of a railing beside the frame
+  'rail', // pieces of a railing
+  'step', // tread between the sloped boards of stairs, and those to the frame
   'other', // any other two sticks
   'steel', // anything with steel in it: welded or bolted by a drawing
 ] as const;
@@ -138,7 +142,11 @@ const RULES: readonly Rule[] = [
   [['tie'], ['tie'], 'splice'],
   [['batten'], ['counterBatten', 'rafter'], 'batten'],
   [['counterBatten'], ['rafter'], 'counter'],
-  [['fascia'], ['rafter'], 'fascia'],
+  [['fascia'], ['rafter', 'joist'], 'fascia'],
+  [['decking'], ['joist', 'beam'], 'deck'],
+  [['rail'], ['rail'], 'rail'],
+  [['rail'], ['joist', 'fascia', 'beam'], 'guard'],
+  [['step'], ['step', 'joist', 'fascia', 'beam'], 'step'],
   [BEAMS, ['post'], 'beam'],
   [['plate', 'header', 'sill'], ['stud'], 'stud'],
   [['stud'], ['stud'], 'studs'],
@@ -206,7 +214,21 @@ function jointOf(a: Block, b: Block, sheet: number): Joint | null {
     else if (kind === 'other')
       // nobody drives a screw along the whole of a stick
       slanted = Math.abs(dot(first.axes[0], dir)) > 0.7 || thickness(first, dir) > SCREWED;
-    else if (kind === 'plates' && isLevel)
+    else if (kind === 'deck' || kind === 'guard') {
+      // a board is laid on what bears it, and a post stands beside it
+      if (isLevel !== (kind === 'guard') || Math.abs(dot(second.axes[0], dir)) > 0.9) return null;
+    } else if (kind === 'rail') {
+      // posts that stand side by side at a corner
+      if (parallel && isLevel && Math.abs(first.axes[0].z) > 0.9) return null;
+      // through the thinner of them; the end of a bar is held at its side already
+      if (Math.abs(dot(first.axes[0], dir)) > 0.9 || Math.abs(dot(second.axes[0], dir)) > 0.9) return null;
+      if (thickness(first, dir) > thickness(second, dir)) swap();
+    } else if (kind === 'step') {
+      if (parallel) return null;
+      if (second.m.role === 'step') {
+        if (Math.abs(dot(first.axes[0], dir)) > 0.9) swap();
+      } else slanted = true;
+    } else if (kind === 'plates' && isLevel)
       return null; // at a corner of walls the plates above lap over it
     else if (kind === 'beam' && isLevel) {
       // at the side of a post, not on it
@@ -220,7 +242,7 @@ function jointOf(a: Block, b: Block, sheet: number): Joint | null {
         slanted = true;
       }
     }
-    if (!isWood(second.mat) || !(isWood(first.mat) || isPileMaterial(first.mat))) kind = 'steel';
+    if (!isWood(second.mat) || !(isWood(first.mat) || first.mat.deck || isPileMaterial(first.mat))) kind = 'steel';
     const { at, along, run } = meeting(first, second, dir);
     const isEndOn = Math.abs(dot(first.axes[0], dir)) > 0.9;
     return {

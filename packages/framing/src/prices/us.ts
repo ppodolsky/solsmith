@@ -710,6 +710,17 @@ export const us: RegionPrices = {
       ),
     ],
     bolt: [guess('Bolt 1/2 x 6 in galvanized with nut and washers', 2.9, 'pcs')],
+    clip: [
+      heard(
+        'BuildDirect',
+        '2026-12',
+        'Composite deck clips, 90 for 50 sq ft: 35.99 USD',
+        0.4,
+        'pcs',
+        undefined,
+        'https://www.builddirect.com/p/Pravol-Composite-Decking-Deck-Clips--10065404',
+      ),
+    ],
     strap: [guess('Steel strap tie about 12 in long, 16-20 gauge', 3, 'pcs')],
     roofScrews: [guess('Metal roof screw #10 x 1 1/2 in with washer, bag of 250', 0.13, 'pcs')],
     sheetScrews: [guess('8d nail 2 1/2 in for sheathing; from the 16d nail price by weight', 0.03, 'pcs')],

@@ -22,8 +22,8 @@ export interface Mending {
   readonly made: readonly Mended[];
 }
 
-/** What stands on something else comes after it, but piles, which bear all of it. */
-const ORDER: readonly Made['by'][] = ['house', 'roof', 'piles'];
+/** What stands on something else comes after it, but piles, which bear all of it; a terrace goes round whatever is there. */
+const ORDER: readonly Made['by'][] = ['house', 'roof', 'piles', 'terrace'];
 
 /**
  * Works things out again one after another, each with those before it in their new sizes: what

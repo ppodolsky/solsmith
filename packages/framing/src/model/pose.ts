@@ -66,6 +66,7 @@ function posedMember(m: Member, pose: Pose, find: Find): Member {
   const [start, end] = [posed(pose, m.start), posed(pose, m.end)];
   // upright sticks have no level reference of their own, so their section has to be turned along
   const up = faced(pose, memberFrame(m).up);
+  // `up` goes along with the pose, so notches stay on the side they are on
   const now = { ...m, start, end, roll: tidy(rollFor(sub(end, start), up)) };
   if (!pose.mirror || !isHanded(m, find)) return now;
   return { ...now, start: end, end: start, roll: tidy(rollFor(sub(start, end), up)), cutStart: 0 - m.cutEnd, cutEnd: 0 - m.cutStart };

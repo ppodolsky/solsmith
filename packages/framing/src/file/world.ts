@@ -39,6 +39,8 @@ export interface Thing {
   readonly cutEnd?: number;
   /** Side of the plate on a pile. */
   readonly cap?: number;
+  /** Cut out of the larger side of a board: from and to along it, and how deep, below zero from its other edge. */
+  readonly notches?: readonly At[];
   /** A surface: its corners, anticlockwise seen from outside. */
   readonly points?: readonly At[];
   readonly holes?: readonly (readonly At[])[];
@@ -97,6 +99,7 @@ export function thingOf(i: Item): Thing {
         ...(i.cutStart && { cutStart: Math.round(i.cutStart * 1e6) / 1e6 }),
         ...(i.cutEnd && { cutEnd: Math.round(i.cutEnd * 1e6) / 1e6 }),
         ...(i.cap && { cap: tidy(i.cap) }),
+        ...(i.notches?.length && { notches: i.notches.map((n): At => [tidy(n.from), tidy(n.to), tidy(n.deep)]) }),
       };
   }
 }
@@ -105,6 +108,8 @@ type Raw = Readonly<Record<string, unknown>>;
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const point = (v: unknown): unknown =>
   Array.isArray(v) && v.length === 3 ? { x: v[0] as unknown, y: v[1] as unknown, z: v[2] as unknown } : v;
+const notch = (v: unknown): unknown =>
+  Array.isArray(v) && v.length === 3 ? { from: v[0] as unknown, to: v[1] as unknown, deep: v[2] as unknown } : v;
 
 /** A thing as `readItem` of files expects it; what is wrong in it is found there. */
 export function rawItem(t: Raw): Raw {
@@ -126,7 +131,7 @@ export function rawItem(t: Raw): Raw {
       use: t.usedAs,
     };
   }
-  return { ...what, kind: 'member', start: point(t.from), end: point(t.to), roll: t.roll ?? 0, cutStart: t.cutStart ?? 0, cutEnd: t.cutEnd ?? 0, cap: t.cap }; // prettier-ignore
+  return { ...what, kind: 'member', start: point(t.from), end: point(t.to), roll: t.roll ?? 0, cutStart: t.cutStart ?? 0, cutEnd: t.cutEnd ?? 0, cap: t.cap, notches: Array.isArray(t.notches) ? t.notches.map(notch) : t.notches }; // prettier-ignore
 }
 
 const ABOUT =

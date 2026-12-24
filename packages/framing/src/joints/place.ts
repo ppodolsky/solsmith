@@ -106,6 +106,8 @@ export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement
   const middle = add(j.at, add(scale(u, midU), scale(v, midV)));
   const on = (a: number, b: number) => add(middle, add(scale(u, a), scale(v, b)));
 
+  // clips sit in the grooves of the boards, out of sight
+  if (f.by === 'clips') return { fasteners: [], straps: [] };
   if (f.by === 'straps') {
     const s = strappedOf(j, find);
     return s ? strapped(s, j.at, f) : { fasteners: [], straps: [] };

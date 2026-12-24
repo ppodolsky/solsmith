@@ -72,7 +72,7 @@ export interface Cheaper {
 
 type MadeGroup = Group & { readonly made: Made };
 /** On top first: what is below bears what came out above. */
-const ORDER: readonly Made['by'][] = ['roof', 'house', 'piles'];
+const ORDER: readonly Made['by'][] = ['roof', 'house', 'piles', 'terrace'];
 
 /** All of what things belong to: a piece of something that was made stands for the whole of it. */
 export function wholeOf(model: FramingModel, ids: Iterable<string>): ReadonlySet<string> {

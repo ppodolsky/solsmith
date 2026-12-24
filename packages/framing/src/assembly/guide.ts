@@ -1,4 +1,4 @@
-import { BANK, DCA6, METAL_TILE, PRACTICE, SDPWS, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
+import { BANK, DCA6, DECKING, METAL_TILE, PRACTICE, SDPWS, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
 import type { CoatingId } from '@buildkit/physics';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
@@ -70,6 +70,12 @@ export interface Facts {
   readonly nail?: number;
   /** Studs side by side where wall sheets meet: given only when one is not enough. */
   readonly twin?: number;
+  /** Between boards of a terrace, and from them to a wall; how high each step of its stairs is. */
+  readonly gap?: number;
+  readonly wall?: number;
+  readonly rise?: number;
+  /** Boards of a terrace held by clips: given only when there are any. */
+  readonly clips?: number;
   /** Brackets on the top rail of a container: given only when there are any. */
   readonly brackets?: number;
   /** Sticks joined end to end on a support. */
@@ -279,6 +285,20 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
         };
       case 'windows':
         return { facts: { count: items.length }, refs: [] };
+      case 'deckFrame':
+        return { facts: { ...spacingFact(role('joist')), ...hungFact(role('joist'), role('beam')), ...spliced(role('beam')) }, refs: [{ doc: 'dca6', clause: 'F 4, F 8A' }] }; // prettier-ignore
+      case 'decking': {
+        const boards = role('decking');
+        const { gap, by } = (find(boards[0]!.material) as StickMaterial).deck ?? {};
+        return {
+          facts: { gap: gapOf(boards, find) ?? gap?.[0] ?? 0, wall: DECKING.gaps.value.wall, ...(by === 'clips' && { clips: 1 }) },
+          refs: by === 'clips' ? [{ doc: 'decking', clause: DECKING.gaps.clause }] : [],
+        };
+      }
+      case 'stairs':
+        return { facts: stepsFact(role('step'), find), refs: [] };
+      case 'railing':
+        return { facts: { top: top() }, refs: [] };
       case 'vapour': {
         const { side, end } = SP71.vapour.value;
         return { facts: { lap: side, ends: end }, refs: [{ doc: 'sp71', clause: SP71.vapour.clause }] };
@@ -403,6 +423,36 @@ const spacingFact = (sticks: readonly Member[]): Facts => {
   const spacing = spacingOf(sticks);
   return spacing ? { spacing } : {};
 };
+
+/** Joists of a terrace that end at the side of a beam of their height. */
+function hungFact(joists: readonly Member[], beams: readonly Member[]): Facts {
+  const top = (list: readonly Member[]) => Math.max(...list.map((m) => m.start.z));
+  if (!beams.length || !joists.length || top(joists) - top(beams) > SIDE) return {};
+  return { hung: joists.length };
+}
+const SIDE = 60; // mm that the middles of a beam and a joist beside it differ in height at most
+
+/** What is between boards that lie side by side, mm. */
+function gapOf(boards: readonly Member[], find: Find): number | null {
+  const [first] = boards;
+  const dir = first && unit(sub(first.end, first.start));
+  const mat = first && find(first.material);
+  if (!dir || mat?.kind !== 'stick') return null;
+  const across = acrossOf(dir);
+  const at = boards
+    .filter((m) => Math.abs(dot(unit(sub(m.end, m.start)) ?? dir, across)) < 0.1)
+    .map((m) => dot(m.start, across))
+    .sort((a, b) => a - b);
+  const gaps = at.slice(1).flatMap((v, i) => (v - at[i]! > mat.height ? [v - at[i]! - mat.height] : []));
+  return gaps.length ? Math.round(Math.min(...gaps)) : null;
+}
+/** Of stairs: how many treads one over the other, and how high each step is. */
+function stepsFact(list: readonly Member[], find: Find): Facts {
+  const treads = list.filter((m) => Math.abs(m.end.z - m.start.z) < 1 && find(m.material)?.kind === 'stick');
+  const levels = [...new Set(treads.map((m) => Math.round(m.start.z)))].sort((a, b) => a - b);
+  const rises = levels.slice(1).map((z, i) => z - levels[i]!);
+  return { count: levels.length + 1, ...(rises.length && { rise: Math.min(...rises) }) };
+}
 
 /** From corner to corner of the rectangle round some places; nothing when they are in a line. */
 function diagonal(at: readonly { readonly x: number; readonly y: number }[]): Facts {

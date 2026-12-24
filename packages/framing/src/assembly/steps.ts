@@ -35,6 +35,10 @@ export const STEP_KINDS = [
   'windows',
   'outer',
   'coatOut',
+  'deckFrame',
+  'decking',
+  'stairs',
+  'railing',
   'insulation',
   'vapour',
   'lining',
@@ -45,6 +49,11 @@ export type StepKind = (typeof STEP_KINDS)[number];
 
 type Find = (id: string) => Material | undefined;
 const WALL: readonly Role[] = ['stud', 'header', 'sill'];
+/** Parts of a terrace. */
+const ON_DECK: Readonly<Partial<Record<Role, StepKind>>> = {
+  ...{ beam: 'deckFrame', joist: 'deckFrame', fascia: 'deckFrame', post: 'deckFrame' },
+  ...{ decking: 'decking', step: 'stairs', rail: 'railing' },
+};
 
 /** Levels and walls of a house that was made from its sizes. */
 interface Levels {
@@ -57,7 +66,7 @@ const NEAR = 1; // mm
 /** Which step every item belongs to. */
 export function sorter(model: Pick<FramingModel, 'items' | 'groups'>, find: Find): (i: Item) => StepKind {
   const has = (role: Role) => new Set(model.items.flatMap((i) => (i.kind === 'member' && i.role === role ? [i.group] : [])));
-  const [studded, raftered] = [has('stud'), has('rafter')];
+  const [studded, raftered, decked] = [has('stud'), has('rafter'), has('decking')];
   const houses = new Map(
     model.groups.flatMap((g): [string, Levels][] => {
       if (g.made?.by !== 'house') return [];
@@ -80,6 +89,7 @@ export function sorter(model: Pick<FramingModel, 'items' | 'groups'>, find: Find
       return Math.abs(panelFrame(i).side.z) > 0.5 ? 'floor' : 'walls';
     }
     if (isPileMaterial(find(i.material))) return 'piles';
+    if (decked.has(i.group) && ON_DECK[i.role]) return ON_DECK[i.role]!;
     if (WALL.includes(i.role) || (i.role === 'plate' && studded.has(i.group))) return 'walls';
     switch (i.role) {
       case 'joist':

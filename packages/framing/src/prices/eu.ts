@@ -506,6 +506,17 @@ export const eu: RegionPrices = {
     ],
     nail: [guess('Wire nail 3.8x90, about 5 EUR per kg', 0.04, 'pcs')],
     bolt: [guess('Hex bolt M12x150 with nut and 2 washers', 1.6, 'pcs')],
+    clip: [
+      heard(
+        'Hornbach Austria',
+        '2026-12',
+        'Set of 90 stainless clips with screws for composite decking: 39.95 EUR',
+        0.44,
+        'pcs',
+        undefined,
+        'https://www.hornbach.at/p/wpc-montageclipset-90-clips-schrauben-edelstahl-a4-i-stern-4-2-x-27-mm/12725075/',
+      ),
+    ],
     strap: [
       heard(
         'Beschlaegeprofi',

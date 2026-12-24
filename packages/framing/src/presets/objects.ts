@@ -84,7 +84,7 @@ export function takeObjects(model: FramingModel, picked: ReadonlySet<string>): K
   const has = (id: string) => ids.has(id) || kept.has(id);
   const groups = model.groups
     .filter((g) => kept.has(g.id))
-    .map(({ made, ...g }) => ({ ...movedGroup(g, by), ...(made && (made.by !== 'roof' || has(standsOn(made))) && { made: madeAt(made, (p) => add(p, by)) }) })); // prettier-ignore
+    .map(({ made, ...g }) => ({ ...movedGroup(g, by), ...(made && (made.with.on === undefined || has(standsOn(made))) && { made: madeAt(made, (p) => add(p, by)) }) })); // prettier-ignore
   const known = new Set(groups.map((g) => g.id));
   const moved = items.map((i): Item => ({ ...moveItem(i, by), group: i.group && known.has(i.group) ? i.group : undefined }));
   const same = new Map([...ids, ...kept].map((id) => [id, id]));

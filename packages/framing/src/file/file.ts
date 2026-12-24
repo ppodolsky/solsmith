@@ -3,7 +3,7 @@ import { CODES, FLOOR_USES, RECUPERATORS, SUBJECTS, TIMBER } from '@buildkit/nor
 import type { Land, Pad } from '@buildkit/terrain';
 import { MPH, PSF } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
-import { invalidFields, type Material, type PileSpec } from '../materials/materials';
+import { invalidFields, type DeckSpec, type Material, type PileSpec } from '../materials/materials';
 import {
   AIR_WAYS,
   DEFAULT_HEAT,
@@ -19,6 +19,7 @@ import {
   type Item,
   type LoadSite,
   type Made,
+  type Notch,
   type Price,
   type Recipe,
   type TakeoffSettings,
@@ -165,6 +166,23 @@ export function readJoints(v: unknown): JointSpecs {
   );
 }
 
+function readDeck(v: unknown): DeckSpec {
+  const o = object(v);
+  const [least, most] = list(o.gap).map(number);
+  if (least === undefined || most === undefined || least < 0 || most < least) return fail();
+  return {
+    gap: [least, most],
+    reach: size(o.reach),
+    by: o.by === 'clips' ? 'clips' : 'screws',
+    ...(o.isTabled === true ? { isTabled: true } : {}),
+    ...(o.lasts === 'durable' || o.lasts === 'pressure' ? { lasts: o.lasts } : {}),
+  };
+}
+function readNotch(v: unknown): Notch {
+  const o = object(v);
+  const [from, to, deep] = [number(o.from), number(o.to), number(o.deep)];
+  return deep !== 0 && from >= 0 && to > from ? { from, to, deep } : fail();
+}
 /** Checks one item from outside. */
 export function readItem(v: unknown): Item {
   const o = object(v);
@@ -210,6 +228,7 @@ export function readItem(v: unknown): Item {
     cutStart: cut(o.cutStart),
     cutEnd: cut(o.cutEnd),
     ...(o.cap == null ? {} : { cap: size(o.cap) }),
+    ...(o.notches == null ? {} : { notches: list(o.notches).map(readNotch) }),
   };
 }
 
@@ -348,6 +367,7 @@ export function readMaterial(v: unknown): Material {
         ...(o.mass == null ? {} : { mass: number(o.mass) }),
         ...(o.coil === true ? { coil: true } : {}),
         ...(o.pile == null ? {} : { pile: readPile(o.pile) }),
+        ...(o.deck == null ? {} : { deck: readDeck(o.deck) }),
       };
       break;
     case 'sheet':

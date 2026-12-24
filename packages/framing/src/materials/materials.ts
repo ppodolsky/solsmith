@@ -51,6 +51,19 @@ export interface PileSpec {
   readonly helix?: { readonly diameter: number; readonly thickness: number; readonly pitch: number };
 }
 
+/** How decking is laid. */
+export interface DeckSpec {
+  /** mm between boards, at least and at most. */
+  readonly gap: readonly [least: number, most: number];
+  /** mm between joists under them at most, by the code or their maker. */
+  readonly reach: number;
+  readonly by: 'screws' | 'clips';
+  /** `reach` is of its maker or of a code, who have tried it; otherwise a foot on a board is reckoned with as well. */
+  readonly isTabled?: true;
+  /** It needs no preservative: the species lasts by itself, or it comes treated under pressure. */
+  readonly lasts?: 'durable' | 'pressure';
+}
+
 /** Timber, steel sections and piles: anything sold by its length. */
 export interface StickMaterial extends MaterialBase, Section {
   readonly kind: 'stick';
@@ -69,6 +82,8 @@ export interface StickMaterial extends MaterialBase, Section {
   readonly stock: readonly number[];
   /** Sold in coils: pieces are counted by what they come to together. */
   readonly coil?: boolean;
+  /** A board to walk on under the sky, and how it is laid; it bears nothing else. */
+  readonly deck?: DeckSpec;
   /** Nominal size in inches, for board feet (North America). */
   readonly nominal?: { readonly thickness: number; readonly width: number };
 }

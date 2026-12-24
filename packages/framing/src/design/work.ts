@@ -1,6 +1,9 @@
 import type { FramingModel, Made } from '../model/model';
-import { offered } from '../model/swap';
+import { findMaterial } from '../materials/presets';
+import { offered, ownMaterials } from '../model/swap';
 import type { PileFieldSpec } from '../generate/piles';
+import { baseNamed } from '../generate/bases';
+import type { TerraceChoice } from '../generate/decks';
 import { roofBases, type RoofBase } from '../generate/start';
 import type { HouseSpec } from '../generate/walls';
 import { safetyAsked } from '../strength';
@@ -8,6 +11,7 @@ import { Measure, type Design, type Find } from './measure';
 import type { Plan } from './plan';
 import { HOUSE_FREE, houseFree, housePlan } from './house';
 import { PILES_FREE, pilesPlan } from './piles';
+import { TERRACE_FREE, terracePlan } from './terrace';
 import { ROOF_FREE, roofPlan, type RoofWish } from './roof';
 import { search, type Found, type Looking } from './search';
 
@@ -19,6 +23,7 @@ export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
   roof: ROOF_FREE,
   house: HOUSE_FREE,
   piles: PILES_FREE,
+  terrace: TERRACE_FREE,
   loop: [],
 };
 
@@ -32,15 +37,20 @@ export interface Wish {
   readonly choice: Choice;
   /** Fields the search decides; all others stay as they are. `safety` among the choices is how strong it has to be. */
   readonly auto: readonly string[];
-  /** What a roof goes on, or piles stand under. */
+  /** What a roof goes on, a terrace goes round, or piles stand under. */
   readonly base?: RoofBase;
   /** Id of an earlier version of it, which is not to be there with it. */
   readonly instead?: string;
 }
 
-/** What something that is made stands on, or under. */
-export const baseOfMade = (model: Pick<FramingModel, 'items' | 'groups'>, { with: { on, under } }: Made): RoofBase | undefined =>
-  roofBases(model).find((b) => b.key === (on ?? under));
+/** What something that is made stands on, beside, or under. */
+export function baseOfMade(
+  model: Pick<FramingModel, 'items' | 'groups' | 'preset' | 'customMaterials'>,
+  { by, with: { on, under } }: Made,
+): RoofBase | undefined {
+  if (by === 'terrace' && on !== undefined) return baseNamed(model, (id) => findMaterial(id, ownMaterials(model)), String(on));
+  return roofBases(model).find((b) => b.key === (on ?? under));
+}
 
 /** To work out again what is there: what was worked out before, or all that can be when nothing was. */
 export function wishAgain(
@@ -68,6 +78,7 @@ function planOf({ by, choice, auto, base, instead }: Wish, model: FramingModel, 
   const of = (): unknown => {
     if (by === 'roof') return base ? roofPlan(on, base, choice as unknown as RoofWish, without) : null;
     if (by === 'house') return housePlan(on, choice as unknown as HouseSpec, instead ?? null, without);
+    if (by === 'terrace') return terracePlan(on, choice as unknown as TerraceChoice, base ?? null, instead, without);
     return by === 'piles' ? pilesPlan(on, choice as unknown as PileFieldSpec, base, without) : null;
   };
   return of() as Plan<Choice> | null;

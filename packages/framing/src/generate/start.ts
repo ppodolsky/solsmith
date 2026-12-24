@@ -161,11 +161,11 @@ export function roofBases(model: Pick<FramingModel, 'items' | 'groups'>): RoofBa
   return [...boxes, ...model.groups.flatMap((g) => groupBase(g) ?? [])];
 }
 
-/** The one container or house that picked things are, or belong to, or stand on as its roof; null when it is not clear. */
+/** The one container or house that picked things are, or belong to, or were made on, like its roof; null when it is not clear. */
 export function baseAmong(model: Pick<FramingModel, 'items' | 'groups'>, picked: readonly string[]): RoofBase | null {
   const ids = new Set(picked);
   const groups = new Set(model.items.flatMap((i) => (ids.has(i.id) && i.group ? [i.group] : [])));
-  const under = model.groups.flatMap((g) => (groups.has(g.id) && g.made?.by === 'roof' ? [g.made.with.on] : []));
+  const under = model.groups.flatMap((g) => (groups.has(g.id) && g.made?.with.on ? [g.made.with.on] : []));
   const found = roofBases(model).filter((b) => ids.has(b.key) || groups.has(b.key) || under.includes(b.key));
   return found.length === 1 ? found[0]! : null;
 }

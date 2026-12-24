@@ -74,6 +74,7 @@ export function protectionOf(model: FramingModel, find: Find): Protection {
   const plan = model.protect ?? DEFAULT_PROTECT;
   const wood = model.items.filter((i) => isGuarded(i, find));
   const places = placesOf(model, find, wood);
+  const decked = new Set(model.items.flatMap((i) => (i.kind === 'member' && i.role === 'decking' ? [i.group] : [])));
   const pieces = new Map(
     wood.flatMap((i): [string, Guarded][] => {
       const place = places.get(i.id);
@@ -83,6 +84,7 @@ export function protectionOf(model: FramingModel, find: Find): Protection {
         place,
         boards: i.kind === 'panel',
         level: i.kind === 'panel' && panelFrame(i).side.z > 0.9,
+        ...onDeck(i, decked.has(i.group), find(i.material)!),
       };
       const own = plan.own?.[i.id];
       const need = needOf(usualNeed(code, piece, plan), own);
@@ -101,6 +103,17 @@ export function protectionOf(model: FramingModel, find: Find): Protection {
     problems: problemsOf(all, model.protect !== undefined),
   };
 }
+
+/** What a part of a terrace is besides its role. */
+function onDeck(i: Item, isDecked: boolean, mat: Material): Partial<Pick<Piece, 'role' | 'deck' | 'lasts'>> {
+  if (!isDecked || i.kind !== 'member') return {};
+  const lasts = mat.kind === 'stick' ? mat.deck?.lasts : undefined;
+  const deck = WALKED.includes(i.role) ? 'top' : HIDDEN.includes(i.role) ? 'frame' : undefined;
+  // the board across the ends of joists is one of the frame
+  return { ...(i.role === 'fascia' && { role: 'joist' as const }), ...(deck && { deck }), ...(lasts && { lasts }) };
+}
+const WALKED: readonly Role[] = ['decking', 'step'];
+const HIDDEN: readonly Role[] = ['joist', 'beam'];
 
 function problemsOf(all: readonly Guarded[], on: boolean): WoodProblem[] {
   const found = new Map<string, WoodProblem & { ids: string[] }>();

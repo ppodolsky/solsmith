@@ -46,7 +46,7 @@ export type Answers = Readonly<Record<string, Json>>;
 /** How `ask` is explained to those who write scripts, people and assistants. */
 export const ABOUT_ASKING = `ask(words, usual, options?): asks whoever runs the script, and gives the answer; the usual one when nobody says otherwise. A script with questions is a generator: saved as a preset, it shows them as a form
   options for a length { unit: "mm", min?, max?, along?: "x" | "y" | "z" }, where along says which way all of it gets longer with that, so that it can be pulled at in the drawing; for a number { min?, max?, whole?: true }; one of several { of: ["a", "b"] } or { of: { a: "What is shown for a" } };
-  something of the project { thing: "container" }, by role, or "house", "roof", "piles", "loop" for one made as a whole, or a list of these: gives its id, null when there is none;
+  something of the project { thing: "container" }, by role, or "house", "roof", "piles", "terrace", "loop" for one made as a whole, or a list of these: gives its id, null when there is none;
   a material { material: "${MATERIAL_SORTS.join('" | "')}" }: gives its id. With true or false as usual, no options: yes or no
   const n = ask("Posts", 4, { whole: true, min: 2, max: 20 }); if (ask("With a roof", true)) { const pitch = ask("Pitch, °", 10, { min: 1, max: 45 }) }`;
 

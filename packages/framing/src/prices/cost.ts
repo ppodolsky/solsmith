@@ -86,7 +86,7 @@ export function sumOf(lines: readonly CostLine[]): Cost {
 }
 
 const NO_WORDS: OrderWords = {
-  fastener: { roofScrews: '', sheetScrews: '', staples: '', screw: '', nail: '', bolt: '', strap: '' },
+  fastener: { roofScrews: '', sheetScrews: '', staples: '', screw: '', nail: '', bolt: '', strap: '', clip: '' },
 };
 /** What a takeoff costs with the work, for comparing: its lines have no names. */
 export const costOf = (t: Takeoff, model: Priced, find: Find): Cost =>

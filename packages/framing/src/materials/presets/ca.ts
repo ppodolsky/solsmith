@@ -1,4 +1,5 @@
 import type { Material } from '../materials';
+import { DECK_BOARDS } from './decking';
 import { LUMBER, LUMBER_DEFAULTS, NA_ROOFING } from './lumber';
 import { US_PILES } from './piles';
 import { NA_STEEL } from './steel';
@@ -46,6 +47,7 @@ export const ca: StandardSizes = {
     ...NA_STEEL,
     ...US_PILES,
     ...SHELL_MATERIALS.ca,
+    ...DECK_BOARDS.ca,
   ],
   shell: SHELL_DEFAULTS.ca,
   defaults: {

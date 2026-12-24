@@ -1,4 +1,5 @@
 import type { Material, StickMaterial } from '../materials';
+import { DECK_BOARDS } from './decking';
 import { ALL_PILES } from './piles';
 import { AU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
@@ -100,6 +101,7 @@ export const au: StandardSizes = {
     ...AU_STEEL,
     ...ALL_PILES,
     ...SHELL_MATERIALS.au,
+    ...DECK_BOARDS.au,
   ],
   shell: SHELL_DEFAULTS.au,
   defaults: {

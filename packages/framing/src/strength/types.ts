@@ -20,18 +20,19 @@ export interface Verdict {
   readonly wants: readonly ('soil' | 'frost' | 'cargo')[];
 }
 
-/** `joist`: under a floor or a ceiling; `rim`: joists end at it. */
-export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'wall' | 'pile' | 'box';
+/** `joist`: under a floor or a ceiling; `rim`: joists end at it; `board`: of a terrace, `rail`: a post of its railing, `step`: of its stairs. */
+export type PartKind = Loaded['kind'] | 'joist' | 'rim' | 'board' | 'step' | 'rail' | 'wall' | 'pile' | 'box';
 /**
  * `crushing`: where a stick lies on another. Of a pile: `soil` presses back on it, `pull` holds it
  * down against wind and `heave` against frost, `depth` and `frost` say how deep the blade has to be,
  * `shaft`, `blade` and `side` are its own steel. Of a container: a `corner` post, its `wall`, `sway`.
- * `shake`: how springy a floor is under feet. `rack`: wind pushes the walls of a house over in their own plane.
+ * `reach`: how far apart its maker lets the joists under a board be. `shake`: how springy a floor is under feet. `rack`: wind pushes the walls of a house over in their own plane.
  */
 export type CheckKind =
   | 'bending'
   | 'shear'
   | 'sag'
+  | 'reach'
   | 'shake'
   | 'compression'
   | 'crushing'
@@ -55,7 +56,7 @@ export interface Check {
   /** MPa of a stick; for `sag` the part of the span it goes down by: 200 for 1/200; mm of depths; else kN, for `wall` and `rack` per m. */
   readonly value: number;
   readonly allowed: number;
-  /** Of `shake`: mm it goes down by under one person, how often it swings, or the span itself, mm. */
+  /** Of `reach` and `shake`: mm it goes down by under one person, how often it swings, or the span itself, mm. */
   readonly unit?: 'mm' | 'Hz' | 'span';
   readonly how: string;
   readonly ref: Ref;
@@ -99,7 +100,7 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
  * in kPa. `screws`: rafters to beams; `dowels` between
  * the timbers of a wall, `size` apart; `battens` to rafters; `straps`: beams to posts; `clamps` of a
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
- * posts; `hangers`: joists to what they end at; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
+ * posts; `hangers`: joists to what they end at; `railing`: `down` pulls at the upper bolt of a post; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
  * of every piece of sheathed wall held down, `down` per m of its length to keep it from sliding.
  */
 export interface Need {
@@ -113,6 +114,7 @@ export interface Need {
     | 'ties'
     | 'braces'
     | 'hangers'
+    | 'railing'
     | 'footing'
     | 'corner'
     | 'strip'

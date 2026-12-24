@@ -28,6 +28,26 @@ export interface Run {
 }
 
 /**
+ * What of a run is left when some of it is taken out; pieces shorter than `least` go as well.
+ */
+export function without(runs: readonly Run[], out: readonly Run[], least = 1): Run[] {
+  return out
+    .reduce<readonly Run[]>(
+      (left, o) =>
+        left.flatMap((r) =>
+          o.to <= r.from || o.from >= r.to
+            ? [r]
+            : [
+                { from: r.from, to: o.from },
+                { from: o.to, to: r.to },
+              ].filter((x) => x.to > x.from),
+        ),
+      runs,
+    )
+    .filter((r) => r.to - r.from >= least);
+}
+
+/**
  * Splits a run into pieces no longer than `max`, joined over supports where one is in reach.
  * `floating` counts joints that had to be made between supports.
  */

@@ -27,6 +27,8 @@ export const FITTING = {
 
 /** The roof and its side rails lie this much below the top of the corner fittings, mm; usual, at least 6. */
 export const ROOF_DROP = 6;
+/** Doors at the end where x is longest, mm over the bottom: top of their sill, lower ends of their bars; and how far out a leaf swings, in round numbers. */
+export const DOORS = { sill: 150, low: 70, swing: 1200 } as const;
 /** Top side rail: a square tube, usual size. */
 const RAIL = { size: 60, inset: 10 } as const;
 
@@ -140,7 +142,7 @@ function shell(type: ContainerType, H: number): Solid {
     [8, 68],
     [L - 68, L - 8],
   ] as const)
-    parts.push(block(x0, x1, y0, y1, 12, 150), block(x0, x1, y0, y1, roof - 90, roof));
+    parts.push(block(x0, x1, y0, y1, 12, DOORS.sill), block(x0, x1, y0, y1, roof - 90, roof));
   const front = corrugated(98, W - 98, 14, 58, 150, roof - 90, false);
   parts.push(placed(front, (p) => vec(p.y, W - p.x, p.z)));
   for (const leaf of [0, 1]) {
@@ -149,7 +151,7 @@ function shell(type: ContainerType, H: number): Solid {
     for (const k of [0.3, 0.75]) {
       const y = leaf ? a + (1 - k) * (c - a) : a + k * (c - a);
       const rod = circle(17, [L - 25, y], 12);
-      parts.push(prism(rod, [], ([x, v], end) => vec(x, v, end ? roof - 30 : 70)));
+      parts.push(prism(rod, [], ([x, v], end) => vec(x, v, end ? roof - 30 : DOORS.low)));
       for (const z of [90, 600, 1100, 1900, roof - 80]) parts.push(block(L - 44, L - 6, y - 40, y + 40, z, z + 40));
     }
   }

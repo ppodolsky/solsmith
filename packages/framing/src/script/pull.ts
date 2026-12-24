@@ -37,6 +37,14 @@ interface Side extends Grip {
   readonly value?: number;
 }
 
+/** Which way the sides of something face. */
+const OUTWARD = [
+  ['front', 'y', true],
+  ['back', 'y', false],
+  ['right', 'x', false],
+  ['left', 'x', true],
+] as const;
+
 /** Choices that are lengths of all of it one way. */
 function sidesOf({ by, with: c }: Made): readonly Side[] {
   const n = (k: string) => Number(c[k] ?? 0);
@@ -58,6 +66,16 @@ function sidesOf({ by, with: c }: Made): readonly Side[] {
         count > 1 ? [{ name, along, min: 100, max: 50_000, times: count - 1 }] : [];
       return [...step('stepX', 'x', n('columns')), ...step('stepY', 'y', n('rows'))];
     }
+    case 'terrace':
+      if (c.outline) return [];
+      if (c.on === undefined)
+        return [
+          { name: 'length', along: 'x', min: 1000, max: 30_000 },
+          { name: 'width', along: 'y', min: 700, max: 20_000 },
+        ];
+      return OUTWARD.filter(([side]) => (c.sides as readonly string[]).includes(side))
+        .slice(0, 1)
+        .map(([, along, isLow]) => ({ name: 'width', along, min: 700, max: 10_000, ...(isLow && { isLow }) }));
     case 'loop':
       return [];
   }
@@ -79,9 +97,11 @@ export function pullsOf(model: FramingModel, picked: readonly string[]): Pulled 
   if (!group?.made || !isAll(own)) return null;
   const { made } = group;
   // what it was on may be gone
-  if (made.by === 'roof' && !model.items.some((i) => i.id === made.with.on) && !model.groups.some((g) => g.id === made.with.on)) return null; // prettier-ignore
+  if (made.with.on !== undefined && !model.items.some((i) => i.id === made.with.on) && !model.groups.some((g) => g.id === made.with.on)) return null; // prettier-ignore
   const sides = sidesOf(made).map((s) => ({ ...s, value: s.value ?? Number(made.with[s.name]) }));
-  return sides.length ? { id: group.id, by: made.by, pulls: pulls(model, own, poseOf(model, { made }), sides) } : null;
+  return sides.length
+    ? { id: group.id, by: made.by, pulls: pulls(model, own, poseOf(model, group as { made: Made; id: string }), sides) }
+    : null;
 }
 
 function pulls(model: FramingModel, items: readonly Item[], pose: Pose, sides: readonly (Side & { readonly value: number })[]): Pull[] {

@@ -6,7 +6,8 @@ import { isMadeOn, isWhole, poseWith } from '../model/recipes';
 import { after, facingAbout, posedItem, posedPlan, undone, type Facing, type Pose } from '../model/pose';
 import { choicesAt, facingOf, placeOn, poseAt, standingOn, type PlacedAs } from './place';
 import { withClamps } from '../model/edit';
-import { baseAmong, roofBases } from './start';
+import { baseNamed } from './bases';
+import { baseAmong } from './start';
 
 /** Moving, turning and mirroring: one way for whatever there is, made as a whole or not. */
 
@@ -17,9 +18,9 @@ const groupsIn = (model: Model, ids: ReadonlySet<string>): ReadonlySet<string> =
   const left = new Set(model.items.flatMap((i) => (i.group && !ids.has(i.id) ? [i.group] : [])));
   return new Set(model.items.flatMap((i) => (i.group && !left.has(i.group) ? [i.group] : [])));
 };
-/** What a roof was made on, by its key. */
-const madeOn = ({ made }: Pick<Group, 'made'>): string | undefined => (made?.by === 'roof' ? String(made.with.on) : undefined);
-/** What it was made for, a roof on it or piles under it. */
+/** What a roof or a terrace round something was made on, by its key. */
+const madeOn = ({ made }: Pick<Group, 'made'>): string | undefined => made?.with.on as string | undefined;
+/** What it was made for, on it, beside it or under it. */
 const madeFor = (g: Pick<Group, 'made'>): string | undefined => madeOn(g) ?? (g.made?.with.under as string | undefined);
 
 /** These things, and what was made for them: a roof and piles go wherever their house or container goes. */
@@ -65,11 +66,11 @@ export function carried(model: Model, ids: ReadonlySet<string>, move: Pose, find
     return { ...rest, ...(plan && { footprint: posedPlan(move, plan) }), ...(now && !isForgotten && { made: now }) };
   });
   if (isLoose) return { items, groups: stood };
-  const [before, now] = [roofBases(model), roofBases({ items, groups: stood })];
+  const stand = { items, groups: stood };
   /** What is on something, as seen from that. */
   const movedOn = <G extends Pick<Group, 'made'>>(g: G): G => {
     const on = madeOn(g);
-    const [from, to] = [before, now].map((bases) => bases.find((b) => b.key === on)?.standing);
+    const [from, to] = [model, stand].map((m) => (on === undefined ? undefined : baseNamed(m, find, on)?.standing));
     if (!from || !to) return g;
     const place = placeOn(to, after(move, standingOn(from, g.made!.with.place as PlacedAs | undefined)));
     return { ...g, made: withPlace(g.made!, place ? { place } : {}) };

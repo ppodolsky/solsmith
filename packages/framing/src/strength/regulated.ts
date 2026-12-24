@@ -5,6 +5,7 @@ import { areaVector, isUpright, itemPoints, memberLength, panelArea, boundsOf, t
 import type { Material } from '../materials/materials';
 import type { Box, FramingModel, Item, Member, Panel } from '../model/model';
 import { itemMass } from '../materials/weight';
+import { decksOf } from './decks';
 import { most } from './types';
 
 /**
@@ -178,12 +179,13 @@ const BEARERS: readonly Member['role'][] = ['rafter', 'joist', 'stud', 'stick'];
 /** Surfaces of the model that codes regulate, roofs first. */
 export function regulated(model: Part, find: Find): Regulated[] {
   const all = clusters(model, find);
+  const decks = decksOf(model, find);
   const carried = new Map<Cluster, Item[]>(all.map((c) => [c, [...c.panels]]));
   // layers, rafters, battens and studs weigh on the surface next to them
   for (const i of model.items) {
     if (i.kind !== 'member' && i.kind !== 'panel') continue;
     if (i.kind === 'panel' && (i.is === 'none' || subjectOf(i, model, find))) continue;
-    if (i.kind === 'member' && (i.role === 'post' || i.role === 'pile')) continue;
+    if (i.kind === 'member' && (i.role === 'post' || i.role === 'pile' || decks.taken.has(i.id))) continue;
     const b = boundsOf(itemPoints(i, find))!;
     const at = middle(b);
     type Near = { readonly c: Cluster; readonly far: number };
@@ -237,7 +239,8 @@ export function regulated(model: Part, find: Find): Regulated[] {
 
     result.push(described(model, find, boxes, parts, shape, (p) => carried.get(p)!));
   }
-  result.push(...ceilings(model, find, new Set(result.flatMap((r) => (r.subject === 'wall' ? [] : r.bearers.map((x) => x.id))))).map(({ c, things }) => described(model, find, boxes, [c], 'mono', () => things))); // prettier-ignore
+  result.push(...ceilings(model, find, new Set([...decks.taken, ...result.flatMap((r) => (r.subject === 'wall' ? [] : r.bearers.map((x) => x.id)))])).map(({ c, things }) => described(model, find, boxes, [c], 'mono', () => things))); // prettier-ignore
+  result.push(...decks.surfaces);
   const order: readonly Subject[] = ['roof', 'canopy', 'wall', 'floor', 'fence'];
   return result.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject) || b.area - a.area);
 }

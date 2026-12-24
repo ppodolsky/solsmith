@@ -1,4 +1,5 @@
 import type { Material, StickMaterial } from '../materials';
+import { DECK_BOARDS } from './decking';
 import { ALL_PILES } from './piles';
 import { EU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
@@ -130,6 +131,7 @@ export const eu: StandardSizes = {
     ...EU_STEEL,
     ...ALL_PILES,
     ...SHELL_MATERIALS.eu,
+    ...DECK_BOARDS.eu,
   ],
   shell: SHELL_DEFAULTS.eu,
   defaults: {

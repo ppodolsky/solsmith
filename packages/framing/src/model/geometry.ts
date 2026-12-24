@@ -108,6 +108,7 @@ export const CAP_THICKNESS = 5;
 
 export function memberSolid(m: Member, mat: StickMaterial): Solid {
   if (mat.pile) return pileSolid(m, mat);
+  if (m.notches?.length) return notchedSolid(m, mat);
   const f = memberFrame(m);
   const { outline, holes } = outlineOf(mat);
   const [t0, t1] = [Math.tan(m.cutStart * RAD), Math.tan(m.cutEnd * RAD)];
@@ -115,6 +116,36 @@ export function memberSolid(m: Member, mat: StickMaterial): Solid {
   return prism(outline, holes, ([s, u], end) =>
     add(add(end ? m.end : m.start, scale(f.side, s)), add(scale(f.up, u), scale(f.dir, u * (end ? t1 : t0)))),
   );
+}
+
+/** A board with pieces cut out of its edges. */
+function notchedSolid(m: Member, mat: StickMaterial): Solid {
+  const f = memberFrame(m);
+  return prism(notchedOutline(m, mat), [], ([along, up], end) =>
+    add(add(m.start, scale(f.dir, along)), add(scale(f.up, up), scale(f.side, ((end ? -1 : 1) * mat.width) / 2))),
+  );
+}
+/** The larger face of a board with its notches: along it from its start, and up from its middle line. */
+export function notchedOutline(m: Member, mat: StickMaterial): Flat[] {
+  const [length, h] = [memberLength(m), mat.height / 2];
+  const edge = (sign: 1 | -1): Flat[] =>
+    (m.notches ?? [])
+      .filter((n) => Math.sign(n.deep) === sign)
+      .sort((a, b) => a.from - b.from)
+      .flatMap(({ from, to, deep }): Flat[] => {
+        const [a, b, in_] = [Math.max(0, from), Math.min(length, to), sign * h - deep];
+        return [...(a > 0 ? [[a, sign * h] as const] : []), [a, in_], [b, in_], ...(b < length ? [[b, sign * h] as const] : [])];
+      });
+  const [low, high] = [edge(-1), edge(1)];
+  const at = (list: readonly Flat[], x: number) => list.some((p) => p[0] === x);
+  return [
+    ...(at(low, 0) ? [] : [[0, -h] as const]),
+    ...low,
+    ...(at(low, length) ? [] : [[length, -h] as const]),
+    ...(at(high, length) ? [] : [[length, h] as const]),
+    ...high.reverse(),
+    ...(at(high, 0) ? [] : [[0, h] as const]),
+  ];
 }
 
 /** How far below its head a screw pile's blade starts, mm; null for a pile without one. */

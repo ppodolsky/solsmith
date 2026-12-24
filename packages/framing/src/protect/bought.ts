@@ -35,6 +35,8 @@ export function asBought(model: FramingModel, find: Find, p: Protection): { read
     const mat = i.kind === 'member' || i.kind === 'panel' ? find(i.material) : undefined;
     if (!yard || !mat) return i;
     const { base, place } = p.pieces.get(i.id)!;
+    // decking is sold as what it is
+    if (mat.kind === 'stick' && mat.deck?.lasts === base) return i;
     const id = `${mat.id}+${base}${base === 'pressure' ? `-${place.use}` : ''}`;
     made.set(id, { ...mat, id, label: { en: `${mat.label.en}, ${yard.en},`, ru: `${mat.label.ru}, ${yard.ru},` } });
     return { ...i, material: id } as Item;

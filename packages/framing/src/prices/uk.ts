@@ -398,6 +398,7 @@ export const uk: RegionPrices = {
     ],
     nail: [guess('Round wire nail 90 mm', 0.05, 'pcs')],
     bolt: [guess('Hex bolt M12x150 with nut and 2 washers', 1.5, 'pcs')],
+    clip: [guess('Decking clip with its screw; Austrian price 0.44 EUR', 0.4, 'pcs')],
     strap: [guess('Perforated plate 300x40-50x4; German price 1.95 EUR', 2.2, 'pcs')],
     roofScrews: [guess('Roof screw 4.8x35 with washer; German price 0.119 EUR', 0.12, 'pcs')],
     sheetScrews: [guess('Screw 4x40', 0.02, 'pcs')],

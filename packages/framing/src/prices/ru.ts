@@ -616,6 +616,17 @@ export const ru: RegionPrices = {
         'https://letfix.ru/shop/fasteners/bolts/ocink_bolt_8-8_m12x150.html',
       ),
     ],
+    clip: [
+      heard(
+        'VseInstrumenti',
+        '2026-12',
+        'Euro-Deck 6 decking clip, stainless steel, pack of 100: 1800 RUB',
+        18,
+        'pcs',
+        undefined,
+        'https://www.vseinstrumenti.ru/brand/euro-deck-2079716/',
+      ),
+    ],
     strap: [
       seen(
         'Maxidom DIY store',

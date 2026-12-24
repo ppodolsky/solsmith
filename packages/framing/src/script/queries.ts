@@ -33,6 +33,7 @@ const FASTENER = {
   nail: 'Nail',
   bolt: 'Bolt with washers and nut',
   strap: 'Steel strap',
+  clip: 'Clip for decking, with its screw',
   roofScrews: 'Roofing screws',
   sheetScrews: 'Nails or screws for sheets',
   staples: 'Staples',

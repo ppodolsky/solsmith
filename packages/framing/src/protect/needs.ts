@@ -20,6 +20,10 @@ export interface Piece {
   /** Boards that cover something, and whether they lie level: a floor. */
   readonly boards: boolean;
   readonly level: boolean;
+  /** Part of a terrace: what is walked on, which films peel off from, or the frame that nobody sees. */
+  readonly deck?: 'top' | 'frame';
+  /** Bought as wood that lasts in the rain. */
+  readonly lasts?: 'durable' | 'pressure';
 }
 
 /** Sticks that carry nothing but what covers a wall or a roof. */
@@ -32,10 +36,11 @@ const isOpen = (use: UseClass): boolean => isWetter(use, '2');
 
 /** What a piece gets when nobody has said anything about it. */
 export function usualNeed(code: CodeId, p: Piece, plan: ProtectPlan): Need {
-  const base = usualBase(code, p, plan);
+  const base = p.lasts ?? usualBase(code, p, plan);
+  const out = p.deck === 'frame' ? null : p.deck && plan.outside !== 'grey' ? 'oil' : OUT[plan.outside];
   return {
     base: plan.fire && ROOF.includes(p.role) && !isOpen(p.place.use) && base !== 'pressure' ? 'fire' : base,
-    out: p.place.wet ? OUT[plan.outside] : null,
+    out: p.place.wet ? out : null,
     in: p.place.areas.in > 0 && (p.boards || p.role === 'course') ? (p.level ? FLOOR : IN)[plan.inside] : null,
   };
 }

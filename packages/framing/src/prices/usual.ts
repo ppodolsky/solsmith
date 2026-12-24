@@ -4,6 +4,7 @@ import { presetOf, type BuiltInId } from '../materials/presets';
 import type { FramingModel, Price } from '../model/model';
 import { au } from './au';
 import { ca } from './ca';
+import { DECK_PRICES } from './decking';
 import { eu } from './eu';
 import { ru } from './ru';
 import { guess, type Goods, type RegionPrices, type UsualPrice } from './types';
@@ -123,6 +124,10 @@ const usualPipe = (d: number): number => {
 /** What a material usually costs in a country, for a piece of some length, mm; null when nobody has said. */
 export function usualPrice(region: BuiltInId, m: Material, length = 0): Known | null {
   const { goods, timber, wood, log, glulam } = PRICES[region];
+  if (m.kind === 'stick' && m.deck) {
+    const boards = DECK_PRICES[region][m.id];
+    return boards ? sized(boards, length) : null;
+  }
   const name = goodsOf(m);
   if (name) {
     // steel is sold by its weight, so one shape stands in for another
@@ -171,6 +176,7 @@ export function usualPart(region: BuiltInId, id: string, length = 0, mass?: numb
       return one ? as(one, (one.value.value * ((long || length) + 100)) / 250) : null;
     }
     case 'strap':
+    case 'clip':
     case 'roofScrews':
     case 'sheetScrews':
     case 'staples': {

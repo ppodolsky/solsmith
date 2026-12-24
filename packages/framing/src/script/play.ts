@@ -30,7 +30,16 @@ export interface Player<P extends Project> {
 }
 
 /** Where commands put things that nobody has said a place for, by their place among what they are given. */
-const PLACED: Readonly<Record<string, number>> = { container: 0, house: 0, loop: 0, piles: 0, containerRow: 0, pileGrid: 0, put: 1 };
+const PLACED: Readonly<Record<string, number>> = {
+  container: 0,
+  house: 0,
+  loop: 0,
+  piles: 0,
+  terrace: 0,
+  containerRow: 0,
+  pileGrid: 0,
+  put: 1,
+};
 const isOptions = (v: Json | undefined): v is { readonly [k: string]: Json | undefined } =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -40,7 +49,7 @@ function withSpot(c: Command, spot: () => readonly Json[]): Command {
   if (at === undefined) return c;
   if (at) return c.args[at] === undefined ? { ...c, args: [...c.args.slice(0, at), spot()] } : c;
   const given = c.args[0] ?? {};
-  if (!isOptions(given) || given.at !== undefined || given.under !== undefined) return c;
+  if (!isOptions(given) || given.at !== undefined || given.under !== undefined || given.around !== undefined) return c;
   return { ...c, args: [{ ...given, at: spot() }, ...c.args.slice(1)] };
 }
 

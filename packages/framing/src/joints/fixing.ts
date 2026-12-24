@@ -1,13 +1,13 @@
 import { boltPasses, boardNails, nailsFor, screwHolds, DCA6, type CodeId, type NailedPlace, type Ref } from '@buildkit/norms';
 import { INCH } from '@buildkit/geometry/units';
 import { dot, sub, unit } from '@buildkit/geometry/vec3';
-import type { Material } from '../materials/materials';
+import type { Material, StickMaterial } from '../materials/materials';
 import type { Member } from '../model/model';
 import { feetInches, type LengthUnits } from '../materials/units';
 import { blockOf, reach, thickness, type Block, type Joint, type JointKind } from './touch';
 
-/** `straps`: two steel plates at the sides of a post and its beam, with bolts through both. */
-export const FIXERS = ['screws', 'nails', 'bolts', 'straps'] as const;
+/** `straps`: two steel plates at the sides of a post and its beam, with bolts through both; `clips`: they hold boards by the grooves in their edges. */
+export const FIXERS = ['screws', 'nails', 'bolts', 'straps', 'clips'] as const;
 export type Fixer = (typeof FIXERS)[number];
 
 /** What a joint is fastened with, mm. */
@@ -20,7 +20,7 @@ export interface Fixing {
   /** One every so much, for sticks that lie along each other. */
   readonly every?: number;
 }
-export type Fastener = 'screw' | 'nail' | 'bolt' | 'strap';
+export type Fastener = 'screw' | 'nail' | 'bolt' | 'strap' | 'clip';
 /** The size of a fastener as shops write it: "8×280", "M12×130"; in feet and inches "5/16\"×11\"", nails "0.13\"×3 1/2\"". */
 export function fastenerSize(what: Fixer | Fastener, { d, length }: Pick<Fixing, 'd' | 'length'>, units: LengthUnits): string {
   if (units === 'mm') return `${what === 'bolt' || what === 'bolts' || what === 'straps' ? 'M' : ''}${d}×${length}`;
@@ -81,6 +81,10 @@ const SCREWED: Partial<Record<JointKind, { d: number; deep: number; least: numbe
   batten: { d: 5, deep: 40, least: 1 },
   counter: { d: 5, deep: 40, least: 1 },
   fascia: { d: 5, deep: 40, least: 2 },
+  deck: { d: 5, deep: 40, least: 2 },
+  rail: { d: 5, deep: 40, least: 2 },
+  step: { d: 6, deep: 60, least: 3 },
+  guard: { d: 8, deep: 80, least: 4 },
   other: { d: 6, deep: 50, least: 2 },
   beam: { d: 8, deep: 80, least: 4 },
 };
@@ -110,6 +114,10 @@ export const WAYS: Readonly<Record<JointKind, readonly Fixer[]>> = {
   counter: ['screws', 'nails'],
   batten: ['screws', 'nails'],
   fascia: ['screws', 'nails'],
+  deck: ['screws', 'clips'],
+  guard: ['bolts', 'screws'],
+  rail: ['screws', 'nails'],
+  step: ['screws', 'bolts'],
   steel: [],
 };
 
@@ -181,6 +189,7 @@ interface On {
 const BOLTED: readonly JointKind[] = ['tie', 'splice', 'cleat', 'other'];
 /** What one fastener holds in this joint, kN; null when it cannot be counted on. */
 function holdsOne(j: Joint, { through, into }: Sizes, f: Fixing, { code, grade, find }: On): { value: number; ref: Ref } | null {
+  if (f.by === 'clips') return null;
   if (f.by === 'bolts') return BOLTED.includes(j.kind) ? boltPasses(through, into) : null;
   if (f.by === 'straps') {
     const wood = strappedOf(j, find)?.thin ?? 0;
@@ -195,7 +204,8 @@ function holdsOne(j: Joint, { through, into }: Sizes, f: Fixing, { code, grade, 
 }
 
 /** Nails of the tables are for planks: what is too thick for them takes screws. */
-function usualWay(j: Joint, { through }: Sizes): Fixer {
+function usualWay(j: Joint, { through }: Sizes, find: Find): Fixer {
+  if (j.kind === 'deck') return (find(j.first.material) as StickMaterial).deck?.by ?? 'screws';
   if (j.kind === 'beam' && j.slanted) return 'screws';
   const [first] = WAYS[j.kind];
   return first === 'nails' && !j.slanted && j.kind !== 'joist' && through > NAILED_THROUGH ? 'screws' : first!;
@@ -206,6 +216,7 @@ const NAILED_THROUGH = 60; // mm
 export function isSold(by: Fixer, { d, length }: Pick<JointSpec, 'd' | 'length'>): boolean {
   if (by === 'bolts' || by === 'straps') return d === undefined || d === BOLT;
   if (by === 'nails') return d === undefined || d <= THICKEST_NAIL;
+  if (by === 'clips') return d === undefined;
   const known = d === undefined ? SCREW_SIZES : SCREW_SIZES.filter((x) => x === d);
   return known.some((x) => length === undefined || SCREWS_SOLD[x]!.lengths.includes(length));
 }
@@ -219,7 +230,7 @@ function wishes(spec: JointSpec, usual: Fixer): JointSpec {
 
 /** How a joint is made when nobody says otherwise, or says it only in part. */
 function fixingOf(j: Joint, size: Sizes, wish: JointSpec, force: number, on: On): { fixing: Fixing; ref: Ref | null } {
-  const by = wish.by ?? usualWay(j, size);
+  const by = wish.by ?? usualWay(j, size, on.find);
   const spec = wishes(wish, by);
   const done = (f: Omit<Fixing, 'by' | 'count'>, least: number, ref: Ref | null) => {
     const { every: _, ...one }: Partial<Fixing> = { by, ...f, ...spec };
@@ -237,6 +248,7 @@ function fixingOf(j: Joint, size: Sizes, wish: JointSpec, force: number, on: On)
     const room = by === 'straps' ? roomIn(strappedOf(j, on.find)) : MOST;
     return { fixing: { ...fixing, count: Math.min(room, spec.count ?? Math.max(least, needed)) }, ref };
   };
+  if (by === 'clips') return { fixing: { by, d: 0, length: 0, count: 1 }, ref: null };
   if (by === 'bolts') {
     const plates = size.through + size.into + NUT;
     return done({ d: BOLT, length: Math.ceil(plates / 10) * 10 }, 2, null);
@@ -305,6 +317,7 @@ export function fixed(j: Joint, specs: JointSpecs, force: number | null, on: On)
 /** Whether a fastener ends before it holds: bolts have to come out at the back, the rest to go four of their Ø into the second stick. */
 function isShort(j: Joint, { through, into }: Sizes, f: Fixing, find: Find): boolean {
   if (f.by === 'straps') return f.length < (strappedOf(j, find)?.thick ?? 0) + 2 * STRAP.thick;
+  if (f.by === 'clips') return false;
   if (f.by === 'bolts') return f.length < through + into;
   return !isToed({ joint: j, fixing: f }) && f.length < through + 4 * f.d;
 }
@@ -313,4 +326,5 @@ export const isToed = ({ joint: j, fixing: f }: Pick<Fixed, 'joint' | 'fixing'>)
   j.kind !== 'pile' &&
   f.by !== 'bolts' &&
   f.by !== 'straps' &&
+  f.by !== 'clips' &&
   (j.slanted || (f.by === 'nails' && (j.kind === 'rafter' || j.kind === 'joist')));

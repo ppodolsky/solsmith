@@ -28,7 +28,16 @@ const sheet = (id: string, material: string, w: number, h: number): Panel => ({
 const run = (items: Item[], settings = {}) =>
   takeoff({ preset: 'ru', items, settings: { ...DEFAULT_SETTINGS, fasteners: false, ...settings } }, (id) => findMaterial(id));
 const words: OrderWords = {
-  fastener: { roofScrews: 'Roof', sheetScrews: 'Sheet', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', staples: 'Staples' },
+  fastener: {
+    roofScrews: 'Roof',
+    sheetScrews: 'Sheet',
+    screw: 'Screw',
+    nail: 'Nail',
+    bolt: 'Bolt',
+    strap: 'Strap',
+    clip: 'Clip',
+    staples: 'Staples',
+  },
 };
 
 describe('takeoff', () => {

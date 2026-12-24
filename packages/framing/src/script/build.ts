@@ -21,6 +21,9 @@ import {
   type RoofChoice,
 } from '../generate/start';
 import type { Coat } from '../generate/coats';
+import { baseNamed as anyBase } from '../generate/bases';
+import { deckOf, placed as deckPlace, usualTerrace, type TerraceChoice } from '../generate/decks';
+import { SIDES } from '../generate/region';
 import { generateLoop, LOOP_KINDS, type LoopSpec } from '../generate/loop';
 import { byHand, countOf, withByHand, type Stood } from '../generate/byhand';
 import { poseAt, standingOn, type PlacedAs } from '../generate/place';
@@ -56,6 +59,10 @@ const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; 
     materials: ['stud', 'plate', 'header', 'log', 'block', 'lintel', 'concrete', 'window', 'door', 'sheathing', 'insulation', 'joist', 'subfloor', 'floorFill', 'beam', 'post'], // prettier-ignore
   },
   piles: { names: ['place', 'material', 'length', 'cap', 'columns', 'rows', 'stepX', 'stepY', 'at'], materials: ['material'] },
+  terrace: {
+    names: ['place', 'length', 'outline', 'sides', 'width', 'height', 'decking', 'joist', 'joistSpacing', 'beam', 'plies', 'beams', 'bay', 'piles', 'trimmers', 'frame', 'railing', 'steps', 'railPost', 'railBar', 'railCap', 'stringer', 'tread', 'at'], // prettier-ignore
+    materials: ['decking', 'joist', 'beam', 'railPost', 'railBar', 'railCap', 'stringer', 'tread'],
+  },
   loop: { names: ['place', 'kind', 'pipe', 'holes', 'deep', 'apart', 'length', 'width', 'step', 'depth', 'at'], materials: ['pipe'] },
 };
 const SAFETY_SAYS =
@@ -66,6 +73,7 @@ const TAKES = {
   roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back": down away from a canopy, or to the front of the base without one | "front": the other way, covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + SAFETY_SAYS + PLACE_SAYS, // prettier-ignore
   house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, nailing?: between nails at the edges of its sheets, 50 to 150, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, middle?: true for what bears a wide house where boards do not reach across: a beam on posts along its middle, over a girder on its own piles; beam?, beams?, girders?, rims?: boards side by side of the beam, the girder and round the floor, post?, bay?: between posts and piles along the house at most, fit?: insulation as thick as the code asks, ' + SAFETY_SAYS + PLACE_SAYS, // prettier-ignore
   piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + SAFETY_SAYS + PLACE_SAYS,
+  terrace: 'sides?: ["front", "back", "left", "right"], width?, length?, outline?: [[x, y], …] with square corners, from `at`, height?: of its boards over the ground, null: level with the doorstep, at?, decking?, joist?, joistSpacing?, beam?, plies?: boards side by side in a beam, beams?: lines of them, bay?: between piles at most, piles?: { material, length, cap }, trimmers?: joists side by side at an opening, frame?: "stacked" | "level": joists on the beams or between them, railing?: true | false | null: as the code asks, steps?: the same, or the side they are on, railPost?, railBar?, railCap?, stringer?, tread?, ' + SAFETY_SAYS + PLACE_SAYS, // prettier-ignore
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?' + PLACE_SAYS,
 };
 
@@ -101,6 +109,15 @@ function nested(model: FramingModel, v: Json, before: object): Choice {
   return { ...before, ...Object.fromEntries(Object.entries(said).map(read)) };
 }
 
+/** An outline by its corners. */
+function pointsIn(v: Json | undefined): readonly (readonly [number, number])[] {
+  if (!Array.isArray(v)) throw new ScriptError('outline is a list of its corners: [[0, 0], [4000, 0], …]');
+  return (v as readonly Json[]).map((p) => {
+    const [x, y] = Array.isArray(p) ? (p as readonly Json[]) : [];
+    return [numberOf(x, 'x of a corner'), numberOf(y, 'y of a corner')];
+  });
+}
+
 /** Where it stands when not as it is made; null puts it back there. */
 function placementIn(v: Json): PlacedAs | undefined {
   if (v === null) return undefined;
@@ -127,6 +144,17 @@ function chosen(model: FramingModel, by: Made['by'], before: Choice, said: Given
         length: numberOf(o.length ?? old?.length, 'length of piles'),
         cap: o.cap === null ? null : numberOf(o.cap ?? old?.cap ?? 0, 'cap') || null,
       };
+    }
+    if (by === 'terrace' && v !== null) {
+      if (k === 'sides') {
+        const list = Array.isArray(v) ? (v as readonly Json[]) : [v ?? null];
+        return SIDES.filter((s) => list.map((x) => oneOf(x, SIDES, 'sides')).includes(s));
+      }
+      if (k === 'outline') return pointsIn(v);
+      if (k === 'frame') return oneOf(v, ['stacked', 'level'], 'frame');
+      if (k === 'height') return numberOf(v, 'height');
+      if (k === 'steps' && typeof v !== 'boolean') return oneOf(v, SIDES, 'steps');
+      if (k === 'railing' && typeof v !== 'boolean') throw new ScriptError('railing is true, false or null: as the code asks');
     }
     if (k === 'openings') {
       if (!Array.isArray(v)) throw new ScriptError('openings go in a list');
@@ -205,6 +233,13 @@ function buildHouse(model: FramingModel, choice: Choice, { id, name }: Place): B
 function buildLoop(model: FramingModel, choice: Choice, { id, name }: Place): Built {
   const g = checked(() => generateLoop(choice as unknown as LoopSpec, finder(model), id, name));
   return { model: placed(model, g, { by: 'loop', with: choice }), notes: g.notes };
+}
+
+function buildTerrace(model: FramingModel, choice: Choice, { id, name }: Place, base: RoofBase | null): Built {
+  const g = checked(() => deckOf(model, finder(model), base, choice as unknown as TerraceChoice, id, name));
+  const next = placed(model, g, { by: 'terrace', with: { ...choice, ...(base && { on: base.key }) } });
+  const close = closePiles(next.items, finder(next)).length > 0;
+  return { model: next, notes: close ? [...g.notes, { code: 'closePiles' }] : g.notes };
 }
 
 /** Usual sizes of the line along the middle, for a house that asks for it for the first time. */
@@ -302,12 +337,26 @@ function baseNamed(model: FramingModel, name: Json): RoofBase {
   if (!found) throw new ScriptError(`what can stand on piles: ${bases.map((b) => `"${b.name}"`).join(', ') || 'nothing here'}`);
   return found;
 }
-/** What a roof stands on. */
-function baseOf(model: FramingModel, { with: { on } }: Made): RoofBase {
-  const base = roofBases(model).find((b) => b.key === on);
-  if (!base) throw new ScriptError('what this roof stood on is gone');
+/** What a terrace goes round, with the model it is in: a new container is put in first. */
+function deckBase(model: FramingModel, name: Json, id: () => string): { readonly model: FramingModel; readonly base: RoofBase } {
+  const find = finder(model);
+  const key = textOf(name, 'around');
+  const there = anyBase(model, find, key);
+  const found = there ? { model, base: there } : baseFor(model, find, key, id);
+  if (found) return found;
+  const can = roofBases(model).map((b) => `"${b.name}"`);
+  throw new ScriptError(`a terrace goes around ${[...can, 'anything else by its id'].join(', ')}`);
+}
+/** What a roof stands on, or a terrace goes round. */
+function baseOf(model: FramingModel, { by, with: { on } }: Made): RoofBase {
+  const base = by === 'terrace' ? anyBase(model, finder(model), String(on)) : roofBases(model).find((b) => b.key === on);
+  if (!base) throw new ScriptError(by === 'terrace' ? 'what this terrace went round is gone' : 'what this roof stood on is gone');
   return base;
 }
+const isOnSomething = ({ with: { on } }: Made) => on !== undefined;
+/** Terraces round something, which go where its walls go. */
+const terracesOf = (m: FramingModel, key: string): readonly MadeGroup[] =>
+  m.groups.filter((g): g is MadeGroup => g.made?.by === 'terrace' && g.made.with.on === key);
 
 /** Makes a group again; a roof on it follows it, in the sizes it has. */
 function remade(
@@ -321,14 +370,26 @@ function remade(
     const design = solved(model, 'roof', choice, auto, { base, instead: id });
     return { ...buildRoof(model, base, design.choice, { id, name }), solved: design };
   }
+  if (made.by === 'terrace') {
+    const base = isOnSomething(made) ? baseOf(model, made) : null;
+    const design = solved(model, 'terrace', choice, auto, { instead: id, ...(base && { base }) });
+    return { ...buildTerrace(model, design.choice, { id, name }, base), solved: design };
+  }
   const base = baseOfMade(model, made);
   const design = solved(model, made.by, choice, auto, { instead: id, ...(base && { base }) });
   const built = BUILDERS[made.by](model, design.choice, { id, name });
   const roof = roofOf(built.model, id);
   const above = roof && remade(built.model, roof);
   const over = above ? { model: above.model, notes: [...built.notes, ...above.notes] } : built;
-  const all = made.by === 'house' ? { ...over, model: withPiles(over.model, id, model) } : over;
-  return { ...(choice.fit ? fitted(all, id) : all), solved: design };
+  const piled = made.by === 'house' ? { ...over, model: withPiles(over.model, id, model) } : over;
+  const all = terracesOf(piled.model, id).reduce<Built>(
+    (now, g) => {
+      const next = remade(now.model, g);
+      return { model: next.model, notes: [...now.notes, ...next.notes] };
+    },
+    choice.fit ? fitted(piled, id) : piled,
+  );
+  return { ...all, solved: design };
 }
 /** Piles that were put under a house in its own rows stay under them when it changes, as many between its posts as there were. */
 function withPiles(model: FramingModel, house: string, before: FramingModel): FramingModel {
@@ -351,15 +412,24 @@ function asChosen(model: FramingModel, group: MadeGroup): Stood | null {
   const { made, id } = group;
   const { on: _, ...choice } = made.with;
   try {
-    const base = made.by === 'roof' ? baseOf(model, made) : null;
-    const built = base ? buildRoof(model, base, choice, group) : BUILDERS[made.by as keyof typeof BUILDERS](model, choice, group);
+    const base = isOnSomething(made) ? baseOf(model, made) : null;
+    const built =
+      made.by === 'terrace'
+        ? buildTerrace(model, choice, group, base)
+        : base
+          ? buildRoof(model, base, choice, group)
+          : BUILDERS[made.by as keyof typeof BUILDERS](model, choice, group);
     return { items: itemsOf(built.model, id), pose: poseOf(model, group) };
   } catch {
     return null;
   }
 }
 const itemsOf = (m: FramingModel, id: string) => m.items.filter((i) => i.group === id);
-export function poseOf(model: FramingModel, { made }: { readonly made: Made }): Pose {
+export function poseOf(model: FramingModel, { id, made }: { readonly id?: string; readonly made: Made }): Pose {
+  if (made.by === 'terrace') {
+    const base = isOnSomething(made) ? baseOf(model, made) : null;
+    return deckPlace(model, finder(model), base, made.with as unknown as TerraceChoice, id ?? '').spec.pose;
+  }
   const { origin, place } = made.with as { readonly origin?: Vec3; readonly place?: PlacedAs };
   return made.by === 'roof' ? standingOn(baseOf(model, made).standing, place) : poseAt(origin!, place);
 }
@@ -387,7 +457,7 @@ export function followed(before: FramingModel, now: FramingModel, recipe: Recipe
   const own = new Set(recipe.made.groups.map((g) => g.id));
   const keys = new Set([...own, ...piecesOf(now, recipe).map((i) => i.id)]);
   return now.groups.reduce((model, g) => {
-    if (own.has(g.id) || g.made?.by !== 'roof' || !keys.has(String(g.made.with.on))) return model;
+    if (own.has(g.id) || !g.made || !isOnSomething(g.made) || !keys.has(String(g.made.with.on))) return model;
     return withChanges(remade(model, g as MadeGroup), before).model;
   }, now);
 }
@@ -527,9 +597,31 @@ export const BUILD = {
       return done(p, built, group, design.design, args && [args as Json]);
     },
   },
+  terrace: {
+    says: 'lays a terrace of decking on joists, beams and piles, framed round whatever stands there: walls, posts, tanks, trees drawn as sticks. By itself, `length` × `width`; or `around` something, on the `sides` that are said, `width` from it: a container, a house, or anything else by its id. `sides: ["front", "right"]` meet at the corner. Its railing and stairs are there where the code asks for them. The frame is worked out as a roof is. When something beside it changes, remake() frames it anew. Sizes in mm',
+    takes: `{ around?, ${TAKES.terrace}, name? }`,
+    example: 'terrace({ around: "House", sides: ["front", "right"], width: 2000 })',
+    run: (p, [given], id) => {
+      const options = optionsOf(given, [...CHOICES.terrace.names, ...AUTO_NAMES, 'around', 'name']);
+      const { around, name, ...sizes } = options;
+      const auto = autoIn('terrace', sizes);
+      const { model, base } = around == null ? { model: p.model, base: null } : deckBase(p.model, around, id);
+      const find = finder(model);
+      const usual = {
+        ...plainChoice(usualTerrace(model, find, !!base)),
+        ...(!base && { origin: { ...freeSpot(model.items, find), z: 0 } }),
+      };
+      const choice = chosen(model, 'terrace', usual, auto.said);
+      const design = solved(model, 'terrace', choice, auto, base ? { base } : {});
+      const group = `terrace-${id()}`;
+      const built = buildTerrace(model, design.choice, { id: group, name: textOf(name, 'name', base ? `Terrace at ${base.name}` : 'Terrace') }, base); // prettier-ignore
+      const args = settled(options, auto, design);
+      return done(p, built, group, design.design, args && [args as Json]);
+    },
+  },
   remake: {
-    says: 'makes a roof, a house, piles or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. What was changed in it by hand is done again to the pieces that come in place of those; `edits: "drop"` leaves that behind',
-    takes: 'name or id, { what is different, as for roof, house, piles or loop }',
+    says: 'makes a roof, a house, piles, a terrace or a loop again with something different; the rest stays as it was chosen, and a roof follows its house. `warm: true` gives a bare house all of its layers. Sizes that were worked out are worked out again, and one that is said now stays; "auto" in place of a size works that one out. `safety: 1.5` works out all that nobody has said so that it is half as strong again as the code asks, `safety: null` leaves the sizes as they are from now on. What was changed in it by hand is done again to the pieces that come in place of those; `edits: "drop"` leaves that behind',
+    takes: 'name or id, { what is different, as for roof, house, piles, terrace or loop }',
     example: 'remake("Roof", { rafterSpacing: 400 })',
     run: (p, [what, given]) => {
       const group = madeGroup(p.model, what);
@@ -563,12 +655,12 @@ export const BUILD = {
 
 export const DESIGNS = {
   designs: {
-    says: 'other ways to make a roof, a house or piles under a container that are there so that it holds the loads of the site with its margin of safety: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
+    says: 'other ways to make a roof, a house, a terrace or piles under a container that are there so that it holds the loads of the site with its margin of safety: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
     takes: 'name or id',
     example: 'designs("Roof").map((d) => d.best + " " + d.cost)',
     answer: ({ model }, [what]) => {
       const group = madeGroup(model, what);
-      if (group.made.by === 'roof') baseOf(model, group.made); // or it says that this is gone
+      if (isOnSomething(group.made)) baseOf(model, group.made); // or it says that this is gone
       return alternatives(model, group);
     },
   },

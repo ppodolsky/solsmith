@@ -31,6 +31,7 @@ import type { FramingModel, LoadSite, Panel } from '../model/model';
 import { BOTH_WALLS, RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import type { AirOf } from './damp';
+import { deckParts } from './decks';
 import { needsOf } from './needs';
 import type { PileLoad } from './piles';
 import type { Regulated } from './regulated';
@@ -56,6 +57,8 @@ export interface Surfaced {
 const isRoof = ({ r }: Surfaced) => r.subject === 'roof' || r.subject === 'canopy';
 const loadOf = ({ report }: Surfaced, kind: Report['loads'][number]['kind']) =>
   Math.abs(report.loads.find((l) => l.kind === kind)?.value ?? 0);
+/** Under the sky: snow comes to it as well, but not together with people. */
+const isTerrace = ({ r }: Surfaced) => r.surface.use === 'terrace';
 const isKnown = ({ report }: Surfaced) => ['down', 'up'].every((k) => report.designs.some((d) => d.kind === k));
 
 /** kN from the side: what of the wind on a roof is level, and a little for rubbing along it. */
@@ -185,7 +188,7 @@ export class Floors implements Shared {
   /** kPa of plan that press on a surface when all acts together as `c` says. */
   private presses(x: Surfaced, c: Combination): number {
     const dead = c.dead(x.r.surface.weight);
-    if (!isRoof(x)) return dead + c.live(x.r.surface.use) * loadOf(x, 'live');
+    if (!isRoof(x)) return dead + Math.max(c.live(x.r.surface.use) * loadOf(x, 'live'), isTerrace(x) ? c.snow * snowOn(x) : 0);
     return dead + Math.max(c.snow * snowOn(x), c.repair * loadOf(x, 'live')) + c.wind * loadOf(x, 'windDown') * x.report.uneven;
   }
 
@@ -198,6 +201,8 @@ export class Floors implements Shared {
     const ground = contacts.bodies.ground;
     const lies = (b: Bar) => contacts.bed(b) !== null || contacts.below(b).some((c) => !c.hung);
     for (const { r } of this.floors) {
+      // what the joists of a terrace end at is a header, or a beam on its own piles
+      if (r.surface.use === 'terrace') continue;
       const joists = r.bearers.flatMap((b) => contacts.bar(b.id) ?? []);
       const rims = [...new Set(joists.flatMap((b) => contacts.below(b).flatMap(({ rest, hung }) => (hung && rest.on === 'bar' ? contacts.beside(rest.bar) : []))))]; // prettier-ignore
       if (!rims.length || rims.some((b) => lies(b) || under(b, 0) - ground(b.at.x, b.at.y) > NEAR_GROUND)) continue;
@@ -246,7 +251,7 @@ export class Floors implements Shared {
     const { serving } = combinationsOf(this.on.site.code, air);
     const old = this.serving.get(serving);
     if (old) return old;
-    const q = (s: Serving, x: Surfaced) => s.dead * sum(x) + (isRoof(x) ? s.snow * snowOn(x) : s.live(x.r.surface.use) * loadOf(x, 'live'));
+    const q = (s: Serving, x: Surfaced) => s.dead * sum(x) + onIt(s, x);
     const made = serving.map((s): Served => {
       const flow = this.flow((x) => q(s, x), (w) => s.dead * total(w)); // prettier-ignore
       return { s, at: new Map(flow.sticks.map((x) => [x.id, x])) };
@@ -298,11 +303,18 @@ export class Floors implements Shared {
       const x = at.get(id);
       if (!x?.beam) return [];
       const uses = this.usesOf(x.from);
-      const how = floor ? sumOf([s.dead, sum(floor)], [s.live(floor.r.surface.use), loadOf(floor, 'live')]) : '';
+      const how = floor
+        ? sumOf(
+            [s.dead, sum(floor)],
+            isTerrace(floor) && s.snow * snowOn(floor) > s.live('terrace') * loadOf(floor, 'live')
+              ? [s.snow, snowOn(floor)]
+              : [s.live(floor.r.surface.use), loadOf(floor, 'live')],
+          )
+        : '';
       return [{ beam: x.beam, limit: (span) => s.limit(span, uses), how, ref: s.ref, ...(s.damp && { damp: { ...s.damp, air } }) }];
     });
     const x = this.pressing[0]?.at.get(id);
-    if (!floor || !x?.beam) return serving.length ? { serving } : {};
+    if (!floor || !x?.beam || isTerrace(floor)) return serving.length ? { serving } : {};
     const { r } = floor;
     const span = Math.max(...x.beam.spans.map((p) => p.span));
     const springy = { span, apart: r.bearers.find((b) => b.id === id)!.width, boards: this.boardsOn(r), use: r.surface.use, dead: sum(floor), live: loadOf(floor, 'live') }; // prettier-ignore
@@ -371,6 +383,9 @@ export class Floors implements Shared {
         load: cases.map((x) => stressName(x, this.on.airOf)).join(' / '),
       });
     parts.push(...solids);
+    const decks = g.floors.filter(isTerrace);
+    const onDecks = decks.length ? deckParts(decks, { model, site, find: this.on.find, grade, margin, airOf: this.on.airOf }) : null;
+    if (onDecks) parts.push(...onDecks.parts);
 
     // ---- what it stands on
     const ends = [...new Map(g.flows.flatMap((f) => f.ends).map((e) => [`${e.on} ${e.id}`, e])).values()];
@@ -412,6 +427,7 @@ export class Floors implements Shared {
       model,
       { code, grade, soil, frost, cargo: 0, margin },
     );
+    if (onDecks) needs.push(...onDecks.needs);
     const asks = asking([
       ['pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))],
       ...(soil
@@ -495,7 +511,12 @@ export class Floors implements Shared {
   }
 }
 
-const ORDER: readonly PartKind[] = ['joist', 'rim', 'beam', 'post', 'stud', 'wall', 'box', 'pile'];
+const ORDER: readonly PartKind[] = ['board', 'joist', 'rim', 'beam', 'post', 'rail', 'step', 'stud', 'wall', 'box', 'pile'];
+/** kPa of what comes and goes, on everyday days. */
+function onIt(s: Serving, x: Surfaced): number {
+  if (isRoof(x)) return s.snow * snowOn(x);
+  return Math.max(s.live(x.r.surface.use) * loadOf(x, 'live'), isTerrace(x) ? s.snow * snowOn(x) : 0);
+}
 const total = (w: OwnWeight) => w.steel + w.wood + w.other;
 const sum = (x: Surfaced) => total(x.r.surface.weight);
 const snowOn = (x: Surfaced) => Math.max(loadOf(x, 'snow'), loadOf(x, 'drift'));

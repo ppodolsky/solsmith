@@ -47,6 +47,10 @@ export const ROLES = [
   'rebar',
   'pipe',
   'probe',
+  // of a terrace: what is walked on, what keeps people on it, and stairs
+  'decking',
+  'rail',
+  'step',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -70,6 +74,14 @@ export interface Member extends ItemBase {
   readonly cutEnd: number;
   /** Side of the square plate on the head of a pile, mm. */
   readonly cap?: number;
+  /** Cut out of a board from its edges, all through it. */
+  readonly notches?: readonly Notch[];
+}
+/** Along a board from its start, and how deep into its larger side: from the side `up` points to when above zero, mm. */
+export interface Notch {
+  readonly from: number;
+  readonly to: number;
+  readonly deep: number;
 }
 
 /** A flat surface covered with a sheet material; `points` run anticlockwise seen from outside. */
@@ -139,7 +151,7 @@ export interface Group {
   /** What it was made of by the command of this name, to make it again with a difference. */
   readonly made?: Made;
 }
-export const MAKERS = ['roof', 'house', 'piles', 'loop'] as const;
+export const MAKERS = ['roof', 'house', 'piles', 'loop', 'terrace'] as const;
 export interface Made {
   readonly by: (typeof MAKERS)[number];
   readonly with: Readonly<Record<string, unknown>>;

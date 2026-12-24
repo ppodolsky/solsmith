@@ -144,7 +144,7 @@ export function housePlan(on: OnSite, first: HouseSpec, instead: string | null, 
 
 const named = (items: readonly Item[], roles: readonly Member['role'][], id: string | null | undefined) =>
   items.filter((i): i is Member => i.kind === 'member' && roles.includes(i.role) && i.material === id);
-const plied = <C>(field: keyof C & string, material: StickMaterial, most: number): Option<C>[] =>
+export const plied = <C>(field: keyof C & string, material: StickMaterial, most: number): Option<C>[] =>
   Array.from({ length: most }, (_, i) => ({ material, plies: i + 1, take: (c: C): C => ({ ...c, [field]: i + 1 }) }));
 
 /** Between the floor and the ceiling. */

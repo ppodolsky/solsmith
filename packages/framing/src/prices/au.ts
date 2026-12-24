@@ -386,6 +386,7 @@ export const au: RegionPrices = {
     ],
     nail: [guess('Nail 90x3.15', 0.06, 'pcs')],
     bolt: [guess('Hex bolt M12x150 galvanised with nut and washers; Agnew M12 from 2.20 for short ones', 4.2, 'pcs')],
+    clip: [guess('Decking clip with its screw; US price 0.40 USD', 0.6, 'pcs')],
     strap: [guess('Perforated steel plate 300x50x4', 4, 'pcs')],
     roofScrews: [guess('Roof screw 12g x 45-65 with seal', 0.25, 'pcs')],
     sheetScrews: [guess('Screw 8g x 40', 0.05, 'pcs')],

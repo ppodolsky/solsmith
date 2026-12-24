@@ -31,6 +31,8 @@ export interface Stick {
 }
 /** Sticks that bear nothing of the building: what walls are lined on, and what lies in concrete and in the ground. */
 const IDLE: readonly Role[] = ['furring', 'course', 'rebar', 'pipe', 'probe'];
+/** What lies on a terrace and stands on it: it bears people, and is checked by itself. */
+const ON_DECKS: readonly Role[] = ['decking', 'rail', 'step'];
 /** Every stick of a known material that has a length and bears something. */
 export const sticksOf = (model: Part, find: Find): readonly Stick[] =>
   model.items.flatMap((m) => {
@@ -93,8 +95,10 @@ function slabOf(p: Panel, find: Find): NonNullable<Bodies['slabs']> {
 export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find, floors?: Bodies['floors']): Bodies {
   const sticks = sticksOf(model, find);
   return {
-    bars: [...sticks.filter((s) => !isUpright(s.m)).map(barOf), ...solidsOf(model, find).map((s) => s.bar)],
-    posts: sticks.filter(({ m }) => isUpright(m) && (m.role !== 'stick' || memberLength(m) >= LEAST_POST)).map((s) => postOf(s, find)),
+    bars: [...sticks.filter((s) => !isUpright(s.m) && !ON_DECKS.includes(s.m.role)).map(barOf), ...solidsOf(model, find).map((s) => s.bar)],
+    posts: sticks
+      .filter(({ m }) => isUpright(m) && !ON_DECKS.includes(m.role) && (m.role !== 'stick' || memberLength(m) >= LEAST_POST))
+      .map((s) => postOf(s, find)),
     blocks: model.items.flatMap((i): Block[] => {
       if (i.kind !== 'box') return [];
       const { origin: o, size } = i;

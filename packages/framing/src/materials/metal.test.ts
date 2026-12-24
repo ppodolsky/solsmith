@@ -21,7 +21,7 @@ import { takeoff } from '../order/takeoff';
 
 const find = (id: string) => findMaterial(id);
 const words: OrderWords = {
-  fastener: { roofScrews: 'a', sheetScrews: 'b', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', staples: 'd' },
+  fastener: { roofScrews: 'a', sheetScrews: 'b', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', clip: 'Clip', staples: 'd' },
 };
 const sticks = [
   ...new Map(
@@ -73,7 +73,8 @@ describe('steel and piles', () => {
 
   it('the masses in the tables are those of the sections, less rounded corners', () => {
     const off = metal
-      .filter((m) => m.mass)
+      // composite boards are hollow
+      .filter((m) => m.mass && !m.deck)
       .map((m) => [m.id, m.mass! / ((sectionArea(m) / 1e6) * DENSITY[substanceOf(m) as 'steel'])] as const)
       .filter(([, k]) => k < 0.9 || k > 1.09);
     expect(off).toEqual([]);

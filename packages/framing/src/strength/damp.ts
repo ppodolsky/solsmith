@@ -41,6 +41,11 @@ function standsIn(model: Model, find: Find, surfaces: readonly Regulated[]): Kno
   // rain that falls on the boards of a terrace comes through between them
   for (const { ids, bearers } of floors)
     if (ids.some((id) => places.get(id)?.sides.flat)) for (const { id } of bearers) if (stands.get(id) !== 'ground') stands.set(id, 'rain');
+  // and all of its frame gets it
+  const wet = new Set(model.items.flatMap((i) => (i.kind === 'member' && i.role === 'decking' && i.group && places.get(i.id)?.sides.flat ? [i.group] : []))); // prettier-ignore
+  if (wet.size)
+    for (const i of model.items)
+      if (i.kind === 'member' && i.group && wet.has(i.group) && stands.get(i.id) !== 'ground') stands.set(i.id, 'rain');
   known.set(model.items, { model, find, surfaces, stands });
   return stands;
 }

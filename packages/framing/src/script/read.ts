@@ -128,7 +128,11 @@ export function checked<T>(work: () => T): T {
   } catch (e) {
     if (e instanceof FileError) throw new ScriptError(WHY[e.problem] ?? e.problem, undefined, e);
     if (e instanceof SpecError)
-      throw new ScriptError(`this cannot be built: ${e.code}${e.value === undefined ? '' : ` ${Math.round(e.value)}`}`, undefined, e);
+      throw new ScriptError(
+        `this cannot be built: ${e.code}${e.value === undefined ? '' : ` ${Math.round(e.value)}`}${e.about ? `, for ${JSON.stringify(e.about)}` : ''}`,
+        undefined,
+        e,
+      );
     throw e;
   }
 }

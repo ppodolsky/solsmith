@@ -168,7 +168,7 @@ export class StickChecks {
     const fits = this.catalogue
       .filter(
         (m): m is StickMaterial =>
-          m.kind === 'stick' && !m.pile && substanceOf(m) === substanceOf(x.mat) && m.profile?.shape === x.mat.profile?.shape,
+          m.kind === 'stick' && !m.pile && !m.deck && substanceOf(m) === substanceOf(x.mat) && m.profile?.shape === x.mat.profile?.shape,
       )
       // a tall thin beam falls over; rafters are held by what lies on them
       .filter((m) => {

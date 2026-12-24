@@ -21,6 +21,9 @@ export interface Note {
     | 'vented' // render would have kept water in: cladding over a gap instead
     | 'settles' // walls of timber sink as they dry: openings need room over them
     | 'byHand' // changes made by hand, `value` of them, had no place in it when it was made again
+    | 'deckOver' // boards of a deck `value` mm over the doorstep: the ground is too near
+    | 'noSteps' // no room for stairs from a deck that wants some
+    | 'handrail' // stairs with so many steps want one
     | 'highSide'; // level of the highest point
   readonly value?: number;
 }
@@ -49,11 +52,14 @@ export function limit(what: keyof typeof LIMITS, mm: number): void {
 export class SpecError extends Error {
   readonly code: string;
   readonly value?: number;
-  constructor(code: string, value?: number) {
+  /** Id of the thing it is about. */
+  readonly about?: string;
+  constructor(code: string, value?: number, about?: string) {
     super(value == null ? code : `${code}: ${value}`);
     this.name = 'SpecError';
     this.code = code;
     if (value != null) this.value = value;
+    if (about) this.about = about;
   }
 }
 
@@ -119,6 +125,11 @@ export class Builder {
     const p: Part = { id: this.id(), kind: 'part', group: this.group, part, at, turn, ...(length ? { length } : {}) };
     this.items.push(p);
     return p;
+  }
+
+  /** Something of it as it is after all. */
+  replace(old: Item, now: Item): void {
+    this.items[this.items.indexOf(old)] = now;
   }
 
   note(n: Note): void {
