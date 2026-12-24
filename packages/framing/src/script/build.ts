@@ -377,13 +377,15 @@ export const BUILD = {
     },
   },
   piles: {
-    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out',
-    takes: `{ ${TAKES.piles}, name? }`,
+    says: 'drives piles in rows; `at` is the head of the first; or `under` a container or a house, at its corners and evenly between them. As deep as the frost and the soil of the site ask for when length is left out',
+    takes: `{ under?, ${TAKES.piles}, name? }`,
     example: 'piles({ columns: 4, rows: 2, stepX: 2000, stepY: 2400, at: [0, 0, 300] })',
     run: (p, [given], id) => {
       const { model } = p;
-      const { name, ...said } = optionsOf(given, [...CHOICES.piles.names, 'name']);
-      const usual = plainChoice(usualPiles(model, finder(model)));
+      const { name, under, ...said } = optionsOf(given, [...CHOICES.piles.names, 'name', 'under']);
+      const base = under === undefined ? null : roofBases(model).find((b) => b.key === under || b.name === under);
+      if (base === undefined) throw new ScriptError(`there is no container or house ${JSON.stringify(under)}`);
+      const usual = plainChoice(usualPiles(model, finder(model), base));
       const group = `piles-${id()}`;
       return done(p, buildPiles(model, chosen(model, 'piles', usual, said), { id: group, name: textOf(name, 'name', 'Piles') }), group);
     },

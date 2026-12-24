@@ -15,6 +15,8 @@ export interface Verb<S> extends Word {
   run(state: S, args: readonly Json[], id: () => string): S | Done<S>;
   /** Puts another document in the place of this one. */
   readonly replaces?: true;
+  /** There is a better way to say it now: it is only here for the histories that have it, and not in the manual. */
+  readonly old?: true;
 }
 export interface Done<S> {
   readonly state: S;
@@ -73,7 +75,8 @@ a script that fails changes nothing.`;
 export function manual<S>(language: Language<S>, about: string): string {
   const list = (words: Readonly<Record<string, Word>>) =>
     Object.entries(words).map(([name, w]) => `${name}(${w.takes}): ${w.says}\n  ${w.example}`).join('\n'); // prettier-ignore
-  return [about, SYNTAX, 'THIS CHANGES THE PROJECT', list(language.verbs), 'THIS TELLS ABOUT IT', list(language.queries)].join('\n\n');
+  const verbs = Object.fromEntries(Object.entries(language.verbs).filter(([, v]) => !v.old));
+  return [about, SYNTAX, 'THIS CHANGES THE PROJECT', list(verbs), 'THIS TELLS ABOUT IT', list(language.queries)].join('\n\n');
 }
 
 /** Commands as a script, one to a line. */

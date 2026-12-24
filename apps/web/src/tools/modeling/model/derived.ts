@@ -14,7 +14,7 @@ import {
   type Language,
   type LengthUnits,
   type Material,
-  type Preset,
+  type StandardSizes,
   type Takeoff,
 } from '@buildkit/framing';
 import { fmt } from '@/lib/format';
@@ -56,7 +56,7 @@ export function useMaterialLanguage(): Language {
 }
 
 /** The preset of the project, own changes applied. */
-export function usePreset(): Preset {
+export function usePreset(): StandardSizes {
   const preset = useProject((s) => s.model.preset);
   return useMemo(() => presetOf(preset), [preset]);
 }

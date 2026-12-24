@@ -35,7 +35,7 @@ export interface PresetDefaults {
  * What is sold somewhere and how people there build and talk about it. Sections describe what can
  * be bought, not what is strong enough.
  */
-export interface Preset {
+export interface StandardSizes {
   readonly id: string;
   readonly name: Localized;
   readonly materials: readonly Material[];

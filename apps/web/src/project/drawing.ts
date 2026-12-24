@@ -3,14 +3,25 @@ import {
   addConstraints,
   addRectangle,
   computePlan,
+  CONTAINER_TYPES,
   distance,
   documentExtent,
   dragPoint,
   drawingExtent,
+  emptyDocument,
   emptyMeasurement,
+  GRID_COUNT_RANGE,
+  GRID_MAX_PILES,
+  GRID_SPACING_RANGE,
+  HEAD_RANGE,
+  INSET_RANGE,
+  instantiateContainers,
+  isContainerType,
   isPile,
+  isValidGrid,
   mergeDocuments,
   pairKey,
+  pileGrid,
   pilesOf,
   readings,
   recommendedPairs,
@@ -100,6 +111,9 @@ function remeasuring(fw: FieldworkState): FieldworkState {
 }
 
 // ---- reading what a command was given ----
+
+/** Containers in one row; a site takes a few. */
+export const CONTAINERS_MAX = 6;
 
 const text = (v: Json | undefined, what: string): string => {
   if (typeof v !== 'string') throw new ScriptError(`${what} has to be a text in quotes`);
@@ -198,6 +212,27 @@ function sound(s: Sheet): Sheet {
   const whole = read && read.design.doc.elements.length === s.design.doc.elements.length && read.design.doc.constraints.length === s.design.doc.constraints.length; // prettier-ignore
   if (!whole) throw new ScriptError('something in it is missing or out of range');
   return s;
+}
+
+/** Where the next thing goes: 2 m to the right of all that is drawn. */
+export function besides({ doc, backgrounds }: Pick<DesignState, 'doc' | 'backgrounds'>): Vec2 {
+  const xs = [...documentExtent(doc), ...drawingExtent(backgrounds)].map((p) => p.x);
+  return { x: xs.length ? Math.max(...xs) + 2000 : 0, y: 0 };
+}
+/** The drawing with another one in it, its 0, 0 at `offset`. */
+export function withDrawing(s: Sheet, content: Pick<DesignState, 'doc' | 'backgrounds'>, offset: Vec2, id: NewId): Sheet {
+  const { doc: old, backgrounds: there } = s.design;
+  const merged = mergeDocuments(old, content.doc, offset, id);
+  const doc = { ...merged, elements: continueLabels(merged.elements, old.elements.length) };
+  const used = new Set(there.map((b) => b.id));
+  const backgrounds = content.backgrounds.map((b) => ({ ...b, id: used.has(b.id) ? id() : b.id, offset: { x: b.offset.x + offset.x, y: b.offset.y + offset.y } })); // prettier-ignore
+  return { ...s, design: { ...s.design, backgrounds: [...there, ...backgrounds], doc: solveDocument(doc).doc } };
+}
+/** A number of a command that has a usual value and has to be in a range. */
+function within(v: Json | undefined, usual: number, [min, max]: readonly [number, number], what: string): number {
+  const n = v === undefined ? usual : number(v, what);
+  if (n < min || n > max) throw new ScriptError(`${what} is from ${min} to ${max}`);
+  return n;
 }
 
 type Act = Verb<Sheet>;
@@ -310,6 +345,40 @@ const VERBS = {
       return redrawn(s, { ...s.design.doc, lines: s.design.doc.lines.map((l) => (l.id === own ? { ...l, construction } : l)) });
     },
   },
+  pileGrid: {
+    says: 'piles in rows with their relations: one step changed moves a whole row. `at` is the first of them; to the right of the drawing when left out',
+    takes: '{ columns, rows, stepX, stepY, head?, at?: [x, y] }',
+    example: 'pileGrid({ columns: 3, rows: 2, stepX: 3000, stepY: 2500 })',
+    run: (s, [given], id) => {
+      const { columns, rows, stepX, stepY, head, at } = fields(given);
+      const grid = {
+        columns: number(columns, 'columns'),
+        rows: number(rows, 'rows'),
+        dx: within(stepX, 0, GRID_SPACING_RANGE, 'stepX'),
+        dy: within(stepY, 0, GRID_SPACING_RANGE, 'stepY'),
+        head: within(head, s.design.defaults.head, HEAD_RANGE, 'head'),
+      };
+      const [, most] = GRID_COUNT_RANGE;
+      if (!isValidGrid(grid)) throw new ScriptError(`at most ${most} columns and ${most} rows, and ${GRID_MAX_PILES} piles in all`);
+      return withDrawing(s, { backgrounds: [], doc: pileGrid(grid) }, at === undefined ? besides(s.design) : spot(at), id);
+    },
+  },
+  containerRow: {
+    says: 'containers in a row, end to end, on piles with their relations; `inset` is from the outer edge of a container to the head of a pile. To the right of the drawing when `at` is left out',
+    takes: `{ sizes: [${CONTAINER_TYPES.map((t) => `"${t}"`).join(' | ')}, …], piles?: false for none, head?, inset?, at?: [x, y] }`,
+    example: 'containerRow({ sizes: ["20", "40"] })',
+    run: (s, [given], id) => {
+      const { sizes, piles, head, inset, at } = fields(given);
+      const row = Array.isArray(sizes) ? (sizes as readonly Json[]).filter(isContainerType) : [];
+      if (!row.length || row.length !== (sizes as readonly Json[]).length || row.length > CONTAINERS_MAX)
+        throw new ScriptError(`sizes is a list of 1 to ${CONTAINERS_MAX} of ${CONTAINER_TYPES.map((t) => `"${t}"`).join(', ')}`);
+      const { defaults } = s.design;
+      const under = { head: within(head, defaults.head, HEAD_RANGE, 'head'), inset: within(inset, defaults.inset, INSET_RANGE, 'inset') };
+      const { background, design: doc } = instantiateContainers(row, under, id());
+      const content = { backgrounds: [background], doc: piles === false ? emptyDocument<DrawingElement>() : doc };
+      return withDrawing(s, content, at === undefined ? besides(s.design) : spot(at), id);
+    },
+  },
   setPile: {
     says: 'changes a pile: label, setout ("measure" or "derive"), head, diameter, depth, above, model; null puts back what is usual',
     takes: 'id or label, { … }',
@@ -332,6 +401,7 @@ const VERBS = {
     says: 'puts a preset in place of the drawing',
     takes: '{ backgrounds, doc }, defaults?',
     example: 'usePreset({ backgrounds: [], doc: { points: [], lines: [], constraints: [], elements: [] } })',
+    old: true,
     run: (s, [content, defaults]) => {
       const { backgrounds, doc } = preset(content);
       const usual = defaults === undefined ? s.design.defaults : { ...s.design.defaults, ...fields(defaults) };
@@ -342,17 +412,8 @@ const VERBS = {
     says: 'puts a preset to the right of what is there',
     takes: '{ backgrounds, doc }',
     example: 'addPreset({ backgrounds: [], doc: { points: [], lines: [], constraints: [], elements: [] } })',
-    run: (s, [given], id) => {
-      const content = preset(given);
-      const { doc: old, backgrounds: there } = s.design;
-      const xs = [...documentExtent(old), ...drawingExtent(there)].map((p) => p.x);
-      const offset = { x: xs.length ? Math.max(...xs) + 2000 : 0, y: 0 }; // a 2 m gap
-      const merged = mergeDocuments(old, content.doc, offset, id);
-      const doc = { ...merged, elements: continueLabels(merged.elements, old.elements.length) };
-      const used = new Set(there.map((b) => b.id));
-      const backgrounds = content.backgrounds.map((b) => ({ ...b, id: used.has(b.id) ? id() : b.id, offset: { x: b.offset.x + offset.x, y: b.offset.y + offset.y } })); // prettier-ignore
-      return { ...s, design: { ...s.design, backgrounds: [...there, ...backgrounds], doc: solveDocument(doc).doc } };
-    },
+    old: true,
+    run: (s, [given], id) => withDrawing(s, preset(given), besides(s.design), id),
   },
   setBackground: {
     says: 'moves, turns, hides or renames a background: name, offset: { x, y }, rotation, visible',

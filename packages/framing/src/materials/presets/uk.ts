@@ -2,7 +2,7 @@ import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { UK_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * United Kingdom. C24 sawn treated carcassing: the range of a merchant (WEL BM, 47×50 to 47×225);
@@ -53,7 +53,7 @@ const wool = (t: number): Material => ({
   basis: 'typical',
 });
 
-export const uk: Preset = {
+export const uk: StandardSizes = {
   id: 'uk',
   name: { en: 'United Kingdom', ru: 'Великобритания' },
   grade: { en: 'C24', ru: 'C24' },

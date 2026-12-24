@@ -2,7 +2,7 @@ import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { AU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * Australia. MGP10 framing pine: Carter Holt Harvey, Laserframe product guide (09/2016), table 2 —
@@ -44,7 +44,7 @@ const batt = (t: number, w: number): Material => ({
   basis: 'typical',
 });
 
-export const au: Preset = {
+export const au: StandardSizes = {
   id: 'au',
   name: { en: 'Australia', ru: 'Австралия' },
   grade: { en: 'MGP10', ru: 'MGP10' },

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import type { Answers } from '@buildkit/framing';
 import { writeScript, type Command, type Json } from '@buildkit/script';
-import { LANGUAGE, projectManual } from './language';
+import { projectManual } from './language';
+import { tryScript, type Trial } from './presets/run';
 import { history, redo, undo, useProject } from './store';
 
 export interface RanScript {
@@ -16,16 +18,23 @@ let selected = NOTHING;
 /** Says where scripts find what is selected: in the view that is open. */
 export const selectedIn = (view: Selection = NOTHING): void => void (selected = view);
 
+/** What a script would do to the open project now; `before`: what is done first, in the same step. */
+export function tryOnProject(source: string, answers?: Answers, before?: readonly Command[]): Promise<Trial> {
+  const { log } = useProject.getState();
+  return tryScript(source, history.at(log), {
+    step: log.first + log.at,
+    selected,
+    ...(answers && { answers }),
+    ...(before && { before }),
+  });
+}
+
 /** Runs a script on the open project as one step of its history; throws a `ScriptError`. */
 export async function runOnProject(source: string): Promise<RanScript> {
-  const { runScript } = await import('@buildkit/script/run');
-  const { log, do: perform } = useProject.getState();
-  const { commands, value } = runScript(source, history.at(log), LANGUAGE, {
-    step: log.first + log.at,
-    queries: { selected: () => selected() },
-  });
-  if (commands.length) perform(commands);
-  return { answer: value, did: writeScript(commands) };
+  const { commands, answer, error } = await tryOnProject(source);
+  if (error) throw error;
+  if (commands.length) useProject.getState().do(commands);
+  return { answer, did: writeScript(commands) };
 }
 
 /** What has been done so far, as a script. */

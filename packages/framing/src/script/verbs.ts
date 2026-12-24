@@ -2,11 +2,12 @@ import { command, type Command } from '@buildkit/script';
 import { BUILD } from './build';
 import { CHANGE } from './change';
 import { GROUND } from './ground';
+import { OBJECTS } from './objects';
 import { PROJECT } from './project';
 import { PROTECT } from './protect';
 import { WARMTH } from './warmth';
 
-export const VERBS = { ...BUILD, ...CHANGE, ...GROUND, ...PROJECT, ...WARMTH, ...PROTECT } as const;
+export const VERBS = { ...BUILD, ...CHANGE, ...OBJECTS, ...GROUND, ...PROJECT, ...WARMTH, ...PROTECT } as const;
 
 export type VerbName = keyof typeof VERBS;
 /** A command of this language. */

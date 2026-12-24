@@ -2,7 +2,7 @@ import type { Material, StickMaterial } from '../materials';
 import { ALL_PILES } from './piles';
 import { EU_STEEL } from './steel';
 import { SHELL_DEFAULTS, SHELL_MATERIALS } from './shell';
-import type { Preset } from './types';
+import type { StandardSizes } from './types';
 
 /**
  * EU metric. KVH: preferred sections, Technische Informationen Konstruktionsvollholz (03/2016),
@@ -65,7 +65,7 @@ const wool = (t: number): Material => ({
   basis: 'typical',
 });
 
-export const eu: Preset = {
+export const eu: StandardSizes = {
   id: 'eu',
   name: { en: 'Europe (KVH, C24)', ru: 'Европа (KVH, C24)' },
   grade: { en: 'C24', ru: 'C24' },

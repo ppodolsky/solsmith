@@ -144,7 +144,7 @@ export function carryFootprints(
 }
 
 /** The same choices for another place; a roof has none of its own, it is where what it stands on is. */
-function madeAt(made: Made, move: (p: Vec3) => Vec3): Made {
+export function madeAt(made: Made, move: (p: Vec3) => Vec3): Made {
   const { origin } = made.with as { readonly origin?: Vec3 };
   return origin ? { ...made, with: { ...made.with, origin: move(origin) } } : made;
 }
