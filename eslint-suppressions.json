@@ -120,11 +120,6 @@
       "count": 1
     }
   },
-  "apps/web/src/tools/modeling/heat/PlanCard.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/tools/modeling/loads/SurfaceCard.tsx": {
     "complexity": {
       "count": 1
