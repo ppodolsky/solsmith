@@ -24,7 +24,8 @@ import type { FramingModel, Group, Item, Made, Member, Role } from '../model/mod
 import { piecesOf } from '../model/recipes';
 import { offered } from '../model/swap';
 import { moneyOf } from '../prices';
-import { BUILD, changedByHand } from './build';
+import { BUILD } from './build';
+import { changedByHand } from './made';
 import { checked, finder, idsOf, materialIn, optionsOf, some, textOf, whatOf } from './read';
 import { change, type Project, type Verbs } from './state';
 import { safetyIn, sayDesign } from './worked';

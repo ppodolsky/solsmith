@@ -1,6 +1,6 @@
 import { ZERO } from '@buildkit/geometry/vec3';
 import { spread } from '../generate/layout';
-import type { RoofBase } from '../generate/start';
+import type { Base } from '../generate/bases';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
 import { poseAt } from '../generate/place';
 import { posedPlan } from '../model/pose';
@@ -19,7 +19,7 @@ const ID = 'piles';
  * those between them carry nothing. A house bears where its boards are joined and its posts stand;
  * where that is too much for the ground, one or two more go between every two.
  */
-export function pilesPlan(on: OnSite, start: PileFieldSpec, base: RoofBase | undefined, without: ReadonlySet<string>): Plan<PileFieldSpec> {
+export function pilesPlan(on: OnSite, start: PileFieldSpec, base: Base | undefined, without: ReadonlySet<string>): Plan<PileFieldSpec> {
   const { model, find, fixed } = on;
   const long = (start.columns - 1) * start.stepX;
   const first: PileFieldSpec = base?.isBox && start.columns > 2 && !fixed.has('columns') ? { ...start, columns: 2, stepX: long } : start;

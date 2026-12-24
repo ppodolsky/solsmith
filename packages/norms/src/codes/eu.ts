@@ -1,4 +1,4 @@
-import { heavier, snowOnDeck } from '../deck';
+import { heavier, snowOnTerrace } from '../terrace';
 import { EN1990, EN1991_1_1, EN1991_1_3, EN1991_1_4 } from '../library';
 import { maxBy, n, onPlan, rowAt, total } from '../math';
 import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
@@ -71,9 +71,9 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
       ref: { doc: 'en1990', clause: '(6.10)' },
     });
     if (s.use === 'terrace' && site.snow != null) {
-      const snow = snowOnDeck('eu', site.snow, 0);
+      const snow = snowOnTerrace('eu', site.snow, 0);
       loads.push({ kind: 'snow', ...snow });
-      heavier(designs, G * dead + Q * snow.value, `${G} × ${n(dead)} + ${Q} × ${n(snow.value)}`);
+      designs[0] = heavier(designs[0]!, { value: G * dead + Q * snow.value, how: `${G} × ${n(dead)} + ${Q} × ${n(snow.value)}` });
     }
     return { loads, designs, uneven, notes };
   }

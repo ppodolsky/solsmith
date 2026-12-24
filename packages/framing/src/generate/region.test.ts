@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { edgesOf, fieldsOf, isSquare, rectOf, round, SIDES, type Rect } from './region';
+import { edgesOf, fieldsOf, isSquare, rectOf, fieldsAround, overlap, SIDES, type Rect } from './region';
 
 const HOUSE: Rect = { x0: 0, y0: 0, x1: 6000, y1: 4000 };
 const EVERY = Array.from({ length: 15 }, (_, k) => SIDES.filter((_s, i) => (k + 1) & (1 << i)));
 const area = (r: Rect) => (r.x1 - r.x0) * (r.y1 - r.y0);
-const meets = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 describe('the surface round something', () => {
   it.each(EVERY.map((sides) => [sides.join(' '), sides] as const))(
     '%s: one part for each side, none over another or the thing',
     (_, sides) => {
-      const fields = round(HOUSE, sides, 2000, 25, 5);
+      const fields = fieldsAround(HOUSE, sides, 2000, 25, 5);
       expect(fields).toHaveLength(sides.length);
       fields.forEach((f, i) => {
-        expect(meets(f.rect, HOUSE)).toBe(false);
-        for (const o of fields.slice(i + 1)) expect(meets(f.rect, o.rect)).toBe(false);
+        expect(overlap(f.rect, HOUSE)).toBe(false);
+        for (const o of fields.slice(i + 1)) expect(overlap(f.rect, o.rect)).toBe(false);
       });
       // corners where two sides meet are of the deck as well
       const has = (s: (typeof SIDES)[number]) => sides.includes(s);
@@ -26,7 +25,7 @@ describe('the surface round something', () => {
   );
 
   it('has one line of edge round all of it, inside and out', () => {
-    const rects = round(HOUSE, SIDES, 2000, 25, 5).map((f) => f.rect);
+    const rects = fieldsAround(HOUSE, SIDES, 2000, 25, 5).map((f) => f.rect);
     const edges = edgesOf(rects, []);
     expect(edges).toHaveLength(8);
     expect(edges.filter((e) => e.ends.every((c) => c === 'out'))).toHaveLength(4);
@@ -47,7 +46,7 @@ describe('an outline with square corners', () => {
     ] as const) {
       const all = fieldsOf(ring, 5).map((f) => f.rect);
       expect(all.reduce((s, r) => s + area(r), 0) / 1e6).toBeCloseTo(sum, 0); // prettier-ignore
-      all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(meets(a, b)).toBe(false)));
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
       expect(rectOf(all.flatMap((r) => [[r.x0, r.y0], [r.x1, r.y1]] as const))).toEqual(rectOf(ring)); // prettier-ignore
     }
   });
@@ -59,8 +58,8 @@ describe('an outline with square corners', () => {
 });
 
 it('something too small for parts of their own at its sides stands in one surface', () => {
-  const [one, ...more] = round({ x0: 0, y0: 0, x1: 200, y1: 200 }, SIDES, 2000, 25, 5, 600);
+  const [one, ...more] = fieldsAround({ x0: 0, y0: 0, x1: 200, y1: 200 }, SIDES, 2000, 25, 5, 600);
   expect(more).toEqual([]);
   expect(one!.rect).toEqual({ x0: -2025, y0: -2025, x1: 2225, y1: 2225 });
-  expect(round(HOUSE, SIDES, 2000, 25, 5, 600)).toHaveLength(4);
+  expect(fieldsAround(HOUSE, SIDES, 2000, 25, 5, 600)).toHaveLength(4);
 });

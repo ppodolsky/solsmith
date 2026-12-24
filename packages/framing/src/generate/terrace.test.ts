@@ -4,7 +4,7 @@ import type { Member } from '../model/model';
 import { memberLength } from '../model/geometry';
 import type { Generated } from './builder';
 import type { Obstacle } from './obstacles';
-import { fieldsOf, rectOf, round, SIDES } from './region';
+import { fieldsOf, rectOf, fieldsAround, SIDES } from './region';
 import { block, deck, find, inTheWay, loose, overlaps, rect, thing } from './terrace.fixture';
 import { boardsIn, turned, type TerraceSpec } from './terrace';
 import type { StickMaterial } from '../materials/materials';
@@ -74,7 +74,7 @@ describe('a deck round whatever stands there', () => {
 
   it('says what is in the way when it cannot be held up', () => {
     const all = () => deck({ fields: rect(1500, 1200), obstacles: [block('rock', 20, 20, 1460, 1160)] });
-    expect(all).toThrow(/terraceBlocked/);
+    expect(all).toThrow(/terraceBlocked|terraceLoose/);
     try {
       all();
     } catch (e) {
@@ -105,7 +105,7 @@ describe('a deck round whatever stands there', () => {
       try {
         g = deck({ fields: rect(l, w), obstacles, frame, trimmers: 1 + (n % 2), rail, steps });
       } catch (e) {
-        expect(String(e)).toMatch(/terraceBlocked/);
+        expect(String(e)).toMatch(/terraceBlocked|terraceLoose/);
         continue;
       }
       made++;
@@ -125,7 +125,7 @@ describe('a deck of any outline', () => {
     (_, sides) => {
       for (const [l, w] of SIZES) {
         const inner = [block('thing', 0, 0, l, w)];
-        const fields = round(rectOf(inner[0]!.ring), sides, WIDE, 25, 5);
+        const fields = fieldsAround(rectOf(inner[0]!.ring), sides, WIDE, 25, 5);
         expect(wrong(deck({ fields, obstacles: inner, rail, steps }), inner)).toEqual(NOTHING);
         // joists between the beams, with the boards the other way: piles have no room right at a wall
         const other = turned(fields, board);
@@ -143,7 +143,7 @@ describe('a deck of any outline', () => {
   });
 
   it('with its boards the other way', () => {
-    const fields = turned(round({ x0: 0, y0: 0, x1: 6058, y1: 2438 }, ['front', 'right'], WIDE, 25, 5), board)!;
+    const fields = turned(fieldsAround({ x0: 0, y0: 0, x1: 6058, y1: 2438 }, ['front', 'right'], WIDE, 25, 5), board)!;
     expect(fields.map((f) => f.along)).toEqual(['y', 'x']);
   });
 

@@ -1,21 +1,20 @@
 import { leastDepth, SP31 } from '@buildkit/norms';
-import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { inches } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { after, moving } from '../model/pose';
 import { groundOf } from '../model/ground';
-import { containerKind, FITTING } from '../materials/iso-container';
+import { FITTING } from '../materials/iso-container';
 import { isPileMaterial, isWood, stuffOf, substanceOf, type Material, type SheetMaterial } from '../materials/materials';
-import type { Box, Footprint, FramingModel, Group, Item } from '../model/model';
+import type { FramingModel, Item } from '../model/model';
 import { presetOf } from '../materials/presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../materials/units';
-import { containerBox, footprintOf, type ContainerHeight } from './container';
+import type { Base } from './bases';
 import { MIN_POST_WIDTH, type PileUnder } from './fixings';
 import { PILE_EDGE, spread } from './layout';
 import type { PileFieldSpec } from './piles';
-import { asMade, choicesAt, poseAt, standingOn, type PlacedAs, type Standing } from './place';
+import { choicesAt, standingOn, type PlacedAs } from './place';
 import type { RoofSpec } from './roof';
 import type { HouseSpec, Opening } from './walls';
 
@@ -116,106 +115,8 @@ export function usualRoof(model: Pick<FramingModel, 'preset' | 'site'>, find: Fi
   };
 }
 
-/** Something a roof can go on. */
-export interface RoofBase {
-  /** Id of the container or of the group. */
-  readonly key: string;
-  readonly name: string;
-  /** In the drawing. */
-  readonly footprint: Footprint;
-  /** In its own axes. */
-  readonly standing: Standing;
-  readonly isBox?: boolean;
-  /** An ISO container: its corner fittings take clamps. */
-  readonly clampable?: boolean;
-}
-
-function boxBase(b: Box): RoofBase {
-  const kind = containerKind(b);
-  const { origin: o, size } = b;
-  // a container is as long as it is, whichever way it lies
-  const standing = kind?.turned
-    ? { pose: { mirror: false, turn: 1, by: vec(o.x + size.x, o.y, o.z) } as const, length: size.y, width: size.x }
-    : { pose: asMade(o), length: size.x, width: size.y };
-  return { key: b.id, name: b.name, isBox: true, footprint: footprintOf(b), standing, clampable: !!kind };
-}
-/** What was built as a whole and has a top to build on. */
-export function groupBase({ id, name, footprint, made }: Group): RoofBase | null {
-  if (!footprint) return null;
-  const { origin, length, width } = footprint;
-  const as = made?.with as { readonly origin?: Vec3; readonly place?: PlacedAs } | undefined;
-  const pose = as?.origin && as.place ? poseAt(as.origin, as.place) : asMade(origin);
-  const standing = pose.turn % 2 ? { pose, length: width, width: length } : { pose, length, width };
-  return { key: id, name, footprint, standing };
-}
-
-/** What of a model can carry a roof; things of one name are numbered. */
-export function roofBases(model: Pick<FramingModel, 'items' | 'groups'>): RoofBase[] {
-  const count = new Map<string, number>();
-  const boxes = model.items.flatMap((i): RoofBase[] => {
-    if (i.kind !== 'box') return [];
-    const n = (count.get(i.name) ?? 0) + 1;
-    count.set(i.name, n);
-    return [{ ...boxBase(i), name: n > 1 ? `${i.name} (${n})` : i.name }];
-  });
-  return [...boxes, ...model.groups.flatMap((g) => groupBase(g) ?? [])];
-}
-
-/** The one container or house that picked things are, or belong to, or were made on, like its roof; null when it is not clear. */
-export function baseAmong(model: Pick<FramingModel, 'items' | 'groups'>, picked: readonly string[]): RoofBase | null {
-  const ids = new Set(picked);
-  const groups = new Set(model.items.flatMap((i) => (ids.has(i.id) && i.group ? [i.group] : [])));
-  const under = model.groups.flatMap((g) => (groups.has(g.id) && g.made?.with.on ? [g.made.with.on] : []));
-  const found = roofBases(model).filter((b) => ids.has(b.key) || groups.has(b.key) || under.includes(b.key));
-  return found.length === 1 ? found[0]! : null;
-}
-
-/** What a new roof goes on when nobody says: what is picked, else the only thing that has none yet; null when it has to be asked. */
-export function nextBase(model: Pick<FramingModel, 'items' | 'groups'>, picked: readonly string[]): RoofBase | null {
-  const all = roofBases(model);
-  const bare = all.filter((b) => !model.groups.some((g) => g.made?.by === 'roof' && g.made.with.on === b.key));
-  return baseAmong(model, picked) ?? (all.length === 1 ? all[0]! : bare.length === 1 ? bare[0]! : null);
-}
-
-/** What new piles go under when nobody says: what is picked, else the only container that is off the ground with nothing under it. */
-export function nextToCarry(model: Pick<FramingModel, 'items' | 'groups' | 'land'>, picked: readonly string[]): RoofBase | null {
-  const ground = groundOf(model);
-  const heads = model.items.flatMap((i) => (i.kind === 'member' && i.role === 'pile' ? [i.start.z > i.end.z ? i.start : i.end] : []));
-  const inAir = roofBases(model).filter(({ isBox, footprint: { origin: o, length, width } }) => {
-    const isOver = (p: Vec3) => p.x > o.x && p.x < o.x + length && p.y > o.y && p.y < o.y + width;
-    return isBox && o.z > ground(o.x, o.y) + 1 && !heads.some(isOver);
-  });
-  return baseAmong(model, picked) ?? (inAir.length === 1 ? inAir[0]! : null);
-}
-
-/** Containers that could be added to carry a roof. */
-export const newBases = (at: Vec3): (RoofBase & { readonly type: ContainerType; readonly height: ContainerHeight })[] =>
-  CONTAINER_TYPES.flatMap((type) =>
-    (['standard', 'high'] as const).map((height) => ({
-      ...boxBase(containerBox(`new:${type}-${height}`, type, height, at)),
-      type,
-      height,
-    })),
-  );
-
-/** What a roof goes on, by its key, name or one of `newBases`, with the model it is in: a new container is put in first. */
-export function baseFor(
-  model: FramingModel,
-  find: Find,
-  on: string,
-  id: () => string,
-): { readonly model: FramingModel; readonly base: RoofBase } | null {
-  const there = roofBases(model).find((b) => b.key === on || b.name === on);
-  if (there) return { model, base: there };
-  const spot = freeSpot(model.items, find);
-  const fresh = newBases(spot).find((b) => b.key === on);
-  if (!fresh) return null;
-  const box = containerBox(id(), fresh.type, fresh.height, spot);
-  return { model: { ...model, items: [...model.items, box] }, base: boxBase(box) };
-}
-
 /** The roof as chosen, on something; `ground`: where its posts end, the usual place when left out. */
-export function roofOn(base: RoofBase, choice: RoofChoice, ground?: number | null): RoofSpec {
+export function roofOn(base: Base, choice: RoofChoice, ground?: number | null): RoofSpec {
   const { mountBy: by, longPost: long, place, ...plain } = choice;
   const { footprint, standing } = base;
   const { length, width, pose } = standing;
@@ -299,7 +200,7 @@ export const withLines = (model: Pick<FramingModel, 'preset'>, find: Find, house
 export function usualPiles(
   model: Pick<FramingModel, 'items' | 'preset' | 'site' | 'land'>,
   find: Find,
-  under: RoofBase | null = null,
+  under: Base | null = null,
 ): PileFieldSpec {
   const { defaults, units } = presetOf(model.preset);
   const round = roundFor(units);

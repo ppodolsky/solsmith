@@ -3,7 +3,7 @@ import { EN1991_1_1, IRC_DECK, NBC_DECK, PRACTICE, SP20 } from './library';
 import type { CodeId, Design, Ref } from './types';
 
 /** What a code wants of a deck under the sky. mm. */
-export interface DeckRules {
+export interface TerraceRules {
   /** Rail along the edge: from what drop on, and how high; a ball that may not pass through it. */
   readonly guard: { readonly from: number; readonly height: number; readonly opening: number; readonly ref: Ref | null };
   /** What a rail bears, before safety factors: all along the top, kN/m, and one push anywhere, kN. */
@@ -13,9 +13,9 @@ export interface DeckRules {
   readonly stairs: { readonly rise: number; readonly going: number; readonly width: number; readonly ref: Ref | null };
 }
 
-const usual = PRACTICE.deck.value;
+const USUAL = PRACTICE.deck.value;
 /** The rules of a code for a deck whose top is `drop` mm above the ground. */
-export function deckRules(code: CodeId, drop = 0): DeckRules {
+export function terraceRules(code: CodeId, drop = 0): TerraceRules {
   switch (code) {
     case 'us': {
       const [guard, stairs] = [IRC_DECK.guard, IRC_DECK.stairs];
@@ -38,7 +38,7 @@ export function deckRules(code: CodeId, drop = 0): DeckRules {
     }
     default: {
       const [doc, own] = code === 'ru' ? (['sp20', SP20] as const) : (['en1991-1-1', EN1991_1_1] as const);
-      const { guard, stairs } = usual;
+      const { guard, stairs } = USUAL;
       return {
         guard: { ...guard, from: guard.from[code], ref: null },
         push: { line: own.railing.value, one: 0, ref: { doc, clause: own.railing.clause } },
@@ -50,7 +50,7 @@ export function deckRules(code: CodeId, drop = 0): DeckRules {
 }
 
 /** Snow on a deck under the sky, kPa: that of the ground, as the code reckons it. */
-export function snowOnDeck(
+export function snowOnTerrace(
   code: CodeId,
   ground: number,
   rain: number,
@@ -70,8 +70,6 @@ export function snowOnDeck(
   }
 }
 
-/** Snow and people do not come to a deck together: what weighs more counts. */
-export function heavier(designs: Design[], value: number, how: string): void {
-  const i = designs.findIndex((d) => d.kind === 'down');
-  if (i >= 0 && value > designs[i]!.value) designs[i] = { ...designs[i]!, value, how };
-}
+/** Snow and people do not come to a terrace together: what weighs more counts. */
+export const heavier = (people: Design, snow: Pick<Design, 'value' | 'how'>): Design =>
+  snow.value > people.value ? { ...people, ...snow } : people;

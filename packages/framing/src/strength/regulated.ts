@@ -5,7 +5,7 @@ import { areaVector, isUpright, itemPoints, memberLength, panelArea, boundsOf, t
 import type { Material } from '../materials/materials';
 import type { Box, FramingModel, Item, Member, Panel } from '../model/model';
 import { itemMass } from '../materials/weight';
-import { decksOf } from './decks';
+import { terracesIn } from './terraces';
 import { most } from './types';
 
 /**
@@ -179,7 +179,7 @@ const BEARERS: readonly Member['role'][] = ['rafter', 'joist', 'stud', 'stick'];
 /** Surfaces of the model that codes regulate, roofs first. */
 export function regulated(model: Part, find: Find): Regulated[] {
   const all = clusters(model, find);
-  const decks = decksOf(model, find);
+  const decks = terracesIn(model, find);
   const carried = new Map<Cluster, Item[]>(all.map((c) => [c, [...c.panels]]));
   // layers, rafters, battens and studs weigh on the surface next to them
   for (const i of model.items) {

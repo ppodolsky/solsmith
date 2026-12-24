@@ -4,7 +4,7 @@ import { Measure, problemsOf } from '../design/measure';
 import type { Problem } from '../design/plan';
 import type { FramingModel, Made } from '../model/model';
 import { offered } from '../model/swap';
-import { changedByHand } from './build';
+import { changedByHand } from './made';
 import { act } from './verbs';
 import { sayDesign } from './worked';
 import { finder } from './read';

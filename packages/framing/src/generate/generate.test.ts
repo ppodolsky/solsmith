@@ -10,7 +10,8 @@ import { SpecError } from './builder';
 import { containerBox, footprintOf } from './container';
 import { generatePiles } from './piles';
 import { generateRoof, type RoofSpec } from './roof';
-import { baseAmong, nextBase, roofBases, roofOn, usualPiles, usualRoof } from './start';
+import { baseAmong, nextBase, roofBases } from './bases';
+import { roofOn, usualPiles, usualRoof } from './start';
 import { generateHouse, type HouseSpec } from './walls';
 
 const find = (id: string) => findMaterial(id);

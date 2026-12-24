@@ -2,9 +2,9 @@ import type { FramingModel, Made } from '../model/model';
 import { findMaterial } from '../materials/presets';
 import { offered, ownMaterials } from '../model/swap';
 import type { PileFieldSpec } from '../generate/piles';
-import { baseNamed } from '../generate/bases';
-import type { TerraceChoice } from '../generate/decks';
-import { roofBases, type RoofBase } from '../generate/start';
+import { anyBase } from '../generate/bases';
+import type { TerraceChoice } from '../generate/terrace-choice';
+import { roofBases, type Base } from '../generate/bases';
 import type { HouseSpec } from '../generate/walls';
 import { safetyAsked } from '../strength';
 import { Measure, type Design, type Find } from './measure';
@@ -38,7 +38,7 @@ export interface Wish {
   /** Fields the search decides; all others stay as they are. `safety` among the choices is how strong it has to be. */
   readonly auto: readonly string[];
   /** What a roof goes on, a terrace goes round, or piles stand under. */
-  readonly base?: RoofBase;
+  readonly base?: Base;
   /** Id of an earlier version of it, which is not to be there with it. */
   readonly instead?: string;
 }
@@ -47,8 +47,8 @@ export interface Wish {
 export function baseOfMade(
   model: Pick<FramingModel, 'items' | 'groups' | 'preset' | 'customMaterials'>,
   { by, with: { on, under } }: Made,
-): RoofBase | undefined {
-  if (by === 'terrace' && on !== undefined) return baseNamed(model, (id) => findMaterial(id, ownMaterials(model)), String(on));
+): Base | undefined {
+  if (by === 'terrace' && on !== undefined) return anyBase(model, (id) => findMaterial(id, ownMaterials(model)), String(on));
   return roofBases(model).find((b) => b.key === (on ?? under));
 }
 

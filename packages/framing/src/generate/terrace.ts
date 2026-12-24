@@ -10,7 +10,7 @@ import { pliesOf, splitRun, without, type Run } from './layout';
 import { farFrom, grown, inStrip, type Obstacle } from './obstacles';
 import { putAt } from './place';
 import { buildRails, type RailSizes } from './rails';
-import { edgesOf, rectOf, type Edge, type Field, type Rect } from './region';
+import { edgesOf, overlap, rectOf, type Edge, type Field, type Rect } from './region';
 import { buildSteps, type StepSizes } from './steps';
 
 /**
@@ -76,6 +76,10 @@ function stickIn(find: Find, id: string): StickMaterial {
   if (m?.kind !== 'stick') throw new SpecError('needsStick');
   return m;
 }
+
+/** No frame can be there: for something in its way, or because its own sizes do not go together. */
+const blockedBy = (id: string | null | undefined): SpecError =>
+  id ? new SpecError('terraceBlocked', undefined, id) : new SpecError('terraceLoose');
 
 /** From the middle of a pile to the edge of its blade. */
 const bladeOf = (m: StickMaterial) => Math.max(m.width, m.height, m.pile?.helix?.diameter ?? 0) / 2;
@@ -144,15 +148,15 @@ export function turned(fields: readonly Field[], board: StickMaterial): Field[] 
 }
 const BESIDE = 20; // mm between parts of one deck at most
 
-/** How many openings its frame has, however it is put together. */
+/** How many things in its place are too large for boards alone to go round. */
 export function openingsIn(s: Omit<TerraceSpec, 'frame'>, find: Find): number {
-  const [low] = [-depthOf(find, { ...s, frame: 'stacked' })];
+  const low = -depthOf(find, { ...s, frame: 'stacked' });
   const fields = s.fields.map((f) => f.rect);
   const reach = 3 * AROUND.over;
   return s.obstacles.filter((o) => {
     const r = rectOf(o.ring);
     const isLarge = r.x1 - r.x0 > reach || r.y1 - r.y0 > reach;
-    return isLarge && o.to > low && o.from < 0 && fields.some((f) => r.x0 < f.x1 && r.x1 > f.x0 && r.y0 < f.y1 && r.y1 > f.y0);
+    return isLarge && o.to > low && o.from < 0 && fields.some((f) => overlap(r, f));
   }).length;
 }
 
@@ -222,9 +226,8 @@ class Terrace {
   }
   /** Whether something can be put beside the deck: nothing stands there, and it is not the deck itself. */
   private isFree(r: Rect, fields: readonly Field[]): boolean {
-    const hits = (o: Rect) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0;
     const over = this.s.obstacles.filter((o) => o.to > this.s.ground((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2) + 50 && o.from < 1000);
-    return ![...fields.map((f) => f.rect), ...over.map((o) => rectOf(o.ring))].some(hits);
+    return ![...fields.map((f) => f.rect), ...over.map((o) => rectOf(o.ring))].some((o) => overlap(o, r));
   }
   /** Edges with nothing beside them that stands higher than the deck. */
   private freeEdges(rects: readonly Rect[]): Edge[] {
@@ -270,7 +273,7 @@ class Terrace {
       rim: isLevel ? 0 : joist.width,
       joints: Array.from({ length: spans - 1 }, (_, i) => (a.length * (i + 1)) / spans),
     });
-    if (frame.loose.length) throw new SpecError('terraceBlocked', undefined, frame.loose[0] || undefined);
+    if (frame.loose.length) throw blockedBy(frame.loose[0]);
 
     this.beamsOn(a, frame, beamTop, beamWidth);
     const mid = below - joist.height / 2;
@@ -285,7 +288,7 @@ class Terrace {
     const before = this.b.items.length;
     this.boards(a, frame, between(below, 0));
     // where something takes all of its place there is no deck, and that is said
-    if (this.b.items.length === before) throw new SpecError('terraceBlocked', undefined, frame.holes[0]?.ids[0]);
+    if (this.b.items.length === before) throw blockedBy(frame.holes[0]?.ids[0]);
   }
 
   /** Where the middle of no pile can be, for what stands or lies there. */
@@ -380,7 +383,7 @@ class Terrace {
         return placed;
       }
     }
-    throw new SpecError('terraceBlocked', undefined, blocked || undefined);
+    throw blockedBy(blocked);
   }
 
   /** Boards side by side, joined over the double joists, cut and notched round what stands there. */

@@ -21,7 +21,7 @@ export interface Note {
     | 'vented' // render would have kept water in: cladding over a gap instead
     | 'settles' // walls of timber sink as they dry: openings need room over them
     | 'byHand' // changes made by hand, `value` of them, had no place in it when it was made again
-    | 'deckOver' // boards of a deck `value` mm over the doorstep: the ground is too near
+    | 'terraceOver' // boards of a deck `value` mm over the doorstep: the ground is too near
     | 'noSteps' // no room for stairs from a deck that wants some
     | 'handrail' // stairs with so many steps want one
     | 'highSide'; // level of the highest point

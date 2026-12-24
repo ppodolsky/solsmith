@@ -1,6 +1,6 @@
 import type { Json, Query } from '@buildkit/script';
 import { boundsOf, itemPoints, memberLength, panelArea } from '../model/geometry';
-import { roofBases } from '../generate/start';
+import { roofBases } from '../generate/bases';
 import { materialName } from '../materials/materials';
 import type { FramingModel, Item } from '../model/model';
 import { countFixings, jointRows, jointsUnder } from '../joints';

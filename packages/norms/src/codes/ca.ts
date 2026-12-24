@@ -1,4 +1,4 @@
-import { heavier, snowOnDeck } from '../deck';
+import { heavier, snowOnTerrace } from '../terrace';
 import { NBC2020 } from '../library';
 import { interpolate, maxBy, n, onPlan, rowAt, total } from '../math';
 import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
@@ -38,9 +38,12 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     ];
     designs.push({ kind: 'down', ...maxBy(cases, (c) => c.value), ref: { doc, clause: '4.1.3.2' } });
     if (s.use === 'terrace' && site.snow != null) {
-      const snow = snowOnDeck('ca', site.snow, site.rain ?? 0);
+      const snow = snowOnTerrace('ca', site.snow, site.rain ?? 0);
       loads.push({ kind: 'snow', ...snow });
-      heavier(designs, F.dead * dead + F.live * snow.value, `${F.dead} × ${n(dead)} + ${F.live} × ${n(snow.value)}`);
+      designs[0] = heavier(designs[0]!, {
+        value: F.dead * dead + F.live * snow.value,
+        how: `${F.dead} × ${n(dead)} + ${F.live} × ${n(snow.value)}`,
+      });
     }
     return { loads, designs, uneven, notes };
   }

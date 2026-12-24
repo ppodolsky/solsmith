@@ -5,7 +5,7 @@ import { finished, refitted } from '../design';
 import { SpecError } from '../generate/builder';
 import { jointsOf } from '../joints';
 import { emptyModel, type FramingModel, type Item, type Member } from '../model/model';
-import { changedByHand } from './build';
+import { changedByHand } from './made';
 import { cheaper, wholeOf } from './cheapen';
 import { BUILDING, type Project } from './index';
 import { finder } from './read';

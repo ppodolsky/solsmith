@@ -1,5 +1,6 @@
 import { ZERO } from '@buildkit/geometry/vec3';
-import { groupBase, roofOn, usualPiles, usualRoof, type RoofBase, type RoofChoice } from '../generate/start';
+import { groupBase, type Base } from '../generate/bases';
+import { roofOn, usualPiles, usualRoof, type RoofChoice } from '../generate/start';
 import { warmRoof } from '../generate/pies';
 import { spread } from '../generate/layout';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
@@ -250,9 +251,9 @@ function pilesFor({ model, find }: OnSite, start: HouseSpec, house: string | nul
   if (!start.bay || !start.joist || start.base) return null;
   const own = model.groups.find((g) => g.made?.by === 'piles' && g.made.with.under === house);
   const was = own?.made?.with as unknown as PileFieldSpec | undefined;
-  const field = (base: RoofBase) => {
+  const field = (base: Base) => {
     const usual = usualPiles(model, find, base);
     return was ? { ...usual, material: was.material, length: was.length, cap: was.cap } : usual;
   };
-  return { group: own?.id, under: (base: RoofBase) => generatePiles(field(base), find, PILES, PILES) };
+  return { group: own?.id, under: (base: Base) => generatePiles(field(base), find, PILES, PILES) };
 }

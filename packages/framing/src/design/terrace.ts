@@ -1,6 +1,6 @@
 import { vec } from '@buildkit/geometry/vec3';
-import { buildDeck, placed, type Placed, type TerraceChoice } from '../generate/decks';
-import type { RoofBase } from '../generate/start';
+import { frameTerrace, placeTerrace, type PlacedTerrace, type TerraceChoice } from '../generate/terrace-choice';
+import type { Base } from '../generate/bases';
 import { openingsIn } from '../generate/terrace';
 import { spread } from '../generate/layout';
 import { isWood } from '../materials/materials';
@@ -26,7 +26,7 @@ const MOST_PLIES = 3;
 export function terracePlan(
   on: OnSite,
   start: TerraceChoice,
-  base: RoofBase | null,
+  base: Base | null,
   own: string | undefined,
   without: ReadonlySet<string>,
 ): Plan<TerraceChoice> {
@@ -34,18 +34,18 @@ export function terracePlan(
   const open = (f: string) => !fixed.has(f);
   const id = own ?? ID;
   // where it is does not depend on what it is made of, as long as that is as high
-  const known = new Map<string, Placed>();
+  const known = new Map<string, PlacedTerrace>();
   const high = (m: string) => {
     const stick = find(m);
     return stick?.kind === 'stick' ? stick.height : 0;
   };
-  const place = (c: TerraceChoice): Placed => {
+  const place = (c: TerraceChoice): PlacedTerrace => {
     const key = `${high(c.joist)} ${high(c.beam)} ${c.piles.length}`;
-    const seen = known.get(key) ?? placed(model, find, base, c, id);
+    const seen = known.get(key) ?? placeTerrace(model, find, base, c, id);
     known.set(key, seen);
     return seen;
   };
-  const build = (c: TerraceChoice) => buildDeck(place(c), find, c, ID, ID);
+  const build = (c: TerraceChoice) => frameTerrace(place(c), find, c, ID, ID);
 
   const { outline, spec, drop } = place(start);
   const across = spec.fields.map(({ rect: r, along }) => (along === 'x' ? r.y1 - r.y0 : r.x1 - r.x0));

@@ -4,7 +4,7 @@ import { boundsOf, itemPoints } from '../model/geometry';
 import type { FramingModel, Grip, Item, Made } from '../model/model';
 import { posed, posedItem, undone, type Pose } from '../model/pose';
 import { piecesOf } from '../model/recipes';
-import { poseOf } from './build';
+import { poseOf } from './made';
 import { finder } from './read';
 
 /**

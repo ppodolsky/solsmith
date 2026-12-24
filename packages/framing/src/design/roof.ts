@@ -7,7 +7,8 @@ import { SpecError } from '../generate/builder';
 import { fixingPlaces, MIN_POST_WIDTH } from '../generate/fixings';
 import { generateRoof } from '../generate/roof';
 import { standingOn } from '../generate/place';
-import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofBase, type RoofChoice } from '../generate/start';
+import type { Base } from '../generate/bases';
+import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofChoice } from '../generate/start';
 import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
 import { presetOf } from '../materials/presets';
 import { regionOf } from '../prices';
@@ -107,7 +108,7 @@ export function nearby(
 }
 
 /** Everything that is open about a roof on something. */
-export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: ReadonlySet<string> = new Set()): Plan<RoofWish> {
+export function roofPlan(on: OnSite, base: Base, start: RoofWish, without: ReadonlySet<string> = new Set()): Plan<RoofWish> {
   const { model, find, fixed } = on;
   const { ground, ...plain } = start;
   const open = (field: string) => !fixed.has(field);

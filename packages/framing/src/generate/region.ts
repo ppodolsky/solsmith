@@ -13,6 +13,9 @@ export const rectOf = (points: readonly Flat[]): Rect => {
   return { x0: Math.min(...x), y0: Math.min(...y), x1: Math.max(...x), y1: Math.max(...y) };
 };
 
+/** Whether two of them share more than an edge. */
+export const overlap = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
 /** Sides of something, seen from its front. */
 export const SIDES = ['front', 'right', 'back', 'left'] as const;
 export type Side = (typeof SIDES)[number];
@@ -29,7 +32,7 @@ export interface Field {
  * with the corners where two of them meet. Fields are `joint` apart, and boards run along the thing.
  * Something shorter than `least` leaves no part of its own at its sides: it stands in one surface then.
  */
-export function round(thing: Rect, sides: readonly Side[], wide: number, gap: number, joint: number, least = 0): Field[] {
+export function fieldsAround(thing: Rect, sides: readonly Side[], wide: number, gap: number, joint: number, least = 0): Field[] {
   const has = (s: Side) => sides.includes(s);
   const inner = { x0: thing.x0 - gap, y0: thing.y0 - gap, x1: thing.x1 + gap, y1: thing.y1 + gap };
   // front and back go round the corners, left and right fit between them

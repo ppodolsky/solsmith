@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FREE, freeOf, hasLoads, worked, type Choice, type Design, type FramingModel, type Made, type RoofBase } from '@buildkit/framing';
+import { FREE, freeOf, hasLoads, worked, type Choice, type Design, type FramingModel, type Made, type Base } from '@buildkit/framing';
 import { inTurns } from '@/lib/turns';
 import { findIn } from '@/project/store';
 
 /** Where something is worked out: the model it goes into, what it goes on, and what it takes the place of. */
 export interface Around {
   readonly model: FramingModel;
-  readonly base?: RoofBase;
+  readonly base?: Base;
   readonly instead?: string;
 }
 

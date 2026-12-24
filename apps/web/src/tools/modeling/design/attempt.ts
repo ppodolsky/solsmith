@@ -39,7 +39,7 @@ export function useTrial() {
       const why = e.cause;
       const failed = { made: null, model: null };
       if (!(why instanceof SpecError)) return { ...failed, error: t('specError.other') };
-      const key = `specError.${why.code}${why.code === 'terraceBlocked' && !why.about ? 'By' : ''}` as 'specError.pitch';
+      const key = `specError.${why.code}` as 'specError.pitch';
       const [least, most] = LIMITS[why.code as keyof typeof LIMITS] ?? [0, 0];
       return {
         ...failed,

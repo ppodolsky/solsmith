@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { partName, piecesOf, recipeOf, type FramingModel, type Group, type Item, type Recipe, type RoofBase } from '@buildkit/framing';
+import { partName, piecesOf, recipeOf, type FramingModel, type Group, type Item, type Recipe, type Base } from '@buildkit/framing';
 import { useMaterialLanguage } from '../model/derived';
 import { useEditor } from '../model/editor';
 import { useProject } from '@/project/store';
@@ -27,7 +27,7 @@ export function useTitleOf(): (items: readonly Item[]) => string {
 }
 
 /** What a container or a house is called where one is chosen. */
-export const baseName = (t: TFunction<'framing'>, b: Pick<RoofBase, 'name' | 'isBox'>): string =>
+export const baseName = (t: TFunction<'framing'>, b: Pick<Base, 'name' | 'isBox'>): string =>
   b.isBox ? t('role.box', { name: b.name }) : b.name;
 
 /** What a group is called; piles and containers of the drawing are one, named by the app. */

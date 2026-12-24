@@ -1,6 +1,7 @@
 import { FOOT, INCH, MPH, PSF } from '@buildkit/geometry/units';
 import type { Language, Verb } from '@buildkit/script';
-import { DESIGNS, reframed } from './build';
+import { DESIGNS } from './build';
+import { reframed } from './made';
 import { GROUND_QUERIES } from './ground';
 import { OBJECT_QUERIES } from './objects';
 import { recipeVerbs } from './recipe';
@@ -10,7 +11,9 @@ import type { Project } from './state';
 import { WARMTH_QUERIES } from './warmth';
 import { VERBS, type VerbName } from './verbs';
 
-export { changedByHand, difference, layersFrom, reframed, warmed } from './build';
+export { layersFrom, warmed } from './build';
+export { difference } from './choices';
+export { changedByHand, reframed } from './made';
 export { cheaper, wholeOf, type Cheaper, type Swap, type SwapSize } from './cheapen';
 export { known, placeFor } from './objects';
 export { pullsOf, type Pull, type Pulled } from './pull';

@@ -1,4 +1,4 @@
-import { combinationsOf, deckRules, IRC_DECK, TIMBER, type Ref } from '@buildkit/norms';
+import { combinationsOf, terraceRules, IRC_DECK, TIMBER, type Ref } from '@buildkit/norms';
 import { groundOf } from '../model/ground';
 import { isUpright, itemPoints, memberLength, boundsOf, type Bounds } from '../model/geometry';
 import { isWood, type StickMaterial } from '../materials/materials';
@@ -59,7 +59,7 @@ function decksIn(boards: readonly Laid[]): Laid[][] {
   return decks.map((d) => d.boards);
 }
 
-export interface Decks {
+export interface Terraces {
   readonly surfaces: readonly Regulated[];
   /** Everything they are made of, whose weight is in them. */
   readonly taken: ReadonlySet<string>;
@@ -67,7 +67,7 @@ export interface Decks {
 const OF_DECKS: readonly Member['role'][] = ['decking', 'joist', 'beam', 'fascia', 'rail', 'step'];
 
 /** The terraces of a model as surfaces that the code has a load for. */
-export function decksOf(model: Part, find: Find): Decks {
+export function terracesIn(model: Part, find: Find): Terraces {
   const decks = decksIn(laidIn(model, find));
   if (!decks.length) return { surfaces: [], taken: new Set() };
   // the frame, the railing and the stairs of a terrace weigh on it, wherever they are
@@ -134,7 +134,7 @@ interface On {
 }
 
 /** Boards under a foot, and the posts of the railing under a push, of these terraces. */
-export function deckParts(surfaces: readonly { readonly r: Regulated }[], on: On) {
+export function terraceParts(surfaces: readonly { readonly r: Regulated }[], on: On) {
   const { model, find } = on;
   const ids = new Set(surfaces.flatMap((x) => x.r.ids));
   const boards = laidIn(model, find).filter((b) => ids.has(b.s.m.id));
@@ -151,7 +151,7 @@ const HOW = (...parts: readonly (number | string)[]) => parts.map((p) => (typeof
 const MOMENT = { alone: 1 / 4, along: 0.2 } as const;
 /** Bending of a board that lies flat, by a foot between its supports. */
 function trodden(mat: StickMaterial, span: number, id: string, part: number, { site, grade, margin, airOf }: On): Check | null {
-  const { spot } = deckRules(site.code);
+  const { spot } = terraceRules(site.code);
   if (!spot || !isWood(mat)) return null;
   const factor = Math.max(...combinationsOf(site.code).strength.map((c) => c.live('terrace')));
   const timber = TIMBER[site.code].resist({ width: mat.height, height: mat.width, shared: false }, grade, 0, 'live', airOf(id));
@@ -205,7 +205,7 @@ function railOf(own: readonly Stick[], { site, grade, margin, airOf }: On): { re
   if (!posts.length || !joist || !boards.length) return null;
   const top = Math.max(...boards.map(({ m, mat }) => m.start.z + mat.width / 2));
   const under = top - boards[0]!.mat.width;
-  const { push } = deckRules(site.code);
+  const { push } = terraceRules(site.code);
   const factor = Math.max(...combinationsOf(site.code).strength.map((c) => c.live('terrace')));
   const apart = widest(posts.map(({ m }) => m));
   const force = factor * margin * Math.max((push.line * apart) / 1000, push.one); // kN

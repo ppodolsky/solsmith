@@ -6,8 +6,8 @@ import { isMadeOn, isWhole, poseWith } from '../model/recipes';
 import { after, facingAbout, posedItem, posedPlan, undone, type Facing, type Pose } from '../model/pose';
 import { choicesAt, facingOf, placeOn, poseAt, standingOn, type PlacedAs } from './place';
 import { withClamps } from '../model/edit';
-import { baseNamed } from './bases';
-import { baseAmong } from './start';
+import { anyBase } from './bases';
+import { baseAmong } from './bases';
 
 /** Moving, turning and mirroring: one way for whatever there is, made as a whole or not. */
 
@@ -70,7 +70,7 @@ export function carried(model: Model, ids: ReadonlySet<string>, move: Pose, find
   /** What is on something, as seen from that. */
   const movedOn = <G extends Pick<Group, 'made'>>(g: G): G => {
     const on = madeOn(g);
-    const [from, to] = [model, stand].map((m) => (on === undefined ? undefined : baseNamed(m, find, on)?.standing));
+    const [from, to] = [model, stand].map((m) => (on === undefined ? undefined : anyBase(m, find, on)?.standing));
     if (!from || !to) return g;
     const place = placeOn(to, after(move, standingOn(from, g.made!.with.place as PlacedAs | undefined)));
     return { ...g, made: withPlace(g.made!, place ? { place } : {}) };

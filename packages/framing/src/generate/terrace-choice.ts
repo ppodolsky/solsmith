@@ -1,4 +1,4 @@
-import { deckRules, type DeckRules } from '@buildkit/norms';
+import { terraceRules, type TerraceRules } from '@buildkit/norms';
 import type { Flat } from '@buildkit/geometry';
 import { vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 import type { Material, StickMaterial } from '../materials/materials';
@@ -14,8 +14,9 @@ import { SpecError, type Generated, type Note } from './builder';
 import type { PileUnder } from './fixings';
 import { obstaclesIn, type Obstacle } from './obstacles';
 import { poseAt, standingOn, type PlacedAs } from './place';
-import { fieldsOf, isSquare, rectOf, round, type Field, type Rect, type Side } from './region';
-import { pileUnder, roundFor, type RoofBase } from './start';
+import { overlap, fieldsOf, isSquare, rectOf, fieldsAround, type Field, type Rect, type Side } from './region';
+import type { Base } from './bases';
+import { pileUnder, roundFor } from './start';
 import { boardsIn, generateTerrace, highest, lowest, TERRACE, turned, type TerraceSpec } from './terrace';
 
 /**
@@ -59,11 +60,9 @@ export interface TerraceChoice {
   readonly stringer: string;
   readonly tread: string;
 }
-/** What of it is made of sticks. */
-export const TERRACE_STICKS = ['decking', 'joist', 'beam', 'railPost', 'railBar', 'railCap', 'stringer', 'tread'] as const;
 
 /** mm. */
-export const DECKS = {
+export const SPACES = {
   /** Between a deck and what it goes round. */
   gap: 25,
   /** Its boards under a doorstep, so that rain and snow stay out, and under what swings over them. */
@@ -108,7 +107,7 @@ export function usualTerrace(
     outline: null,
     sides: ['front'],
     width: size(isBeside ? 2000 : 3000),
-    height: isBeside ? null : size(DECKS.height),
+    height: isBeside ? null : size(SPACES.height),
     decking,
     joist: like(45, 145),
     joistSpacing: Math.min(reach, d.joistSpacing),
@@ -116,7 +115,7 @@ export function usualTerrace(
     plies: 2,
     beams: 2,
     bay: size(1500),
-    piles: pileUnder(model, find, d.pile, DECKS.height),
+    piles: pileUnder(model, find, d.pile, SPACES.height),
     trimmers: 1,
     frame: null,
     railing: null,
@@ -130,7 +129,7 @@ export function usualTerrace(
 }
 
 /** A terrace as it is to be built: all but how its joists go. */
-export interface Placed {
+export interface PlacedTerrace {
   readonly spec: Omit<TerraceSpec, 'frame'>;
   /** Its boards over the doorstep, mm; 0 when they are not. */
   readonly over: number;
@@ -143,7 +142,7 @@ export interface Placed {
 type Site = Pick<FramingModel, 'items' | 'groups' | 'preset' | 'site' | 'land'>;
 
 /** Where a terrace is, what is in its way, and what the code wants of it. `own`: its group, which is not in its own way. */
-export function placed(model: Site, find: Find, base: RoofBase | null, c: TerraceChoice, own: string): Placed {
+export function placeTerrace(model: Site, find: Find, base: Base | null, c: TerraceChoice, own: string): PlacedTerrace {
   const board = find(c.decking);
   if (board?.kind !== 'stick') throw new SpecError('needsStick');
   const joint = board.deck?.gap[0] ?? 5;
@@ -164,14 +163,14 @@ export function placed(model: Site, find: Find, base: RoofBase | null, c: Terrac
     const at: Pose = { ...about, by: { ...about.by, z: level } };
     const seen = obstaclesIn(itemsOfBase(model, base.key), find, at, EVERYWHERE, { from: -300, to: 1000 });
     // foundations and what lies round them are wider than what stands on them
-    const all = seen.filter((o) => o.ring.some(([x, y]) => o.to + level > land(...onLand(at, x, y)) + DECKS.lies));
+    const all = seen.filter((o) => o.ring.some(([x, y]) => o.to + level > land(...onLand(at, x, y)) + SPACES.lies));
     if (!all.length) throw new SpecError('terraceSides');
-    return round(rectOf(all.flatMap((o) => o.ring)), c.sides, width, DECKS.gap, joint, TERRACE.least);
+    return fieldsAround(rectOf(all.flatMap((o) => o.ring)), c.sides, width, SPACES.gap, joint, TERRACE.least);
   };
   // whole boards, so that sides end alike where they meet
   const { width } = boardsIn(c.width, board);
   const bottom = about.by.z;
-  const fields = around(wants.level ?? bottom + DECKS.height);
+  const fields = around(wants.level ?? bottom + SPACES.height);
   const outline = rectOf(fields.flatMap(({ rect: r }): Flat[] => [[r.x0, r.y0], [r.x1, r.y1]])); // prettier-ignore
 
   const level = (x: number, y: number) => land(...onLand(lying, x, y));
@@ -179,11 +178,11 @@ export function placed(model: Site, find: Find, base: RoofBase | null, c: Terrac
   const low = Math.min(...fields.map((f) => lowest(f.rect, level)));
   const top = (): number => {
     if (c.height !== null) return high + c.height + (base ? 0 : lying.by.z);
-    if (wants.level === undefined) return high + DECKS.height;
+    if (wants.level === undefined) return high + SPACES.height;
     // nothing of it is where doors swing, if the ground lets it be so low
-    const rooms = wants.free.filter((r) => fields.some((f) => isOver(f.rect, rectOf(r.ring))));
-    const least = high + board.width + DECKS.lowest + TERRACE.air;
-    return Math.max(least, Math.min(wants.level - DECKS.below, ...rooms.map((r) => base!.standing.pose.by.z + r.from - DECKS.under)));
+    const rooms = wants.free.filter((r) => fields.some((f) => overlap(f.rect, rectOf(r.ring))));
+    const least = high + board.width + SPACES.lowest + TERRACE.air;
+    return Math.max(least, Math.min(wants.level - SPACES.below, ...rooms.map((r) => base!.standing.pose.by.z + r.from - SPACES.under)));
   };
   const z = Math.round(top());
   const pose: Pose = { ...lying, by: { ...lying.by, z } };
@@ -191,7 +190,7 @@ export function placed(model: Site, find: Find, base: RoofBase | null, c: Terrac
   const drop = z - low;
 
   const { length: pile } = c.piles;
-  const near = grownRect(outline, DECKS.near);
+  const near = grownRect(outline, SPACES.near);
   const levels = [-pile - drop, low - z, high - z, ...frameLevels(find, c), 0, 1000];
   const cuts = [...new Set(levels.map(Math.round))].sort((a, b) => a - b);
   const others = model.items.filter((i) => i.group !== own);
@@ -202,7 +201,7 @@ export function placed(model: Site, find: Find, base: RoofBase | null, c: Terrac
     const ring = r.ring.map((p): Flat => ownAxes(base!.standing.pose, pose, p));
     return { ring, from: r.from + up, to: r.to + up, id: base!.key, isRoom: true };
   });
-  const rules = deckRules(codeOf(model), drop);
+  const rules = terraceRules(codeOf(model), drop);
   return {
     outline,
     height: z - Math.round(high),
@@ -222,7 +221,6 @@ export function placed(model: Site, find: Find, base: RoofBase | null, c: Terrac
 }
 const EVERYWHERE: Rect = { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 };
 const grownRect = (r: Rect, by: number): Rect => ({ x0: r.x0 - by, y0: r.y0 - by, x1: r.x1 + by, y1: r.y1 + by });
-const isOver = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 const codeOf = (model: Site) => model.site?.code ?? usualCode(model.preset);
 
 function outlineOf({ outline, length, width }: TerraceChoice): readonly Flat[] {
@@ -243,22 +241,22 @@ function ownAxes(from: Pose, to: Pose, [x, y]: Flat): Flat {
   const p = posed(undone(to), posed(from, vec(x, y, 0)));
   return [p.x, p.y];
 }
-function railOf({ railing, railPost: post, railBar: bar, railCap: cap }: TerraceChoice, { guard }: DeckRules): TerraceSpec['rail'] {
+function railOf({ railing, railPost: post, railBar: bar, railCap: cap }: TerraceChoice, { guard }: TerraceRules): TerraceSpec['rail'] {
   if (railing === false) return null;
   const { height, opening, from } = guard;
   return { height, opening, from: railing ? 0 : from, post, bar, cap };
 }
-function stepsOf({ steps, stringer, tread }: TerraceChoice, { stairs }: DeckRules): TerraceSpec['steps'] {
+function stepsOf({ steps, stringer, tread }: TerraceChoice, { stairs }: TerraceRules): TerraceSpec['steps'] {
   if (steps === false) return null;
   const { rise, going, width } = stairs;
   return { ...(typeof steps === 'string' && { side: steps }), rise, going, width, stringer, tread };
 }
 
 /** A terrace as it is chosen, in the drawing. */
-export function buildDeck({ spec: at, over }: Placed, find: Find, c: TerraceChoice, id: string, name: string): Generated {
+export function frameTerrace({ spec: at, over }: PlacedTerrace, find: Find, c: TerraceChoice, id: string, name: string): Generated {
   const spec = { ...at, ...frameOf(c) };
   const made = framed(spec, c.frame, find, id, name);
-  const notes: Note[] = [...made.notes, ...(over ? [{ code: 'deckOver', value: over } as const] : [])];
+  const notes: Note[] = [...made.notes, ...(over ? [{ code: 'terraceOver', value: over } as const] : [])];
   return { ...made, notes };
 }
 /** What of a terrace does not change where it is. */
@@ -266,8 +264,8 @@ const frameOf = ({ joist, joistSpacing, beam, plies, beams, bay, piles, trimmers
   ...{ joist, joistSpacing, beam, plies, beams, bay, piles, trimmers },
 });
 /** The same from the choices alone. */
-export const deckOf = (model: Site, find: Find, base: RoofBase | null, c: TerraceChoice, id: string, name: string): Generated =>
-  buildDeck(placed(model, find, base, c, id), find, c, id, name);
+export const terraceOf = (model: Site, find: Find, base: Base | null, c: TerraceChoice, id: string, name: string): Generated =>
+  frameTerrace(placeTerrace(model, find, base, c, id), find, c, id, name);
 /** Joists lie on the beams where the ground leaves room for both, and nothing is in the way of that; boards turn where piles have no room. */
 function framed(spec: Omit<TerraceSpec, 'frame'>, frame: TerraceChoice['frame'], find: Find, id: string, name: string): Generated {
   const wide = Math.max(...spec.fields.map(({ rect: r, along }) => (along === 'x' ? r.y1 - r.y0 : r.x1 - r.x0)));

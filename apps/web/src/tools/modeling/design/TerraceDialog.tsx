@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import {
   act,
   baseFor,
-  baseNamed,
+  anyBase,
   difference,
   newBases,
   nextBase,
   pileUnder,
-  placed,
+  placeTerrace,
   roofBases,
   SIDES,
   SpecError,
@@ -18,7 +18,7 @@ import {
   type FramingModel,
   type Group,
   type Material,
-  type RoofBase,
+  type Base,
   type Side,
   type TerraceChoice,
 } from '@buildkit/framing';
@@ -43,9 +43,9 @@ const NEW = 'new:20-standard';
 const isBoard = (m: Material) => m.kind === 'stick' && !!m.deck;
 
 /** How high its boards come out over the ground, if they can be anywhere. */
-function heightOf(model: FramingModel, base: RoofBase | null, spec: Spec, id: string): number | null {
+function heightOf(model: FramingModel, base: Base | null, spec: Spec, id: string): number | null {
   try {
-    return placed(model, find, base, spec, id).height;
+    return placeTerrace(model, find, base, spec, id).height;
   } catch (e) {
     if (e instanceof SpecError) return null;
     throw e;
@@ -66,7 +66,7 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
     // anything else that is selected as a whole will do as well
     const items = model.items.filter((i) => selection.includes(i.id));
     const whole = wholeOf(items, model);
-    const base = whole && !whole.made && baseNamed(model, find, whole.id);
+    const base = whole && !whole.made && anyBase(model, find, whole.id);
     return base ? { ...base, name: groupName(whole) } : undefined;
   });
   const [baseKey, setBaseKey] = useState(() => (group ? ((group.made!.with.on as string | undefined) ?? ALONE) : (picked?.key ?? ALONE)));
@@ -80,7 +80,7 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
   const around = useMemo((): Around | null => {
     const instead = group ? { instead: group.id } : {};
     if (baseKey === ALONE) return { model, ...instead };
-    const there = baseNamed(model, find, baseKey);
+    const there = anyBase(model, find, baseKey);
     const at = there ? { model, base: there } : baseFor(model, find, baseKey, () => 'new');
     return at && { ...at, ...instead };
   }, [model, baseKey, group]);

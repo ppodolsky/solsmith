@@ -1,6 +1,6 @@
 import { PSF } from '@buildkit/geometry/units';
 import { describe, expect, it } from 'vitest';
-import { CODE_IDS, deckRules, emptySite, loadsOn, type CodeId, type Site } from './index';
+import { CODE_IDS, terraceRules, emptySite, loadsOn, type CodeId, type Site } from './index';
 
 const run = (code: CodeId, at: Partial<Site> = {}) => {
   const r = loadsOn(
@@ -48,16 +48,16 @@ describe('a terrace under the sky, by hand', () => {
 
 describe('railings and stairs of a deck', () => {
   it('Canada asks for a higher one over a drop of 1.8 m', () => {
-    expect(deckRules('ca', 1800).guard).toMatchObject({ from: 600, height: 900, opening: 100 });
-    expect(deckRules('ca', 1801).guard.height).toBe(1070);
+    expect(terraceRules('ca', 1800).guard).toMatchObject({ from: 600, height: 900, opening: 100 });
+    expect(terraceRules('ca', 1801).guard.height).toBe(1070);
   });
   it('the USA from 30 in on, 36 in high, against 200 lbf', () => {
-    expect(deckRules('us').guard).toMatchObject({ from: 762, height: 914 });
-    expect(deckRules('us').push).toMatchObject({ line: 0, one: 0.89 });
+    expect(terraceRules('us').guard).toMatchObject({ from: 762, height: 914 });
+    expect(terraceRules('us').push).toMatchObject({ line: 0, one: 0.89 });
   });
   it('Russia and Europe say what a railing bears, and where they have no rule none is claimed', () => {
-    expect(deckRules('ru').push.line).toBe(0.5);
-    expect(deckRules('eu').push.line).toBe(0.5);
-    for (const code of ['ru', 'eu'] as const) expect([deckRules(code).guard.ref, deckRules(code).stairs.ref]).toEqual([null, null]);
+    expect(terraceRules('ru').push.line).toBe(0.5);
+    expect(terraceRules('eu').push.line).toBe(0.5);
+    for (const code of ['ru', 'eu'] as const) expect([terraceRules(code).guard.ref, terraceRules(code).stairs.ref]).toEqual([null, null]);
   });
 });

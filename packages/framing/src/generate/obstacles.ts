@@ -5,7 +5,7 @@ import type { Item, Role } from '../model/model';
 import { posed, undone, type Pose } from '../model/pose';
 import type { Vec3 } from '@buildkit/geometry/vec3';
 import type { Solid } from '../model/solid';
-import { rectOf, type Rect } from './region';
+import { overlap, rectOf, type Rect } from './region';
 
 /**
  * Something that stands where a frame is to go: nothing but its outline in plan over some heights,
@@ -75,7 +75,7 @@ export function obstaclesIn(items: readonly Item[], find: Find, pose: Pose, over
     const ring = outlineIn(own, inner);
     if (ring.length < 3) return [];
     const r = rectOf(ring);
-    if (r.x0 >= over.x1 || r.x1 <= over.x0 || r.y0 >= over.y1 || r.y1 <= over.y0) return [];
+    if (!overlap(r, over)) return [];
     const z = own.positions.map((p) => p.z);
     return [
       {

@@ -31,7 +31,7 @@ import type { FramingModel, LoadSite, Panel } from '../model/model';
 import { BOTH_WALLS, RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
 import type { AirOf } from './damp';
-import { deckParts } from './decks';
+import { terraceParts } from './terraces';
 import { needsOf } from './needs';
 import type { PileLoad } from './piles';
 import type { Regulated } from './regulated';
@@ -384,7 +384,7 @@ export class Floors implements Shared {
       });
     parts.push(...solids);
     const decks = g.floors.filter(isTerrace);
-    const onDecks = decks.length ? deckParts(decks, { model, site, find: this.on.find, grade, margin, airOf: this.on.airOf }) : null;
+    const onDecks = decks.length ? terraceParts(decks, { model, site, find: this.on.find, grade, margin, airOf: this.on.airOf }) : null;
     if (onDecks) parts.push(...onDecks.parts);
 
     // ---- what it stands on

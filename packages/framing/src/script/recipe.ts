@@ -6,7 +6,7 @@ import { asMade } from '../generate/place';
 import type { FramingModel, Grip, Group, Item, Made, Recipe } from '../model/model';
 import type { Pose } from '../model/pose';
 import { piecesOf } from '../model/recipes';
-import { changedByHand, editsKept, followed, redoneWith } from './build';
+import { changedByHand, editsKept, followed, redoneWith } from './made';
 import { checked, finder, idsOf, optionsOf, pointIn, textOf } from './read';
 import { readGrips } from '../file/file';
 import { prune, withRecipes, type Project } from './state';

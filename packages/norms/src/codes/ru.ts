@@ -1,5 +1,5 @@
 import { RAD } from '@buildkit/physics';
-import { heavier, snowOnDeck } from '../deck';
+import { heavier, snowOnTerrace } from '../terrace';
 import { SP20 } from '../library';
 import { interpolate, maxBy, n, onPlan, rowAt, total, unevenLine } from '../math';
 import type { Code, Design, District, Load, NoteCode, Site, Surface } from '../types';
@@ -59,9 +59,9 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
     const f = q < 2 ? LIVE.light : LIVE.heavy;
     designs.push({ kind: 'down', value: heavy + f * q, how: `${n(heavy)} + ${f} × ${n(q)}`, ref: { doc, clause: '(6.1), 8.2.7' } });
     if (s.use === 'terrace' && site.snow != null) {
-      const snow = snowOnDeck('ru', site.snow, 0);
+      const snow = snowOnTerrace('ru', site.snow, 0);
       loads.push({ kind: 'snow', ...snow });
-      heavier(designs, heavy + SNOW * snow.value, `${n(heavy)} + ${SNOW} × ${n(snow.value)}`);
+      designs[0] = heavier(designs[0]!, { value: heavy + SNOW * snow.value, how: `${n(heavy)} + ${SNOW} × ${n(snow.value)}` });
     }
     return { loads, designs, uneven, notes };
   }
