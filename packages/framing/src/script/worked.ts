@@ -1,5 +1,5 @@
 import { outcome, ScriptError, type Json } from '@buildkit/script';
-import { choices, FREE, hasLoads, holds, wishAgain, worked, type Choice, type Design, type Wish } from '../design';
+import { choices, FREE, freeOf, hasLoads, holds, wishAgain, worked, type Choice, type Design, type Wish } from '../design';
 import type { FramingModel, Made } from '../model/model';
 import { moneyOf } from '../prices';
 import { SAFETY, safetyAsked } from '../strength';
@@ -54,7 +54,10 @@ export function autoIn(by: Made['by'], given: Given, made?: Made): Auto {
   const own = safety === undefined ? (made?.with.safety as number | undefined) : (safety ?? undefined);
   const how = { said, ...(own !== undefined && { safety: own }) };
   if (auto !== undefined) return { ...how, fields: namesIn(auto, by), isAsked: false };
-  const before = made ? autoOf(made) : [];
+  const then = made ? autoOf(made) : [];
+  // what it did not have then may be there now: joists in place of a slab
+  const had = made ? freeOf(by, made.with) : [];
+  const before = then.length ? [...then, ...FREE[by].filter((f) => !had.includes(f))] : [];
   const was = safety === null ? [] : before.length || (made && safety === undefined) ? before : FREE[by];
   const fields = FREE[by].filter((f) => (was.includes(f) || freed.includes(f)) && !(f in said));
   return { ...how, fields, isAsked: fields.length > 0 || (!!made && before.length > 0) };
@@ -111,7 +114,10 @@ export function solved(
   auto: Auto,
   around: Pick<Wish, 'base' | 'instead'> = {},
 ): Solved {
-  const { fields, isAsked, safety } = auto;
+  const { isAsked, safety } = auto;
+  const free = freeOf(by, choice);
+  // a history says which were worked out then, and that stays
+  const fields = isAsked ? auto.fields.filter((f) => free.includes(f)) : auto.fields;
   const { auto: _, safety: __, ...bare } = choice;
   const plain = { ...bare, ...(safety !== undefined && { safety }) };
   const as = (c: Choice, design?: Json): Solved => {
@@ -120,9 +126,9 @@ export function solved(
     const found = isAsked || fields.length ? json({ ...(isAsked && cameOut(plain, c, fields)), auto: fields }) : {};
     return { choice: { ...c, ...names }, found: found as Given, ...(design !== undefined && { design }) };
   };
-  if (!isAsked || !fields.length) return as(plain);
+  if (!isAsked || !auto.fields.length) return as(plain);
   if (!hasLoads(model)) return as(plain, UNLOADED);
-  const found = outcome(worked({ by, choice: plain, auto: fields, ...around }, model, finder(model)));
+  const found = fields.length && outcome(worked({ by, choice: plain, auto: fields, ...around }, model, finder(model)));
   if (!found) return as(plain, nothingOn(by, model));
   const { best, why } = found;
   // what cannot be put together says so itself when it is built

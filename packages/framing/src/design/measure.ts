@@ -28,6 +28,8 @@ export interface Design<C> {
   readonly volume: number;
   /** Of the part of it that is nearest to its limit, at the margin of safety that was asked for: 1 is the limit. */
   readonly use: number;
+  /** What it makes others cost who follow it, on top of its own cost: piles under a house. */
+  readonly aside: number;
 }
 
 /** What is wrong with it, by the verdicts it has a part in; without those of what is only `along`. */
@@ -155,6 +157,7 @@ export class Measure {
       pieces: sticks.length,
       mass: sticks.reduce((s, i) => s + Object.values(itemMass(i, find)).reduce((a, b) => a + b, 0), 0),
       volume: bought.sticks.reduce((s, t) => s + (isWood(t.material) ? t.boughtVolume : 0), 0),
+      aside: 0,
       use: Math.max(0, ...parts.filter((p) => own.has(p.id)).map((p) => p.use)),
     };
   }

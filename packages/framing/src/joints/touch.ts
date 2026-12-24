@@ -17,10 +17,12 @@ export const JOINT_KINDS = [
   'header', // header or sill between studs
   'plates', // one plate on another
   'cleat', // upright piece beside a beam, which ties it down
+  'plies', // boards of one beam side by side
   'beam', // beam on a post, or a post on a beam
   'rafter', // rafter on a beam or a plate
   'ridge', // rafter against the ridge board
   'tie', // tie beside a rafter
+  'splice', // the piece over a joint of a tie
   'counter', // batten along a rafter
   'batten', // batten across rafters
   'fascia', // board on the ends of rafters
@@ -43,6 +45,8 @@ export interface Joint {
   readonly run: number;
   /** What lies between them, mm: a sheet under counter-battens. */
   readonly gap: number;
+  /** Boards side by side that the post or the pile bears as one beam; `first` or `second` is one of them. */
+  readonly plies?: number;
   /** Fastened through its side, slanted, because `first` is too thick to go through. */
   readonly slanted: boolean;
 }
@@ -131,6 +135,7 @@ const RULES: readonly Rule[] = [
   [['ridge'], ['rafter'], 'ridge'],
   [['rafter'], BEAMS, 'rafter'],
   [['tie'], ['rafter'], 'tie'],
+  [['tie'], ['tie'], 'splice'],
   [['batten'], ['counterBatten', 'rafter'], 'batten'],
   [['counterBatten'], ['rafter'], 'counter'],
   [['fascia'], ['rafter'], 'fascia'],
@@ -152,6 +157,8 @@ const RULES: readonly Rule[] = [
 const THICK = 60; // mm: a plate that a nail still goes through
 const STRAPPED = 90; // mm: a beam as high as that has room for bolts
 const SCREWED = 120; // mm: thicker sticks are not screwed right through
+/** What is made of boards side by side when they touch along their length. */
+const PLIED: readonly Role[] = ['joist', 'beam'];
 const RESTING: readonly Role[] = ['rafter', 'joist'];
 const BATTENS: readonly Role[] = ['batten', 'counterBatten'];
 
@@ -182,7 +189,8 @@ function jointOf(a: Block, b: Block, sheet: number): Joint | null {
     else if (kind === 'stud' && thickness(first, dir) > THICK) {
       swap();
       slanted = true;
-    } else if (kind === 'rim') {
+    } else if (parallel && isLevel && PLIED.includes(first.m.role) && first.m.role === second.m.role) kind = 'plies';
+    else if (kind === 'rim') {
       if (parallel) return null;
       // through the one that lies across the end of the other
       if (Math.abs(dot(first.axes[0], dir)) > 0.9) swap();
@@ -265,9 +273,43 @@ export function jointsOf(model: Pick<FramingModel, 'items'>, find: Find): Joint[
       if (joint) found.push(joint);
     }
   });
-  return [...found, ...solesOf(blocks.map((x) => x.b), found)]; // prettier-ignore
+  const all = asOne(found);
+  return [...all, ...solesOf(blocks.map((x) => x.b), all)]; // prettier-ignore
 }
 const [X, Y, Z] = [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
+
+/** Boards of one beam bear on a post or a pile together: one joint for all of them, in the middle. */
+function asOne(joints: readonly Joint[]): readonly Joint[] {
+  const beside = new Set(
+    joints.flatMap((j) => (j.kind === 'plies' ? [`${j.first.id}/${j.second!.id}`, `${j.second!.id}/${j.first.id}`] : [])),
+  );
+  if (!beside.size) return joints;
+  // what bears in one place, and the boards there that belong together
+  const places = new Map<string, Joint[][]>();
+  const boardIn = ({ kind, first, second }: Joint): Member => (kind === 'pile' || !isLying(first) ? second! : first);
+  const rest = joints.filter((j) => {
+    if ((j.kind !== 'beam' && j.kind !== 'pile') || !isLying(boardIn(j))) return true;
+    const board = boardIn(j);
+    const key = `${j.kind} ${board === j.first ? j.second!.id : j.first.id}`;
+    const all = places.get(key) ?? [];
+    const [own, others] = [[j], [] as Joint[][]];
+    for (const one of all) (one.some((k) => beside.has(`${boardIn(k).id}/${board.id}`)) ? own : (others.push(one), [])).push(...one);
+    places.set(key, [...others, own]);
+    return false;
+  });
+  return [...rest, ...[...places.values()].flat().map((one) => middleOf(one, boardIn))];
+}
+const isLying = ({ start, end }: Member) => Math.abs(end.z - start.z) < 1;
+/** The joint of boards side by side as that of one beam; those that meet end to end over it are one board. */
+function middleOf(one: readonly Joint[], boardIn: (j: Joint) => Member): Joint {
+  const [j] = one as [Joint];
+  const board = boardIn(j);
+  const across = unit(cross(sub(board.end, board.start), j.dir))!;
+  const lines = [...new Set(one.map((k) => Math.round(dot(boardIn(k).start, across))))];
+  if (lines.length < 2) return j;
+  const middle = (Math.min(...lines) + Math.max(...lines)) / 2;
+  return { ...j, at: add(j.at, scale(across, middle - dot(j.at, across))), plies: lines.length };
+}
 const DOWN = { x: 0, y: 0, z: -1 };
 
 /** Bottom plates of walls: with studs on them and no wood under them to be fastened to. */

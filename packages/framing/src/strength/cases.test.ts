@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { Contacts, follow } from '@buildkit/physics';
 import { cornerClamps, generateHouse, PRESETS, vec, type HouseSpec, type Item, type LoadSite, type RoofSpec } from '../index';
 import type { Panel } from '../model/model';
-import { box, check, codes, cover, deck, finder, judgeAll, judgeOne, need, part, roofItems, stick } from './fixture';
+import { box, check, codes, cover, deck, finder, judgeAll, judgeOne, need, part, roofItems, siteOf, stick } from './fixture';
+import type { CodeId } from '@buildkit/norms';
 import { bodiesOf } from './bodies';
+import { judge } from './safety';
 import { regulated, type Regulated } from './regulated';
+import type { Verdict } from './types';
 
 const TOP = box.size.z; // of the container
 const find = finder('ru');
@@ -185,6 +188,50 @@ describe('walls', () => {
     const [calm, windy] = [at(0.17), at(0.6)];
     expect(check(windy, 'wall', 'rack').use / check(calm, 'wall', 'rack').use).toBeCloseTo(0.6 / 0.17, 0);
     expect(check(windy, 'stud', 'bending').value).toBeGreaterThan(2.5 * check(calm, 'stud', 'bending').value);
+  });
+
+  it('hold what nails at the edges of their sheets do, by the nails and the code', () => {
+    const racks = (nailing: number | undefined, code: CodeId = 'ru') => {
+      const items = house({ openings: [], ...(nailing && { nailing }) });
+      return judge({ items }, siteOf(code), find, PRESETS.ru.materials).find((x) => x.r.subject === 'roof')!.v!;
+    };
+    const holds = (v: Verdict) => check(v, 'wall', 'rack').allowed;
+    // SDPWS T 4.3A, 7/16 in, 8d: 670, 980, 1260 and 1640 lb/ft break it, times 0.8 and 0.92 for spruce
+    const PLF = 0.0145939; // kN/m
+    [150, 100, 75, 50].forEach((nails, i) =>
+      expect(holds(racks(nails, 'us'))).toBeCloseTo([670, 980, 1260, 1640][i]! * 0.8 * 0.92 * PLF, 2),
+    );
+    expect(holds(racks(undefined, 'us'))).toBe(holds(racks(150, 'us')));
+    // between two steps it is the wider one that is known
+    expect(holds(racks(90))).toBe(holds(racks(100)));
+
+    // EN 1995-1-1, 9.2.4.2, method A, with 8.2.2 for a 3.3 × 64 nail through 12 mm of OSB into C24, without the rope effect
+    const [d, t] = [3.3, 12];
+    const [fh1, fh2, My] = [65 * d ** -0.7 * t ** 0.1, 0.082 * 350 * d ** -0.3, 0.3 * 600 * d ** 2.6];
+    const beta = fh2 / fh1;
+    const Fv =
+      ((1.05 * fh1 * t * d) / (2 + beta)) * (Math.sqrt(2 * beta * (1 + beta) + (4 * beta * (2 + beta) * My) / (fh1 * d * t * t)) - beta);
+    expect(Fv).toBeCloseTo(701, -1); // N, the least of (8.6)
+    const en = (nails: number) => (((Fv * 1.1) / 1.3) * 1.2) / nails; // kN/m; wind for a moment, 1.2 by 9.2.4.2 (5)
+    for (const nails of [150, 100, 75, 50]) expect(holds(racks(nails, 'eu')) / en(nails)).toBeLessThan(1.03);
+    expect(holds(racks(150, 'eu')) / en(150)).toBeGreaterThan(0.95);
+  });
+
+  it('say which nails would do, and what their ends have to hold', () => {
+    const at = (nailing: number) => judgeOne('ru', house({ nailing }), { wind: 1.5 });
+    const weak = at(150);
+    const { use, closer } = part(weak, 'wall');
+    expect(use).toBeGreaterThan(1);
+    expect(part(at(closer!), 'wall').use).toBeLessThanOrEqual(1);
+    const next = { 100: 150, 75: 100, 50: 75 }[closer as 50 | 75 | 100]!;
+    expect(part(at(next), 'wall').use).toBeGreaterThan(1);
+    // nothing does when the wind is much stronger still
+    expect(part(judgeOne('ru', house(), { wind: 5 }), 'wall').closer).toBeUndefined();
+    // SDPWS (4.3-7) with whole pieces of wall: T = v h, from the sole plate to the top one
+    const ends = need(weak, 'wallEnds')!;
+    expect(ends.down).toBeCloseTo(check(weak, 'wall', 'rack').value, 6);
+    expect(ends.up / ends.down).toBeGreaterThan(2.4);
+    expect(ends.up / ends.down).toBeLessThan(2.5);
   });
 
   it('carry the roof on their studs and headers', () => {

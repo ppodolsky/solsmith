@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fillFor, footOf, type BaseSpec, type CeilingSpec, type HouseChoice, type Material, type UnitMaterial } from '@buildkit/framing';
+import { SDPWS } from '@buildkit/norms';
+import { Switch } from '@/components/ui/switch';
 import { find, useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { Coats } from './Coats';
@@ -13,6 +15,7 @@ interface PartProps {
   /** Says that a size is worked out, see `AutoChip`. */
   readonly chip: (field: string) => ReactNode;
 }
+const NAILED = SDPWS.nailed.value.map(([every]) => every).reverse();
 const BOARDS = ['slab'] as const;
 const FILLS = ['slab', 'bulk'] as const;
 
@@ -27,6 +30,7 @@ const opens = (what: UnitMaterial['opening']) => (m: Material) => m.kind === 'un
 export function WallsPart({ spec, set, chip }: PartProps) {
   const { t } = useTranslation('framing');
   const named = useNamed();
+  const u = useUnits();
   const model = useProject((s) => s.model);
   const kind = spec.wall ?? 'frame';
   const block = kind === 'masonry' ? find(spec.block!) : undefined;
@@ -128,6 +132,16 @@ export function WallsPart({ spec, set, chip }: PartProps) {
         none={t('none')}
         onValue={(sheathing) => set({ sheathing })}
       />
+      {spec.sheathing && (
+        <Choice
+          id="h-nailing"
+          label={t('house.nailing')}
+          value={String(spec.nailing ?? NAILED[0])}
+          onValue={(v) => set({ nailing: Number(v) })}
+          options={NAILED.map((every) => ({ value: String(every), label: t('house.nailed', { value: u.about(every) }) }))}
+          aside={chip('nailing')}
+        />
+      )}
       <Mat
         id="h-insulation"
         label={t('house.insulation')}
@@ -179,7 +193,7 @@ export function UnitFields({ spec, set }: PartProps) {
 }
 
 /** Joists with a subfloor, or a foundation with the floor on it. */
-export function FloorPart({ spec, set, isWarm }: PartProps & { isWarm: boolean }) {
+export function FloorPart({ spec, set, chip, isWarm }: PartProps & { isWarm: boolean }) {
   const { t } = useTranslation('framing');
   const named = useNamed();
   const none = t('none');
@@ -191,7 +205,15 @@ export function FloorPart({ spec, set, isWarm }: PartProps & { isWarm: boolean }
     );
   return (
     <Part title={t('house.part.floor')} note={named(spec.joist)}>
-      <Mat id="h-joist" label={t('house.joist')} kinds={['stick']} value={spec.joist} none={none} onValue={(joist) => set({ joist })} />
+      <Mat
+        id="h-joist"
+        label={t('house.joist')}
+        kinds={['stick']}
+        value={spec.joist}
+        none={none}
+        onValue={(joist) => set({ joist })}
+        aside={spec.joist && chip('joist')}
+      />
       {spec.joist && (
         <>
           <Len
@@ -201,7 +223,9 @@ export function FloorPart({ spec, set, isWarm }: PartProps & { isWarm: boolean }
             min={150}
             max={1500}
             onValue={(joistSpacing) => set({ joistSpacing })}
+            aside={chip('joistSpacing')}
           />
+          <Plies id="h-rims" label={t('house.rims')} value={spec.rims ?? 1} onValue={(rims) => set({ rims })} aside={chip('rims')} />
           <Mat
             id="h-subfloor"
             label={t('house.subfloor')}
@@ -224,6 +248,69 @@ export function FloorPart({ spec, set, isWarm }: PartProps & { isWarm: boolean }
               <Coats title={t('house.over')} coats={spec.over ?? []} onValue={(over) => set({ over })} />
             </>
           )}
+        </>
+      )}
+    </Part>
+  );
+}
+
+const Plies = (p: { id: string; label: string; value: number; onValue: (v: number) => void; aside: ReactNode }) => (
+  <Num {...p} min={1} max={4} digits={0} onValue={(v) => p.onValue(Math.round(v))} />
+);
+
+/** What bears a wide house along its middle; `onAsk` brings usual sizes of it. */
+export function MiddlePart({ spec, set, chip, isThere, onAsk }: PartProps & { isThere: boolean; onAsk: (middle: boolean) => void }) {
+  const { t } = useTranslation('framing');
+  const named = useNamed();
+  const isOnPiles = !!spec.joist && !spec.base;
+  return (
+    <Part title={t('house.part.middle')} note={!spec.middle ? t('none') : isThere ? named(spec.beam) : t('house.middle.narrow')}>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <Switch checked={!!spec.middle} onCheckedChange={onAsk} /> {t('house.middle.ask')}
+      </label>
+      {spec.middle && isThere && (
+        <>
+          <Len
+            id="h-bay"
+            label={t(isOnPiles ? 'house.middle.bay' : 'house.middle.baySlab')}
+            value={spec.bay ?? 0}
+            min={600}
+            max={6000}
+            onValue={(bay) => set({ bay })}
+            aside={isOnPiles && chip('bay')}
+          />
+          {isOnPiles && (
+            <Plies
+              id="h-girders"
+              label={t('house.middle.girders')}
+              value={spec.girders ?? 1}
+              onValue={(girders) => set({ girders })}
+              aside={chip('girders')}
+            />
+          )}
+          <Mat
+            id="h-beam"
+            label={t('house.middle.beam')}
+            kinds={['stick']}
+            value={spec.beam ?? null}
+            onValue={(beam) => beam && set({ beam })}
+            aside={chip('beam')}
+          />
+          <Plies
+            id="h-beams"
+            label={t('house.middle.beams')}
+            value={spec.beams ?? 1}
+            onValue={(beams) => set({ beams })}
+            aside={chip('beams')}
+          />
+          <Mat
+            id="h-post"
+            label={t('house.middle.post')}
+            kinds={['stick']}
+            value={spec.post ?? null}
+            onValue={(post) => post && set({ post })}
+            aside={chip('post')}
+          />
         </>
       )}
     </Part>

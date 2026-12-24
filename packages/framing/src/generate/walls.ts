@@ -1,8 +1,10 @@
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
+import { SDPWS } from '@buildkit/norms';
 import { isFree, type Material, type StickMaterial } from '../materials/materials';
-import { generateBase, type BaseSpec } from './base';
-import { Builder, limit, SpecError, type Generated } from './builder';
+import { generateBase, slabEdge, type BaseSpec } from './base';
+import { Builder, limit, SpecError, type Generated, type Note } from './builder';
 import {
+  besideStrip,
   coatRole,
   coatsThickness,
   grown,
@@ -16,7 +18,7 @@ import {
   type Rect,
   type WallPlane,
 } from './coats';
-import { onModule, splitRun } from './layout';
+import { baysOf, onModule, pliesOf, splitRun, type Run } from './layout';
 
 /** Walls by where they stand: front is y = 0, then right, back, left. */
 export const WALLS = ['front', 'right', 'back', 'left'] as const;
@@ -76,6 +78,8 @@ export interface HouseSpec {
   readonly door?: string | null;
   /** Boards right on the studs, and what is between them. */
   readonly sheathing: string | null;
+  /** mm between nails at the edges of those, when it is less than usual: what keeps wind from pushing the walls over. */
+  readonly nailing?: number;
   readonly insulation: string | null;
   /** Further layers: from the wall outwards, and from it into the room. */
   readonly outside?: readonly Coat[];
@@ -90,6 +94,20 @@ export interface HouseSpec {
   /** A slab in place of joists. */
   readonly base?: BaseSpec | null;
   readonly ceiling?: CeilingSpec | null;
+  /**
+   * Where boards do not reach from wall to wall: a beam on posts along the middle above, over a girder
+   * on its own piles, or a rib of the slab. It comes and goes with the width.
+   */
+  readonly middle?: boolean;
+  /** Of that line: boards of the beam and how many side by side, its posts, and boards of the girder, which are joists. */
+  readonly beam?: string;
+  readonly beams?: number;
+  readonly post?: string;
+  readonly girders?: number;
+  /** mm between piles along the house at most, and between posts over them: boards are pieced together there. */
+  readonly bay?: number;
+  /** Boards side by side round the floor. One when left out. */
+  readonly rims?: number;
   /** Insulation goes as thick as the code of the place asks for, every time it is made. */
   readonly fit?: boolean;
 }
@@ -130,6 +148,7 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
   if (!(spec.length >= 1000 && spec.width >= 1000)) throw new SpecError('houseTooSmall');
   limit('wallHeight', spec.height);
   if (!(spec.studSpacing >= 150 && spec.joistSpacing >= 150)) throw new SpecError('spacing');
+  if (spec.nailing !== undefined) limit('nailing', spec.nailing);
 
   const b = new Builder(group);
   const { x: ox, y: oy } = spec.origin;
@@ -139,13 +158,17 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
   const [outside, inside] = [spec.outside ?? [], spec.inside ?? []];
   const skin = coatsThickness(inside, find);
 
-  if (spec.base) floor = generateBase(b, spec.base, find, outline, spec.origin.z);
+  const line = middleOf(spec, stick);
+  if (spec.base) floor = generateBase(b, spec.base, find, outline, spec.origin.z, line.above ? W / 2 : null);
   else if (spec.joist) {
     const under = coatsThickness(spec.under ?? [], find);
     floor += under;
     levelCoats(b, find, spec.under ?? [], outline, floor, 'down', 'x');
-    floor = joistFloor(b, spec, stick(spec.joist), find, outline, floor);
+    floor = joistFloor(b, spec, stick(spec.joist), find, outline, floor, line.below);
   }
+  // posts stand on the girder: the boards of the floor go round them
+  const subfloor = line.below ? find(spec.subfloor ?? '') : undefined;
+  const foot = floor - (subfloor?.kind === 'sheet' ? subfloor.thickness : 0);
 
   const side = W - 2 * depth; // short walls stand between the long ones
   const walls: Wall[] = [
@@ -158,6 +181,7 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
 
   // timbers come in whole courses
   const H = log ? Math.round(spec.height / courseOf(log)) * courseOf(log) : spec.height;
+  const { above } = line;
   const ceiling = spec.ceiling ? ceilingOf(spec.ceiling, stick, find) : null;
   const room = H - (ceiling?.depth ?? 0);
   if (ceiling && room < 1500) throw new SpecError('wallHeight');
@@ -182,19 +206,25 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
     else frameWall(b, plane, openings, w.length, H, spec, { find, stick, depth });
 
     // boards on the studs, then coat after coat; the long walls go round the corners
-    const foot = spec.joist && !spec.base ? spec.origin.z - floor : 0;
+    const skirt = spec.joist && !spec.base ? spec.origin.z - floor : 0;
     let out = 0;
     const cover = (thick: number): [number, number] => [-shift - out - (isShort ? 0 : thick), w.length + shift + out + (isShort ? 0 : thick)]; // prettier-ignore
     if (boards) {
-      wallLayer(b, plane, 'sheathing', boards, { u: [-shift, w.length + shift], z: [0, H], depth: 0, grows: 'out' });
+      wallLayer(b, plane, 'sheathing', boards, {
+        u: [-shift, w.length + shift],
+        z: [0, H],
+        depth: 0,
+        grows: 'out',
+        ...(spec.nailing && { nails: spec.nailing }),
+      });
       out += boards.thickness;
     }
     outside.forEach((c, i) => {
       const k = knownCoat(c, find);
       const u = cover(k.thickness);
-      if (k.batten) wallBattens(b, plane, { ...k, batten: k.batten }, u, [foot, H], -out - k.thickness / 2);
+      if (k.batten) wallBattens(b, plane, { ...k, batten: k.batten }, u, [skirt, H], -out - k.thickness / 2);
       if (k.panel)
-        wallLayer(b, plane, coatRole(k.panel, 'out', i === outside.length - 1), k.panel, { u, z: [foot, H], depth: -out, grows: 'out', ...(c.thickness && { thickness: c.thickness }) }); // prettier-ignore
+        wallLayer(b, plane, coatRole(k.panel, 'out', i === outside.length - 1), k.panel, { u, z: [skirt, H], depth: -out, grows: 'out', ...(c.thickness && { thickness: c.thickness }) }); // prettier-ignore
       out += k.thickness;
     });
     let into = 0;
@@ -220,10 +250,20 @@ export function generateHouse(spec: HouseSpec, find: Find, group: string, name: 
   if (log && openingsIn(spec)) b.note({ code: 'settles' });
 
   const within = grown(outline, -depth);
-  if (ceiling) ceilingUnder(b, ceiling, find, within, floor + H, skin);
+  if (above) {
+    const slab = grown(outline, spec.base ? -slabEdge(spec.base, find) : 0);
+    beamOnPosts(b, above, within, slab, baysOf(L, above.bay).map((x) => ox + x), { foot, top: floor + H }); // prettier-ignore
+    if (blocksOpening(spec, above)) b.note({ code: 'postAtOpening' });
+  }
+  if (ceiling) ceilingUnder(b, ceiling, find, within, floor + H, skin, above);
   if (spec.over?.length && (spec.joist || spec.base)) levelCoats(b, find, spec.over, grown(within, -skin), floor, 'up', 'x');
 
-  const footprint = { origin: spec.origin, length: L, width: W, top: floor + H };
+  const isOnPiles = !!spec.joist && !spec.base && !!spec.bay;
+  const footprint = {
+    ...{ origin: spec.origin, length: L, width: W, top: floor + H },
+    ...(above && { middle: W / 2 }),
+    ...(isOnPiles && { piles: { bay: spec.bay!, rows: line.below ? 3 : 2 } as const }),
+  };
   return b.done({ name, footprint });
 }
 const openingsIn = (spec: HouseSpec) => spec.openings.length > 0;
@@ -235,16 +275,94 @@ function unitOf(id: string | null | undefined, find: Find) {
   return m;
 }
 
-/** Joists with rims round them, what is between them, and the boards on top; gives the level of the floor. */
-function joistFloor(b: Builder, spec: HouseSpec, j: StickMaterial, find: Find, r: Rect, from: number): number {
-  const longest = Math.max(...j.stock);
+const longestOf = (m: StickMaterial) => Math.max(...m.stock);
+
+/** Whether boards are long enough to go across. */
+const reaches = ({ y0, y1 }: Rect, m: StickMaterial): boolean => y1 - y0 <= longestOf(m);
+const tooWide = ({ y0, y1 }: Rect, m: StickMaterial): Note => ({ code: 'tooWide', value: Math.ceil(2 * (y1 - y0 - longestOf(m))) });
+
+/** What bears along the middle of a house. */
+interface Above {
+  readonly beam: StickMaterial;
+  readonly beams: number;
+  readonly post: StickMaterial;
+  readonly bay: number;
+  /** Middle of it across the house, and how wide the beam is, mm. */
+  readonly at: number;
+  readonly wide: number;
+}
+interface MiddleLine {
+  /** Boards of the girder in the floor; 0 when joists reach across. */
+  readonly below: number;
+  readonly above: Above | null;
+}
+const PLIES = [1, 4] as const;
+/** The line along the middle, if the house asks for one and is wide enough to need it. */
+function middleOf(spec: HouseSpec, stick: (id: string | undefined) => StickMaterial): MiddleLine {
+  const { width: W, bay, rims = 1, girders = 0, beams = 0 } = spec;
+  if (bay !== undefined && !(bay >= 600)) throw new SpecError('spacing');
+  const isCount = (n: number) => Number.isInteger(n) && n >= PLIES[0] && n <= PLIES[1];
+  if (!isCount(rims)) throw new SpecError('plies');
+  if (!spec.middle) return { below: 0, above: null };
+  if (!(isCount(girders) && isCount(beams)) || !bay) throw new SpecError('plies');
+  const joist = spec.joist && !spec.base ? stick(spec.joist) : null;
+  const beam = stick(spec.beam);
+  const over = spec.ceiling ? stick(spec.ceiling.joist) : null;
+  // ties of a roof go from outside to outside of the walls
+  if (W <= longestOf(over ?? beam)) return { below: joist && W - 2 * rims * joist.width > longestOf(joist) ? girders : 0, above: null };
+  if (over && beam.height < over.height - 1) throw new SpecError('lowBeam');
+  const above = { beam, beams, post: stick(spec.post), bay, at: spec.origin.y + W / 2, wide: beams * beam.width };
+  return { below: joist ? girders : 0, above };
+}
+
+/** Whether a post of the middle line stands right behind an opening in one of the short walls. */
+const blocksOpening = ({ width, openings }: HouseSpec, { post }: Above): boolean =>
+  openings.some((o) => {
+    const [from, to] = [width / 2 - post.height / 2, width / 2 + post.height / 2];
+    return (o.wall === 'left' || o.wall === 'right') && o.offset < to && o.offset + o.width > from;
+  });
+
+/** A beam along the middle from wall to wall, level with their tops; its posts at the short walls, but on the slab, and over the piles. */
+function beamOnPosts(b: Builder, a: Above, r: Rect, slab: Rect, bays: readonly number[], z: { foot: number; top: number }): void {
+  const { beam, post, at, beams } = a;
+  const side = post.width / 2;
+  const inner = bays.slice(1, -1).filter((x) => x > r.x0 + 2 * post.width && x < r.x1 - 2 * post.width);
+  const [first, last] = [Math.max(r.x0, slab.x0) + side, Math.min(r.x1, slab.x1) - side];
+  for (const x of [first, ...inner, last]) b.stick('post', post, vec(x, at, z.foot), vec(x, at, z.top - beam.height));
+  const { plies, floating } = pliesOf(r.x0, r.x1, inner, beams, longestOf(beam));
+  if (floating) b.note({ code: 'floatingJoint' });
+  sideBySide(b, 'beam', beam, plies, at, z.top - beam.height / 2);
+}
+/** Boards of a beam along the house, their middle at `y`. */
+function sideBySide(b: Builder, role: 'beam' | 'joist', m: StickMaterial, plies: readonly (readonly Run[])[], y: number, z: number): void {
+  plies.forEach((runs, i) => {
+    const at = y + (i - (plies.length - 1) / 2) * m.width;
+    for (const run of runs) b.stick(role, m, vec(run.from, at, z), vec(run.to, at, z));
+  });
+}
+
+/** Joists with rims round them and a girder of so many boards along the middle, what is between them, and the boards on top; gives the level of the floor. */
+function joistFloor(b: Builder, spec: HouseSpec, j: StickMaterial, find: Find, r: Rect, from: number, girders: number): number {
+  const longest = longestOf(j);
   const z = from + j.height / 2;
+  const { rims = 1 } = spec;
+  const edge = rims * j.width;
+  const bays = spec.bay ? baysOf(r.x1 - r.x0, spec.bay).map((x) => r.x0 + x) : [];
+  const lay = (role: 'beam' | 'joist', count: number, y: number) => {
+    const { plies, floating } = pliesOf(r.x0, r.x1, bays.slice(1, -1), count, longest);
+    if (floating && spec.bay) b.note({ code: 'floatingJoint' });
+    sideBySide(b, role, j, plies, y, z);
+  };
   // rim joists along both long sides, joists between them across the width
-  for (const y of [r.y0 + j.width / 2, r.y1 - j.width / 2])
-    for (const run of splitRun(0, r.x1 - r.x0, [], longest).runs) b.stick('joist', j, vec(r.x0 + run.from, y, z), vec(r.x0 + run.to, y, z));
-  for (const x of onModule(r.x1 - r.x0, spec.joistSpacing, j.width))
-    b.stick('joist', j, vec(r.x0 + x, r.y0 + j.width, z), vec(r.x0 + x, r.y1 - j.width, z));
-  if (r.y1 - r.y0 - 2 * j.width > longest) b.note({ code: 'floatingJoint' });
+  for (const y of [r.y0 + edge / 2, r.y1 - edge / 2]) lay('joist', rims, y);
+  const middle = (r.y0 + r.y1) / 2;
+  const parts = besideStrip({ ...r, y0: r.y0 + edge, y1: r.y1 - edge }, middle, girders * j.width);
+  const long = r.x1 - r.x0;
+  const ends = Array.from({ length: rims - 1 }, (_, i) => (i + 1.5) * j.width).flatMap((x) => [x, long - x]);
+  const between = onModule(long, spec.joistSpacing, j.width).filter((x) => !ends.some((e) => Math.abs(e - x) < j.width - 0.5));
+  for (const x of [...between, ...ends]) for (const { y0, y1 } of parts) b.stick('joist', j, vec(r.x0 + x, y0, z), vec(r.x0 + x, y1, z));
+  if (girders) lay('beam', girders, middle);
+  if (!reaches(parts[0]!, j)) b.note(girders ? tooWide(parts[0]!, j) : { code: 'floatingJoint' });
   const fill = spec.floorFill ? find(spec.floorFill) : undefined;
   if (fill && (fill.kind === 'slab' || isFree(fill))) {
     const thick = fill.kind === 'slab' ? fill.thickness : j.height;
@@ -269,21 +387,24 @@ const ceilingOf = (c: CeilingSpec, stick: (id: string) => StickMaterial, find: F
   return { ...c, stick: m, depth: m.height + coatsThickness(c.below, find) };
 };
 
-/** Joists hung between the walls, level with their tops, so that the roof has the walls for itself. */
-function ceilingUnder(b: Builder, c: Ceiling, find: Find, r: Rect, top: number, skin: number): void {
+/** Joists hung between the walls and the beam along the middle, level with their tops, so that the roof has the walls for itself. */
+function ceilingUnder(b: Builder, c: Ceiling, find: Find, r: Rect, top: number, skin: number, line: Above | null): void {
   const m = c.stick;
-  const across = r.y1 - r.y0;
-  if (across > Math.max(...m.stock)) b.note({ code: 'floatingJoint' });
+  const parts = line ? besideStrip(r, line.at, line.wide) : [r];
+  if (!reaches(parts[0]!, m)) b.note(line ? tooWide(parts[0]!, m) : { code: 'floatingJoint' });
   for (const x of onModule(r.x1 - r.x0, c.spacing, m.width))
-    for (const run of splitRun(0, across, [], Math.max(...m.stock)).runs)
-      b.stick('joist', m, vec(r.x0 + x, r.y0 + run.from, top - m.height / 2), vec(r.x0 + x, r.y0 + run.to, top - m.height / 2));
+    for (const p of parts)
+      for (const run of splitRun(p.y0, p.y1, [], longestOf(m)).runs)
+        b.stick('joist', m, vec(r.x0 + x, run.from, top - m.height / 2), vec(r.x0 + x, run.to, top - m.height / 2));
   const fill = c.fill ? find(c.fill) : undefined;
   if (fill && (fill.kind === 'slab' || isFree(fill))) {
     if (fill.kind === 'slab' && fill.thickness > m.height) b.note({ code: 'insulationTooThick' });
     levelLayer(b, 'insulation', fill, r, top - m.height, 'up', isFree(fill) ? m.height : undefined);
   }
   levelCoats(b, find, c.above, r, top, 'up', 'x');
-  levelCoats(b, find, c.below, grown(r, -skin), top - m.height, 'down', 'x');
+  // a beam that is higher than the joists is seen from below
+  const seen = line && line.beam.height > m.height + 1 ? line.wide : 0;
+  for (const p of besideStrip(grown(r, -skin), line?.at ?? 0, seen)) levelCoats(b, find, c.below, p, top - m.height, 'down', 'x');
 }
 
 interface Parts {
@@ -301,6 +422,14 @@ const checkOpenings = (openings: readonly Hollow[], length: number, o: { edge: n
     if (p.sill + p.height > o.top + 1e-6) throw new SpecError('openingTooHigh', o.top - p.sill);
     if (next && next.from - p.to < o.apart) throw new SpecError('openingsOverlap');
   });
+
+/** Studs of a row where sheets meet, which stand in twos when nails are so close that they would split one. */
+function doubled({ sheathing, nailing, studSpacing }: HouseSpec, find: Find, grid: readonly number[]): readonly number[] {
+  const m = nailing && nailing <= SDPWS.joined.value && sheathing ? find(sheathing) : undefined;
+  if (m?.kind !== 'sheet') return [];
+  const each = Math.max(1, Math.floor((Math.min(m.width, m.length) + 1) / studSpacing));
+  return grid.slice(1, -1).filter((_, i) => (i + 1) % each === 0);
+}
 
 function frameWall(
   b: Builder,
@@ -344,6 +473,9 @@ function frameWall(
   }
 
   for (const u of free) post('stud', u, pt, plateTop);
+  const isClear = (u: number) => !openings.some((o) => u > o.from - 2.5 * t && u < o.to + 1.5 * t);
+  for (const u of doubled(spec, find, grid))
+    if (free.includes(u) && isClear(u + t) && u + 2 * t <= grid.at(-1)!) post('stud', u + t, pt, plateTop);
   for (const o of openings) {
     const head = o.sill + o.height;
     for (const [king, jack] of [

@@ -3,7 +3,7 @@ import type { Item, Member } from '../model/model';
 import type { Trial } from '../strength';
 import { distinct } from './distinct';
 import { faults, problemsOf, specProblem, type Design, type Measure } from './measure';
-import type { OpenPart, Option, Plan, Problem } from './plan';
+import type { OpenPart, OpenStep, Option, Plan, Problem } from './plan';
 
 /** What a search came to. */
 export interface Found<C> {
@@ -42,15 +42,17 @@ const EPS = 1e-6;
 /** Every combination of the values of all steps, the one with the least load on everything first. */
 const layoutsOf = <C extends object>({ start, steps }: Plan<C>): Layout<C>[] =>
   steps.reduce<Layout<C>[]>(
-    (all, s) => all.flatMap(({ at, choice }) => s.values.map((v, i) => ({ at: [...at, i], choice: { ...choice, [s.field]: v } }))),
+    (all, s) => all.flatMap(({ at, choice }) => s.values.map((v, i) => ({ at: [...at, i], choice: taken(s, choice, v) }))),
     [{ at: [], choice: start }],
   );
+
+const taken = <C extends object>(s: OpenStep<C>, choice: C, v: C[keyof C]): C => s.take?.(choice, v) ?? { ...choice, [s.field]: v };
 
 /** Fewer open questions first, then cheaper, then with fewer pieces, so that it always comes out the same. */
 export const better = <C>(a: Design<C>, b: Design<C>): number =>
   faults(a.problems) - faults(b.problems) ||
   a.cost.missing.length - b.cost.missing.length ||
-  a.cost.total - b.cost.total ||
+  a.cost.total + a.aside - (b.cost.total + b.aside) ||
   a.pieces - b.pieces;
 
 /**
@@ -68,7 +70,7 @@ export function* search<C extends object>(plan: Plan<C>, measure: Measure, { all
   /** Whether something cannot be better than what is found, whatever comes of it. */
   const isBeaten: Beaten = ({ faults: wrong, least }) => {
     const [best] = all ? [] : found;
-    return !!best && (wrong - faults(best.problems) || least - best.cost.total) >= 0;
+    return !!best && (wrong - faults(best.problems) || least - best.cost.total - best.aside) >= 0;
   };
   const keep = (d: Design<C>) => {
     found.push(d);
@@ -170,7 +172,7 @@ class Seeker<C extends object> {
   private warmed(choice: C): C {
     const { last } = this;
     if (!last) return choice;
-    const next = this.plan.steps.reduce((c, s) => ({ ...c, [s.field]: choice[s.field] }), last);
+    const next = this.plan.steps.reduce((c, s) => taken(s, c, choice[s.field]), last);
     return isItems(this.build(next)) ? next : choice;
   }
 
@@ -217,21 +219,31 @@ class Seeker<C extends object> {
 
   private total(choice: C): number {
     const items = this.build(choice);
-    return isItems(items) ? this.measure.total(items) : Infinity;
+    return isItems(items) ? this.sum(items, choice) : Infinity;
+  }
+  /** What a choice comes to, with what it asks of others. */
+  private sum(items: readonly Item[], choice: C): number {
+    return this.measure.total(items) + this.aside(items, choice);
+  }
+  private aside(items: readonly Item[], choice: C): number {
+    return this.plan.aside ? this.measure.total(this.plan.aside(items, choice)) : 0;
+  }
+  private design(choice: C, items: readonly Item[], trial: Trial): Design<C> {
+    return { ...this.measure.design(choice, items, trial, this.along(items, choice)), aside: this.aside(items, choice) };
   }
 
   /** What the sticks of a part would cost of something else; endless when it cannot be made of that. */
   private priceOf(own: readonly Member[], option: Option<C>, part: OpenPart<C>, choice: C): number {
-    const { material, length } = option;
+    const { material, length, plies } = option;
     const longest = Math.max(...material.stock);
     const isShort = (list: readonly Member[]) => list.some((m) => (length ?? lengthOf(m)) > longest + 1);
     const lengths = length ?? own.map((m) => Math.round(lengthOf(m))).join();
-    const key = `${material.id} ${lengths} ${own.length} ${isShort(own) ? JSON.stringify(choice) : ''}`;
+    const key = `${nameOf(option)} ${lengths} ${own.length} ${isShort(own) || plies ? JSON.stringify(choice) : ''}`;
     let price = this.prices.get(key);
     if (price === undefined) {
       let sticks = own;
-      if (isShort(own)) {
-        // what is too long for a stick is joined over a support, if there is one
+      if (isShort(own) || plies) {
+        // what is too long for a stick is joined over a support, if there is one, and more boards side by side are more to buy
         const other = option.take(choice);
         const items = this.build(other);
         sticks = isItems(items) ? part.own(items, other) : [];
@@ -277,7 +289,7 @@ class Seeker<C extends object> {
         const other = option.take(choice);
         const built = this.build(other);
         if (!isItems(built)) continue;
-        const price = this.measure.total(built);
+        const price = this.sum(built, other);
         if (!least || price < least.price) least = { choice: other, items: built, price, gave: part };
         break;
       }
@@ -302,7 +314,7 @@ class Seeker<C extends object> {
     }
     const last = this.fitting(now, at, pinned);
     if ('code' in last) return { problem: last };
-    return { at, choice: last.choice, least: this.measure.total(last.items), faults: wrong, known: this.known };
+    return { at, choice: last.choice, least: this.sum(last.items, last.choice), faults: wrong, known: this.known };
   }
 
   /**
@@ -310,7 +322,7 @@ class Seeker<C extends object> {
    * that which cost less than a design, the cheapest first.
    */
   nearly(best: Design<C>): readonly C[] {
-    const least = faults(best.problems) ? Infinity : best.cost.total;
+    const least = faults(best.problems) ? Infinity : best.cost.total + best.aside;
     const tried = [...this.misses.values()].flatMap(({ choice, part }) => {
       const items = this.build(choice);
       if (!isItems(items) || this.total(choice) >= least) return [];
@@ -334,11 +346,11 @@ class Seeker<C extends object> {
   /** A choice as it is, when nothing better is known. */
   *judge(choice: C, isBeaten: Beaten): Generator<void, Design<C> | null, void> {
     const items = this.build(choice);
-    if (!isItems(items) || isBeaten({ faults: 0, least: this.measure.total(items) })) return null;
+    if (!isItems(items) || isBeaten({ faults: 0, least: this.sum(items, choice) })) return null;
     const trial = this.measure.tried(items, this.along(items, choice));
     yield;
-    const isWorse = isBeaten({ faults: faults(problemsOf(trial, items, this.along(items, choice))), least: this.measure.total(items) });
-    return isWorse ? null : this.measure.design(choice, items, trial, this.along(items, choice));
+    const isWorse = isBeaten({ faults: faults(problemsOf(trial, items, this.along(items, choice))), least: this.sum(items, choice) });
+    return isWorse ? null : this.design(choice, items, trial);
   }
 
   /** Dearer things a part of a design could be made of, the next few. */
@@ -348,7 +360,7 @@ class Seeker<C extends object> {
   private dearer(own: readonly Member[], part: OpenPart<C>, choice: C): readonly Option<C>[] {
     if (!own.length) return [];
     const all = this.ranked(own, part, choice);
-    const at = all.findIndex((o) => isSame(o, own[0]!));
+    const at = all.findIndex((o) => isSame(o, own[0]!, part.plies?.(choice)));
     return all.slice(at + 1, at + 1 + DEARER);
   }
 
@@ -370,22 +382,22 @@ class Seeker<C extends object> {
       const { items, gave } = fits;
       if (gave) out(state, gave).add(nameIn(gave, choice));
       choice = fits.choice;
-      if (isBeaten({ faults: state.hopeless.size, least: this.measure.total(items) })) return settled;
+      if (isBeaten({ faults: state.hopeless.size, least: this.sum(items, choice) })) return settled;
       const trial = this.measure.tried(items, this.along(items, choice));
       yield;
       if (round < BLAMED) this.blame(choice, items, trial, state);
-      let next = this.refitted(choice, items, trial, state);
+      let next = this.next(choice, items, trial, state);
       if (next === choice) {
         this.last = choice;
-        const isWorse = isBeaten({ faults: faults(problemsOf(trial, items, this.along(items, choice))), least: this.measure.total(items) });
-        const design = isWorse ? null : this.measure.design(choice, items, trial, this.along(items, choice));
+        const isWorse = isBeaten({ faults: faults(problemsOf(trial, items, this.along(items, choice))), least: this.sum(items, choice) });
+        const design = isWorse ? null : this.design(choice, items, trial);
         if (design?.problems.some((p) => p.code === 'joint')) this.misses.set(JSON.stringify(choice), { choice, part: null });
         if (settled || !design) return settled && (!design || better(settled, design) <= 0) ? settled : design;
         // sizes that failed beside others may do beside these
         settled = design;
         state.failed.clear();
         state.hopeless.clear();
-        next = this.refitted(choice, items, trial, state);
+        next = this.next(choice, items, trial, state);
         if (next === choice) return settled;
       }
       choice = next;
@@ -399,12 +411,19 @@ class Seeker<C extends object> {
     if (!ids.size) return;
     for (const part of this.plan.parts) {
       const [first] = part.own(items, choice).filter((m) => ids.has(m.id));
-      const option = first && part !== state.pinned?.part && part.options(choice).find((o) => isSame(o, first));
+      const option = first && part !== state.pinned?.part && part.options(choice).find((o) => isSame(o, first, part.plies?.(choice)));
       if (!option) continue;
       const name = nameOf(option);
       out(state, part).add(name);
       if (state.at.length) this.failures.push({ at: state.at, part, name, use: Infinity });
     }
+  }
+
+  /** What to try after a verdict; the same choice when there is nothing better to do. */
+  private next(choice: C, items: readonly Item[], trial: Trial, state: Settling<C>): C {
+    const heeded = this.plan.heeds?.(choice, items, trial.judged) ?? choice;
+    const next = this.refitted(choice, items, trial, state);
+    return heeded === choice ? next : (this.plan.heeds?.(next, items, trial.judged) ?? next);
   }
 
   /** Each part of the cheapest that would bear what it bears now; the same choice when it is that already. */
@@ -418,17 +437,19 @@ class Seeker<C extends object> {
       const options = part === pinned?.part ? [pinned.option] : own.length ? this.ranked(own, part, next) : [];
       if (!options.length) continue;
       const loaded = trial.distinct(own.map((m) => m.id));
+      const plies = part.plies?.(choice);
+      const on: Bears = { trial, loaded, isByCustom: !!part.isByCustom, plies };
       const known = this.tooWeak(part, at);
       const gone = out(state, part);
       let hasMissed = false;
       const holds = options.find((o) => {
         const name = nameOf(o);
         if (gone.has(name) || known.has(name)) return false;
-        const now = worstUse(trial, loaded, o, !!part.isByCustom);
+        const now = worstUse(on, o);
         if (now <= 1 + EPS) return true;
         // others may yet change so that it presses on more: at first that is left open
         if (isFinal) gone.add(name);
-        const use = worstUse(trial, loaded, o, !!part.isByCustom, true);
+        const use = worstUse(on, o, true);
         if (!pinned && !hasMissed && (use <= 1 || now <= NEARLY)) {
           hasMissed = true;
           missed.push([part, o]);
@@ -438,18 +459,12 @@ class Seeker<C extends object> {
       });
       if (!holds) {
         hopeless.add(part);
-        next = strongest(trial, loaded, options)?.take(next) ?? this.asAtFirst(part, next);
-      } else if (!isSame(holds, own[0]!)) {
-        const now = options.find((o) => isSame(o, own[0]!));
+        next = strongest(on, options)?.take(next) ?? this.asAtFirst(part, next);
+      } else if (!isSame(holds, own[0]!, plies)) {
+        const now = options.find((o) => isSame(o, own[0]!, plies));
         const other = holds.take(next);
         // pieces come out in other lengths of another size: what does hold only gives way to what is cheaper as built
-        if (
-          now &&
-          !gone.has(nameOf(now)) &&
-          worstUse(trial, loaded, now, !!part.isByCustom) <= 1 + EPS &&
-          this.total(other) >= this.total(next)
-        )
-          gone.add(nameOf(holds));
+        if (now && !gone.has(nameOf(now)) && worstUse(on, now) <= 1 + EPS && this.total(other) >= this.total(next)) gone.add(nameOf(holds));
         else next = other;
       }
     }
@@ -497,28 +512,39 @@ const shortened = (m: Member, length: number): Pick<Member, 'start' | 'end'> => 
   const head = m.start.z > m.end.z ? m.start : m.end;
   return { start: head, end: { ...head, z: head.z - length } };
 };
-/** How much of its strength something would use in the worst of some places; the code may have no values for it. */
-const worstUse = (trial: Trial, loaded: readonly string[], o: Bearing, isByCustom: boolean, alone = false): number =>
-  loaded.reduce(
-    (worst, id) =>
-      worst > CLEARLY_SHIFTED ? worst : Math.max(worst, trial.use(id, o.material, o.length, alone) ?? (isByCustom ? 0 : Infinity)),
+/** Where the sticks of a part are, and how many side by side share what comes to each place now. */
+interface Bears {
+  readonly trial: Trial;
+  readonly loaded: readonly string[];
+  /** The code may have no values for it. */
+  readonly isByCustom?: boolean;
+  readonly plies: number | undefined;
+}
+/** How much of its strength something would use in one of the places: with more boards each bears less. */
+const useAt = ({ trial, plies = 1 }: Bears, id: string, o: Bearing, alone = false): number | null => {
+  const use = trial.use(id, o.material, o.length, alone);
+  return use == null ? null : (use * plies) / (o.plies ?? plies);
+};
+const worstUse = (on: Bears, o: Bearing, alone = false): number =>
+  on.loaded.reduce(
+    (worst, id) => (worst > CLEARLY_SHIFTED ? worst : Math.max(worst, useAt(on, id, o, alone) ?? (on.isByCustom ? 0 : Infinity))),
     0,
   );
 /** What comes nearest to holding where nothing does; none when the code has no values for any of it. */
-function strongest<C>(trial: Trial, loaded: readonly string[], options: readonly Option<C>[]): Option<C> | null {
-  const use = (o: Bearing) => loaded.reduce((worst, id) => Math.max(worst, trial.use(id, o.material, o.length) ?? Infinity), 0);
+function strongest<C>(on: Bears, options: readonly Option<C>[]): Option<C> | null {
+  const use = (o: Bearing) => on.loaded.reduce((worst, id) => Math.max(worst, useAt(on, id, o) ?? Infinity), 0);
   const [best] = options
     .map((o) => ({ o, use: use(o) }))
     .filter((x) => x.use < Infinity)
     .sort((a, b) => a.use - b.use);
   return best?.o ?? null;
 }
-type Bearing = Pick<Option<never>, 'material' | 'length'>;
-const nameOf = (o: Bearing) => `${o.material.id}@${o.length ?? 0}`;
+type Bearing = Pick<Option<never>, 'material' | 'length' | 'plies'>;
+const nameOf = (o: Bearing) => `${o.material.id}@${o.length ?? 0}${o.plies ? `×${o.plies}` : ''}`;
 /** What a part is made of in a choice. */
 const nameIn = <C>(part: OpenPart<C>, choice: C): string => {
   const own = part.options(choice).find((o) => JSON.stringify(o.take(choice)[part.field]) === JSON.stringify(choice[part.field]));
   return own ? nameOf(own) : '';
 };
-const isSame = ({ material, length }: Bearing, m: Member): boolean =>
-  material.id === m.material && (length === undefined || Math.abs(length - lengthOf(m)) < 1);
+const isSame = ({ material, length, plies }: Bearing, m: Member, now?: number): boolean =>
+  material.id === m.material && (length === undefined || Math.abs(length - lengthOf(m)) < 1) && plies === now;

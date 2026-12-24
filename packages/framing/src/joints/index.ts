@@ -26,7 +26,7 @@ export function forcesOf(judged: readonly Judged[]): JointForces {
   for (const { v } of judged) {
     v?.needs.forEach((n) => {
       PULLS[n.kind]?.forEach((k) => more(k, n.up));
-      if (n.kind === 'ties') more('tie', n.down);
+      if (n.kind === 'ties') (['tie', 'splice'] as const).forEach((k) => more(k, n.down));
     });
     if (v?.pileUp) more('pile', v.pileUp);
   }

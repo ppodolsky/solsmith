@@ -11,7 +11,7 @@ const SAME_PLACE = 80; // mm
 export type Rest =
   | { readonly on: 'bar'; readonly bar: Bar; readonly s: number }
   | { readonly on: 'post'; readonly post: Post }
-  | { readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip'; readonly id: string }
+  | { readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip' | 'slab'; readonly id: string }
   /** The top of a block away from its rails, which bears nothing. */
   | { readonly on: 'sheet'; readonly id: string }
   /** Another bar that leans against it. */
@@ -34,15 +34,16 @@ export function known<K, V>(all: { has(k: K): boolean; get(k: K): V | undefined;
 }
 
 /** How far inside each of the four sides of a block a place is, mm. */
-const sidesOf = ({ min, max }: Block, p: { readonly x: number; readonly y: number }): readonly number[] => [
+const sidesOf = ({ min, max }: Pick<Block, 'min' | 'max'>, p: { readonly x: number; readonly y: number }): readonly number[] => [
   p.x - min.x,
   max.x - p.x,
   p.y - min.y,
   max.y - p.y,
 ];
 
+const placeOn = (b: Bar, s: number) => ({ x: b.at.x + b.dir.x * s, y: b.at.y + b.dir.y * s });
 /** Side by side along some of their length. */
-function isNextTo(a: Bar, b: Bar): boolean {
+export function isNextTo(a: Bar, b: Bar): boolean {
   const from = locate(b, a.at);
   const to = from.t + a.run * Math.sign(a.dir.x * b.dir.x + a.dir.y * b.dir.y);
   const both = Math.min(Math.max(from.t, to), b.run) - Math.max(Math.min(from.t, to), 0);
@@ -57,6 +58,8 @@ export class Contacts {
   private readonly beds = new Map<Bar, Rest | 'stacked' | null>();
   private readonly pairs = new Map<Bar, readonly Bar[]>();
   private readonly feet = new Map<Post, Rest | null>();
+  private readonly shares = new Map<Bar, Map<number, readonly Bar[]>>();
+  private readonly unders = new Map<Bar | Post, ReadonlySet<Bar | Post>>();
 
   constructor(readonly bodies: Bodies) {
     this.byId = new Map([...bodies.bars, ...bodies.posts].map((b) => [b.id, b]));
@@ -164,12 +167,29 @@ export class Contacts {
     const ends = (t < 1 && t > -o.width) || (t > b.run - 1 && t < b.run + o.width);
     const meet = Math.min(over(b, 0), over(o, 0)) - Math.max(under(b, 0), under(o, 0));
     // it needs the whole side to end at: at a corner only one of the two hangs on the other
-    return ends && s > b.width / 2 - 5 && s < o.run - b.width / 2 + 5 && meet > Math.min(b.height, o.height) / 2;
+    const hasSide = (x: Bar, at: number) => at > b.width / 2 - 5 && at < x.run - b.width / 2 + 5;
+    // where one board of several is joined, the next one goes on
+    const goesOn = () => this.plies(o, s).some((x) => x !== o && hasSide(x, locate(x, placeOn(o, s)).t));
+    return ends && meet > Math.min(b.height, o.height) / 2 && (hasSide(o, s) || goesOn());
   }
 
   /** The bars side by side with one, itself too, that are there `s` mm along it: they bear together. */
   plies(b: Bar, s: number): readonly Bar[] {
-    return this.beside(b).filter((o) => o === b || within(locate(o, { x: b.at.x + b.dir.x * s, y: b.at.y + b.dir.y * s }).t, o, SIDE));
+    const beside = this.beside(b);
+    if (beside.length < 2) return beside;
+    return known(
+      known(this.shares, b, () => new Map<number, readonly Bar[]>()),
+      s,
+      () => beside.filter((o) => o === b || within(locate(o, placeOn(b, s)).t, o, SIDE)),
+    );
+  }
+  /** Bars and posts that a stick gives its load to; not itself. */
+  under(x: Bar | Post): ReadonlySet<Bar | Post> {
+    return known(this.unders, x, () => {
+      const rests = 'run' in x ? this.below(x).map((c) => c.rest) : [this.foot(x)];
+      const all = rests.flatMap((r): (Bar | Post)[] => (r?.on === 'bar' ? [...this.plies(r.bar, r.s)] : r?.on === 'post' ? [r.post] : []));
+      return new Set(all.filter((o) => o !== x));
+    });
   }
   beside(b: Bar): readonly Bar[] {
     return known(this.pairs, b, () => {
@@ -199,6 +219,9 @@ export class Contacts {
     }
     const box = this.bodies.blocks.find((x) => touches(p.foot.z - x.max.z) && Math.min(...sidesOf(x, p.foot)) > -SIDE);
     if (box) return { on: Math.min(...sidesOf(box, p.foot)) < box.rail.reach ? 'box' : 'sheet', id: box.id };
-    return p.foot.z < this.bodies.ground(p.foot.x, p.foot.y) + 100 ? { on: 'ground', id: p.id } : null;
+    if (p.foot.z < this.bodies.ground(p.foot.x, p.foot.y) + 100) return { on: 'ground', id: p.id };
+    const isOver = ({ min, max }: Pick<Block, 'min' | 'max'>) =>
+      touches(p.foot.z - max.z) && Math.min(...sidesOf({ min, max }, p.foot)) > -SIDE;
+    return this.bodies.slabs?.some(isOver) ? { on: 'slab', id: p.id } : null;
   }
 }

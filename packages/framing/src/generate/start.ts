@@ -1,17 +1,18 @@
-import { leastDepth } from '@buildkit/norms';
+import { leastDepth, SP31 } from '@buildkit/norms';
 import { CONTAINER_TYPES, type ContainerType } from '@buildkit/pile-field';
 import { inches } from '@buildkit/geometry/units';
 import { vec, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, itemPoints } from '../model/geometry';
 import { groundOf } from '../model/ground';
 import { containerKind, FITTING } from '../materials/iso-container';
-import { isPileMaterial, isWood, substanceOf, type Material } from '../materials/materials';
+import { isPileMaterial, isWood, stuffOf, substanceOf, type Material, type SheetMaterial } from '../materials/materials';
 import type { Box, Footprint, FramingModel, Item } from '../model/model';
 import { presetOf } from '../materials/presets';
 import { frostAt } from '../strength';
 import type { LengthUnits } from '../materials/units';
 import { containerBox, footprintOf, type ContainerHeight } from './container';
 import { MIN_POST_WIDTH, type PileUnder } from './fixings';
+import { PILE_EDGE, spread } from './layout';
 import type { PileFieldSpec } from './piles';
 import type { RoofSpec } from './roof';
 import type { HouseSpec, Opening } from './walls';
@@ -243,6 +244,36 @@ export function usualHouse(model: Pick<FramingModel, 'preset'>): HouseChoice {
   };
 }
 
+/** What bears a house between its corners, where it is asked for: boards side by side over piles, and the line along its middle. */
+export type HouseLines = Required<Pick<HouseSpec, 'middle' | 'beam' | 'beams' | 'post' | 'girders' | 'bay' | 'rims'>>;
+/** The usual one: a beam as high as the joists that end at it, and no wider than its posts. How many boards hold is for the verdict to say. */
+export function usualLines(model: Pick<FramingModel, 'preset'>, find: Find): HouseLines {
+  const { defaults: d, units } = presetOf(model.preset);
+  const wide = (id: string) => {
+    const m = find(id);
+    return m?.kind === 'stick' ? m.width : 0;
+  };
+  const beams = Math.max(1, Math.min(3, Math.floor((wide(d.post) + 1) / wide(d.joist))));
+  return { middle: true, beam: d.joist, beams, post: d.post, girders: 3, bay: roundFor(units)(2000), rims: 2 };
+}
+
+/** Boards that lie right on joists: the thinnest of the usual kind that does not give way between them, or the thickest there is. */
+export function floorBoards(model: Pick<FramingModel, 'preset'>, find: Find, spacing = 600): string {
+  const { defaults: d, materials } = presetOf(model.preset);
+  const usual = find(d.sheathing);
+  const sheets = materials
+    .filter((m): m is SheetMaterial => m.kind === 'sheet' && !!usual && stuffOf(m) === stuffOf(usual))
+    .sort((a, b) => a.thickness - b.thickness);
+  const least = SP31.subfloor.value.find(([apart]) => spacing <= apart)?.[1] ?? Infinity;
+  return (sheets.find((m) => m.thickness >= least) ?? sheets.at(-1))?.id ?? d.sheathing;
+}
+
+/** A house with the line along its middle asked for: what it is made of, and boards on its joists that people can walk on. */
+export const withLines = (model: Pick<FramingModel, 'preset'>, find: Find, house: Pick<HouseChoice, 'subfloor' | 'joistSpacing'>) => ({
+  ...usualLines(model, find),
+  ...(house.subfloor && { subfloor: floorBoards(model, find, house.joistSpacing) }),
+});
+
 /** Three by two piles, their heads a little over the ground; or under something: at its corners and evenly between them. */
 export function usualPiles(
   model: Pick<FramingModel, 'items' | 'preset' | 'site' | 'land'>,
@@ -255,9 +286,10 @@ export function usualPiles(
   if (under) {
     const { origin: o, length, width } = under.footprint;
     // a container bears at its corner fittings, a house at its edges
-    const [x, y] = [under.clampable ? FITTING.x : EDGE, under.clampable ? FITTING.y : EDGE];
-    const [stepX, columns] = spread(length - 2 * x);
-    const [stepY, rows] = spread(width - 2 * y);
+    const [x, y] = [under.clampable ? FITTING.x : PILE_EDGE, under.clampable ? FITTING.y : PILE_EDGE];
+    const { piles } = under.footprint;
+    const [stepX, columns] = spread(length - 2 * x, piles?.bay ?? PILE_STEP);
+    const [stepY, rows] = piles ? [(width - 2 * y) / (piles.rows - 1), piles.rows] : spread(width - 2 * y, PILE_STEP);
     const above = Math.max(0, o.z - ground(o.x, o.y));
     return { ...pileUnder(model, find, defaults.pile, above), columns, rows, stepX, stepY, origin: vec(o.x + x, o.y + y, o.z) };
   }
@@ -272,10 +304,5 @@ export function usualPiles(
     origin: { ...spot, z: above + Math.round(ground(spot.x, spot.y)) },
   };
 }
-/** From the edge of a house to the middle of its piles, and the furthest that piles stand apart, mm. */
-const [EDGE, PILE_STEP] = [75, 3000];
-/** The step between piles over a length, and how many there are. */
-const spread = (length: number): [number, number] => {
-  const gaps = Math.max(1, Math.ceil(length / PILE_STEP));
-  return [Math.round(length / gaps), gaps + 1];
-};
+/** The furthest that piles stand apart, mm. */
+const PILE_STEP = 3000;

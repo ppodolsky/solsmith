@@ -45,6 +45,15 @@ export const STEPS: Readonly<Record<BuiltInId, readonly number[]>> = {
   ca: [12, 16, 19.2, 24].map(inches),
   au: [450, 600, 900],
 };
+/** mm between joists: parts of the step that boards on them are made for. Wool comes for the usual step and is cut in half for the closer one. */
+export const JOIST_STEPS: Readonly<Record<BuiltInId, readonly number[]>> = {
+  ru: [300, 400, 600],
+  eu: [312.5, 417, 625],
+  uk: [200, 300, 400, 600],
+  us: [12, 16, 24].map(inches),
+  ca: [12, 16, 24].map(inches),
+  au: [225, 300, 450, 600],
+};
 /** mm between posts, in numbers a tape shows. */
 export const POST_STEPS: Readonly<Record<LengthUnits, readonly number[]>> = {
   mm: [900, 1000, 1200, 1500, 1800, 2000, 2100, 2400, 2700, 3000, 3300, 3600, 4000, 4500, 5000, 5500, 6000],

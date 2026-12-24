@@ -1,6 +1,6 @@
 import { solveBeam, type BeamResult } from '../mechanics';
 import { axis, crossing, isAlong, locate, over, under, within, type Bar, type Post } from './bodies';
-import { FLAT, known, SIDE, type Contact, type Contacts, type Rest } from './contacts';
+import { FLAT, isNextTo, known, SIDE, type Contact, type Contacts, type Rest } from './contacts';
 
 /** What presses on the sticks right under a surface. */
 export interface Pressed {
@@ -56,7 +56,7 @@ export interface Meeting {
 /** Where the load leaves the sticks. */
 export interface End {
   readonly id: string;
-  readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip';
+  readonly on: 'pile' | 'box' | 'wall' | 'ground' | 'strip' | 'slab';
   readonly force: number;
   readonly from: ReadonlySet<string>;
 }
@@ -92,6 +92,10 @@ export interface Flow {
 
 /** Ties above this part of the height of the rafters bend them more than this reckons with. */
 const HIGHEST_TIE = 1 / 3;
+/** How far a tie goes on past the ridge at least, mm. */
+const TIE_PAST = 100;
+/** How far short of a rafter a tie may end and still be fastened to it, mm. */
+const FOOT = 300;
 
 interface Row {
   readonly bar: Bar;
@@ -206,17 +210,29 @@ class WayDown {
 
   /** Every bar and post after all that rest on it. */
   toTheGround(): Flow {
-    const done = new Set<Bar | Post>();
-    const waiting = () => [...this.onSticks.keys()].filter((x) => !done.has(x));
-    const next = (o: Bar | Post): readonly (Rest | null)[] =>
-      'run' in o ? this.contacts.below(o).map((c) => c.rest) : [this.contacts.foot(o)];
-    const isOn = (r: Rest | null, x: Bar | Post) =>
-      (r?.on === 'bar' && (r.bar === x || ('run' in x && this.contacts.plies(r.bar, r.s).includes(x)))) ||
-      (r?.on === 'post' && r.post === x);
-    for (let left = waiting(); left.length; left = waiting()) {
+    /** How many of those still waiting rest on each. */
+    const over = new Map<Bar | Post, number>();
+    const waiting = new Set<Bar | Post>();
+    const met = new Set<Bar | Post>();
+    const count = (x: Bar | Post, by: number) => this.contacts.under(x).forEach((o) => over.set(o, (over.get(o) ?? 0) + by));
+    for (;;) {
+      for (const x of this.onSticks.keys())
+        if (!met.has(x)) {
+          met.add(x);
+          waiting.add(x);
+          count(x, 1);
+        }
+      const [first] = waiting;
+      if (!first) break;
+      let x = first;
       // things that hold each other up in a circle: any of them, or there would be no end
-      const x = left.find((o) => !left.some((p) => p !== o && next(p).some((r) => isOn(r, o)))) ?? left[0]!;
-      done.add(x);
+      for (const o of waiting)
+        if (!over.get(o)) {
+          x = o;
+          break;
+        }
+      waiting.delete(x);
+      count(x, -1);
       if ('run' in x) this.throughBar(x, this.onSticks.get(x)!);
       else this.throughPost(x, this.onSticks.get(x)!);
     }
@@ -273,7 +289,8 @@ class WayDown {
     const across = this.ties.filter((x) => {
       const [a, b] = [locate(x, bar.at), locate(x, top)];
       const along = Math.abs(x.dir.x * bar.dir.x + x.dir.y * bar.dir.y) > 0.99;
-      return along && a.off < 200 && b.off < 200 && within(b.t, x, 0) && axis(x, 0) < peak;
+      // half of a tie that ends under the ridge pulls at nothing: it has to be joined to the other one
+      return along && a.off < 200 && b.off < 200 && within(b.t, x, -TIE_PAST) && axis(x, 0) < peak && this.holdsFoot(bar, x);
     });
     const tie = across.length ? across.reduce((a, b) => (axis(b, 0) < axis(a, 0) ? b : a)) : null;
     const raised = tie ? Math.max(0, (axis(tie, 0) - low) / (peak - low)) : 0;
@@ -283,6 +300,14 @@ class WayDown {
     const sides = [bar.width, tie?.width ?? bar.width];
     this.thrusts.push({ rafter: bar.id, tie: tie?.id ?? null, force, thinner: Math.min(...sides), thicker: Math.max(...sides) });
     return { force, raised };
+  }
+
+  /** Whether a tie goes out as far as the rafter it holds, by itself or with those it is joined to side by side. */
+  private holdsFoot(bar: Bar, tie: Bar): boolean {
+    const [low, peak] = [axis(bar, 0), axis(bar, bar.run)];
+    const s = Math.max(0, (bar.run * (axis(tie, 0) - low)) / (peak - low));
+    const at = { x: bar.at.x + bar.dir.x * s, y: bar.at.y + bar.dir.y * s };
+    return [tie, ...this.ties.filter((o) => isNextTo(o, tie))].some((x) => within(locate(x, at).t, x, FOOT));
   }
 
   private throughBar(bar: Bar, come: Come): void {

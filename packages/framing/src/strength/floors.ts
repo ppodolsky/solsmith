@@ -115,6 +115,8 @@ export class Floors implements Shared {
   private readonly lifting: Flow;
   private readonly resting: Flow;
   private readonly alone: ReadonlyMap<string, Loaded>;
+  /** What joists end at. */
+  private readonly rims: ReadonlySet<string>;
 
   /** Null when there is no floor on joists, or snow and wind on a roof over it are not known yet. */
   static of(all: readonly Surfaced[], on: Where): Floors | null {
@@ -153,6 +155,7 @@ export class Floors implements Shared {
       const flow = this.flow((x) => this.presses(x, c), c.dead, grain);
       return { c, flow, at: at(flow) };
     });
+    this.rims = this.rimsIn(this.pressing[0]!.flow);
     this.serving = this.by.serving.map((s) => ({
       s,
       at: at(this.flow((x) => (isRoof(x) ? s.dead * sum(x) + s.snow * snowOn(x) : s.dead * sum(x) + s.live(x.r.surface.use) * loadOf(x, 'live')), (w) => s.dead * total(w))), // prettier-ignore
@@ -294,9 +297,9 @@ export class Floors implements Shared {
     return Math.max(0, ...thick);
   }
   /** What joists end at. */
-  private get rims(): ReadonlySet<string> {
+  private rimsIn(flow: Flow): ReadonlySet<string> {
     return new Set(
-      this.pressing[0]!.flow.meetings.flatMap((m) => {
+      flow.meetings.flatMap((m) => {
         const bar = m.hung && m.on === 'bar' ? this.contacts.bar(m.lower) : undefined;
         return bar ? this.contacts.beside(bar).map((b) => b.id) : [];
       }),
@@ -380,6 +383,7 @@ export class Floors implements Shared {
         sideways,
         onPosts: sideways > 0 && sticks.some(([x]) => x!.kind === 'post'),
         feet,
+        onSlab: at('slab'),
         walls: strip,
       },
       model,

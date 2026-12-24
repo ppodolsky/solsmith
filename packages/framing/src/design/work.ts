@@ -6,7 +6,7 @@ import type { HouseSpec } from '../generate/walls';
 import { safetyAsked } from '../strength';
 import { Measure, type Design, type Find } from './measure';
 import type { Plan } from './plan';
-import { HOUSE_FREE, housePlan } from './house';
+import { HOUSE_FREE, houseFree, housePlan } from './house';
 import { PILES_FREE, pilesPlan } from './piles';
 import { ROOF_FREE, roofPlan, type RoofWish } from './roof';
 import { search, type Found, type Looking } from './search';
@@ -21,6 +21,10 @@ export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
   piles: PILES_FREE,
   loop: [],
 };
+
+/** The same for one thing as it is chosen. */
+export const freeOf = (by: Made['by'], choice: Choice): readonly string[] =>
+  by === 'house' ? houseFree(choice as unknown as HouseSpec) : FREE[by];
 
 /** Something to be worked out: its choices, with usual ones where nobody has said anything. */
 export interface Wish {
@@ -45,7 +49,13 @@ export function wishAgain(
 ): Wish & { readonly auto: readonly string[] } {
   const { auto, on: _, ...choice } = made.with;
   const base = baseOfMade(model, made);
-  return { by: made.by, choice, auto: (auto as readonly string[] | undefined) ?? FREE[made.by], instead: id, ...(base && { base }) };
+  return {
+    by: made.by,
+    choice,
+    auto: (auto as readonly string[] | undefined) ?? freeOf(made.by, choice),
+    instead: id,
+    ...(base && { base }),
+  };
 }
 
 /** Whether there is anything to work a design out for: snow and wind have to be known. */
@@ -58,7 +68,7 @@ function planOf({ by, choice, auto, base, instead }: Wish, model: FramingModel, 
   const of = (): unknown => {
     if (by === 'roof') return base ? roofPlan(on, base, choice as unknown as RoofWish, without) : null;
     if (by === 'house') return housePlan(on, choice as unknown as HouseSpec, instead ?? null, without);
-    return by === 'piles' ? pilesPlan(on, choice as unknown as PileFieldSpec, !!base?.isBox, without) : null;
+    return by === 'piles' ? pilesPlan(on, choice as unknown as PileFieldSpec, base, without) : null;
   };
   return of() as Plan<Choice> | null;
 }

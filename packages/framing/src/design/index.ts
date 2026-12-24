@@ -8,6 +8,6 @@ export * from './search';
 export * from './limits';
 export { holds, Measure, type Design } from './measure';
 export * from './roof';
-export { HOUSE_FREE } from './house';
+export { HOUSE_FREE, houseFree } from './house';
 export { PILES_FREE } from './piles';
 export * from './work';

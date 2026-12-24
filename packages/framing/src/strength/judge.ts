@@ -13,7 +13,7 @@ import { containerPart, needsOf } from './needs';
 import type { PileLoad, PileSite } from './piles';
 import { alike, asking, cargoOf, frostAt, judgePiles, marginOf, soilOf, stressName, Uses, wantsOf, worstUse } from './supports';
 import { StickChecks, type Brought, type Cases as Stressed, type Piece } from './sticks';
-import { most, type Doubt, type Force, type PartKind, type PartVerdict, type Verdict } from './types';
+import { most, type Doubt, type Force, type Need, type PartKind, type PartVerdict, type Verdict } from './types';
 import { isSolid, racking, solids, studs, wallLines } from './walls';
 
 type Model = Pick<FramingModel, 'items' | 'land'>;
@@ -278,12 +278,16 @@ class Structure {
     // thin boards are not in the tables of every code: roofing makers give the spans of theirs
     unknown.filter((x) => x.kind !== 'batten').forEach((x) => doubt('material', x.id));
     const heavy = firm.length ? solids(model, find, firm, { code: site.code, grade, sideways, wallWind, margin }) : null;
+    let ends: Need | null = null;
     if (heavy) parts.push(...alike(heavy.parts));
     else if (framed.length) {
       const rack = racking(model, find, framed, { code: site.code, sideways, wallWind });
       const { id } = framed[0]!.plates[0]!;
-      if (rack) parts.push({ kind: 'wall', material: '', count: 1, id, use: rack.use, checks: [rack], span: 0 });
-      else doubt('openSide', id);
+      if (rack) {
+        const { check, closer } = rack;
+        parts.push({ kind: 'wall', material: '', count: 1, id, use: check.use, checks: [check], span: 0, ...(closer && { closer }) });
+        ends = rack.ends;
+      } else doubt('openSide', id);
     }
 
     // ---- what it stands on
@@ -340,12 +344,14 @@ class Structure {
         boxes,
         footed,
         feet,
+        onSlab: this.ends('slab'),
         walls,
       },
       model,
       { code: site.code, grade, soil, frost, cargo, margin },
     );
     if (heavy?.dowels) needs.unshift(heavy.dowels);
+    if (ends) needs.push(ends);
     const asks = asking([
       ['pile', piles.filter((p) => !(inSoil && inSoil.checked.has(p.m.id)))],
       ...(soil

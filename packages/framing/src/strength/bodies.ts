@@ -1,8 +1,8 @@
 import type { Bar, BarRole, Block, Bodies, Post } from '@buildkit/physics';
-import { isUpright, memberFrame, memberLength } from '../model/geometry';
+import { boundsOf, isUpright, memberFrame, memberLength } from '../model/geometry';
 import { groundOf } from '../model/ground';
-import { substanceOf, type Material, type StickMaterial } from '../materials/materials';
-import type { FramingModel, Member, Role } from '../model/model';
+import { panelThickness, substanceOf, type Material, type StickMaterial } from '../materials/materials';
+import type { FramingModel, Member, Panel, Role } from '../model/model';
 import { itemMass } from '../materials/weight';
 import { RAIL } from './assumed';
 import { solidsOf } from './solid';
@@ -82,6 +82,13 @@ export const barsOf = (model: Part, find: Find, fits: (m: Member) => boolean): B
     .filter((s) => !isUpright(s.m) && fits(s.m))
     .map(barOf);
 
+/** Concrete that lies: its points are those of the underside. */
+function slabOf(p: Panel, find: Find): NonNullable<Bodies['slabs']> {
+  const [b, m] = [boundsOf(p.points), find(p.material)];
+  if (!b || !m || m.kind === 'stick' || m.kind === 'unit' || b.max.z - b.min.z > 1) return [];
+  return [{ min: b.min, max: { ...b.max, z: b.max.z + panelThickness(p, m) } }];
+}
+
 /** `floors`: joists hang between rims, and `strips` are what lies on a foundation all along. */
 export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find, floors?: Bodies['floors']): Bodies {
   const sticks = sticksOf(model, find);
@@ -93,6 +100,7 @@ export function bodiesOf(model: Pick<FramingModel, 'items' | 'land'>, find: Find
       const { origin: o, size } = i;
       return [{ id: i.id, min: o, max: { x: o.x + size.x, y: o.y + size.y, z: o.z + size.z }, rail: RAIL }];
     }),
+    slabs: model.items.flatMap((i) => (i.kind === 'panel' && i.role === 'slab' ? slabOf(i, find) : [])),
     ground: groundOf(model),
     ...(floors && { floors }),
   };

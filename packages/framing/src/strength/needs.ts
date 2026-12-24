@@ -30,6 +30,8 @@ export interface Loads {
   /** Those with nothing drawn under their corners yet. */
   readonly footed: readonly (Force & { readonly box: Box })[];
   readonly feet: readonly Force[];
+  /** Posts on a slab. */
+  readonly onSlab: readonly Force[];
   /** Walls: on all of them, how long they are, m, and what of their own weight is not in that, kN per m. */
   readonly walls: (Force & { readonly run: number; readonly weight: number }) | null;
 }
@@ -81,6 +83,10 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
     if (l.feet.length) {
       const down = Math.max(...l.feet.map((f) => f.down));
       needs.push({ kind: 'footing', down, up: Math.max(...l.feet.map((f) => f.up)), size: square(down), ...deep });
+    }
+    if (l.onSlab.length) {
+      const down = most(l.onSlab, (f) => f.down).down;
+      needs.push({ kind: 'rib', down, up: 0, size: square(down) });
     }
     if (l.walls) {
       const down = (l.walls.down / l.walls.run) * UNEVEN + l.walls.weight;

@@ -61,6 +61,8 @@ export interface Bodies {
   readonly bars: readonly Bar[];
   readonly posts: readonly Post[];
   readonly blocks: readonly Block[];
+  /** Concrete that posts may stand on. */
+  readonly slabs?: readonly Pick<Block, 'min' | 'max'>[];
   /**
    * Floors: level sticks may also hang on the side of others that they end at, those side by side
    * share what comes to them, and piles hold whatever is over their heads.

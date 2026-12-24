@@ -161,6 +161,7 @@ function inHouse(i: Item, { spec, floor }: Levels, find: Find): StepKind | null 
     return i.kind === 'panel' && stuffOf(find(i.material)!) === 'geotextile' ? 'bed' : 'boards';
   }
   if (i.role === 'joist' || (i.role === 'header' && spec.wall === 'masonry')) return i.role === 'joist' ? 'ceiling' : 'blocks';
+  if (i.role === 'post' || i.role === 'beam') return 'ceiling'; // the line along the middle
   if (i.role === 'slab') return 'blocks'; // the ring on top of the walls
   const c = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
   const { origin: o, length: L, width: W } = spec;

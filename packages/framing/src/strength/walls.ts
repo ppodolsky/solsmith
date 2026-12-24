@@ -7,7 +7,7 @@ import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
 import { barsOf, sticksOf, type Find } from './bodies';
 import { dowelsOf, inside, solidPart, solidsOf, solidWall } from './solid';
 import type { Piece } from './sticks';
-import type { Check, Doubt, Need, PartVerdict } from './types';
+import { most, type Check, type Doubt, type Need, type PartVerdict } from './types';
 
 type Part = Pick<FramingModel, 'items'>;
 
@@ -50,6 +50,14 @@ function boards(model: Part, find: Find): Panel[] {
     return m?.kind === 'sheet' && m.thickness >= SDPWS.sheathed.value.least && Math.max(...z) - Math.min(...z) > 1000;
   });
 }
+
+/** What a metre of wall holds along itself, lb per ft, with sheets of a thickness nailed at their edges every so many mm. */
+function heldBy(code: CodeId, thick: number, nails: number): number {
+  const [, quake, wind, thin] = SDPWS.nailed.value.find(([every]) => every >= nails) ?? [0, 0, 0, 0];
+  return code !== 'us' ? quake : thick < SDPWS.thick.value ? thin : wind;
+}
+/** Nails at the edges of sheets when nobody says anything else, mm. */
+const USUAL_NAILS = SDPWS.nailed.value[3][0];
 
 /** Off a line in plan, mm, for every corner of a board. */
 const alongside = (p: Panel, b: Bar) => p.points.every((q) => locate(b, q).off < 300);
@@ -110,13 +118,12 @@ export function studs(
   return { sticks, doubts };
 }
 
-/** m of a wall sheathed from bottom to top; narrow pieces count for less, and too narrow ones not at all. */
+/** m of a wall that its sheets cover from bottom to top; narrow pieces count for less, and too narrow ones not at all. */
 function sheathedRun(wall: readonly Bar[], sheets: readonly Panel[], bottom: number): number {
   const [line] = wall;
-  const own = sheets.filter((p) => alongside(p, line!));
   const height = axis(line!, 0) - bottom;
-  if (!own.length || height <= 0) return 0;
-  const faces = own.map((p) => [p.points, ...p.holes].map((ring) => ring.map((q) => [locate(line!, q).t, q.z] as const)));
+  if (!sheets.length || height <= 0) return 0;
+  const faces = sheets.map((p) => [p.points, ...p.holes].map((ring) => ring.map((q) => [locate(line!, q).t, q.z] as const)));
   const at = wall.flatMap((b) => [locate(line!, b.at).t, locate(line!, b.at).t + b.run * (b.dir.x * line!.dir.x + b.dir.y * line!.dir.y)]);
   const [from, to] = [Math.min(...at), Math.max(...at)];
   const STEP = 50;
@@ -182,14 +189,15 @@ export function solids(
 
 /**
  * Wind from the side: the walls along it hold what the roof passes on and half of what blows on the
- * walls across it, each by the strip nearest to it. Null for want of two sheathed walls each way.
+ * walls across it, each by the strip nearest to it. When that is too much, `closer` nails may do. Null
+ * for want of two sheathed walls each way.
  */
 export function racking(
   model: Part,
   find: Find,
   lines: readonly WallLine[],
   { code, sideways, wallWind }: { code: CodeId; sideways: number; wallWind: number },
-): Check | null {
+): { readonly check: Check; readonly closer?: number; readonly ends: Need } | null {
   const near = lines.flatMap((l) => l.plates);
   const house = model.items.find((i) => i.id === near[0]!.id)?.group;
   const plates = barsOf(model, find, (m) => m.role === 'plate' && (!house || m.group === house));
@@ -202,16 +210,19 @@ export function racking(
     else walls.push([b]);
   }
   const sheets = boards(model, find);
-  // the American value is for wind without its factor, whatever the code of the site
-  const { force, spruce, factor } = SDPWS.sheathed.value;
+  const { spruce, factor } = SDPWS.sheathed.value;
   const by = code === 'us' ? factor : windFactor(code);
-  const holds = force * spruce * by * PLF;
-  const checks: Check[] = [];
+  const checks: { readonly check: Check; readonly thick: number; readonly nails: number }[] = [];
   for (const k of ['x', 'y'] as const) {
     const other = k === 'x' ? 'y' : 'x';
     const along = walls
       .filter((w) => Math.abs(w[0]!.dir[k]) > 0.99)
-      .map((w) => ({ at: w[0]!.at[other], run: sheathedRun(w, sheets, bottom) }))
+      .map((w) => {
+        const own = sheets.filter((p) => alongside(p, w[0]!));
+        const thick = Math.min(...own.map((p) => (find(p.material) as { readonly thickness: number }).thickness));
+        const nails = Math.max(...own.map((p) => p.nails ?? USUAL_NAILS));
+        return { at: w[0]!.at[other], run: sheathedRun(w, own, bottom), thick, nails };
+      })
       .sort((a, b) => a.at - b.at);
     const firm = along.filter((w) => w.run > 0);
     if (firm.length < 2) return null;
@@ -220,8 +231,21 @@ export function racking(
     const share = strips(firm.map((w) => w.at), first, last); // prettier-ignore
     firm.forEach((w, i) => {
       const value = (pushed * share[i]!) / w.run;
-      checks.push({ kind: 'rack', use: value / holds, value, allowed: holds, how: `${force} × ${spruce} × ${by} lb/ft`, ref: { doc: 'sdpws', clause: SDPWS.sheathed.clause } }); // prettier-ignore
+      const force = heldBy(code, w.thick, w.nails);
+      const allowed = force * spruce * by * PLF;
+      const check: Check = { kind: 'rack', use: value / allowed, value, allowed, how: `${force} × ${spruce} × ${by} lb/ft`, ref: { doc: 'sdpws', clause: SDPWS.nailed.clause } }; // prettier-ignore
+      checks.push({ ...w, check });
     });
   }
-  return checks.reduce((a, b) => (b.use > a.use ? b : a));
+  const { check } = most(checks, (c) => c.check.use);
+  const along = Math.max(...checks.map((c) => c.check.value));
+  const does = (nails: number) =>
+    checks.every((c) => (c.check.use * heldBy(code, c.thick, c.nails)) / heldBy(code, c.thick, Math.min(c.nails, nails)) <= 1);
+  const closer = check.use > 1 ? SDPWS.nailed.value.findLast(([every]) => does(every))?.[0] : undefined;
+  return {
+    check,
+    ...(closer && { closer }),
+    // each piece of wall wants to tip over its lower corner; the weight on it is left out, which helps
+    ends: { kind: 'wallEnds', down: along, up: (along * (top - bottom)) / 1000 },
+  };
 }

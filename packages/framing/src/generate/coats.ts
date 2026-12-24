@@ -82,7 +82,7 @@ export function wallLayer(
   w: WallPlane,
   role: Role,
   m: PanelMaterial,
-  o: { readonly u: readonly [number, number]; readonly z: readonly [number, number]; readonly depth: number; readonly grows: 'out' | 'in'; readonly thickness?: number }, // prettier-ignore
+  o: { readonly u: readonly [number, number]; readonly z: readonly [number, number]; readonly depth: number; readonly grows: 'out' | 'in'; readonly thickness?: number; readonly nails?: number }, // prettier-ignore
 ): void {
   const { u, z, depth: d } = o;
   if (u[1] - u[0] < 1 || z[1] - z[0] < 1) return;
@@ -97,7 +97,7 @@ export function wallLayer(
   }
   outline.push(w.at(u[1], z[0], d), w.at(u[1], z[1], d), w.at(u[0], z[1], d));
   const turned = o.grows === 'in' ? (r: Vec3[]) => r.reverse() : (r: Vec3[]) => r;
-  b.panel(role, m.id, turned(outline), holes.map(turned), o.thickness);
+  b.panel(role, m.id, turned(outline), holes.map(turned), o.thickness, o.nails);
 }
 
 /** Parts of a line that no opening cuts. */
@@ -155,6 +155,14 @@ export interface Rect {
   readonly y0: number;
   readonly y1: number;
 }
+/** The parts of a rectangle on both sides of a strip along the middle of it; all of it when there is none. */
+export const besideStrip = (r: Rect, middle: number, wide: number): Rect[] =>
+  wide > 0
+    ? [
+        { ...r, y1: middle - wide / 2 },
+        { ...r, y0: middle + wide / 2 },
+      ]
+    : [r];
 export const grown = (r: Rect, by: number): Rect => ({ x0: r.x0 - by, x1: r.x1 + by, y0: r.y0 - by, y1: r.y1 + by });
 
 /** A level layer: its underside is at `z` when it grows up, and its top when it grows down. */

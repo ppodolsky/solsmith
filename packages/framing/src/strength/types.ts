@@ -75,7 +75,7 @@ export interface PartVerdict {
   readonly span: number;
   /** When it fails: the smallest one of the catalogue that would do under the same forces; null when none would. */
   readonly better?: string | null;
-  /** When it fails: rafters no further apart than this, or supports of a beam, mm. */
+  /** When it fails: rafters no further apart than this, supports of a beam, or nails at the edges of the sheets of walls, mm. */
   readonly closer?: number;
   /** When a pile fails: how long `better` has to be, and this one, mm, and how many would do instead of `count`. */
   readonly betterLength?: number;
@@ -97,7 +97,8 @@ export type Doubt = Unclear | 'material' | 'soil' | 'studs' | 'openSide' | 'vall
  * in kPa. `screws`: rafters to beams; `dowels` between
  * the timbers of a wall, `size` apart; `battens` to rafters; `straps`: beams to posts; `clamps` of a
  * container, `anchor`: what holds a roof on it when it has none; `ties` to rafters; `braces` between
- * posts; `hangers`: joists to what they end at; square `footing` under posts and `corner` of a container; `strip` under walls; `sheet`: roofing.
+ * posts; `hangers`: joists to what they end at; square `footing` under posts and `corner` of a container; `strip` under walls, `rib` of a slab under posts; `sheet`: roofing. `wallEnds`: both ends
+ * of every piece of sheathed wall held down, `down` per m of its length to keep it from sliding.
  */
 export interface Need {
   readonly kind:
@@ -113,6 +114,8 @@ export interface Need {
     | 'footing'
     | 'corner'
     | 'strip'
+    | 'rib'
+    | 'wallEnds'
     | 'sheet';
   readonly down: number;
   readonly up: number;

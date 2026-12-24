@@ -4,6 +4,7 @@ import {
   act,
   difference,
   footOf,
+  freeOf,
   freeSpot,
   HOUSE_FEET,
   layersFrom,
@@ -13,6 +14,7 @@ import {
   WALL_KINDS,
   warmed,
   warmHouse,
+  withLines,
   type FramingModel,
   type Group,
   type HouseChoice,
@@ -28,7 +30,7 @@ import { HeatLine } from '../heat/HeatLine';
 import { useEditor } from '../model/editor';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Part } from './form';
-import { CeilingPart, FloorPart, LayersPart, UnitFields, WallsPart } from './HouseParts';
+import { CeilingPart, FloorPart, LayersPart, MiddlePart, UnitFields, WallsPart } from './HouseParts';
 import { Openings } from './Openings';
 import { autoOf, choiceOf, pickFree, useWorkedOut, without, type Around, type Safe } from './worked';
 import { AutoChip, WorkedLine } from './WorkedLine';
@@ -41,9 +43,13 @@ interface Draft {
 const wallOf = (h: HouseChoice): WallKind => h.wall ?? 'frame';
 const isWarm = (h: HouseChoice): boolean => !!(h.ceiling || h.base || h.fit || h.outside?.length || h.inside?.length);
 
+/** With the line along the middle, which is only there when the house is wide. */
+const lined = (model: FramingModel, h: HouseChoice): HouseChoice => ({ ...h, ...withLines(model, find, h) });
 /** A house nothing has been changed in yet. */
-const usual = (model: FramingModel, warm: boolean, wall: WallKind, foot: HouseFoot): HouseChoice =>
-  warm ? warmHouse(model, find, wall, foot) : usualHouse(model);
+const usual = (model: FramingModel, warm: boolean, wall: WallKind, foot: HouseFoot, middle: boolean): HouseChoice => {
+  const h = warm ? warmHouse(model, find, wall, foot) : usualHouse(model);
+  return middle ? lined(model, h) : h;
+};
 /** Everything a frame of studs does not have. */
 const BARE: Partial<HouseChoice> = {
   ...{ wall: 'frame', window: null, door: null, insulation: null, floorFill: null, base: null, ceiling: null, fit: false },
@@ -56,8 +62,11 @@ let remembered: { preset: unknown; place: unknown; draft: Draft; auto: readonly 
 /** All a command has to say for a draft: a new house, or what is different in one that is there. */
 function commandFor(model: FramingModel, { warm, spec }: Draft, name: string, group: Group | undefined, worked: object): Command {
   const [wall, foot] = [wallOf(spec), footOf(spec)];
-  if (!group)
-    return act('house', { name, ...(warm && { warm, wall, foot }), ...difference(usual(model, warm, wall, foot), spec), ...worked });
+  const { middle = false } = spec;
+  if (!group) {
+    const asked = { ...(warm && { warm, wall, foot }), ...(middle && { middle }) };
+    return act('house', { name, ...asked, ...difference(usual(model, warm, wall, foot, middle), spec), ...worked });
+  }
   const old = group.made!.with as unknown as HouseSpec;
   const isOther = wall !== wallOf(old) || foot !== footOf(old);
   // the command puts in the layers of other walls by itself; the rest is said
@@ -76,10 +85,10 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const [{ warm, spec: chosen }, setDraft] = useState<Draft>(() => {
     const old = group && choiceOf<HouseChoice>(group.made!);
     if (old) return { warm: isWarm(old), spec: old };
-    return kept?.draft ?? { warm: true, spec: roundHouse(warmHouse(model, find), units) };
+    return kept?.draft ?? { warm: true, spec: roundHouse(lined(model, warmHouse(model, find)), units) };
   });
-  const isFrame = wallOf(chosen) === 'frame';
-  const around = useMemo((): Around | null => (isFrame ? { model, ...(group && { instead: group.id }) } : null), [model, isFrame, group]);
+  const isOpen = freeOf('house', { ...chosen }).length > 0;
+  const around = useMemo((): Around | null => (isOpen ? { model, ...(group && { instead: group.id }) } : null), [model, isOpen, group]);
   const [spot] = useState(() => freeSpot(model.items, find));
   const placed = useMemo(() => ({ origin: spot, ...chosen }), [spot, chosen]);
   const w = useWorkedOut('house', placed, around, group ? autoOf(group.made) : kept?.auto, group?.made);
@@ -114,6 +123,8 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
     useEditor.getState().patch({ notes: made.notes });
     onClose();
   };
+  const footprint = made && next?.groups.find((g) => g.id === made.id)?.footprint;
+  const hasMiddle = !!footprint?.middle || footprint?.piles?.rows === 3;
   const parts = { spec, set, chip };
   return (
     <FormDialog
@@ -174,6 +185,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
       <WallsPart {...parts} />
       {warm && <LayersPart {...parts} />}
       <FloorPart {...parts} isWarm={warm} />
+      <MiddlePart {...parts} isThere={hasMiddle} onAsk={(middle) => put(middle && !spec.bay ? lined(model, spec) : { middle })} />
       {warm && <CeilingPart {...parts} usual={roundHouse(warmHouse(model, find), units).ceiling!} />}
     </FormDialog>
   );

@@ -2,7 +2,7 @@ import { IRC, NBC9, SP31 } from '../library';
 import type { CodeId, Ref } from '../types';
 
 /** A joint of a timber frame that codes for houses have a line about in their nailing tables. */
-export type NailedPlace = 'joist' | 'rim' | 'stud' | 'studSlanted' | 'studs' | 'plates' | 'sole' | 'header' | 'ridge' | 'rafter';
+export type NailedPlace = 'joist' | 'rim' | 'plies' | 'stud' | 'studSlanted' | 'studs' | 'plates' | 'sole' | 'header' | 'ridge' | 'rafter';
 
 /** Nails of a joint, mm: `count` in each, or one `every` so much along it. */
 export interface Nailing {
@@ -26,7 +26,7 @@ export function nailsFor(code: CodeId, place: NailedPlace): Nailing {
   const [book, doc] = code === 'ru' ? ([SP31, 'sp31'] as const) : ([NBC9, 'nbc9'] as const);
   const { clause, value } = book[place];
   const [length, n] = value;
-  const d = code === 'ru' ? GOST_NAILS[length]! : NBC9.diameter.value.find(([l]) => l >= length)![1];
+  const d = code === 'ru' ? GOST_NAILS[length]! : NBC9.diameter.value.findLast(([l]) => l <= length)![1];
   return { d, length, ...inRows(n), ref: { doc, clause } };
 }
 

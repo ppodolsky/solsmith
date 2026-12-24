@@ -144,7 +144,7 @@ export const PROJECT = {
   load: {
     says: 'puts another project in place of this one, in the form `world()` gives',
     takes: 'world',
-    example: 'load({ solsmith: 7, sizes: "ru", things: [] })',
+    example: 'load({ solsmith: 8, sizes: "ru", things: [] })',
     replaces: true,
     run: (_, [world]) => checked(() => modelOf(world)),
   },

@@ -42,7 +42,7 @@ const wall = ask("Walls", "frame", { of: { frame: "Frame", timber: "Timber", mas
 const warm = ask("With insulation", false);
 const roofed = ask("With a roof", true);
 const safety = ask("Margin of safety", 1, { min: 1, max: 3 });
-const { id } = house({ length, width, wall, warm, safety });
+const { id } = house({ length, width, wall, warm, safety, middle: true });
 if (roofed) roof({ on: id, shape: "gable", safety });
 `;
 

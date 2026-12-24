@@ -230,8 +230,8 @@ describe('house frame', () => {
     expect(() => generateHouse(house({ openings: [door, { ...door, id: 'e', offset: 1950 }] }), find, 'h', '')).toThrow('openingsOverlap');
   });
 
-  it('no two sticks of a wall share space', () => {
-    const g = generateHouse(house({ openings: [door, window], joist: 'ru-50x200', subfloor: 'ru-osb-18' }), find, 'h', '');
+  it.each([150, 50])('no two sticks of a wall share space, with nails every %i mm', (nailing) => {
+    const g = generateHouse(house({ openings: [door, window], joist: 'ru-50x200', subfloor: 'ru-osb-18', nailing }), find, 'h', '');
     const boxes = g.items.filter((i): i is Member => i.kind === 'member').map((m) => ({ m, b: boundsOf(memberCorners(m, mat(m)))! }));
     boxes.forEach(({ m, b }, i) => {
       for (const o of boxes.slice(i + 1)) {

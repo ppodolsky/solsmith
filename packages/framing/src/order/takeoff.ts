@@ -93,6 +93,8 @@ export type FastenerTakeoff =
 const { least, most } = METAL_TILE.screws.value;
 /** Pieces per m²; those of sheets and membranes are typical site practice, unverified. */
 export const FASTENER_RATES = { roofScrews: (least + most) / 2, sheetScrews: 20, staples: 10 } as const;
+/** m of edges on a m² of sheets 1.25 × 2.5 m, and mm between nails there at the usual rate. */
+const [EDGES, USUAL_NAILS] = [2.4, 150];
 
 export interface Takeoff {
   readonly sticks: readonly StickTakeoff[];
@@ -163,7 +165,7 @@ export function takeoff(model: Pick<FramingModel, 'items' | 'settings' | 'preset
     sticks,
     panels,
     parts: [...parts.values()].sort((a, b) => (a.part < b.part ? -1 : a.part > b.part ? 1 : (a.length ?? 0) - (b.length ?? 0))),
-    fasteners: model.settings.fasteners ? sheetFasteners(panels) : [],
+    fasteners: model.settings.fasteners ? sheetFasteners(panels, closelyNailed(surfaces)) : [],
     coats: [],
     timberNet: sum(wood, (t) => t.netVolume),
     timberBought: sum(wood, (t) => t.boughtVolume),
@@ -333,12 +335,18 @@ function coverSheets(
   };
 }
 
-function sheetFasteners(panels: readonly PanelTakeoff[]): FastenerTakeoff[] {
+/** What sheets nailed closer than usual take on top of the usual rate. */
+const closelyNailed = (surfaces: ReadonlyMap<PanelMaterial, readonly Panel[]>): number =>
+  [...surfaces.values()]
+    .flat()
+    .reduce((s, p) => s + (p.nails ? (panelArea(p) / MM2) * EDGES * (1000 / p.nails - 1000 / USUAL_NAILS) : 0), 0);
+
+function sheetFasteners(panels: readonly PanelTakeoff[], more: number): FastenerTakeoff[] {
   const area = (kind: Material['kind']) => panels.filter((p) => p.material.kind === kind).reduce((s, p) => s + p.netArea, 0);
   const woodSheets = panels.filter((p) => p.material.kind === 'sheet' && isWood(p.material)).reduce((s, p) => s + p.netArea, 0);
   const rows = [
     { id: 'roofScrews', count: Math.ceil(area('cover') * FASTENER_RATES.roofScrews) },
-    { id: 'sheetScrews', count: Math.ceil(woodSheets * FASTENER_RATES.sheetScrews) },
+    { id: 'sheetScrews', count: Math.ceil(woodSheets * FASTENER_RATES.sheetScrews + more) },
     { id: 'staples', count: Math.ceil(area('roll') * FASTENER_RATES.staples) },
   ] as const;
   return rows.filter((r) => r.count > 0);

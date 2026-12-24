@@ -1,29 +1,36 @@
+import { spread } from '../generate/layout';
+import type { RoofBase } from '../generate/start';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
 import { groundOf } from '../model/ground';
 import type { Member } from '../model/model';
 import { nearby, pileOptions, type OnSite } from './roof';
 import type { Plan } from './plan';
 
-/** What a search may decide about piles under a container: which, how long, and how many along it. */
+/** What a search may decide about piles under something: which, how long, and how many along it. */
 export const PILES_FREE = ['material', 'length', 'columns'] as const;
 
 const ID = 'piles';
 
 /**
- * What is open about piles under a container. It bears at its corners, so four are enough and those
- * between them carry nothing.
+ * What is open about piles under something. A container bears at its corners, so four are enough and
+ * those between them carry nothing. A house bears where its boards are joined and its posts stand;
+ * where that is too much for the ground, one or two more go between every two.
  */
-export function pilesPlan(on: OnSite, start: PileFieldSpec, isUnderBox: boolean, without: ReadonlySet<string>): Plan<PileFieldSpec> {
+export function pilesPlan(on: OnSite, start: PileFieldSpec, base: RoofBase | undefined, without: ReadonlySet<string>): Plan<PileFieldSpec> {
   const { model, find, fixed } = on;
   const long = (start.columns - 1) * start.stepX;
-  const first: PileFieldSpec = isUnderBox && start.columns > 2 && !fixed.has('columns') ? { ...start, columns: 2, stepX: long } : start;
+  const first: PileFieldSpec = base?.isBox && start.columns > 2 && !fixed.has('columns') ? { ...start, columns: 2, stepX: long } : start;
+  const bays = base?.footprint.piles ? spread(long, base.footprint.piles.bay)[1] - 1 : 0;
   const isOpen = (f: string) => !fixed.has(f);
   const { x, y, z } = start.origin;
   const above = Math.max(0, z - groundOf(model)(x, y));
   return {
     start: first,
     around: nearby(model, find, { x, y, length: long, width: (start.rows - 1) * start.stepY }, without),
-    steps: [],
+    steps:
+      bays && isOpen('columns')
+        ? [{ field: 'columns', values: [3, 2, 1].map((n) => n * bays + 1), take: (c, columns) => ({ ...c, columns: columns as number, stepX: long / (Number(columns) - 1) }) }] // prettier-ignore
+        : [],
     parts: [
       {
         field: 'material',

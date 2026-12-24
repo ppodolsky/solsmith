@@ -1,0 +1,1032 @@
+[
+  {
+    "name": "ru joists",
+    "sizes": "ru",
+    "site": {
+      "snow": 1.8,
+      "rain": null,
+      "wind": 0.23,
+      "terrain": "A",
+      "code": "ru",
+      "soil": "sand",
+      "frost": 1.2
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "foot": "joists",
+            "length": 9000,
+            "width": 7000,
+            "name": "House",
+            "stud": "ru-40x150",
+            "studSpacing": 600,
+            "header": "ru-100x150",
+            "plate": "ru-40x150",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 339,
+        "digest": "e2ecc61048305741"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "material": "ru-pile-screw-108x4",
+            "length": 2500,
+            "columns": 4,
+            "auto": ["material", "length", "columns"]
+          }
+        ],
+        "items": 355,
+        "digest": "68b84c7cefdcefa8"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "pitch": 30,
+            "rafter": "ru-50x200",
+            "rafterSpacing": 600,
+            "beam": "ru-150x150",
+            "post": "ru-150x150",
+            "longPost": "ru-150x150",
+            "postSpacing": 2100,
+            "batten": "ru-25x100",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 510,
+        "digest": "e2f79df1d7dedef6"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "length": 8000,
+            "stud": "ru-40x150",
+            "studSpacing": 600,
+            "header": "ru-100x150",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 489,
+        "digest": "390807904aa27621"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 35,
+            "rafter": "ru-50x200",
+            "rafterSpacing": 600,
+            "beam": "ru-50x100",
+            "post": "ru-150x150",
+            "longPost": "ru-150x150",
+            "postSpacing": 2100,
+            "batten": "ru-25x100",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 489,
+        "digest": "2b65d55a008af17e"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "foot": "swedish",
+            "stud": "ru-40x150",
+            "studSpacing": 600,
+            "header": "ru-100x150",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 623,
+        "digest": "74c68bd048d110fc"
+      }
+    ]
+  },
+  {
+    "name": "ru plain",
+    "sizes": "ru",
+    "site": {
+      "snow": 1.8,
+      "rain": null,
+      "wind": 0.23,
+      "terrain": "A",
+      "code": "ru",
+      "soil": "sand",
+      "frost": 1.2
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "name": "House",
+            "width": 9000,
+            "safety": null
+          }
+        ],
+        "items": 97,
+        "digest": "4fc26f32b983e349"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "safety": null
+          }
+        ],
+        "items": 265,
+        "digest": "4bde56835ff62a1d"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "masonry"
+          }
+        ],
+        "items": 188,
+        "digest": "b477b171e2426051"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "safety": 1,
+            "stud": "ru-50x150",
+            "studSpacing": 600,
+            "header": "ru-50x200",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 188,
+        "digest": "cc774bd039fbfdaf"
+      }
+    ]
+  },
+  {
+    "name": "ru masonry",
+    "sizes": "ru",
+    "site": {
+      "snow": 1.8,
+      "rain": null,
+      "wind": 0.23,
+      "terrain": "A",
+      "code": "ru",
+      "soil": "sand",
+      "frost": 1.2
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "masonry",
+            "foot": "finnish",
+            "name": "House",
+            "stud": "ru-50x150",
+            "studSpacing": 600,
+            "header": "ru-50x200",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 153,
+        "digest": "e373dc6dbfbe2187"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "rafter": "ru-40x150",
+            "rafterSpacing": 600,
+            "beam": "ru-50x150",
+            "post": "ru-150x150",
+            "longPost": "ru-150x150",
+            "postSpacing": 2100,
+            "batten": "ru-50x50",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "ridge": "ru-40x150",
+            "tie": "ru-40x150",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 259,
+        "digest": "fb05304237d66592"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "frame",
+            "stud": "ru-40x150",
+            "studSpacing": 600,
+            "header": "ru-100x150",
+            "plate": "ru-40x150",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 418,
+        "digest": "74207e3fb747ce34"
+      }
+    ]
+  },
+  {
+    "name": "ru timber",
+    "sizes": "ru",
+    "site": {
+      "snow": 1.8,
+      "rain": null,
+      "wind": 0.23,
+      "terrain": "A",
+      "code": "ru",
+      "soil": "sand",
+      "frost": 1.2
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "timber",
+            "foot": "joists",
+            "name": "House",
+            "stud": "ru-50x150",
+            "studSpacing": 600,
+            "header": "ru-50x200",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 177,
+        "digest": "61a91f0c43f6b858"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "warm": true,
+            "height": 2700,
+            "stud": "ru-50x150",
+            "studSpacing": 600,
+            "header": "ru-50x200",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 177,
+        "digest": "61a91f0c43f6b858"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "safety": null
+          }
+        ],
+        "items": 186,
+        "digest": "9f6a6ebea1603e4e"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "width": 6000,
+            "stud": "ru-50x150",
+            "studSpacing": 600,
+            "header": "ru-50x200",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 198,
+        "digest": "2fb021009d28dae0"
+      }
+    ]
+  },
+  {
+    "name": "eu joists",
+    "sizes": "eu",
+    "site": {
+      "snow": 0.65,
+      "rain": null,
+      "wind": 25,
+      "terrain": "0",
+      "code": "eu",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "foot": "joists",
+            "length": 9000,
+            "width": 7000,
+            "name": "House",
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x170",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 338,
+        "digest": "b13d81c7ed13628a"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "material": "ru-pile-screw-108x4",
+            "length": 2500,
+            "columns": 4,
+            "auto": ["material", "length", "columns"]
+          }
+        ],
+        "items": 354,
+        "digest": "a5e48f4d7631f609"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "pitch": 30,
+            "rafter": "eu-kvh-60x160",
+            "rafterSpacing": 625,
+            "beam": "eu-c24-45x95",
+            "post": "eu-kvh-120x120",
+            "longPost": "eu-kvh-140x140",
+            "postSpacing": 2100,
+            "batten": "eu-batten-30x50",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "ridge": "eu-kvh-60x160",
+            "tie": "eu-kvh-60x160",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 508,
+        "digest": "74ff6662ca21be0a"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "length": 8000,
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x120",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 482,
+        "digest": "3d08c04b62ac2672"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 35,
+            "rafter": "eu-kvh-60x160",
+            "rafterSpacing": 625,
+            "beam": "eu-c24-45x95",
+            "post": "eu-kvh-120x120",
+            "longPost": "eu-kvh-140x140",
+            "postSpacing": 2100,
+            "batten": "eu-batten-30x50",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 486,
+        "digest": "4a596bcd89420f54"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "foot": "swedish",
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x120",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 621,
+        "digest": "3d929330e73f6d13"
+      }
+    ]
+  },
+  {
+    "name": "eu plain",
+    "sizes": "eu",
+    "site": {
+      "snow": 0.65,
+      "rain": null,
+      "wind": 25,
+      "terrain": "0",
+      "code": "eu",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "name": "House",
+            "width": 9000,
+            "safety": null
+          }
+        ],
+        "items": 101,
+        "digest": "141d1ea2334d2a36"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "safety": null
+          }
+        ],
+        "items": 242,
+        "digest": "a29c1c73d88e08bc"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "masonry"
+          }
+        ],
+        "items": 163,
+        "digest": "4f3cbbfdaf0107b8"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "safety": 1,
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x195",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 163,
+        "digest": "99cab2ade2e17b4d"
+      }
+    ]
+  },
+  {
+    "name": "eu masonry",
+    "sizes": "eu",
+    "site": {
+      "snow": 0.65,
+      "rain": null,
+      "wind": 25,
+      "terrain": "0",
+      "code": "eu",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "masonry",
+            "foot": "finnish",
+            "name": "House",
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x195",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 166,
+        "digest": "ed756a82d28255f0"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "rafter": "eu-c24-45x95",
+            "rafterSpacing": 625,
+            "beam": "eu-kvh-60x160",
+            "post": "eu-kvh-120x120",
+            "longPost": "eu-kvh-140x140",
+            "postSpacing": 2100,
+            "batten": "eu-batten-40x60",
+            "piles": {
+              "material": "ru-pile-screw-108x4",
+              "length": 2500,
+              "cap": 250
+            },
+            "ridge": "eu-c24-45x95",
+            "tie": "eu-c24-45x95",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 270,
+        "digest": "371540d90e8a6545"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "frame",
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x120",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 433,
+        "digest": "3c0f3f6b71fe9e57"
+      }
+    ]
+  },
+  {
+    "name": "eu timber",
+    "sizes": "eu",
+    "site": {
+      "snow": 0.65,
+      "rain": null,
+      "wind": 25,
+      "terrain": "0",
+      "code": "eu",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "timber",
+            "foot": "joists",
+            "name": "House",
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x195",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 190,
+        "digest": "afc87d9032a9b668"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "warm": true,
+            "height": 2700,
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x195",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 190,
+        "digest": "afc87d9032a9b668"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "safety": null
+          }
+        ],
+        "items": 199,
+        "digest": "360afdf63da38791"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "width": 6000,
+            "stud": "eu-c24-45x145",
+            "studSpacing": 625,
+            "header": "eu-c24-45x195",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 225,
+        "digest": "9fe7bdca6b9d0ffa"
+      }
+    ]
+  },
+  {
+    "name": "us joists",
+    "sizes": "us",
+    "site": {
+      "snow": 1.436,
+      "rain": null,
+      "wind": 49.2,
+      "terrain": "D",
+      "code": "us",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "foot": "joists",
+            "length": 9000,
+            "width": 7000,
+            "name": "House",
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x6",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 387,
+        "digest": "a7aa168ee5235144"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "material": "us-pile-helix-2.875x0.203",
+            "length": 3048,
+            "columns": 4,
+            "auto": ["material", "length", "columns"]
+          }
+        ],
+        "items": 403,
+        "digest": "5e8f0adbb34ecff1"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "pitch": 30,
+            "rafter": "na-2x8",
+            "rafterSpacing": 609.6,
+            "beam": "na-4x4",
+            "post": "na-6x6",
+            "longPost": "na-6x6",
+            "postSpacing": 2133.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 3048,
+              "cap": 254
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 572,
+        "digest": "7d566a4e38a1d835"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "length": 8000,
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x6",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 544,
+        "digest": "97880ed09c7bff41"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "Roof",
+          {
+            "pitch": 35,
+            "rafter": "na-2x8",
+            "rafterSpacing": 609.6,
+            "beam": "na-4x4",
+            "post": "na-6x6",
+            "longPost": "na-6x6",
+            "postSpacing": 2133.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 3048,
+              "cap": 254
+            },
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 544,
+        "digest": "0afa6d20acde071b"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "foot": "swedish",
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x6",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 765,
+        "digest": "6b038a649ac88818"
+      }
+    ]
+  },
+  {
+    "name": "us plain",
+    "sizes": "us",
+    "site": {
+      "snow": 1.436,
+      "rain": null,
+      "wind": 49.2,
+      "terrain": "D",
+      "code": "us",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "name": "House",
+            "width": 9000,
+            "safety": null
+          }
+        ],
+        "items": 127,
+        "digest": "9faf10b18d5da64f"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "safety": null
+          }
+        ],
+        "items": 313,
+        "digest": "48debfdd1bce2b4b"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "masonry"
+          }
+        ],
+        "items": 204,
+        "digest": "a4ffa76294ee4a07"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "safety": 1,
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x10",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 204,
+        "digest": "82b72ad6af2ffe3f"
+      }
+    ]
+  },
+  {
+    "name": "us masonry",
+    "sizes": "us",
+    "site": {
+      "snow": 1.436,
+      "rain": null,
+      "wind": 49.2,
+      "terrain": "D",
+      "code": "us",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "masonry",
+            "foot": "finnish",
+            "name": "House",
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x10",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 173,
+        "digest": "6102ec5215423896"
+      },
+      {
+        "do": "roof",
+        "args": [
+          {
+            "on": "House",
+            "name": "Roof",
+            "shape": "gable",
+            "rafter": "na-2x4",
+            "rafterSpacing": 609.6,
+            "beam": "na-6x6",
+            "post": "na-6x6",
+            "longPost": "na-6x6",
+            "postSpacing": 2133.6,
+            "batten": "na-2x4",
+            "piles": {
+              "material": "us-pile-helix-2.875x0.203",
+              "length": 3048,
+              "cap": 254
+            },
+            "ridge": "na-2x4",
+            "tie": "na-2x4",
+            "auto": ["rafter", "rafterSpacing", "beam", "post", "longPost", "postSpacing", "batten", "piles"]
+          }
+        ],
+        "items": 267,
+        "digest": "2616b2e4a62ab29f"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "wall": "frame",
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x4",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 447,
+        "digest": "6ae08441b235df24"
+      }
+    ]
+  },
+  {
+    "name": "us timber",
+    "sizes": "us",
+    "site": {
+      "snow": 1.436,
+      "rain": null,
+      "wind": 49.2,
+      "terrain": "D",
+      "code": "us",
+      "soil": "sand",
+      "frost": 0.8
+    },
+    "steps": [
+      {
+        "do": "house",
+        "args": [
+          {
+            "warm": true,
+            "wall": "timber",
+            "foot": "joists",
+            "name": "House",
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x10",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 197,
+        "digest": "ba1cd8a9a2e95110"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "warm": true,
+            "height": 2700,
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x10",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 197,
+        "digest": "f4ec3ba7700abdb2"
+      },
+      {
+        "do": "piles",
+        "args": [
+          {
+            "under": "House",
+            "name": "Piles",
+            "safety": null
+          }
+        ],
+        "items": 206,
+        "digest": "fe1542ded50d7298"
+      },
+      {
+        "do": "remake",
+        "args": [
+          "House",
+          {
+            "width": 6000,
+            "stud": "na-2x6",
+            "studSpacing": 406.4,
+            "header": "na-2x10",
+            "auto": ["stud", "studSpacing", "header"]
+          }
+        ],
+        "items": 257,
+        "digest": "00423ba219e3b21e"
+      }
+    ]
+  }
+]

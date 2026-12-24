@@ -7,7 +7,19 @@ import { containerBox, type ContainerHeight } from '../generate/container';
 import { closePiles, cornerClamps } from '../generate/fixings';
 import { generatePiles, type PileFieldSpec } from '../generate/piles';
 import { generateRoof } from '../generate/roof';
-import { baseFor, freeSpot, roofBases, roofOn, usualHouse, usualPiles, usualRoof, type RoofBase, type RoofChoice } from '../generate/start';
+import {
+  baseFor,
+  freeSpot,
+  roofBases,
+  roofOn,
+  usualHouse,
+  withLines,
+  floorBoards,
+  usualPiles,
+  usualRoof,
+  type RoofBase,
+  type RoofChoice,
+} from '../generate/start';
 import type { Coat } from '../generate/coats';
 import { generateLoop, LOOP_KINDS, type LoopSpec } from '../generate/loop';
 import { fillFor, footOf, HOUSE_FEET, usualBase, usualLoop, warmHouse, warmRoof, type HouseFoot } from '../generate/pies';
@@ -25,7 +37,7 @@ import { change, prune, type Project, type Verbs } from './state';
 
 /** Verbs that put something new on the site. */
 
-const THING = ['id', 'role', 'group', 'material', 'from', 'to', 'roll', 'cutStart', 'cutEnd', 'cap', 'points', 'holes', 'thickness', 'countsAs', 'usedAs', 'at', 'name', 'size', 'turn', 'length']; // prettier-ignore
+const THING = ['id', 'role', 'group', 'material', 'from', 'to', 'roll', 'cutStart', 'cutEnd', 'cap', 'points', 'holes', 'thickness', 'nails', 'countsAs', 'usedAs', 'at', 'name', 'size', 'turn', 'length']; // prettier-ignore
 
 /** Choices about each thing that is made as a whole, and which of them are materials. */
 const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; readonly materials: readonly string[] }>> = {
@@ -34,8 +46,8 @@ const CHOICES: Readonly<Record<Made['by'], { readonly names: readonly string[]; 
     materials: ['rafter', 'beam', 'post', 'longPost', 'ridge', 'tie', 'counterBatten', 'batten', 'sheathing', 'membrane', 'insulation', 'fascia', 'covering'], // prettier-ignore
   },
   house: {
-    names: ['length', 'width', 'height', 'wall', 'stud', 'studSpacing', 'plate', 'topPlates', 'header', 'log', 'block', 'thick', 'lintel', 'ring', 'concrete', 'openings', 'window', 'door', 'sheathing', 'insulation', 'outside', 'inside', 'joist', 'joistSpacing', 'subfloor', 'floorFill', 'under', 'over', 'base', 'ceiling', 'fit', 'at'], // prettier-ignore
-    materials: ['stud', 'plate', 'header', 'log', 'block', 'lintel', 'concrete', 'window', 'door', 'sheathing', 'insulation', 'joist', 'subfloor', 'floorFill'], // prettier-ignore
+    names: ['length', 'width', 'height', 'wall', 'stud', 'studSpacing', 'plate', 'topPlates', 'header', 'log', 'block', 'thick', 'lintel', 'ring', 'concrete', 'openings', 'window', 'door', 'sheathing', 'nailing', 'insulation', 'outside', 'inside', 'joist', 'joistSpacing', 'subfloor', 'floorFill', 'under', 'over', 'base', 'ceiling', 'middle', 'beam', 'beams', 'post', 'girders', 'bay', 'rims', 'fit', 'at'], // prettier-ignore
+    materials: ['stud', 'plate', 'header', 'log', 'block', 'lintel', 'concrete', 'window', 'door', 'sheathing', 'insulation', 'joist', 'subfloor', 'floorFill', 'beam', 'post'], // prettier-ignore
   },
   piles: { names: ['material', 'length', 'cap', 'columns', 'rows', 'stepX', 'stepY', 'at'], materials: ['material'] },
   loop: { names: ['kind', 'pipe', 'holes', 'deep', 'apart', 'length', 'width', 'step', 'depth', 'at'], materials: ['pipe'] },
@@ -44,7 +56,7 @@ const SAFETY_SAYS =
   'safety?: how strong it has to be, 1 to 3: sizes that are not said here are the cheapest whose every check uses at most 1/safety of what the code allows; 1 is what the code asks. Left out, that of the project, see site(). null: usual sizes, whatever they bear';
 const TAKES = {
   roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + SAFETY_SAYS, // prettier-ignore
-  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks, ' + SAFETY_SAYS, // prettier-ignore
+  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, nailing?: between nails at the edges of its sheets, 50 to 150, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, middle?: true for what bears a wide house where boards do not reach across: a beam on posts along its middle, over a girder on its own piles; beam?, beams?, girders?, rims?: boards side by side of the beam, the girder and round the floor, post?, bay?: between posts and piles along the house at most, fit?: insulation as thick as the code asks, ' + SAFETY_SAYS, // prettier-ignore
   piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + SAFETY_SAYS,
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?',
 };
@@ -171,6 +183,10 @@ function buildLoop(model: FramingModel, choice: Choice, { id, name }: Place): Bu
   return { model: placed(model, g, { by: 'loop', with: choice }), notes: g.notes };
 }
 
+/** Usual sizes of the line along the middle, for a house that asks for it for the first time. */
+const linesFor = (model: FramingModel, said: Given, house: Partial<HouseSpec>): Partial<HouseSpec> =>
+  said.middle === true && !house.bay ? withLines(model, finder(model), { ...usualHouse(model), ...house }) : {};
+
 type MadeGroup = Group & { readonly made: Made };
 const roofOf = (m: FramingModel, house: string): MadeGroup | undefined =>
   m.groups.find((g): g is MadeGroup => g.made?.by === 'roof' && g.made.with.on === house);
@@ -286,8 +302,25 @@ function remade(
   const built = BUILDERS[made.by](model, design.choice, { id, name });
   const roof = roofOf(built.model, id);
   const above = roof && remade(built.model, roof);
-  const all = above ? { model: above.model, notes: [...built.notes, ...above.notes] } : built;
+  const over = above ? { model: above.model, notes: [...built.notes, ...above.notes] } : built;
+  const all = made.by === 'house' ? { ...over, model: withPiles(over.model, id, model) } : over;
   return { ...(choice.fit ? fitted(all, id) : all), solved: design };
+}
+/** Piles that were put under a house in its own rows stay under them when it changes, as many between its posts as there were. */
+function withPiles(model: FramingModel, house: string, before: FramingModel): FramingModel {
+  const [now, old] = [model, before].map((m) => roofBases(m).find((b) => b.key === house));
+  const piles = model.groups.find((g): g is MadeGroup => g.made?.by === 'piles' && g.made.with.under === house);
+  if (!now?.footprint.piles || !old || !piles) return model;
+  const field = (b: RoofBase, times: number) => {
+    const { columns, rows, stepX, stepY, origin } = usualPiles(before, finder(model), b);
+    return { columns: (columns - 1) * times + 1, rows, stepX: stepX / times, stepY, origin };
+  };
+  const { with: was } = piles.made;
+  const times = (Number(was.columns) - 1) / (field(old, 1).columns - 1);
+  if (!Number.isInteger(times) || times < 1) return model;
+  const [then, next] = [field(old, times), field(now, times)];
+  const isUsual = Object.entries(then).every(([k, v]) => JSON.stringify(was[k]) === JSON.stringify(v));
+  return isUsual && JSON.stringify(next) !== JSON.stringify(then) ? buildPiles(model, { ...was, ...next }, piles).model : model;
 }
 const BUILDERS = { house: buildHouse, piles: buildPiles, loop: buildLoop };
 
@@ -363,7 +396,7 @@ export const BUILD = {
       const wall: WallKind = said.wall === undefined ? 'frame' : oneOf(said.wall, WALL_KINDS, 'wall');
       const start =
         warm === true ? warmHouse(model, find, wall, foot === undefined ? undefined : oneOf(foot, HOUSE_FEET, 'foot')) : usualHouse(model);
-      const usual = { ...start, origin: freeSpot(model.items, find) };
+      const usual = { ...start, ...linesFor(model, said, start), origin: freeSpot(model.items, find) };
       const group = `house-${id()}`;
       const design = solved(model, 'house', chosen(model, 'house', usual, said), auto);
       const built = buildHouse(model, design.choice, { id: group, name: textOf(name, 'name', 'House') });
@@ -401,8 +434,8 @@ export const BUILD = {
       const { name, under, ...sizes } = options;
       const auto = autoIn('piles', sizes);
       const base = under === undefined ? null : baseNamed(model, under);
-      // usual ones stand on their own, as they did before any were worked out
-      const isFor = base && sizes.safety !== null;
+      // usual ones stand on their own, as they did before any were worked out, unless the house says where they go
+      const isFor = base && (sizes.safety !== null || !!base.footprint.piles);
       const usual = { ...plainChoice(usualPiles(model, finder(model), base)), ...(isFor && { under: base.key }) };
       const group = `piles-${id()}`;
       const design = solved(model, 'piles', chosen(model, 'piles', usual, auto.said), auto, base ? { base } : {});
@@ -430,7 +463,8 @@ export const BUILD = {
       const kind = wall === undefined ? (old.wall ?? 'frame') : oneOf(wall, WALL_KINDS, 'wall');
       const under = foot === undefined ? footOf(old) : oneOf(foot, HOUSE_FEET, 'foot');
       const layers = !isHouse ? {} : warm === true ? warmed(p.model, old, kind, under) : layersFrom(p.model, old, kind, under);
-      const turned = { ...group, made: { ...made, with: { ...made.with, ...layers } } };
+      const lines = isHouse ? linesFor(p.model, said, { ...old, ...layers }) : {};
+      const turned = { ...group, made: { ...made, with: { ...made.with, ...layers, ...lines } } };
       const auto = autoIn(made.by, said, made);
       const built = remade(p.model, turned, auto);
       const args = settled(options, auto, built.solved);
@@ -464,7 +498,8 @@ export const DESIGNS = {
 export function warmed(model: FramingModel, old: HouseSpec, wall: WallKind, foot: HouseFoot): Partial<HouseSpec> {
   const next = warmHouse(model, finder(model), wall, foot === 'none' ? 'swedish' : foot);
   const layers = Object.entries(next).filter(([k]) => !(k in old) || !KEPT.includes(k));
-  return { ...Object.fromEntries(layers), ...(wall === 'frame' && { insulation: fillFor(model, finder(model), old.stud) }) };
+  const fill = wall === 'frame' && { insulation: fillFor(model, finder(model), old.stud) };
+  return walkedOn(model, old, { ...Object.fromEntries(layers), ...fill });
 }
 const KEPT: readonly string[] = [
   ...['origin', 'length', 'width', 'height', 'openings', 'stud', 'studSpacing', 'plate', 'topPlates', 'header'],
@@ -477,5 +512,8 @@ const FLOOR_PARTS = ['joist', 'subfloor', 'floorFill', 'under', 'over', 'base'] 
 export function layersFrom(model: FramingModel, old: Partial<HouseSpec>, wall: WallKind, foot: HouseFoot): Partial<HouseSpec> {
   const next = warmHouse(model, finder(model), wall, foot);
   const parts = [...(wall === (old.wall ?? 'frame') ? [] : WALL_PARTS), ...(foot === footOf({ joist: null, ...old }) ? [] : FLOOR_PARTS)];
-  return Object.fromEntries(parts.map((k) => [k, next[k]]));
+  return walkedOn(model, old, Object.fromEntries(parts.map((k) => [k, next[k]])));
 }
+/** Boards that come with a floor on joists are thin where nobody has asked whether it holds. */
+const walkedOn = (model: FramingModel, { middle, joistSpacing }: Partial<HouseSpec>, layers: Partial<HouseSpec>): Partial<HouseSpec> =>
+  middle && layers.subfloor ? { ...layers, subfloor: floorBoards(model, finder(model), layers.joistSpacing ?? joistSpacing) } : layers;

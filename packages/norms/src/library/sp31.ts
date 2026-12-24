@@ -4,6 +4,11 @@ import { entry } from './entry';
 export const SP31 = {
   joist: entry('T 6-1', 'joist to the plate or beam under it, slanted: length, count', [80, 2]),
   rim: entry('T 6-1', 'short joist to the one across its end, straight in: length, count', [80, 5]),
+  plies: entry('T 6-1', 'double joist: length, mm between', [80, 300]),
+  subfloor: entry('T 6-2, OSB taken as plywood', 'joists apart, mm, and the least of plywood on them', [
+    [500, 16],
+    [600, 18],
+  ]),
   stud: entry('T 7-2', 'stud to a plate, each end, through the plate: length, count', [80, 2]),
   studSlanted: entry('T 7-2', 'stud to a plate, each end, slanted: length, count', [60, 4]),
   studs: entry('T 7-2', 'studs side by side at openings and corners: length, mm between', [80, 750]),

@@ -11,6 +11,7 @@ export const NBC9 = {
   ]),
   joist: entry('T 9.23.3.4', 'joist to the plate under it, slanted: length, count', [82, 2]),
   rim: entry('T 9.23.3.4', 'joist to the one across its end, straight in: length, count', [82, 5]),
+  plies: entry('9.23.8.3.(7)', 'boards of a built-up beam: length, mm between them, 450 in each of two rows', [89, 225]),
   stud: entry('T 9.23.3.4', 'stud to a plate, each end, through the plate: length, count', [82, 2]),
   studSlanted: entry('T 9.23.3.4', 'stud to a plate, each end, slanted: length, count', [63, 4]),
   studs: entry('T 9.23.3.4', 'studs side by side at openings and corners: length, mm between', [76, 750]),

@@ -90,6 +90,9 @@ const MIN_POST = 50;
 /** Least height by which the pieces that tie a beam down overlap it, mm. */
 const MIN_GRIP = 50;
 
+/** Of the piece beside a joint of a tie: room on both sides for the bolts that take the thrust of a wide roof, mm; own estimate. */
+const SPLICE = 1200;
+
 /** Ordinary sticks and surfaces of a roof over `spec.base`. */
 export function generateRoof(spec: RoofSpec, find: Find, group: string, name: string): Generated {
   const stick = (id: string): StickMaterial => {
@@ -368,12 +371,22 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     const ridge = optional(spec.ridge);
     if (ridge) along('ridge', ridge, W / 2, s.under(s.y1) + rafter.height / cos - ridge.height / 2, rafterXs);
     const tie = optional(spec.tie);
+    const { middle: line = 0 } = spec.base;
+    const isJoined = !!tie && line > 0 && raise === 0 && W > longest(tie);
+    // it lifts the ties to where they lie on the walls
+    if (isJoined && beam) along('plate', beam, line, top + beamH / 2, [], undefined, true, [0, L]);
     if (tie)
       rafterXs.forEach((x, i) => {
         const beside = x + (i === rafterXs.length - 1 ? -1 : 1) * ((rafter.width + tie.width) / 2);
         const z = bearing + tie.height / 2;
         const past = outside && beamW / 2 - inset; // over the beams, which stand outside the container
-        b.stick('tie', tie, at(beside, -past, z), at(beside, W + past, z));
+        const lay = (y: number, from: number, to: number) => b.stick('tie', tie, at(y, from, z), at(y, to, z));
+        if (isJoined) {
+          // end to end over the line of support, with a piece of the same board on the side away from the rafter
+          lay(beside, -past, line);
+          lay(beside, line, W + past);
+          lay(beside + Math.sign(beside - x) * tie.width, line - SPLICE / 2, line + SPLICE / 2);
+        } else lay(beside, -past, W + past);
       });
   }
 

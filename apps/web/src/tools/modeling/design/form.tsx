@@ -171,15 +171,17 @@ export function Choice<T extends string>({
   value,
   options,
   onValue,
+  aside,
 }: {
   id: string;
   label: string;
   value: T;
   options: readonly { readonly value: T; readonly label: string }[];
   onValue: (v: T) => void;
+  aside?: ReactNode;
 }) {
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} aside={aside}>
       <NativeSelect id={id} className="[&>select]:font-sans" value={value} onChange={(e) => onValue(e.target.value as T)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>

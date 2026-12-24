@@ -108,7 +108,7 @@ describe('sizes worked out for a margin of safety', () => {
     expect((value as unknown as Told).design.holds).toBe(true);
     const plain = withOf(run(`${SITE}house({ name: "House", safety: null })`).state);
     const { auto, stud, studSpacing, plate, header, ...rest } = withOf(state);
-    expect(auto).toEqual(['stud', 'studSpacing', 'header']);
+    expect(auto).toEqual(['stud', 'studSpacing', 'header', 'nailing']);
     expect(plate).toBe(stud);
     expect(plain).toMatchObject(rest);
     // boards and wool are made for one distance between studs

@@ -1,4 +1,4 @@
-import { BANK, DCA6, METAL_TILE, PRACTICE, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
+import { BANK, DCA6, METAL_TILE, PRACTICE, SDPWS, sheetNails, SP516, SP71, type Ref } from '@buildkit/norms';
 import type { CoatingId } from '@buildkit/physics';
 import { dot, sub, unit, type Vec3 } from '@buildkit/geometry/vec3';
 import { boundsOf, cutLength, isUpright, itemPoints, memberLength } from '../model/geometry';
@@ -68,10 +68,17 @@ export interface Facts {
   readonly middle?: number;
   readonly perArea?: number;
   readonly nail?: number;
+  /** Studs side by side where wall sheets meet: given only when one is not enough. */
+  readonly twin?: number;
   /** Brackets on the top rail of a container: given only when there are any. */
   readonly brackets?: number;
   /** Sticks joined end to end on a support. */
   readonly spliced?: number;
+  /** Along the middle of a wide house: posts, joists that end at the beam or the girder, boards of the girder, ties in two pieces. */
+  readonly posts?: number;
+  readonly hung?: number;
+  readonly girder?: number;
+  readonly halved?: number;
   /** Posts taller than this need braces: given only when there are any. */
   readonly braceOver?: number;
   /** How far the diagonals of a slope may differ; sag and lap of a membrane. */
@@ -145,7 +152,7 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   const raised = new Set(
     joints.flatMap(({ joint: { kind, first, second, dir } }) => {
       const upper = dir.z > 0 ? second : first;
-      return kind === 'beam' && upper?.role === 'post' ? [upper.id] : [];
+      return kind === 'beam' && upper?.role === 'post' && stepOf(upper) === 'posts' ? [upper.id] : [];
     }),
   );
   const under = beneath(model.items, stepOf, find);
@@ -171,6 +178,11 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   const code = model.site?.code ?? usualCode(model.preset);
   const groundwork = PRACTICE.groundwork.value;
   const { bar, hours } = groundwork;
+  /** How much walls of timbers go down as they dry. */
+  const settling = (timbers: readonly Item[] = []): Facts => {
+    const box = boundsOf(timbers.flatMap((i) => [...itemPoints(i, find)]));
+    return box ? { settles: Math.round((((box.max.z - box.min.z) / 1000) * SP516.settles.value) / 10) * 10 } : {};
+  };
   const facts = (kind: StepKind, items: readonly Item[]): { facts: Facts; refs: Ref[] } => {
     const sticks = items.filter((i): i is Member => i.kind === 'member');
     const role = (...roles: Role[]) => sticks.filter((m) => roles.includes(m.role));
@@ -191,12 +203,17 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
       case 'box':
         return { facts: { count: items.length }, refs: [] };
       case 'floor':
-        return { facts: { ...spacingFact(role('joist')), ...nailed }, refs: sheets ? [nails.ref] : [] };
-      case 'walls':
+        return { facts: { ...spacingFact(role('joist')), ...middleFact(role, 'girder'), ...nailed }, refs: sheets ? [nails.ref] : [] };
+      case 'walls': {
+        // the verdict counts on these nails in what braces the walls
+        const braces = panels('sheathing').filter((p) => thickOf(p) >= SDPWS.sheathed.value.least);
+        const edges = Math.min(nails.edges, ...braces.flatMap((p) => p.nails ?? []));
+        const strong = braces.length > 0 && { edges, nail: SDPWS.sheathed.value.nail[1]!, ...(edges <= SDPWS.joined.value && { twin: 2 }) };
         return {
-          facts: { ...spacingFact(role('stud')), top: top(), ...diagonalFact(items, find), ...nailed },
-          refs: sheets ? [nails.ref] : [],
+          facts: { ...spacingFact(role('stud')), top: top(), ...diagonalFact(items, find), ...nailed, ...strong },
+          refs: [...(sheets ? [nails.ref] : []), ...(strong ? [{ doc: 'sdpws', clause: SDPWS.joined.clause } as const] : [])],
         };
+      }
       case 'posts': {
         const lengths = role('post').map((m) => Math.round(cut(m, find)));
         return {
@@ -217,6 +234,7 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
         return {
           facts: {
             ...spacingFact(role('rafter')),
+            ...halvedFact(role('tie')),
             ...(pitch.length && { pitch: Math.round(Math.max(...pitch) * 10) / 10, slack: METAL_TILE.diagonals.value }),
           },
           refs: [{ doc: 'metalTile', clause: METAL_TILE.diagonals.clause }],
@@ -248,11 +266,17 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           refs: [{ doc: 'sp15', clause: '9.7' }],
         };
       case 'timbers': {
-        const high = (top() - Math.min(...items.map((i) => boundsOf(itemPoints(i, find))!.min.z))) / 1000;
-        return { facts: { settles: Math.round((high * SP516.settles.value) / 10) * 10, ...diagonalFact(items, find) }, refs: [{ doc: 'sp516', clause: '5.2.5, 5.2.15, 5.3.1' }] }; // prettier-ignore
+        return { facts: { ...settling(items), ...diagonalFact(items, find) }, refs: [{ doc: 'sp516', clause: '5.2.5, 5.2.15, 5.3.1' }] }; // prettier-ignore
       }
       case 'ceiling':
-        return { facts: spacingFact(role('joist')), refs: [] };
+        return {
+          facts: {
+            ...spacingFact(role('joist')),
+            ...middleFact(role, 'posts'),
+            ...(role('post').length > 0 && settling(byStep.get('timbers'))),
+          },
+          refs: [],
+        };
       case 'windows':
         return { facts: { count: items.length }, refs: [] };
       case 'vapour': {
@@ -299,6 +323,28 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
   });
   return [...before, ...steps];
 }
+/** Of a beam or a girder along the middle, with the joists that end at it. */
+function middleFact(role: (...r: Role[]) => readonly Member[], what: 'posts' | 'girder'): Facts {
+  const beams = role('beam');
+  if (!beams.length) return {};
+  const isAt = (p: Vec3) =>
+    beams.some((m) => {
+      const way = unit(sub(m.end, m.start))!;
+      return Math.abs(dot(sub(p, m.start), acrossOf(way))) < BY_BEAM && Math.abs(dot(sub(p, m.start), way)) < memberLength(m) + BY_BEAM;
+    });
+  const lies = unit(sub(beams[0]!.end, beams[0]!.start))!;
+  const crosses = (m: Member) => Math.abs(dot(unit(sub(m.end, m.start))!, lies)) < 0.5;
+  const hung = role('joist').filter((m) => crosses(m) && (isAt(m.start) || isAt(m.end))).length;
+  return { [what]: what === 'posts' ? role('post').length : beams.length, ...(hung && { hung }) };
+}
+const BY_BEAM = 200; // mm from the middle of a board of a beam to the end of a joist at it, at most
+/** Ties that are pieced together: a third piece goes over the joint of two. */
+function halvedFact(ties: readonly Member[]): Facts {
+  const longest = Math.max(0, ...ties.map(memberLength));
+  const pieces = ties.filter((m) => memberLength(m) < longest / 2).length;
+  return pieces > 0 ? { halved: pieces } : {};
+}
+
 const EMPTY = { ids: [], pieces: [], joints: [], refs: [] } as const;
 
 const cut = (m: Member, find: Find): number => {

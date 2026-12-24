@@ -80,6 +80,8 @@ export interface Panel extends ItemBase {
   readonly holes: readonly (readonly Vec3[])[];
   /** Of masonry and of what is poured, mm; everything else is as thick as it is sold. */
   readonly thickness?: number;
+  /** Of boards that brace a wall: nails at their edges, mm apart; as the code for houses says when left out. */
+  readonly nails?: number;
   /** What building codes should take it for; worked out from its place when left out (see `regulated`). */
   readonly is?: Subject | 'none';
   /** What a floor is used for; a home when left out. */
@@ -121,6 +123,10 @@ export interface Footprint {
   readonly width: number;
   /** Level of the bearing surface. */
   readonly top: number;
+  /** Of a house wider than its boards are long: from its near side to the beam along the middle, whose top is level with the walls, mm. */
+  readonly middle?: number;
+  /** Where piles go under the floor of a house: in so many rows, no further apart along them than `bay`, mm. */
+  readonly piles?: { readonly bay: number; readonly rows: 2 | 3 };
 }
 
 export interface Group {

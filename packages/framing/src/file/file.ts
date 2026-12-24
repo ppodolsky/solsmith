@@ -46,9 +46,10 @@ export class FileError extends Error {
  *
  * - 5: the words of the world (`world.ts`); before it, 1 to 4 were fields of the model;
  * - 6: everything in SI units. Until then snow and wind of the USA were in psf and mph, as its maps print them;
- * - 7: sizes that nobody says are worked out for the loads. Until then they were the usual ones.
+ * - 7: sizes that nobody says are worked out for the loads. Until then they were the usual ones;
+ * - 8: houses may have a line that bears them along their middle, and closer nails in their walls. What was said before says the same.
  */
-export const WORLD_VERSION = 7;
+export const WORLD_VERSION = 8;
 /** The first with everything in SI units. */
 export const IN_SI = 6;
 /** The first that works sizes out. */
@@ -180,6 +181,7 @@ export function readItem(v: unknown): Item {
       points: ring(o.points),
       holes: list(o.holes).map(ring),
       ...(o.thickness == null ? {} : { thickness: size(o.thickness) }),
+      ...(o.nails == null ? {} : { nails: size(o.nails) }),
       ...(o.is == null ? {} : { is: ([...SUBJECTS, 'none'] as const).find((s) => s === o.is) ?? fail() }),
       ...(o.use == null ? {} : { use: FLOOR_USES.find((u) => u === o.use) ?? fail() }),
     };
@@ -215,7 +217,10 @@ const readFootprint = (o: Raw): Footprint => ({
   length: number(o.length),
   width: number(o.width),
   top: number(o.top),
+  ...(o.middle == null ? {} : { middle: number(o.middle) }),
+  ...(o.piles == null ? {} : { piles: readRows(object(o.piles)) }),
 });
+const readRows = (o: Raw): NonNullable<Footprint['piles']> => ({ bay: size(o.bay), rows: o.rows === 3 ? 3 : 2 });
 
 /** The choices themselves are checked when something is made of them. */
 const readMade = (o: Raw): Made => ({ by: MAKERS.find((m) => m === o.by) ?? fail(), with: object(o.with) });

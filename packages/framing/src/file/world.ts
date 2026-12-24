@@ -36,6 +36,8 @@ export interface Thing {
   readonly holes?: readonly (readonly At[])[];
   /** Of masonry and of what is poured. */
   readonly thickness?: number;
+  /** mm between nails at the edges of sheets. */
+  readonly nails?: number;
   /** What a building code should take it for. */
   readonly countsAs?: Subject | 'none';
   readonly usedAs?: FloorUse;
@@ -72,6 +74,7 @@ export function thingOf(i: Item): Thing {
         points: i.points.map(at),
         ...(i.holes.length && { holes: i.holes.map((h) => h.map(at)) }),
         ...(i.thickness && { thickness: tidy(i.thickness) }),
+        ...(i.nails && { nails: tidy(i.nails) }),
         ...(i.is && { countsAs: i.is }),
         ...(i.use && { usedAs: i.use }),
       };
@@ -110,6 +113,7 @@ export function rawItem(t: Raw): Raw {
       points: ring(t.points),
       holes: Array.isArray(t.holes) ? t.holes.map(ring) : [],
       thickness: t.thickness,
+      nails: t.nails,
       is: t.countsAs,
       use: t.usedAs,
     };

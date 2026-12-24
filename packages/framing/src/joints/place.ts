@@ -112,12 +112,14 @@ export function placement({ joint: j, fixing: f }: Fixed, find: Find): Placement
   }
   if (j.run > 0) {
     // along each other: one after another, from side to side when there is room
-    const side = Math.min(20, half[1] * 0.4);
+    const side = j.kind === 'plies' ? room(half[1]) : Math.min(20, half[1] * 0.4);
     return { straps: [], fasteners: spread(f.count, room(j.run / 2)).map((a, i) => straight(on(a, i % 2 ? side : -side), through)) }; // prettier-ignore
   }
   if (j.kind === 'pile') {
     // through the plate on its head, which is wider than the pile
-    const plate = (axis: Vec3) => Math.min(j.first.cap ? j.first.cap / 2 : reach(first, axis), second ? reach(second, axis) : Infinity);
+    const boards = (axis: Vec3) => (second && Math.abs(dot(second.axes[0], axis)) < 0.5 ? (j.plies ?? 1) : 1);
+    const plate = (axis: Vec3) =>
+      Math.min(j.first.cap ? j.first.cap / 2 : reach(first, axis), second ? boards(axis) * reach(second, axis) : Infinity);
     const [head, other] = [plate(u), plate(v)];
     return {
       straps: [],

@@ -111,15 +111,18 @@ export const assembly = {
       check: 'Check that they are level both ways before the floor goes on.',
     },
     floor: {
+      girder: 'Nail the boards of beams together side by side, their end joints over piles and not all over one.',
       joists: 'Lay the joists every {{spacing}}, with their bow up.',
+      hang: 'Where joists end at the girder, use joist hangers: {{hung}}.',
       sheets: 'Nail the sheets every {{edges}} at the edges and every {{middle}} between.',
     },
     walls: {
       base: 'First make a level floor or foundation: this project has none drawn.',
       frame: 'Put each wall together flat on the floor, studs every {{spacing}}.',
+      twin: 'Where two sheets meet, put two studs side by side and nail each sheet to its own.',
       raise: 'Raise it, make the corners plumb and brace it until the roof is on.',
       square: 'Measure the house across at the top: both ways must be {{diagonal}}.',
-      sheets: 'Nail the sheets every {{edges}} at the edges and every {{middle}} between.',
+      sheets: 'Nail the sheets every {{edges}} at the edges and every {{middle}} between, with {{nail}} nails. Put wood behind every edge.',
     },
     blocks: {
       first: 'Lay the first course on mortar over waterproofing, dead level: the rest follows it.',
@@ -133,7 +136,14 @@ export const assembly = {
       gaps: 'The wall will sink by about {{settles}} as it dries. Leave that much over windows and doors, and let posts and pipes slide.',
       square: 'Measure the house across: both ways must be {{diagonal}}.',
     },
-    ceiling: { joists: 'Hang the joists between the walls every {{spacing}}, level with their tops.' },
+    ceiling: {
+      posts:
+        'Stand the posts of the middle beam ({{posts}}) over the girder or the rib under the floor, plumb, and lay the beam on them, level with the walls.',
+      settle:
+        'Put screw jacks under these posts: the walls sink by about {{settles}} as they dry, the posts do not. Let them down as the walls go.',
+      joists: 'Hang the joists between the walls every {{spacing}}, level with their tops.',
+      hang: 'Where they end at the middle beam, use joist hangers: {{hung}}.',
+    },
     mounts: {
       place: 'Put the clamps and brackets in place, bolts by hand only.',
       hollow: 'A bracket hooks under the top rail only where the wall has a hollow: slide it to the nearest one.',
@@ -151,6 +161,8 @@ export const assembly = {
       check: 'Check that they are level and parallel before the rafters go on.',
     },
     rafters: {
+      halves:
+        'Lay the ties in two halves that meet over the middle beam, and bolt a piece of the same board over each joint: {{halved}} in all.',
       pattern: 'Cut one rafter, try it in place, then cut the others by it.',
       ends: 'Set the two end pairs, stretch a string between them, then the rest every {{spacing}}.',
       square: 'Slope {{pitch}}°. Measure each slope across: up to {{slack}} apart is fine.',
@@ -224,6 +236,8 @@ export const assembly = {
       rafter: 'Rafter on a beam',
       ridge: 'Rafter to the ridge board',
       tie: 'Tie to a rafter',
+      splice: 'Piece over the joint of a tie',
+      plies: 'Boards of one beam',
       counter: 'Counter-batten on a rafter',
       batten: 'Batten to what is under it',
       fascia: 'Fascia to a rafter',

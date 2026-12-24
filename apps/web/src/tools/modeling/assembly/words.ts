@@ -17,16 +17,16 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   boards: { lay: [], film: ['lap'] },
   slab: { mesh: ['spacing', 'cover'], pipes: ['bar', 'hours'], pour: ['top'], square: ['diagonal'], cure: [] },
   treat: { yard: ['yard'], coat: ['area', 'coats', 'apart'], ends: ['sealed'], boards: ['boards'], weather: ['cold', 'wet', 'dry'], metal: ['yard'], safe: [] }, // prettier-ignore
-  floor: { joists: ['spacing'], sheets: ['edges', 'middle'] },
-  walls: { base: [], frame: ['spacing'], raise: [], square: ['diagonal'], sheets: ['edges', 'middle'] },
+  floor: { girder: ['girder'], joists: ['spacing'], hang: ['hung'], sheets: ['edges', 'middle'] },
+  walls: { base: [], frame: ['spacing'], twin: ['twin'], raise: [], square: ['diagonal'], sheets: ['edges', 'middle', 'nail'] },
   blocks: { first: [], bars: ['row'], lintels: ['bears'], square: ['diagonal'] },
   timbers: { tape: [], dowels: [], gaps: ['settles'], square: ['diagonal'] },
-  ceiling: { joists: ['spacing'] },
+  ceiling: { posts: ['posts'], settle: ['settles'], joists: ['spacing'], hang: ['hung'] },
   mounts: { place: [], hollow: ['brackets'], level: [] },
   posts: { plumb: [], tops: [], brace: ['braceOver'], ends: [] },
   base: { lay: [], splice: ['spliced'], check: [] },
   beams: { lay: [], splice: ['spliced'], check: [] },
-  rafters: { pattern: [], ends: ['spacing'], square: ['pitch', 'slack'] },
+  rafters: { halves: ['halved'], pattern: [], ends: ['spacing'], square: ['pitch', 'slack'] },
   membrane: { roll: ['sag'], lap: ['lap'] },
   counter: { run: [] },
   battens: { go: ['spacing'], join: [] },
@@ -57,7 +57,7 @@ const WRITTEN: Readonly<Partial<Record<Fact, (v: number, u: Units) => string>>> 
   shade: years,
   wet: (v) => `${fmt(v * 100, 0)} %`,
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards']; // prettier-ignore
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards', 'posts', 'hung', 'girder', 'halved', 'twin']; // prettier-ignore
 /** Rules of thumb. */
 const ABOUT: readonly Fact[] = ['edges', 'middle', 'slack', 'sag', 'lap', 'ends', 'layer', 'cover', 'bears', 'settles', 'braceOver'];
 

@@ -88,7 +88,7 @@ const COUNTER_EVERY = 300; // mm: usual, in no code
 const CLOSEST = 50; // mm between screws of a row
 const roomIn = (s: Strapped | null) => (s ? s.columns * s.rows : 1);
 const NAILED: Partial<Record<JointKind, NailedPlace>> = {
-  joist: 'joist', rim: 'rim', sole: 'sole', stud: 'stud', studs: 'studs', header: 'header', plates: 'plates', rafter: 'rafter', ridge: 'ridge' }; // prettier-ignore
+  joist: 'joist', rim: 'rim', plies: 'plies', sole: 'sole', stud: 'stud', studs: 'studs', header: 'header', plates: 'plates', rafter: 'rafter', ridge: 'ridge' }; // prettier-ignore
 /** What a kind of joint may be made with, the usual first. */
 export const WAYS: Readonly<Record<JointKind, readonly Fixer[]>> = {
   pile: ['screws'],
@@ -101,10 +101,12 @@ export const WAYS: Readonly<Record<JointKind, readonly Fixer[]>> = {
   plates: ['nails', 'screws'],
   cleat: ['bolts', 'screws'],
   other: ['screws', 'bolts', 'nails'],
+  plies: ['nails', 'screws', 'bolts'],
   beam: ['straps', 'screws'],
   rafter: ['screws', 'nails'],
   ridge: ['nails', 'screws'],
   tie: ['bolts', 'nails', 'screws'],
+  splice: ['bolts', 'nails', 'screws'],
   counter: ['screws', 'nails'],
   batten: ['screws', 'nails'],
   fascia: ['screws', 'nails'],
@@ -145,7 +147,7 @@ export interface Strapped {
   readonly columns: number;
   readonly rows: number;
 }
-export function strappedOf({ first, second }: Joint, find: Find): Strapped | null {
+export function strappedOf({ first, second, plies = 1 }: Joint, find: Find): Strapped | null {
   const [a, b] = [first, second].map((m) => {
     const mat = m && find(m.material);
     return m && mat?.kind === 'stick' ? blockOf(m, mat) : null;
@@ -154,7 +156,7 @@ export function strappedOf({ first, second }: Joint, find: Find): Strapped | nul
   const [beam, post] = Math.abs(a.axes[0].z) < 0.5 ? [a, b] : [b, a];
   const [, up, side] = beam.axes;
   const out = Math.abs(up.z) > Math.abs(side.z) ? side : up;
-  const sides = [thickness(beam, out), thickness(post, out)];
+  const sides = [plies * thickness(beam, out), thickness(post, out)];
   const room = (mm: number) => Math.max(1, Math.floor((mm - 2 * EDGE) / APART) + 1);
   return {
     beam,
@@ -176,9 +178,10 @@ interface On {
   readonly find: Find;
 }
 
+const BOLTED: readonly JointKind[] = ['tie', 'splice', 'cleat', 'other'];
 /** What one fastener holds in this joint, kN; null when it cannot be counted on. */
 function holdsOne(j: Joint, { through, into }: Sizes, f: Fixing, { code, grade, find }: On): { value: number; ref: Ref } | null {
-  if (f.by === 'bolts') return j.kind === 'tie' || j.kind === 'cleat' || j.kind === 'other' ? boltPasses(through, into) : null;
+  if (f.by === 'bolts') return BOLTED.includes(j.kind) ? boltPasses(through, into) : null;
   if (f.by === 'straps') {
     const wood = strappedOf(j, find)?.thin ?? 0;
     const one = boltPasses(wood, wood);
@@ -246,7 +249,8 @@ function fixingOf(j: Joint, size: Sizes, wish: JointSpec, force: number, on: On)
   const nailed = place && nailsFor(on.code, j.slanted && place === 'stud' ? 'studSlanted' : place);
   const screw = SCREWED[j.kind];
   const board = j.kind === 'batten' ? boardNails(on.code, boardWidth(j, on.find)) : null;
-  const least = nailed?.count ?? board?.count ?? screw?.least ?? 2;
+  const together = 2 * (j.plies ?? 1); // at least two in every board of a beam
+  const least = nailed?.count ?? board?.count ?? Math.max(screw?.least ?? 2, together);
   const every = nailed?.every ?? (j.kind === 'counter' ? COUNTER_EVERY : undefined);
   const row = every && j.run > 0 ? { every } : {};
   if (by === 'nails') {
@@ -257,7 +261,7 @@ function fixingOf(j: Joint, size: Sizes, wish: JointSpec, force: number, on: On)
   // a slanted one starts a third of its length up the side
   const straight = j.slanted ? sold(d, 1.6 * (screw?.deep ?? 50)) : sold(d, size.through + (screw?.deep ?? 50));
   // battens narrower than a board take one screw
-  const few = j.kind === 'batten' && boardWidth(j, on.find) < 75 ? 1 : screw ? Math.max(screw.least, board?.count ?? 0) : least;
+  const few = j.kind === 'batten' && boardWidth(j, on.find) < 75 ? 1 : screw ? Math.max(screw.least, board?.count ?? 0, together) : least;
   return done(
     { d, length: straight ?? SCREWS_SOLD[d]!.lengths.at(-1)!, ...row },
     few,

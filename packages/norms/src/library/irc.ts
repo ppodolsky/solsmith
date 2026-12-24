@@ -4,6 +4,11 @@ import { entry } from './entry';
 export const IRC = {
   joist: entry('T R602.3(1), 24', 'joist to sill, top plate or girder, slanted, 8d: length, Ø, count', [64, 2.9, 3]),
   rim: entry('T R602.3(1), 29', 'joist to band or rim joist, straight in, 10d: length, Ø, count', [76, 3.3, 4]),
+  plies: entry(
+    'T R602.3(1), built-up girders',
+    'boards of a girder, 10d: length, Ø, mm between them, 813 in each of two rows',
+    [76, 3.3, 406],
+  ),
   stud: entry('T R602.3(1), 18', 'plate to stud, through the plate, 16d: length, Ø, count', [89, 3.4, 2]),
   studSlanted: entry('T R602.3(1), 17', 'stud to bottom plate, slanted, 8d: length, Ø, count', [64, 2.9, 3]),
   studs: entry('T R602.3(1), 7', 'stud to stud, 10d: length, Ø, mm between', [76, 3.3, 610]),

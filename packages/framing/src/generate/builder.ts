@@ -9,6 +9,8 @@ export interface Note {
   readonly code:
     | 'splicedRafter' // rafters longer than stock are joined over a support
     | 'floatingJoint' // a joint that no support is under
+    | 'tooWide' // wider than boards on both sides of the middle line reach, by `value`
+    | 'postAtOpening' // a post of the middle line stands right behind a window or a door
     | 'thinPacking' // gap under a beam too small for a post
     | 'lowHeadroom' // clear height under the canopy beam
     | 'insulationTooThick'
@@ -34,6 +36,7 @@ export const LIMITS = {
   pileLength: [300, 60_000],
   wallHeight: [1000, 6000],
   wallThick: [50, 1200],
+  nailing: [50, 150],
 } as const satisfies Readonly<Record<string, readonly [number, number]>>;
 /** Throws when a size is not one that can be built. */
 export function limit(what: keyof typeof LIMITS, mm: number): void {
@@ -88,7 +91,14 @@ export class Builder {
     return m;
   }
 
-  panel(role: Role, material: string, points: readonly Vec3[], holes: readonly (readonly Vec3[])[] = [], thickness?: number): Panel {
+  panel(
+    role: Role,
+    material: string,
+    points: readonly Vec3[],
+    holes: readonly (readonly Vec3[])[] = [],
+    thickness?: number,
+    nails?: number,
+  ): Panel {
     const p: Panel = {
       id: this.id(),
       kind: 'panel',
@@ -98,6 +108,7 @@ export class Builder {
       points,
       holes,
       ...(thickness === undefined ? {} : { thickness }),
+      ...(nails === undefined ? {} : { nails }),
     };
     this.items.push(p);
     return p;

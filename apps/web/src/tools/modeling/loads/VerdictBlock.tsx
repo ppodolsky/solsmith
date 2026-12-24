@@ -188,9 +188,11 @@ function Part({ p, show }: { p: PartVerdict; show: (ids: readonly string[]) => v
       </details>
       {bad && (
         <p className="pb-3">
-          {t(`verdict.fails.${worst.kind}`)} {!whole && <span className="font-medium">{t('verdict.fix')}</span>}{' '}
+          {t(`verdict.fails.${worst.kind}`)} {(!whole || p.closer) && <span className="font-medium">{t('verdict.fix')}</span>}{' '}
           {(whole
-            ? [t(`verdict.whole.${p.kind === 'box' ? 'box' : 'wall'}`)]
+            ? p.closer
+              ? [t(`verdict.whole.${p.closer <= SDPWS.joined.value ? 'twin' : 'nails'}`, { value: u.about(p.closer) })]
+              : [t(`verdict.whole.${p.kind === 'box' ? 'box' : 'wall'}`)]
             : p.kind === 'pile'
               ? [
                   p.longer && t('verdict.pile.longer', { value: u.atLeast(p.longer) }),
@@ -290,6 +292,7 @@ function NeedLine({ n }: { n: Need }) {
     d: u.thick(screw.d),
     bolt: u.units === 'mm' ? 'M12' : u.thick(12),
     dowel: u.thick(25),
+    along: l.line(n.down),
     thread: u.about(screw.deep),
   };
   return (

@@ -485,11 +485,11 @@ export const DOCS: Readonly<Record<DocId, NormDoc>> = {
     code: 'us',
     number: 'SDPWS',
     title: { en: 'Special design provisions for wind and seismic', ru: 'Особые правила для ветра и землетрясений' },
-    edition: { en: 'the value for 7/16" sheets nailed every 6"', ru: 'значение для плит 11 мм с гвоздями через 150 мм' },
+    edition: { en: '2015, values for sheets nailed every 6" to 2"', ru: '2015, значения для листов с гвоздями через 150–50 мм' },
     url: 'https://awc.org/codes-and-standards/spdws/',
     free: true,
     use: 'excerpts',
-    clauses: [{ about: 'wall', clause: 'T 4.3A' }],
+    clauses: [{ about: 'wall', clause: '4.3, T 4.3A' }],
   },
   sp31: {
     id: 'sp31',

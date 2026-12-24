@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FREE, hasLoads, worked, type Choice, type Design, type FramingModel, type Made, type RoofBase } from '@buildkit/framing';
+import { FREE, freeOf, hasLoads, worked, type Choice, type Design, type FramingModel, type Made, type RoofBase } from '@buildkit/framing';
 import { inTurns } from '@/lib/turns';
 import { findIn } from '@/project/store';
 
@@ -48,10 +48,14 @@ export function useWorkedOut<S extends object>(
   start: readonly string[] = FREE[by],
   made?: Made,
 ): WorkedOut<S> {
-  const [auto, setAuto] = useState(start);
+  const [asked, setAsked] = useState(start);
   const [found, setFound] = useState<Found | null>(null);
   const canWork = !!around && hasLoads(around.model);
   const choice = spec as Choice;
+  // of what the others are about, there is nothing in it
+  const free = freeOf(by, choice);
+  const auto = asked.filter((f) => free.includes(f));
+  const setAuto = (next: readonly string[]) => setAsked([...next, ...asked.filter((f) => !free.includes(f) && !next.includes(f))]);
   const key = canWork && auto.length ? JSON.stringify([by, choice, auto, around.base?.key, around.instead]) : null;
   const model = around?.model;
   useEffect(() => {

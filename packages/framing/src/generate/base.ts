@@ -1,7 +1,7 @@
 import { vec } from '@buildkit/geometry/vec3';
 import type { Material, PanelMaterial, StickMaterial } from '../materials/materials';
 import { SpecError, type Builder } from './builder';
-import { grown, levelLayer, type Rect } from './coats';
+import { besideStrip, grown, levelLayer, type Rect } from './coats';
 import { splitRun } from './layout';
 
 /**
@@ -55,10 +55,20 @@ type Find = (id: string) => Material | undefined;
 
 const COVER = 40; // mm of concrete round a bar
 const SOIL_OFF = 300; // mm of topsoil that is taken away
+const UNEDGED = 10; // mm between a slab and the wall round it without a board there
 const PIPE_EDGE = 200; // mm from the edge of the slab to the first pipe
 
-/** Everything under the top of the floor, which is `plinth` over `ground`; the outline is that of the walls. */
-export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect, ground: number): number {
+/** How far inside the outline the slab begins: a stem wall and a board against the cold stand round it. */
+export function slabEdge(s: BaseSpec, find: Find): number {
+  const edge = s.edge ? find(s.edge) : undefined;
+  return s.kind === 'finnish' ? s.stemWidth + (edge?.kind === 'slab' ? edge.thickness : UNEDGED) : 0;
+}
+
+/**
+ * Everything under the top of the floor, which is `plinth` over `ground`; the outline is that of the walls.
+ * `middle`: how far across it posts stand on the slab, which gets a rib under them.
+ */
+export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect, ground: number, middle: number | null = null): number {
   const surface = (id: string): PanelMaterial => {
     const m = find(id);
     if (!m || m.kind === 'stick' || m.kind === 'unit') throw new SpecError('needsSurface');
@@ -155,9 +165,24 @@ export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect,
     corners.forEach((c, i) => b.stick('pipe', m, c, corners[(i + 1) % 4]!));
   };
 
+  // the upper boards stop at the ribs, the lowest ones go through to the edge
+  const ribs = s.foamLayers > 1 ? foam.thickness : 0;
+  const strip = middle === null || !ribs ? null : outline.y0 + middle;
+  /** What is left of a layer beside the rib along the middle. */
+  const beside = (r: Rect) => (strip === null ? [r] : besideStrip(r, strip, s.ribWidth));
+  /** The rib under the posts along the middle, and two bars at the bottom and at the top of it. */
+  const middleRib = (r: Rect) => {
+    if (strip === null) return;
+    levelLayer(b, 'slab', concrete, { ...r, y0: strip - s.ribWidth / 2, y1: strip + s.ribWidth / 2 }, under - ribs, 'up', ribs);
+    const m = bar(s.bars);
+    if (!m) return;
+    const off = s.ribWidth / 2 - COVER;
+    for (const z of [under - ribs + COVER, top - COVER])
+      for (const y of [strip - off, strip + off])
+        for (const run of splitRun(r.x0 + COVER, r.x1 - COVER, [], Math.max(...m.stock)).runs) b.stick('rebar', m, vec(run.from, y, z), vec(run.to, y, z)); // prettier-ignore
+  };
+
   if (s.kind === 'swedish') {
-    // the upper boards stop at the ribs, the lowest ones go through to the edge
-    const ribs = s.foamLayers > 1 ? foam.thickness : 0;
     if (ribs && !(s.ribWidth >= 100 && 2 * s.ribWidth < Math.min(outline.x1 - outline.x0, outline.y1 - outline.y0)))
       throw new SpecError('slab');
     const base = under - foam.thickness * s.foamLayers;
@@ -167,12 +192,14 @@ export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect,
     drain(grown(bed, -100), deep + 100);
     levelLayer(b, 'cushion', cushion, bed, deep, 'up', s.cushionDepth);
     for (let i = 0; i < s.foamLayers; i++) {
-      const r = i === s.foamLayers - 1 && ribs ? grown(outline, -s.ribWidth) : i === 0 ? grown(outline, out) : outline;
-      levelLayer(b, 'insulation', foam, r, base + i * foam.thickness, 'up');
+      const isUpper = i === s.foamLayers - 1 && ribs > 0;
+      const r = isUpper ? grown(outline, -s.ribWidth) : i === 0 ? grown(outline, out) : outline;
+      for (const part of isUpper ? beside(r) : [r]) levelLayer(b, 'insulation', foam, part, base + i * foam.thickness, 'up');
     }
     if (edge) upright(outline, out, base + foam.thickness, top, edge, 'insulation');
-    if (film) levelLayer(b, 'membrane', film, grown(outline, ribs ? -s.ribWidth : 0), under, 'up');
+    if (film) for (const r of beside(grown(outline, ribs ? -s.ribWidth : 0))) levelLayer(b, 'membrane', film, r, under, 'up');
     if (ribs) for (const r of ring(grown(outline, -s.ribWidth), s.ribWidth)) levelLayer(b, 'slab', concrete, r, under - ribs, 'up', ribs);
+    middleRib(grown(outline, -s.ribWidth));
     cage(outline, s.ribWidth, under - ribs, top);
     levelLayer(b, 'slab', concrete, outline, under, 'up', s.slab);
     inSlab(outline);
@@ -182,8 +209,8 @@ export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect,
 
   const stem = surface(s.stem);
   if (!(s.stemWidth >= 100 && s.footingWidth >= s.stemWidth && s.footingHeight >= 100)) throw new SpecError('footing');
-  const [low, strip] = [ground - s.depth, ground - s.depth + s.footingHeight];
-  if (strip > ground || low < ground - 5000) throw new SpecError('footing');
+  const [low, footing] = [ground - s.depth, ground - s.depth + s.footingHeight];
+  if (footing > ground || low < ground - 5000) throw new SpecError('footing');
   const spread = (s.footingWidth - s.stemWidth) / 2;
   const [outer, inner] = [grown(outline, spread), grown(outline, -s.stemWidth - spread)];
   if (inner.x1 - inner.x0 < 500 || inner.y1 - inner.y0 < 500) throw new SpecError('footing');
@@ -191,22 +218,24 @@ export function generateBase(b: Builder, s: BaseSpec, find: Find, outline: Rect,
     levelLayer(b, 'cushion', cushion, grown(r, 100), low, 'down', 150);
     levelLayer(b, 'slab', concrete, r, low, 'up', s.footingHeight);
   }
-  cage(outer, s.footingWidth, low, strip);
+  cage(outer, s.footingWidth, low, footing);
   const within = grown(outline, -s.stemWidth);
-  upright(within, s.stemWidth, strip, top, stem, stem.kind === 'block' ? 'masonry' : 'slab');
-  if (edge) upright(outline, out, strip, top, edge, 'insulation');
+  upright(within, s.stemWidth, footing, top, stem, stem.kind === 'block' ? 'masonry' : 'slab');
+  if (edge) upright(outline, out, footing, top, edge, 'insulation');
   const base = under - foam.thickness * s.foamLayers;
   // a strip of board keeps the slab off the cold wall
   const band = foam.thickness;
   if (edge) upright(grown(within, -out), out, under, top, edge, 'insulation');
-  const floor = grown(within, edge ? -out : -10);
+  const floor = grown(outline, -slabEdge(s, find));
   const pit = ground - SOIL_OFF;
   if (base - pit > 10) {
     if (s.textile) levelLayer(b, 'membrane', surface(s.textile), within, pit, 'up');
     levelLayer(b, 'cushion', cushion, within, pit, 'up', base - pit);
   }
-  for (let i = 0; i < s.foamLayers; i++) levelLayer(b, 'insulation', foam, within, base + i * band, 'up');
-  if (film) levelLayer(b, 'membrane', film, within, under, 'up');
+  for (let i = 0; i < s.foamLayers; i++)
+    for (const r of i === s.foamLayers - 1 ? beside(within) : [within]) levelLayer(b, 'insulation', foam, r, base + i * band, 'up');
+  if (film) for (const r of beside(within)) levelLayer(b, 'membrane', film, r, under, 'up');
+  middleRib(floor);
   levelLayer(b, 'slab', concrete, floor, under, 'up', s.slab);
   inSlab(floor);
   frostBoards(grown(outline, out), ground - 200);

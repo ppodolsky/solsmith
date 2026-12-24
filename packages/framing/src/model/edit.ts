@@ -136,9 +136,10 @@ export function carryFootprints(
     const { made, ...rest } = g;
     const next = { ...rest, ...(made && !turned && { made: madeAt(made, move) }) };
     if (!g.footprint) return next;
-    const { origin, length, width, top } = g.footprint;
+    const { origin, length, width, top, ...lines } = g.footprint;
     const corner = move(turned ? add(origin, vec(0, width, 0)) : origin);
-    const size = turned ? { length: width, width: length } : { length, width };
+    // roofs and piles are laid out along X: what was along the house runs across them after a turn
+    const size = turned ? { length: width, width: length } : { length, width, ...lines };
     return { ...next, footprint: { ...size, origin: corner, top: top + corner.z - origin.z } };
   });
 }
