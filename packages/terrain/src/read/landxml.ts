@@ -1,4 +1,5 @@
-import { FOOT, METRE, SURVEY_FOOT, SurveyError, type ReadSurvey } from './types';
+import { FOOT, SURVEY_FOOT } from '@buildkit/geometry/units';
+import { METRE, SurveyError, type ReadSurvey } from './types';
 
 const UNITS: Readonly<Record<string, number>> = {
   meter: METRE,

@@ -1,4 +1,4 @@
-import { FT, PSF } from '@buildkit/physics';
+import { FT, MPH, PSF } from '@buildkit/geometry/units';
 import { ASCE7, IBC2024 } from '../library';
 import { interpolate, maxBy, n, onPlan, rowAt, total } from '../math';
 import type { Code, Design, Load, NoteCode, Site, Surface } from '../types';
@@ -15,9 +15,15 @@ const LEAST = ASCE7.least.value;
 const ROOF_LIVE = IBC2024.roof.value;
 const F = ASCE7.combine.value;
 
-/** Velocity pressure (26.10-1), psf. */
-export const velocityPressure = (mph: number, exposure: string, height: number): number =>
-  ASCE7.pressure.value * interpolate(ASCE7.byHeight.value[exposure as Exposure] ?? ASCE7.byHeight.value.D, height / FT) * mph * mph;
+/** Velocity pressure (26.10-1) of wind of so many m/s, kPa. */
+export const velocityPressure = (speed: number, exposure: string, height: number): number =>
+  ASCE7.pressure.value *
+  PSF *
+  interpolate(ASCE7.byHeight.value[exposure as Exposure] ?? ASCE7.byHeight.value.D, height / FT) *
+  (speed / MPH) ** 2;
+
+/** As the tables and formulas of ASCE 7 are written, so that they can be checked against them. */
+const psf = (v: number) => n(v / PSF, 1);
 
 function halves(s: Surface): { down: number; up: number; uneven: number } {
   const tables = (s.shape === 'mono' || s.slope < 7.5 ? [ASCE7.monoOpen, ASCE7.monoBlocked] : [ASCE7.duoOpen, ASCE7.duoBlocked]).slice(
@@ -56,7 +62,6 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   let uneven = 1;
   const flat = s.subject === 'roof' || s.subject === 'canopy' || s.subject === 'floor';
   const dead = flat ? onPlan(s.weight, s.slope) : total(s.weight);
-  const psf = (v: number) => n(v / PSF, 1);
   loads.push({ kind: 'dead', value: dead, how: `${psf(dead)} psf`, ref: { doc: 'ibc2024', clause: '1606' } });
 
   if (s.subject === 'floor') {
@@ -77,14 +82,14 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   const wind = (kind: 'windDown' | 'windUp' | 'edge', c: number, clause: string, how: string, least = 0) => {
     if (site.wind == null || Math.abs(c) < 0.005) return 0;
     const p = q * KD * c;
-    const value = Math.abs(p) < least ? Math.sign(c) * least : p;
+    const value = Math.abs(p) < least * PSF ? Math.sign(c) * least * PSF : p;
     loads.push({
       kind,
-      value: value * PSF,
-      how: value === p ? `${n(q, 1)} × ${KD} × ${how} psf` : `min ${least} psf`,
+      value,
+      how: value === p ? `${psf(q)} × ${KD} × ${how} psf` : `min ${least} psf`,
       ref: { doc: 'asce7-22', clause: `T 26.10-1, ${clause}` },
     });
-    return value * PSF;
+    return value;
   };
   const alone = (kind: Design['kind'], value: number) =>
     value && designs.push({ kind, value, how: `1.0 × ${psf(value)} psf`, ref: { doc: 'asce7-22', clause: '2.3.1' } });
@@ -110,21 +115,22 @@ function report(s: Surface, site: Site): ReturnType<Code['report']> {
   let snow = 0;
   if (site.snow != null) {
     const [f, slides, low, drifts] = [ASCE7.snow.value, ASCE7.snowSlides.value, ASCE7.snowLeast.value, ASCE7.snowDrift.value];
+    const ground = site.snow / PSF;
     const cs = Math.min(1, Math.max(0, (slides.none - s.slope) / (slides.none - slides.all)));
-    const ps = f.flat * f.exposure * f.cold * cs * site.snow;
-    const least = s.slope < low.slope ? Math.min(low.most, site.snow) : 0;
+    const ps = f.flat * f.exposure * f.cold * cs * ground;
+    const least = s.slope < low.slope ? Math.min(low.most, ground) : 0;
     const v = Math.max(ps, least);
     loads.push({
       kind: 'snow',
       value: v * PSF,
-      how: v === ps ? `${f.flat} × ${f.exposure} × ${f.cold} × ${n(cs)} × ${n(site.snow)} psf` : `min(${low.most}, ${n(site.snow)}) psf`,
+      how: v === ps ? `${f.flat} × ${f.exposure} × ${f.cold} × ${n(cs)} × ${n(ground)} psf` : `min(${low.most}, ${n(ground)}) psf`,
       ref: { doc: 'asce7-22', clause: v === ps ? '(7.3-1), (7.4-1)' : '7.3.3' },
     });
     snow = v * PSF;
     if (s.shape === 'gable' && s.slope >= drifts.from && s.slope <= drifts.to) {
       if (s.depth / 2 > drifts.wide * FT) notes.push('wideGable');
-      loads.push({ kind: 'drift', value: site.snow * PSF, how: `1 × ${n(site.snow)} psf`, ref: { doc: 'asce7-22', clause: '7.6.1' } });
-      snow = Math.max(snow, site.snow * PSF);
+      loads.push({ kind: 'drift', value: site.snow, how: `1 × ${n(ground)} psf`, ref: { doc: 'asce7-22', clause: '7.6.1' } });
+      snow = Math.max(snow, site.snow);
     }
   }
 
@@ -190,8 +196,8 @@ export const us: Code = {
   id: 'us',
   docs: ['ibc2024', 'asce7-22', 'nds2018', 'aisc360', 'sdpws'],
   site: {
-    snow: { unit: 'psf', symbol: 'pg', max: 500 },
-    wind: { unit: 'mph', symbol: 'V', max: 250 },
+    snow: { unit: 'kPa', symbol: 'pg', max: 24 },
+    wind: { unit: 'm/s', symbol: 'V', max: 112 },
     terrains: ['D', 'C', 'B'],
   },
   report,

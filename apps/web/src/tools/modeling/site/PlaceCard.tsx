@@ -1,6 +1,7 @@
 import { ExternalLink, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FOOT } from '@buildkit/geometry/units';
 import { earthworkOf } from '@buildkit/framing';
 import { BANK } from '@buildkit/norms';
 import type { Land } from '@buildkit/terrain';
@@ -18,7 +19,7 @@ import { Section } from '../ui';
 export function PlaceCard({ land }: { land: Land }) {
   const { t } = useTranslation('site');
   const u = useUnits();
-  const [margin, setMargin] = useState(1000);
+  const [margin, setMargin] = useState(u.units === 'mm' ? 1000 : 3 * FOOT);
   const { pad } = land;
   const work = useMemo(() => earthworkOf({ land }), [land]);
   if (!pad || !work)
@@ -47,13 +48,13 @@ export function PlaceCard({ land }: { land: Land }) {
       }
     >
       <dl className="grid grid-cols-2 gap-2 text-sm">
-        <Volume label={t('place.cut')} value={u.volume(work.cut, 1)} />
-        <Volume label={t('place.fill')} value={u.volume(work.fill, 1)} />
+        <Volume label={t('place.cut')} value={u.bulk(work.cut)} />
+        <Volume label={t('place.fill')} value={u.bulk(work.fill)} />
       </dl>
       <p className="text-sm">
         {Math.abs(over) < 0.05 * Math.max(work.cut, work.fill, 1)
           ? t('place.even')
-          : t(over > 0 ? 'place.away' : 'place.bring', { volume: u.volume(Math.abs(over), 1) })}
+          : t(over > 0 ? 'place.away' : 'place.bring', { volume: u.bulk(Math.abs(over)) })}
       </p>
       <FieldRow cols={2}>
         <Field label={t('place.level')} htmlFor="place-level">

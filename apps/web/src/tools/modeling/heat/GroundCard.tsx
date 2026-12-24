@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { loopOf, type GroundHeat, type HeatReport, type LoopKind } from '@buildkit/framing';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
-import { doing, useProject } from '@/project/store';
+import { useProject } from '@/project/store';
 import { MadeDialog } from '../design/MadeDialog';
 import { Section } from '../ui';
 import { Figure } from './AnswerCard';
 import { MonthLines } from './charts';
-import { useFits, useLoopSize, useRefit } from './loop';
+import { loopCommand, useFits, useLoopSize, useRefit } from './loop';
 import { useHeatUnits } from './report';
 
 /** A heat pump on pipes in the ground: what it could be, or how the one that is there does over the years. */
@@ -21,7 +21,7 @@ function Offers({ r }: { r: HeatReport }) {
   const units = useHeatUnits(r.code);
   const size = useLoopSize();
   const fits = useFits(r);
-  const add = (kind: LoopKind) => doing.now('loop', { kind, name: t('ground.title') });
+  const add = (kind: LoopKind) => useProject.getState().do([loopCommand(kind, t('ground.title'))]);
   return (
     <Section title={t('ground.title')}>
       <p className="text-sm text-muted-foreground">{t('ground.offer', { years: String(fits[0]?.years ?? 25) })}</p>

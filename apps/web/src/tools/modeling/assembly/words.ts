@@ -1,6 +1,7 @@
-import { FT2, type Facts, type Step, type StepKind } from '@buildkit/framing';
+import { FT2 } from '@buildkit/geometry/units';
+import { type Facts, type Step, type StepKind } from '@buildkit/framing';
 import { fmt, years } from '@/lib/format';
-import type { Units } from '../model/derived';
+import type { Units } from '../model/units';
 
 type Fact = keyof Facts;
 /** The lines of every step in the order of work, each with the sizes it cannot be said without. */
@@ -44,18 +45,21 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
 };
 /** What is not a length, as it is written; the rest is in mm. */
 const WRITTEN: Readonly<Partial<Record<Fact, (v: number, u: Units) => string>>> = {
-  cut: (v, u) => u.volume(v, 1),
-  fill: (v, u) => u.volume(v, 1),
   perArea: (v, u) => perArea(v, u),
-  metres: (v, u) => u.long(v * 1000),
-  deep: (v, u) => u.long(v),
+  cut: (v, u) => u.bulk(v),
+  fill: (v, u) => u.bulk(v),
+  bar: (v, u) => u.gauge(v),
+  metres: (v, u) => u.run(v),
+  deep: (v, u) => u.run(v / 1000),
   area: (v, u) => u.area(Math.ceil(v)),
-  cold: (v, u) => (u.units === 'mm' ? `${fmt(v, 0)} °C` : `${fmt(v * 1.8 + 32, 0)} °F`),
+  cold: (v, u) => u.temp(v),
   sun: years,
   shade: years,
   wet: (v) => `${fmt(v * 100, 0)} %`,
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'bar', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards']; // prettier-ignore
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards']; // prettier-ignore
+/** Rules of thumb. */
+const ABOUT: readonly Fact[] = ['edges', 'middle', 'slack', 'sag', 'lap', 'ends', 'layer', 'cover', 'bears', 'settles', 'braceOver'];
 
 /** What to say about a step: names of its lines, whose texts are in `assembly.do`. */
 export const linesOf = ({ kind, facts }: Pick<Step, 'kind' | 'facts'>, hasFloor: boolean): string[] =>
@@ -66,11 +70,16 @@ export const linesOf = ({ kind, facts }: Pick<Step, 'kind' | 'facts'>, hasFloor:
 /** Pieces on a square metre, or on a hundred square feet. */
 const perArea = (n: number, u: Units): string =>
   u.units === 'mm' ? `${fmt(n, 0)} / ${u.area(1)}` : `${fmt(n * 100 * FT2, 0)} / ${u.area(100 * FT2)}`;
+function wordOf(name: Fact, v: number, u: Units): string {
+  const written = WRITTEN[name];
+  if (written) return written(v, u);
+  if (NUMBERS.includes(name)) return fmt(v, 1);
+  return ABOUT.includes(name) ? u.about(v) : u.len(v);
+}
 /** The sizes of a step written out in the units of the project. */
 export function factWords(facts: Facts, u: Units): Record<string, string> {
   const words: Record<string, string> = {};
-  for (const [name, v] of Object.entries(facts) as [Fact, number][])
-    words[name] = WRITTEN[name]?.(v, u) ?? (NUMBERS.includes(name) ? fmt(v, 1) : u.len(v));
+  for (const [name, v] of Object.entries(facts) as [Fact, number][]) words[name] = wordOf(name, v, u);
   const { least, most } = facts;
   if (least !== undefined && most !== undefined) words.range = least === most ? u.len(least) : `${u.bare(least)}–${u.len(most)}`;
   return words;

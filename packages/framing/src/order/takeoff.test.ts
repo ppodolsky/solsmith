@@ -4,6 +4,7 @@ import { findMaterial } from '../materials/presets';
 import { DEFAULT_SETTINGS, type Item, type Member, type Panel } from '../model/model';
 import { orderCsv, orderLines, type OrderWords } from './order';
 import { takeoff } from './takeoff';
+import type { LengthUnits } from '../materials/units';
 
 const stick = (id: string, material: string, length: number): Member => ({
   id,
@@ -25,7 +26,7 @@ const sheet = (id: string, material: string, w: number, h: number): Panel => ({
   holes: [],
 });
 const run = (items: Item[], settings = {}) =>
-  takeoff({ items, settings: { ...DEFAULT_SETTINGS, fasteners: false, ...settings } }, (id) => findMaterial(id));
+  takeoff({ preset: 'ru', items, settings: { ...DEFAULT_SETTINGS, fasteners: false, ...settings } }, (id) => findMaterial(id));
 const words: OrderWords = {
   fastener: { roofScrews: 'Roof', sheetScrews: 'Sheet', screw: 'Screw', nail: 'Nail', bolt: 'Bolt', strap: 'Strap', staples: 'Staples' },
 };
@@ -88,13 +89,32 @@ describe('order', () => {
     const csv = orderCsv(lines, {
       headers: ['Name', 'mm', 'n', 'unit', 'm3', 'm2', 'price', 'per', 'total'],
       units: { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs', cans: 'cans', m3: 'm³' },
-      per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft', kg: 'kg', t: 't', lb: 'lb', l: 'l', gal: 'gal' },
+      per: { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft', ft2: 'ft2', yd3: 'yd3', kg: 'kg', t: 't', lb: 'lb', l: 'l', gal: 'gal' }, // prettier-ignore
       decimal: ',',
       roughMark: 'rough',
+      in: 'mm',
     });
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const rows = csv.slice(1).split('\r\n');
     expect(rows[1]).toBe(`"'=HYPERLINK(""x"")";3000;1;pcs;0,023;;;;;`);
     expect(rows[2]).toBe('OSB-3 2500×1250×12;;1;sheets;0,038;3,13;;;;');
+  });
+
+  it('writes the same order in feet, square and cubic feet and pounds', () => {
+    const us = takeoff(
+      { preset: 'us', items: [stick('a', 'na-2x6', 2438.4), stick('b', 'na-2x6', 2438.4)], settings: { ...DEFAULT_SETTINGS, fasteners: false } }, // prettier-ignore
+      (id) => findMaterial(id),
+    );
+    const units = { pcs: 'pcs', sheets: 'sheets', rolls: 'rolls', packs: 'packs', cans: 'cans', m3: 'yd³' };
+    const per = { m3: 'm3', m2: 'm2', m: 'm', pcs: 'pcs', bf: 'bf', ft: 'ft', ft2: 'ft2', yd3: 'yd3', kg: 'kg', t: 't', lb: 'lb', l: 'l', gal: 'gal' }; // prettier-ignore
+    const csv = (u: LengthUnits) =>
+      orderCsv(orderLines(us, 'en', words, {}, u), { headers: [], units, per, decimal: '.', roughMark: '', in: u }).split('\r\n')[1]!;
+    // two sticks of 1 1/2" × 5 1/2" × 8' are 11/12 ft³
+    expect(csv('ftin')).toBe(`Lumber 2×6,8',2,pcs,0.917,,,,,`);
+    expect(csv('mm')).toBe('Lumber 2×6 (38×140),2438.4,2,pcs,0.026,,,,,');
+    const can = { id: 'c', priceKey: 'c', kind: 'coat', name: 'Stain', count: 2, unit: 'cans', litres: 3.785411784 } as const;
+    const cans = (u: LengthUnits) =>
+      orderCsv([can], { headers: [], units, per, decimal: '.', roughMark: '', in: u }).split('\r\n')[1]!.split('",')[0];
+    expect([cans('ftin'), cans('mm')]).toEqual(['"Stain, 1 gal', '"Stain, 3.79 l']);
   });
 });

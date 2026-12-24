@@ -1,5 +1,6 @@
 import { SDPWS, windFactor, type CodeId } from '@buildkit/norms';
-import { axis, FT, LBF, locate, over, solveBeam, within, type Bar, type End } from '@buildkit/physics';
+import { PLF } from '@buildkit/geometry/units';
+import { axis, locate, over, solveBeam, within, type Bar, type End } from '@buildkit/physics';
 import { isUpright, memberLength } from '../model/geometry';
 import type { FramingModel, Panel } from '../model/model';
 import { BOTH_WALLS, FULL_STUD, UNEVEN } from './assumed';
@@ -19,8 +20,6 @@ export interface WallLine {
   readonly from: ReadonlySet<string>;
 }
 
-/** lb per ft in kN per m. */
-const LINE = LBF / FT / 1000;
 const inLine = (a: Bar, b: Bar) => Math.abs(a.dir.x * b.dir.x + a.dir.y * b.dir.y) > 0.99 && locate(a, b.at).off < 200;
 
 /** Walls the roof lies on, by lines; `ends` under every load, in the same order. */
@@ -206,7 +205,7 @@ export function racking(
   // the American value is for wind without its factor, whatever the code of the site
   const { force, spruce, factor } = SDPWS.sheathed.value;
   const by = code === 'us' ? factor : windFactor(code);
-  const holds = force * spruce * by * LINE;
+  const holds = force * spruce * by * PLF;
   const checks: Check[] = [];
   for (const k of ['x', 'y'] as const) {
     const other = k === 'x' ? 'y' : 'x';

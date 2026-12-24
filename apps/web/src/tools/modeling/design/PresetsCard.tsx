@@ -2,7 +2,7 @@ import { ArrowDownToLine, Container, Heater, House, Triangle } from 'lucide-reac
 import { useTranslation } from 'react-i18next';
 import { Fold } from '@/components/fold';
 import { Button } from '@/components/ui/button';
-import { baseAmong, loopOf } from '@buildkit/framing';
+import { baseAmong, BOLT_EDGE, loopOf } from '@buildkit/framing';
 import { useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 import { useEditor } from '../model/editor';
@@ -50,7 +50,7 @@ export function PresetsCard() {
         <Fold title={t('note.label')} note={String(notes.length)}>
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
             {notes.map((n) => (
-              <li key={n.code}>{t(`note.${n.code}`, { value: u.len(n.value ?? 0) })}</li>
+              <li key={n.code}>{t(`note.${n.code}`, { value: u.len(n.value ?? 0), least: u.about(BOLT_EDGE) })}</li>
             ))}
           </ul>
         </Fold>

@@ -4,9 +4,12 @@ import { panelThickness, type Material, type StickMaterial } from '../materials/
 import type { Footprint, Role } from '../model/model';
 import { CLAMP } from '../materials/parts';
 import { ROOF_DROP } from '../materials/iso-container';
-import { Builder, SpecError, type Generated } from './builder';
+import { Builder, limit, SpecError, type Generated } from './builder';
 import { coatRole, knownCoat, type Coat } from './coats';
 import { drivePile, fixingPlaces, fixPost, MIN_POST_WIDTH, packShift, tieDown, type PileUnder } from './fixings';
+
+/** From a bolt to the side of a timber post, mm: three times its Ø. */
+export const BOLT_EDGE = 3 * 12;
 
 /**
  * `mono`: one slope between the two long sides. `gable`: two slopes and a ridge.
@@ -100,7 +103,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
   if (!(spec.rafterSpacing >= 100 && spec.battenSpacing >= 50 && spec.postSpacing >= 200)) throw new SpecError('spacing');
   const [left, right] = [spec.sides, spec.right ?? spec.sides];
   const raise = spec.raise ?? 0;
-  if (!(raise >= 0 && raise <= 10_000)) throw new SpecError('raise');
+  limit('raise', raise);
   if (!(spec.eaves >= 0 && left >= 0 && right >= 0)) throw new SpecError('overhang');
 
   const b = new Builder(group);
@@ -257,7 +260,7 @@ export function generateRoof(spec: RoofSpec, find: Find, group: string, name: st
     b.note({ code: 'clampsNotRated' });
     if (cleat) b.note({ code: 'shim', value: ROOF_DROP });
     const edge = (cleat ? cleat.height : post.width) / 2 - CLAMP.holes.x;
-    if (edge < 3 * 12) b.note({ code: 'edgeDistance', value: edge });
+    if (edge < BOLT_EDGE) b.note({ code: 'edgeDistance', value: edge });
   }
 
   const insulation = spec.insulation ? find(spec.insulation) : undefined;

@@ -28,6 +28,19 @@ export interface Generated {
   readonly notes: readonly Note[];
 }
 
+/** What can be built, mm: least and most; the app names them when it says no. */
+export const LIMITS = {
+  raise: [0, 10_000],
+  pileLength: [300, 60_000],
+  wallHeight: [1000, 6000],
+  wallThick: [50, 1200],
+} as const satisfies Readonly<Record<string, readonly [number, number]>>;
+/** Throws when a size is not one that can be built. */
+export function limit(what: keyof typeof LIMITS, mm: number): void {
+  const [least, most] = LIMITS[what];
+  if (!(mm >= least && mm <= most)) throw new SpecError(what);
+}
+
 /** Thrown when a specification cannot be built; `code` is worded by the app. */
 export class SpecError extends Error {
   readonly code: string;

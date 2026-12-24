@@ -37,13 +37,19 @@ function topic({ do: verb, args }: Command): string {
 }
 const sameTopic = (a: readonly Command[], b: readonly Command[]) => a.length === b.length && a.every((c, i) => topic(c) === topic(b[i]!));
 
-/** JSON that does not depend on the order in which fields were written. */
-const inOrder = (v: unknown) =>
-  JSON.stringify(v, (_, x: unknown) =>
-    x !== null && typeof x === 'object' && !Array.isArray(x)
-      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : x,
-  );
+/** Numbers of two documents may be so far apart: half a millimetre in a building. */
+const HAIR = 0.5;
+/** Same as JSON, but for the order of fields and a hair in the numbers. */
+function alike(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= HAIR;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const [x, y] = [a, b] as readonly Readonly<Record<string, unknown>>[];
+  return [...new Set([...Object.keys(x!), ...Object.keys(y!)])].every((k) => alike(x![k], y![k]));
+}
+
+/** A command as it was stored, in the words of today; `before` is the document it was given to. */
+export type ReadCommand<S> = (stored: Command, before: S) => Command;
 
 /** Keeps and replays logs of one kind of document. */
 export class Timeline<S extends object> {
@@ -113,19 +119,35 @@ export class Timeline<S extends object> {
 
   /**
    * A stored log, if it still leads to the document stored with it. An older version of the app may
-   * have done something in another way; then the document counts, and its history begins anew.
+   * have done something in another way; then the document counts, and its history begins anew. Numbers
+   * a hair off are no other document: sizes of goods get more exact from version to version.
    */
-  restore(raw: unknown, state: S, readBase: (raw: unknown) => S): Log<S> {
+  restore(raw: unknown, state: S, readBase: (raw: unknown) => S, readCommand: ReadCommand<S> = (c) => c): Log<S> {
     try {
       const { base, first, steps, at } = raw as Log<S>;
       if (!Number.isInteger(first) || !Number.isInteger(at) || at < 0 || at > steps.length) return this.begin(state);
+      let now = readBase(base);
       const log: Log<S> = {
-        base: readBase(base),
+        base: now,
         first,
-        steps: steps.map((s) => ({ commands: s.commands.map((c) => ({ do: String(c.do), args: [...c.args] })) })),
+        steps: steps.map((s, i) => {
+          const ids = new Ids(first + i);
+          const commands = s.commands.map((raw) => {
+            const c = readCommand({ do: String(raw.do), args: [...raw.args] }, now);
+            now = perform(this.language, now, c, ids).state;
+            return c;
+          });
+          const step = { commands };
+          this.known.set(step, now);
+          return step;
+        }),
         at,
       };
-      return inOrder(this.at(log)) === inOrder(state) ? log : this.begin(state);
+      if (!alike(this.at(log), state)) return this.begin(state);
+      // the document is what was stored, to the last digit
+      if (!at) return { ...log, base: state };
+      this.known.set(log.steps[at - 1]!, state);
+      return log;
     } catch {
       return this.begin(state);
     }

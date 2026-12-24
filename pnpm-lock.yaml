@@ -219,6 +219,9 @@ importers:
 
   packages/mesh:
     dependencies:
+      '@buildkit/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       manifold-3d:
         specifier: ^4.0.0
         version: 4.0.0
@@ -229,6 +232,9 @@ importers:
 
   packages/norms:
     dependencies:
+      '@buildkit/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@buildkit/physics':
         specifier: workspace:*
         version: link:../physics
@@ -274,6 +280,9 @@ importers:
 
   packages/terrain:
     dependencies:
+      '@buildkit/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@buildkit/interop':
         specifier: workspace:*
         version: link:../interop

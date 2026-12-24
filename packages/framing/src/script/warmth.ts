@@ -124,13 +124,13 @@ function reportFor(model: FramingModel, name: Json | undefined): HeatReport {
 
 export const WARMTH_QUERIES = {
   heat: {
-    says: 'how a house keeps its heat: kW on the coldest day, kWh a year, each surface with its layers, what it needs and whether it is dry, windows with hours of sun, air and ducts, and the heat pump on the ground loop. `state` is "ok", "bad", or "open" when something is missing',
+    says: 'how a house keeps its heat: kW on the coldest day, kWh a year, each surface with its layers, what it needs and whether it is dry, windows with hours of sun, air and ducts, and the heat pump on the ground loop. `area` in m², `r` in m²·K/W, `u` in W/(m²·K), `thickness` and ducts in mm, air in m³/h, parts of the peak in W. `state` is "ok", "bad", or "open" when something is missing',
     takes: 'house?',
     example: 'heat("House").surfaces.filter((s) => !s.holds)',
     answer: ({ model }, [name]) => JSON.parse(JSON.stringify(said(reportFor(model, name)))) as Json,
   },
   loops: {
-    says: 'what a ground loop for the house could be, of holes and as a field: { kind, metres, holes, deep, length, width, factor, holds }; the one that is there comes with heat()',
+    says: 'what a ground loop for the house could be, of holes and as a field: { kind, metres, holes, deep, length, width, factor, holds }, sizes in mm; the one that is there comes with heat()',
     takes: '',
     example: 'loops()',
     answer: ({ model }) => {

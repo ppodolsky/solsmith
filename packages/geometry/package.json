@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./vec3": "./src/vec3.ts"
+    "./vec3": "./src/vec3.ts",
+    "./units": "./src/units.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

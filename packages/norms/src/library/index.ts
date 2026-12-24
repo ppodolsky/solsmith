@@ -110,7 +110,6 @@ export {
   SP28,
   WPA,
 };
-export { BTU } from './warm/na';
 export type { MostHeat } from './warm/eu';
 
 /** Every dictionary by its document. */

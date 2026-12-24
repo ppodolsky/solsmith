@@ -164,7 +164,7 @@ function SizeSelect({
       {by === 'nails'
         ? options(all)
         : SCREW_SIZES.map((x) => (
-            <optgroup key={x} label={t('joints.diameter', { d: u.len(x) })}>
+            <optgroup key={x} label={t('joints.diameter', { d: u.thick(x) })}>
               {options(all.filter(([thick]) => thick === x))}
             </optgroup>
           ))}

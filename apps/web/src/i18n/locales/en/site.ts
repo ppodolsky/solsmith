@@ -18,7 +18,7 @@ export const site = {
     files: 'Which files fit',
     filesHint:
       'Points X, Y, height as text (CSV, TXT, XYZ, PTS), a height grid (ASC), LandXML, a DXF drawing with heights, or a scan from a phone (OBJ, STL, 3MF). Ask your surveyor for any of them. GeoTIFF is not supported.',
-    size: '{{x}} × {{y}} m, {{fall}} m from the lowest point to the highest',
+    size: '{{x}} × {{y}}, {{fall}} from the lowest point to the highest',
     place: 'Choose where the building stands',
     zero: 'Level 0 is the ground’s',
     zeros: {
@@ -27,13 +27,13 @@ export const site = {
       lowest: 'lowest point under the building',
     },
     typed: 'own number',
-    zeroAt: 'Its height in the survey, m',
+    zeroAt: 'Its height in the survey, {{unit}}',
     turn: 'Turn the land, °',
     remove: 'Remove the land',
   },
   survey: {
     title: 'Is this your land?',
-    size: '{{x}} × {{y}} m, heights {{min}} to {{max}} m',
+    size: '{{x}} × {{y}}, heights {{min}} to {{max}}',
     unit: 'Units in the file',
     units: { m: 'metres', cm: 'centimetres', mm: 'millimetres', ft: 'feet', usft: 'US survey feet' },
     first: 'First point: {{east}} east, {{north}} north, height {{height}}.',
@@ -50,7 +50,7 @@ export const site = {
     big: 'The file is over 80 MB. Save it with fewer points and try again.',
     fewPoints: 'At least three points with heights are needed.',
     line: 'The points lie on one line: they do not make a surface.',
-    huge: 'Over 20 km long: choose smaller units.',
+    huge: 'Over {{most}} long: choose smaller units.',
   },
   stands: {
     title: 'Piles and posts',
@@ -84,7 +84,7 @@ export const site = {
     margin: 'Room around the building',
     balance: 'As much dug as filled',
     bank: 'Banks',
-    bankOut: 'Metres out for a metre up',
+    bankOut: 'How far out, for 1 up',
     bankHint: 'Not steeper than 2 out for 1 up, unless a soil report allows it. Keep footings out of fresh fill.',
     area: 'With its banks it takes {{area}}. Soil is counted as it lies: dug out, it takes more room.',
   },

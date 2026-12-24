@@ -1,3 +1,4 @@
+import { FOOT, FT2, inches } from '@buildkit/geometry/units';
 import { PROFILE_SHAPES, type Profile, type ProfileShape } from '@buildkit/physics';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,36 +7,32 @@ import { Field } from '@/components/field';
 import { Input } from '@/components/ui/input';
 import { parseNum } from '@/lib/format';
 import { uid } from '@/lib/id';
-import { usePreset } from '../model/derived';
-import { Choice, FormDialog, Len, Num, Part } from './form';
+import { useUnits } from '../model/derived';
+import { QuantityInput } from '../QuantityInput';
+import { Choice, FormDialog, Len, Part } from './form';
 
 /** What can be typed in; blocks, windows and what is poured come from the catalogue. */
 const KINDS = ['stick', 'metal', 'sheet', 'cover', 'roll', 'slab'] as const;
 type Kind = (typeof KINDS)[number];
 
+/** What the fields begin with, round in either units; mm and m². */
+// prettier-ignore
+const START = {
+  mm: { width: 50, height: 150, length: 2500, sheetWidth: 1250, thickness: 12, coverWidth: 1000, maxLength: 6000, area: 75, across: 60, up: 60, wall: 3, flange: 5 },
+  ftin: { width: inches(1.5), height: inches(5.5), length: 8 * FOOT, sheetWidth: 4 * FOOT, thickness: inches(1 / 2), coverWidth: 3 * FOOT, maxLength: 20 * FOOT, area: 1000 * FT2, across: inches(2), up: inches(2), wall: inches(1 / 8), flange: inches(1 / 4) },
+};
+
 /** A material that is not in the catalogue, typed in by the user. */
 export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (m: Material) => void }) {
   const { t } = useTranslation('framing');
-  const { units } = usePreset();
+  const u = useUnits();
+  const { units } = u;
   const [kind, setKind] = useState<Kind>('stick');
   const [shape, setShape] = useState<ProfileShape | 'flat'>('tube');
   const [id] = useState(() => uid('own-'));
   const [name, setName] = useState('');
   const [stock, setStock] = useState(units === 'mm' ? '3000 6000' : "8' 12' 16'");
-  const [size, setSize] = useState({
-    width: 50,
-    height: 150,
-    length: 2500,
-    sheetWidth: 1250,
-    thickness: 12,
-    coverWidth: 1000,
-    maxLength: 6000,
-    area: 75,
-    across: 60,
-    up: 60,
-    wall: 3,
-    flange: 5,
-  });
+  const [size, setSize] = useState(START[units]);
   const set = (patch: Partial<typeof size>) => setSize({ ...size, ...patch });
 
   // spaces or semicolons between lengths: a comma may be a decimal one
@@ -160,14 +157,16 @@ export function MaterialDialog({ onClose, onAdd }: { onClose: () => void; onAdd:
           </>
         )}
         {kind === 'roll' && (
-          <Num
-            id="x-a"
-            label={`${t('custom.area')}, ${t('unit.m2')}`}
-            value={size.area}
-            min={0.1}
-            max={1000}
-            onValue={(area) => set({ area })}
-          />
+          <Field label={`${t('custom.area')}, ${u.field('area').unit}`} htmlFor="x-a">
+            <QuantityInput
+              id="x-a"
+              quantity="area"
+              value={size.area}
+              min={0.1}
+              max={1000}
+              onValue={(area) => area != null && set({ area })}
+            />
+          </Field>
         )}
         {!long && (
           <Len

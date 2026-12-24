@@ -1,6 +1,7 @@
 import {
   ABOUT_BUILDING,
   BUILDING,
+  commandInSi,
   containerBox,
   findMaterial,
   fromFile,
@@ -16,13 +17,26 @@ import {
   settle,
   sheetChanges,
   vec,
+  versionOf,
+  WORLD_VERSION,
   worldOf,
   writeWorld,
   FileError,
   type FramingModel,
   type Project,
 } from '@buildkit/framing';
-import { command, DoneWith, manual, ScriptError, Timeline, type Command, type Json, type Language, type Verb } from '@buildkit/script';
+import {
+  command,
+  DoneWith,
+  manual,
+  ScriptError,
+  Timeline,
+  type Command,
+  type Json,
+  type Language,
+  type Log,
+  type Verb,
+} from '@buildkit/script';
 import { sameJson } from '@/lib/same';
 import { parseProject } from '@/tools/drawing/model/parse';
 import { blankProject, type DesignState } from '@/tools/drawing/model/project';
@@ -141,6 +155,14 @@ export type VerbName = keyof typeof VERBS;
 /** A command of this language. */
 export const act = (verb: VerbName, ...args: readonly unknown[]): Command => command(verb, ...args);
 export const newHistory = () => new Timeline<Whole>(LANGUAGE);
+/** The history stored with an open project, whichever version kept it: today it is told in SI units. */
+export const readHistory = (history: Timeline<Whole>, log: unknown, whole: Whole, version: number): Log<Whole> =>
+  history.restore(
+    log,
+    whole,
+    (base) => readWhole(base, version),
+    (c, before) => commandInSi(c, before.model, version),
+  );
 
 const FROM_ABOVE = `The same project has a drawing from above, for setting out: points, lines, circles, texts and piles on points, with
 relations that hold them together, and what was measured between piles on site. There a place is [x, y] and piles are called by
@@ -190,12 +212,18 @@ export function readFile(text: string, empty: FramingModel): Whole {
 }
 
 /** What the library keeps: fields of both earlier kinds of entries side by side, so that each version finds its own. */
-export const toEntry = ({ model, design, fieldwork }: Whole, view?: unknown): object => ({ ...model, design, fieldwork, view });
+export const toEntry = ({ model, design, fieldwork }: Whole, view?: unknown): object => ({
+  solsmith: WORLD_VERSION,
+  ...model,
+  design,
+  fieldwork,
+  view,
+});
 /** A library entry, whichever version of either editor saved it; null when it cannot be read. */
 export function fromEntry(name: string, raw: unknown, empty: FramingModel, drawingOf: (id: string) => unknown): Whole | null {
   if (!isObject(raw)) return null;
   try {
-    const model = Array.isArray(raw.items) ? readModel(raw) : empty;
+    const model = Array.isArray(raw.items) ? readModel(raw, versionOf(raw)) : empty;
     const link = planLinkOf(model)?.sheet;
     const drawn = isObject(raw.design) ? raw : link === undefined ? null : drawingOf(link);
     const sheet = drawn ? parseProject(drawn) : null;
@@ -216,10 +244,10 @@ export function isSound(p: Whole): boolean {
     return false;
   }
 }
-/** A project out of a stored history. */
-export function readWhole(raw: unknown): Whole {
+/** A project out of a stored session or its history, as a version wrote it. */
+export function readWhole(raw: unknown, version = WORLD_VERSION): Whole {
   const { name, model, design, fieldwork } = raw as Whole;
   const sheet = parseProject({ design, fieldwork });
   if (!sheet) throw new FileError('damaged');
-  return { name: typeof name === 'string' ? name : '', model: readModel(model), design: sheet.design, fieldwork: sheet.fieldwork };
+  return { name: typeof name === 'string' ? name : '', model: readModel(model, version), design: sheet.design, fieldwork: sheet.fieldwork };
 }

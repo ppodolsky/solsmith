@@ -2,7 +2,7 @@ import { Crosshair, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { placeOf } from '@buildkit/framing';
-import { landSize, levelRange, LandError, shifted, type Land } from '@buildkit/terrain';
+import { landSize, levelRange, LandError, LONGEST, shifted, type Land } from '@buildkit/terrain';
 import type { ReadSurvey } from '@buildkit/terrain/read';
 import { Fold } from '@/components/fold';
 import { Field, FieldRow } from '@/components/field';
@@ -10,8 +10,9 @@ import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
-import { fmt } from '@/lib/format';
 import { doing, findIn, useProject } from '@/project/store';
+import { useUnits } from '../model/derived';
+import { QuantityInput } from '../QuantityInput';
 import { Section } from '../ui';
 import { exampleLand, useFollowed, ZEROS, zeroOf } from './land';
 import { SurveyDialog } from './SurveyDialog';
@@ -29,6 +30,7 @@ const putLand = (land: Land) => doing.now('land', { ...land, zero: 'highest' });
 /** The surface of the land out of a survey, and how the building stands on it. */
 export function LandCard({ placing, setPlacing }: { placing: boolean; setPlacing: (v: boolean) => void }) {
   const { t } = useTranslation('site');
+  const u = useUnits();
   const land = useProject((s) => s.model.land);
   const file = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState<OpenedSurvey | null>(null);
@@ -130,7 +132,7 @@ export function LandCard({ placing, setPlacing }: { placing: boolean; setPlacing
           }}
           onWrong={(e) => {
             setOpened(null);
-            setWrong(t(`wrong.${e instanceof LandError ? e.code : 'damaged'}`));
+            setWrong(t(`wrong.${e instanceof LandError ? e.code : 'damaged'}`, { most: u.far(LONGEST / 1e6) }));
           }}
         />
       )}
@@ -141,9 +143,11 @@ export function LandCard({ placing, setPlacing }: { placing: boolean; setPlacing
 /** Which point, turn and level of the land the project is at. */
 function Lie({ land, placing, setPlacing }: { land: Land; placing: boolean; setPlacing: (v: boolean) => void }) {
   const { t } = useTranslation('site');
+  const u = useUnits();
   const model = useProject((s) => s.model);
   const follows = useFollowed(model);
-  const { x, y } = landSize(land);
+  const size = landSize(land);
+  const [x, y] = u.pair('level', size.x / 1000, size.y / 1000);
   const { min, max } = levelRange(land);
   const turnTo = (turn: number) => {
     const p = placeOf(model, findIn(model));
@@ -154,7 +158,7 @@ function Lie({ land, placing, setPlacing }: { land: Land; placing: boolean; setP
     <>
       <p className="text-sm">
         {land.name && <span className="font-medium">{land.name}: </span>}
-        {t('land.size', { x: fmt(x / 1000, 1), y: fmt(y / 1000, 1), fall: fmt((max - min) / 1000, 2) })}
+        {t('land.size', { x, y, fall: u.level((max - min) / 1000) })}
       </p>
       <Toggle variant="outline" className="w-full" pressed={placing} onPressedChange={setPlacing}>
         <Crosshair /> {t('land.place')}
@@ -175,14 +179,14 @@ function Lie({ land, placing, setPlacing }: { land: Land; placing: boolean; setP
         </NativeSelect>
       </Field>
       <FieldRow cols={2}>
-        <Field label={t('land.zeroAt')} htmlFor="land-zero-at">
-          <NumberInput
+        <Field label={t('land.zeroAt', { unit: u.field('survey').unit })} htmlFor="land-zero-at">
+          <QuantityInput
             id="land-zero-at"
+            quantity="survey"
             value={land.zero / 1000}
-            digits={3}
             min={-1000}
             max={9000}
-            onValue={(v) => v != null && doing.typed('land', { zero: Math.round(v * 1000) })}
+            onValue={(v) => v != null && doing.typed('land', { zero: v * 1000 })}
           />
         </Field>
         <Field label={t('land.turn')} htmlFor="land-turn">

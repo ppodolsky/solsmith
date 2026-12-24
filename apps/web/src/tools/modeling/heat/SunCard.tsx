@@ -94,18 +94,20 @@ function Sky({ r }: { r: HeatReport }) {
   const units = useHeatUnits(r.code);
   const { sky } = r.sun;
   const whole = (v: number) => fmt(v, 0);
+  const onArea = units.field('energyPerArea');
+  const sun = (v: number) => fmt(onArea.shown(v), onArea.digits);
   const year = SKY_FACES.map((k) => sky.months.reduce((s, m) => s + m[k], 0));
   return (
-    <Fold title={t('sun.sky', { lat: fmt(r.weather.lat, 1) })} note={units.perArea(year[0]!)}>
+    <Fold title={t('sun.sky', { lat: fmt(r.weather.lat, 1) })} note={units.energyPerArea(year[0]!)}>
       <p>{t('sun.noon', { summer: whole(sky.noon.summer), winter: whole(sky.noon.winter) })}</p>
       <NumberTable
         head={[t('year.col.month'), ...SKY_FACES.map((k) => t(`sun.faces.${k}`))]}
         rows={[
-          ...months('short').map((name, m) => ({ name, cells: SKY_FACES.map((k) => whole(sky.months[m]![k])) })),
-          { name: t('sun.year'), cells: year.map(whole), isMine: true },
+          ...months('short').map((name, m) => ({ name, cells: SKY_FACES.map((k) => sun(sky.months[m]![k])) })),
+          { name: t('sun.year'), cells: year.map(sun), isMine: true },
         ]}
       />
-      <p className="text-xs text-muted-foreground">{t('sun.skyHint')}</p>
+      <p className="text-xs text-muted-foreground">{t('sun.skyHint', { unit: onArea.unit })}</p>
     </Fold>
   );
 }

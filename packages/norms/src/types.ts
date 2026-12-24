@@ -40,7 +40,7 @@ export interface Surface {
 }
 
 /**
- * Where it stands, in the units of the code's own maps (`Code.site`). Null until the user has looked
+ * Where it stands, in kPa, and m/s where the code's map gives wind as a speed (`Code.site`). Null until the user has looked
  * it up: a guess would look like a result.
  */
 export interface Site {
@@ -110,14 +110,15 @@ export interface Code {
   readonly docs: readonly DocId[];
   readonly site: {
     readonly snow: {
-      readonly unit: 'kPa' | 'psf';
+      readonly unit: 'kPa';
       readonly symbol: string;
       readonly max: number;
       readonly districts?: readonly District[];
     };
     readonly rain?: { readonly unit: 'kPa'; readonly symbol: string; readonly max: number };
     readonly wind: {
-      readonly unit: 'kPa' | 'm/s' | 'mph';
+      /** Some maps give the pressure of the wind, others its speed. */
+      readonly unit: 'kPa' | 'm/s';
       readonly symbol: string;
       readonly max: number;
       readonly districts?: readonly District[];

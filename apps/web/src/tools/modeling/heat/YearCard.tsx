@@ -31,7 +31,7 @@ export function YearCard({ r }: { r: HeatReport }) {
     return n(r.months[m]![c]);
   };
   return (
-    <Section title={t('year.title')} action={<span className="text-xs text-muted-foreground">{t('unit.kWh')}</span>}>
+    <Section title={t('year.title')} action={<span className="text-xs text-muted-foreground">{units.field('energy').unit}</span>}>
       <MonthBars
         label={t('year.title')}
         values={r.months.map((m) => m.heating)}

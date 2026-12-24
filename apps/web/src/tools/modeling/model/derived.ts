@@ -1,10 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  feetInches,
-  FT2,
-  FT3,
-  GALLON,
   materialName,
   offered,
   presetOf,
@@ -15,11 +11,12 @@ import {
   type LengthUnits,
   type Material,
   type Preset,
+  type PriceUnit,
   type Takeoff,
 } from '@buildkit/framing';
-import { fmt } from '@/lib/format';
 import { findIn, useProject } from '@/project/store';
 import { boughtOf, lastOf, protectionFor } from './protection';
+import { unitsIn, type Units } from './units';
 
 /** Keeps what is worked out from a model for as long as that model is there, however many components ask. */
 export function perModel<T>(work: (m: FramingModel) => T): (m: FramingModel) => T {
@@ -68,76 +65,23 @@ export function useCurrency(): string {
   return own || currency;
 }
 
-/** Sizes written the way the project's preset does: millimetres and m³, or feet and inches and ft³. */
-export interface Units {
-  readonly units: LengthUnits;
-  /** A length with its unit. */
-  len(mm: number): string;
-  /** A length without one, for places that name the unit once. */
-  bare(mm: number): string;
-  /** A stock length: metres, or feet and inches. */
-  long(mm: number): string;
-  area(m2: number): string;
-  volume(m3: number, digits?: number): string;
-  /** What is poured or loose, as it is ordered: m³, or cubic yards. */
-  bulk(m3: number): string;
-  /** Paint and preservative: litres, or gallons. */
-  liquid(m3: number, digits?: number): string;
-  /** Kilograms, or pounds. */
-  mass(kg: number): string;
+/** Quantities and names of materials the way the project's preset writes them. */
+export interface ProjectUnits extends Units {
   name(m: Material): string;
 }
-
-export function useUnits(override?: LengthUnits): Units {
-  const { t } = useTranslation('framing');
+/** The one way to show a quantity: millimetres and kilonewtons, or feet and pounds. */
+export function useUnits(override?: LengthUnits): ProjectUnits {
+  const { t } = useTranslation('units');
   const lang = useMaterialLanguage();
-  const units = usePreset().units;
-  return unitsFor(override ?? units, lang, {
-    mm: t('mm'),
-    m: t('unit.m'),
-    m2: t('unit.m2'),
-    m3: t('unit.m3'),
-    ft2: t('unit.ft2'),
-    ft3: t('unit.ft3'),
-    yd3: t('unit.yd3'),
-    l: t('unit.l'),
-    gal: t('unit.gal'),
-    kg: t('unit.kg'),
-    lb: t('unit.lb'),
-  });
+  const own = usePreset().units;
+  const units = override ?? own;
+  return { ...unitsIn(units, (u) => t(u)), name: (m) => materialName(m, lang, units) };
 }
 
-function unitsFor(
-  units: LengthUnits,
-  lang: Language,
-  w: Record<'mm' | 'm' | 'm2' | 'm3' | 'ft2' | 'ft3' | 'yd3' | 'l' | 'gal' | 'kg' | 'lb', string>,
-): Units {
-  const name = (m: Material) => materialName(m, lang, units);
-  if (units === 'ftin')
-    return {
-      units,
-      len: feetInches,
-      bare: feetInches,
-      long: feetInches,
-      area: (v) => `${fmt(v / FT2, 0)} ${w.ft2}`,
-      volume: (v) => `${fmt(v / FT3, 1)} ${w.ft3}`,
-      bulk: (v) => `${fmt(v / FT3 / 27, 1)} ${w.yd3}`,
-      liquid: (v, digits = 2) => `${fmt((v * 1000) / GALLON, digits)} ${w.gal}`,
-      mass: (v) => `${fmt(v / 0.45359237, 0)} ${w.lb}`,
-      name,
-    };
-  return {
-    units,
-    len: (v) => `${fmt(v, 0)} ${w.mm}`,
-    bare: (v) => fmt(v, 0),
-    long: (v) => `${fmt(v / 1000, 3)} ${w.m}`,
-    area: (v) => `${fmt(v, 2)} ${w.m2}`,
-    volume: (v, digits = 3) => `${fmt(v, digits)} ${w.m3}`,
-    bulk: (v) => `${fmt(v, v < 1 ? 2 : 1)} ${w.m3}`,
-    liquid: (v, digits = 2) => `${fmt(v * 1000, digits)} ${w.l}`,
-    mass: (v) => `${fmt(v, v < 10 ? 1 : 0)} ${w.kg}`,
-    name,
-  };
+/** What a price is for: "m³", "pcs". */
+export function usePriceUnit(): (u: PriceUnit) => string {
+  const { t } = useTranslation(['units', 'framing']);
+  return (u) => (u === 'pcs' ? t('framing:unit.pcs') : t(`units:${u}`));
 }
 
 /** Materials on offer: the preset's and the project's own. */

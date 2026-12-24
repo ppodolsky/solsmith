@@ -1,3 +1,4 @@
+import { DEGREE_F } from '@buildkit/geometry/units';
 import { describe, expect, it } from 'vitest';
 import { bladeBends, bladeFactor, freezesTo, sidePush, underBlade } from './index';
 
@@ -35,7 +36,7 @@ describe('a pile pushed from the side', () => {
 
 describe('the ground', () => {
   it('freezes deeper in a colder winter, and somewhere for good', () => {
-    expect(freezesTo(200)).toBeCloseTo(0.508);
+    expect(freezesTo(200 * DEGREE_F)).toBeCloseTo(0.508);
     expect(freezesTo(0)).toBe(0);
     expect(freezesTo(2000)!).toBeGreaterThan(freezesTo(1000)!);
     expect(freezesTo(6000)).toBeNull();

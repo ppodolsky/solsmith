@@ -1,6 +1,6 @@
 import { PRICED_BY, type OrderLine, type Preset, type Price, type PriceUnit } from '@buildkit/framing';
 
-const IMPERIAL: readonly PriceUnit[] = ['ft', 'bf', 'lb', 'gal'];
+const IMPERIAL: readonly PriceUnit[] = ['ft', 'ft2', 'yd3', 'bf', 'lb', 'gal'];
 const METRIC: readonly PriceUnit[] = ['m', 'm2', 'm3', 'kg', 't', 'l'];
 
 /** Units a kind of material can be priced by, in the units of the preset; `now` is the one in use. */

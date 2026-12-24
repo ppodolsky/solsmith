@@ -124,6 +124,7 @@ describe('steel and piles', () => {
 
 describe('order of steel and piles', () => {
   const model = {
+    preset: 'ru',
     items: [
       stick('a', 'ru-tube-60x40x3', 2900),
       stick('b', 'ru-tube-60x40x3', 2900),
@@ -132,7 +133,7 @@ describe('order of steel and piles', () => {
       stick('w', 'ru-50x150', 3000),
     ],
     settings: DEFAULT_SETTINGS,
-  };
+  } as const;
   const t = takeoff(model, find);
   const lines = orderLines(t, 'ru', words, { 'ru-tube-60x40x3': { value: 100, per: 'kg' } });
   const line = (id: string) => lines.find((l) => l.id === id)!;
@@ -161,6 +162,7 @@ describe('order of steel and piles', () => {
     const square = [vec(0, 0, 0), vec(1000, 0, 0), vec(1000, 1000, 0), vec(0, 1000, 0)];
     const p = takeoff(
       {
+        preset: 'ru',
         settings: DEFAULT_SETTINGS,
         items: [{ id: 's', kind: 'panel', role: 'surface', material: 'ru-steel-4', points: square, holes: [] }],
       },
@@ -277,7 +279,7 @@ describe('roof on long posts clamped to a container', () => {
   it('is held by eight clamps and four brackets, each with its bolts', () => {
     expect([parts('corner-clamp'), parts('rail-bracket'), parts('bolt-m12')].map((l) => l.length)).toEqual([8, 4, 40]);
     expect(new Set(parts('bolt-m12').map((p) => p.length))).toEqual(new Set([170]));
-    const lines = orderLines(takeoff({ items: [box, ...g.items], settings: DEFAULT_SETTINGS }, find), 'en', words);
+    const lines = orderLines(takeoff({ preset: 'ru', items: [box, ...g.items], settings: DEFAULT_SETTINGS }, find), 'en', words);
     expect(lines.filter((l) => l.kind === 'part').map((l) => [l.name, l.count])).toEqual([
       ['Bolt M12×170, full thread, with washer', 40],
       ['Corner-fitting clamp, 4 × M12 threads', 8],

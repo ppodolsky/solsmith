@@ -1,3 +1,4 @@
+import { FOOT, inches, LB_FT } from '@buildkit/geometry/units';
 import type { Profile } from '@buildkit/physics';
 import type { Localized, Material, SheetMaterial, StickMaterial } from '../materials';
 
@@ -26,7 +27,7 @@ const steel = (
   height,
   ...(profile ? { profile } : {}),
   substance: 'steel',
-  mass: Math.round(mass * 1000) / 1000,
+  mass,
   stock,
   basis: 'standard',
   source,
@@ -369,47 +370,51 @@ export const UK_STEEL: readonly Material[] = [
   sheet('uk-steel-10', 2500, 1250, 10),
 ];
 
-const IN = 25.4;
-const FT = 304.8;
-/** lb/ft to kg/m. */
-const LB_FT = 0.45359237 / 0.3048;
-const FT20 = [20 * FT];
-const FT40 = [20 * FT, 40 * FT];
+const FT20 = [20 * FOOT];
+const FT40 = [20 * FOOT, 40 * FOOT];
 const AISC = 'AISC Shapes Database';
-const mm = (inch: number) => Math.round(inch * IN * 100) / 100;
 
 const FRACTION: Readonly<Record<number, string>> = { 0.125: '1/8', 0.1875: '3/16', 0.25: '1/4', 0.375: '3/8', 0.5: '1/2' };
 /** Rows of height, width, wall in inches, lb/ft. */
 const hss = (rows: readonly Row[]) =>
   rows.map(([h, w, t, lb]) => {
     const name = `HSS ${h}×${w}×${FRACTION[t!]}`;
-    const wall = { shape: 'tube', wall: mm(t!) } as const;
+    const wall = { shape: 'tube', wall: inches(t!) } as const;
     const label = { en: `Steel tube ${name}`, ru: `Труба профильная ${name}` };
-    return steel(`na-hss-${h}x${w}x${t}`, label, [mm(h!), mm(w!)], wall, lb! * LB_FT, AISC, h! >= 4 ? FT40 : FT20, true);
+    return steel(`na-hss-${h}x${w}x${t}`, label, [inches(h!), inches(w!)], wall, lb! * LB_FT, AISC, h! >= 4 ? FT40 : FT20, true);
   });
 const usAngle = (rows: readonly Row[]) =>
   rows.map(([a, t, lb]) => {
     const name = `L${a}×${a}×${FRACTION[t!]}`;
     const label = { en: `Steel angle ${name}`, ru: `Уголок ${name}` };
-    return steel(`na-angle-${a}x${t}`, label, [mm(a!), mm(a!)], { shape: 'angle', wall: mm(t!) }, lb! * LB_FT, AISC, FT20, true);
+    return steel(
+      `na-angle-${a}x${t}`,
+      label,
+      [inches(a!), inches(a!)],
+      { shape: 'angle', wall: inches(t!) },
+      lb! * LB_FT,
+      AISC,
+      FT20,
+      true,
+    );
   });
 const usPipe = (rows: readonly Shape[]) =>
   rows.map(([name, d, t, lb]) =>
     steel(
       `na-pipe-${name.replace(' ', '-').replace('/', '')}`,
       { en: `Steel pipe ${name}" Std. (Sch. 40)`, ru: `Труба стальная ${name}" Std. (Sch. 40)` },
-      [mm(d!), mm(d!)],
-      { shape: 'pipe', wall: mm(t!) },
+      [inches(d!), inches(d!)],
+      { shape: 'pipe', wall: inches(t!) },
       lb! * LB_FT,
       AISC,
-      [21 * FT],
+      [21 * FOOT],
       true,
     ),
   );
 const usRolled = (shape: 'beam' | 'channel', rows: readonly Shape[], label: Localized) =>
   rolled(
     shape,
-    rows.map(([name, h, b, web, flange, lb]) => [name, mm(h!), mm(b!), mm(web!), mm(flange!), lb! * LB_FT]),
+    rows.map(([name, h, b, web, flange, lb]) => [name, inches(h!), inches(b!), inches(web!), inches(flange!), lb! * LB_FT]),
     'na',
     label,
     AISC,
@@ -419,7 +424,16 @@ const usRolled = (shape: 'beam' | 'channel', rows: readonly Shape[], label: Loca
 const usFlat = (rows: readonly Row[]) =>
   rows.map(([b, t]) => {
     const label = { en: `Steel flat bar ${b}×${FRACTION[t!]}"`, ru: `Полоса стальная ${b}×${FRACTION[t!]}"` };
-    const { source: _, ...m } = steel(`na-flat-${b}x${t}`, label, [mm(b!), mm(t!)], undefined, mm(b!) * mm(t!) * DENSE, '', FT20, true);
+    const { source: _, ...m } = steel(
+      `na-flat-${b}x${t}`,
+      label,
+      [inches(b!), inches(t!)],
+      undefined,
+      inches(b!) * inches(t!) * DENSE,
+      '',
+      FT20,
+      true,
+    );
     return { ...m, basis: 'typical' as const };
   });
 
@@ -493,9 +507,9 @@ export const NA_STEEL: readonly Material[] = [
     [3, 0.25],
     [4, 0.375],
   ]),
-  sheet('na-steel-18', 8 * FT, 4 * FT, 3.18),
-  sheet('na-steel-14', 8 * FT, 4 * FT, 6.35),
-  sheet('na-steel-38', 8 * FT, 4 * FT, 9.53),
+  sheet('na-steel-18', 8 * FOOT, 4 * FOOT, inches(1 / 8)),
+  sheet('na-steel-14', 8 * FOOT, 4 * FOOT, inches(1 / 4)),
+  sheet('na-steel-38', 8 * FOOT, 4 * FOOT, inches(3 / 8)),
 ];
 
 const AS1163 = 'AS/NZS 1163';

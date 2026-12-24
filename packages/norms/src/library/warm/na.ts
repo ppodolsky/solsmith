@@ -1,8 +1,5 @@
 import { entry } from '../entry';
 
-/** W/(m²·K) in a Btu/(h·ft²·°F). */
-export const BTU = 5.678;
-
 /** IECC 2024, houses; values shared by the states that adopted it. Zones: 0, 1, 2, 3, 4, 5 and 4C, 6, 7 and 8. */
 export const IECC = {
   zones: entry('T R402.1.2', 'columns of the tables', ['0', '1', '2', '3', '4', '5', '6', '7']),

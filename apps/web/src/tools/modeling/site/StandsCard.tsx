@@ -61,7 +61,7 @@ export function StandsCard() {
               <th className="font-normal">{t('stands.ground')}</th>
               <th className="font-normal">{t('stands.above')}</th>
               <th className="font-normal">{t('stands.deep')}</th>
-              <th className="font-normal">{t('stands.length')}</th>
+              <th className="pl-2 font-normal">{t('stands.length')}</th>
             </tr>
           </thead>
           <tbody>

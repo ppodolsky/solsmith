@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PSF } from '@buildkit/physics';
+import { FT, MPH, PSF } from '@buildkit/geometry/units';
 import { CODE_IDS, CODES, DOCS, emptySite, loadsOn, RU_TOWNS, SUBJECTS, type CodeId, type Site, type Subject, type Surface } from './index';
 import { peakPressure } from './codes/eu';
 import { correlation } from './codes/ru';
@@ -99,30 +99,30 @@ describe('EN 1991', () => {
 });
 
 describe('IBC with ASCE 7', () => {
-  const place = { snow: 40, wind: 115, terrain: 'C' };
+  const place = { snow: 40 * PSF, wind: 115 * MPH, terrain: 'C' };
   it('has the velocity pressure of 0.00256 Kz V²', () => {
-    expect(velocityPressure(115, 'C', 3)).toBeCloseTo(0.00256 * 0.85 * 115 * 115);
-    expect(velocityPressure(115, 'B', 30 * 0.3048)).toBeCloseTo(0.00256 * 0.7 * 115 * 115);
+    expect(velocityPressure(115 * MPH, 'C', 3) / PSF).toBeCloseTo(0.00256 * 0.85 * 115 * 115);
+    expect(velocityPressure(115 * MPH, 'B', 30 * FT) / PSF).toBeCloseTo(0.00256 * 0.7 * 115 * 115);
   });
   it('takes the larger of the sloped and the least snow of a low roof', () => {
     expect(run('us', {}, place).load('snow')! / PSF).toBeCloseTo(33.6);
-    expect(run('us', {}, { ...place, snow: 25 }).load('snow')! / PSF).toBeCloseTo(25);
+    expect(run('us', {}, { ...place, snow: 25 * PSF }).load('snow')! / PSF).toBeCloseTo(25);
   });
   it('blows on an open slope by figure 27.3-4', () => {
-    const q = velocityPressure(115, 'C', 3.5) * 0.85 * 0.85 * PSF;
+    const q = velocityPressure(115 * MPH, 'C', 3.5) * 0.85 * 0.85;
     const r = run('us', { slope: 15 }, place);
     expect(r.load('windDown')).toBeCloseTo(q * 1.45);
     expect(r.load('windUp')).toBeCloseTo(-q * 1.1);
   });
   it('never leaves a wall under 16 psf, and says that corners are not covered', () => {
-    const r = run('us', { subject: 'wall', slope: 90 }, { ...place, wind: 60 });
+    const r = run('us', { subject: 'wall', slope: 90 }, { ...place, wind: 60 * MPH });
     expect(r.load('windDown')! / PSF).toBeCloseTo(16);
     expect(r.notes).toContain('noEdge');
   });
   it('pushes a fence as the published example does: 26.6 psf, 120 × 6 ft', () => {
     // mecaenterprises.com, wind loads on freestanding walls: Cf 1.3 along it and 4.07 at the end
-    const r = run('us', { subject: 'fence', top: 6 * 0.3048, length: 120 * 0.3048 }, place);
-    const q = velocityPressure(115, 'C', 1.8) * 0.85 * 0.85 * PSF;
+    const r = run('us', { subject: 'fence', top: 6 * FT, length: 120 * FT }, place);
+    const q = velocityPressure(115 * MPH, 'C', 1.8) * 0.85 * 0.85;
     expect(r.load('windDown')! / q).toBeCloseTo(1.3);
     expect(r.load('edge')! / q / 0.8).toBeCloseTo(-4.07, 1);
   });
@@ -151,7 +151,7 @@ describe('every code', () => {
   const full: Record<CodeId, Partial<Site>> = {
     ru: { snow: 1.5, wind: 0.3, terrain: 'B' },
     eu: { snow: 1, wind: 26, terrain: 'III' },
-    us: { snow: 30, wind: 110, terrain: 'B' },
+    us: { snow: 30 * PSF, wind: 110 * MPH, terrain: 'B' },
     ca: { snow: 2, rain: 0.2, wind: 0.4, terrain: 'rough' },
   };
   it.each(CODE_IDS)('%s: signs, references and finite numbers for every subject, shape and slope', (code) => {

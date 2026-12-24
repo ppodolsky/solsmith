@@ -1,3 +1,4 @@
+import { FOOT, INCH } from '@buildkit/geometry/units';
 import { isEmpty, weld, type Mesh } from '../mesh';
 import { compose, IDENTITY, scaling, transformMesh, type Matrix } from '../transform';
 import { openZip, writeZip, ZipError, type ZipReader } from '../zip';
@@ -5,7 +6,7 @@ import { ImportError, MAX_TRIANGLES, type Imported, type ImportNote, type NamedM
 import { eachTag, escapeXml, unescapeXml } from './xml';
 
 /** Units of the 3MF core specification, in millimetres. */
-const UNITS: Readonly<Record<string, number>> = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
+const UNITS: Readonly<Record<string, number>> = { micron: 0.001, millimeter: 1, centimeter: 10, inch: INCH, foot: FOOT, meter: 1000 };
 
 interface ComponentRef {
   readonly path: string;

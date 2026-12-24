@@ -43,7 +43,7 @@ export function StepPieces({ step }: { step: Step }) {
         >
           <span className="min-w-0">{name(p)}</span>
           <span className="shrink-0 font-mono">
-            {p.material && p.length ? `${u.len(p.length)} × ` : p.litres ? `${u.liquid(p.litres / 1000)} × ` : ''}
+            {p.material && p.length ? `${u.len(p.length)} × ` : p.litres ? `${u.liquid(p.litres)} × ` : ''}
             <strong className="font-semibold">{p.count}</strong>
           </span>
         </li>

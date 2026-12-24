@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { findMaterial, ownMaterials, type FramingModel, type Material } from '@buildkit/framing';
+import { findMaterial, ownMaterials, versionOf, WORLD_VERSION, type FramingModel, type Material } from '@buildkit/framing';
 import { ScriptError, type Command, type Json, type Log } from '@buildkit/script';
 import { uid } from '@/lib/id';
 import { sessionStorageOf } from '@/lib/storage';
 import { parseProject } from '@/tools/drawing/model/parse';
 import type { ViewState } from '@/tools/drawing/model/project';
-import { act, isSound, newHistory, readWhole, type Whole } from './language';
+import { act, isSound, newHistory, readHistory, readWhole, type Whole } from './language';
 import { firstProject, setAside } from './sessions';
 
 /** The open project: an entry of the library, and how its drawing is looked at. */
@@ -53,7 +53,7 @@ const wholeOf = ({ name, model, design, fieldwork }: Whole): Whole => ({ name, m
 type Session = OpenProject & { readonly log: Log<Whole> };
 /** What of the open project is stored to go on with it later. */
 export const kept = (s: Session): object => ({ ...light(s), ...(JSON.stringify(s.log).length < LOG_ROOM && { log: s.log }) });
-const light = (s: Session) => ({ id: s.id, from: s.from, edited: s.edited, view: s.view, ...wholeOf(s) });
+const light = (s: Session) => ({ solsmith: WORLD_VERSION, id: s.id, from: s.from, edited: s.edited, view: s.view, ...wholeOf(s) });
 /** With less in it: without its history, or, once the library has it, only which one it is. */
 const lighter = (s: object): object[] => {
   const { log: _, ...rest } = s as ReturnType<typeof light> & { log?: unknown };
@@ -67,10 +67,11 @@ export function restored(stored: unknown): Partial<Session> | null {
   // the library puts the rest of it in place
   if (raw.inLibrary && raw.id) return { id: raw.id, from: 0, edited: false };
   try {
-    const whole = readWhole(raw);
+    const version = versionOf(raw);
+    const whole = readWhole(raw, version);
     const { view } = parseProject(raw)!;
     const id = typeof raw.id === 'string' ? raw.id : uid('f');
-    return { id, from: raw.from ?? 0, edited: raw.edited !== false, view, ...whole, log: history.restore(raw.log, whole, readWhole) };
+    return { id, from: raw.from ?? 0, edited: raw.edited !== false, view, ...whole, log: readHistory(history, raw.log, whole, version) };
   } catch {
     setAside(PROJECT_KEY, stored);
     return null;

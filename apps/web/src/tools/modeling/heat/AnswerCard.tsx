@@ -60,7 +60,7 @@ export function AnswerCard({ r }: { r: HeatReport }) {
       )}
       <dl className="grid gap-3 sm:grid-cols-3">
         <Figure name={t('answer.peak', { value: units.temp(r.weather.design) })} value={units.power(r.peak)} />
-        <Figure name={t('answer.year')} value={units.energy(r.year)} more={units.perArea(r.perMetre)} />
+        <Figure name={t('answer.year')} value={units.energy(r.year)} more={units.energyPerArea(r.perMetre)} />
         {ground ? (
           <Figure
             name={t('answer.power')}
@@ -96,7 +96,9 @@ function useProblems(r: HeatReport): string[] {
   for (const kind of ['window', 'door'] as const) {
     const bad = r.units.filter((x) => x.unit.kind === kind && !x.holds).sort((a, b) => b.unit.material.u - a.unit.material.u)[0];
     if (bad?.want)
-      out.push(t('answer.coldU', { name: t(`part.${kind}`), is: units.u(bad.unit.material.u), want: units.u(1 / bad.want.r) }));
+      out.push(
+        t('answer.coldU', { name: t(`part.${kind}`), is: units.conductance(bad.unit.material.u), want: units.conductance(1 / bad.want.r) }),
+      );
   }
   const g = r.ground;
   if (g && !g.ok) out.push(t('answer.loop', { years: String(g.years), is: units.temp(g.coldest), least: units.temp(g.least) }));

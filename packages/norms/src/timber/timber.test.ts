@@ -1,7 +1,7 @@
+import { PSI } from '@buildkit/geometry/units';
 import { describe, expect, it } from 'vitest';
 import { gradeOf, TIMBER } from './index';
 
-const PSI = 0.00689476;
 const stick = (width: number, height: number, shared = false) => ({ width, height, shared });
 
 describe('what timber bears', () => {

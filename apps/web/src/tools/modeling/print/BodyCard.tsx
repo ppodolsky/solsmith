@@ -1,6 +1,7 @@
 import { ArrowDownToLine, Copy, FlipHorizontal2, Layers, Merge, Minus, RotateCw, Split, SquaresIntersect } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { INCH } from '@buildkit/geometry/units';
 import {
   about,
   centreOf,
@@ -182,7 +183,7 @@ export function BodyCard({
           <Button variant="outline" size="sm" onClick={() => scale([percent / 100, percent / 100, percent / 100])}>
             {t('size.scale')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => scale([25.4, 25.4, 25.4])} title={t('size.inchHint')}>
+          <Button variant="ghost" size="sm" onClick={() => scale([INCH, INCH, INCH])} title={t('size.inchHint')}>
             {t('size.inch')}
           </Button>
         </div>

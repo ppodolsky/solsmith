@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { invalidFields, massPerMetre, type Material } from '@buildkit/framing';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { fmt } from '@/lib/format';
 import { useMaterials, useUnits } from '../model/derived';
 import { doing } from '@/project/store';
 import { grouped } from '../model/groups';
@@ -40,7 +39,7 @@ export function Materials() {
                       <div className="font-medium">{u.name(m)}</div>
                       <div className="text-muted-foreground">
                         {m.kind === 'stick' && `${stockText(m.stock.map(u.long))} · `}
-                        {m.kind === 'stick' && massPerMetre(m) ? `${t('materials.perMetre', { value: fmt(massPerMetre(m)!, 2) })} · ` : ''}
+                        {m.kind === 'stick' && massPerMetre(m) ? `${u.perMetre(massPerMetre(m)!)} · ` : ''}
                         {from(m)}
                       </div>
                     </li>
