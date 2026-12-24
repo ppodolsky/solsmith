@@ -241,8 +241,8 @@ Those of the app are in `project/presets/built-in.ts`, in English; `i18n/presets
 languages. Roof, house, container, piles and loop have a dialog of their own in 3D (`FORMS` in
 `tools/modeling/design/PresetsCard.tsx`); any other entry gets the form made of its questions. The user's own are in the library
 under the tool id `piles-template`, which is what they were called when they could only keep a drawing; entries from that
-time are read as objects. As a file a preset is JSON with `solsmithPreset`, checked like any file; a script from somebody else
-only ever runs in the interpreter of `packages/script`.
+time are read as objects. As a file a preset is JSON with `solsmithPreset`, checked like any file; `solsmith` in it is the
+`WORLD_VERSION` it was written in, for later versions to convert it. A script from somebody else only ever runs in the interpreter of `packages/script`.
 
 The standard sizes of a country (`materials/presets`) are another thing: what is sold there, not something to put in.
 
