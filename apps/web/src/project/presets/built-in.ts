@@ -149,5 +149,5 @@ export const BUILT_IN: readonly BuiltIn[] = [
   generator('loop', 'Heat from the ground', SPACE, LOOP),
   generator('shelter', 'Container on piles, with a roof', SPACE, SHELTER),
   generator('workbench', 'Workbench', SPACE, WORKBENCH),
-  { id: 'car', name: 'Car, 4.6\u00a0×\u00a01.85\u00a0m', views: ['2d'], makes: { kind: 'objects', objects: CAR } },
+  { id: 'car', name: 'Car', views: ['2d'], makes: { kind: 'objects', objects: CAR } },
 ];

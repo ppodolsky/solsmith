@@ -14,7 +14,6 @@ const RU: Readonly<Record<string, string>> = {
   'Heat from the ground': 'Тепло из грунта',
   'Container on piles, with a roof': 'Контейнер на сваях под крышей',
   Workbench: 'Верстак',
-  'Car, 4.6\u00a0×\u00a01.85\u00a0m': 'Автомобиль, 4,6\u00a0×\u00a01,85\u00a0м',
   Car: 'Автомобиль',
   // questions
   On: 'На чём',
