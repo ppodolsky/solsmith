@@ -98,6 +98,8 @@ export interface Facts {
   readonly ends?: number;
   readonly layer?: number;
   readonly cover?: number;
+  /** Ducts with a fan, whose valves are to be set: given only then. */
+  readonly fans?: number;
   /** How thick, and m in all. */
   readonly thick?: number;
   readonly metres?: number;
@@ -286,6 +288,14 @@ export function guideOf(model: FramingModel, find: Find, joints: readonly Fixed[
           },
           refs: [],
         };
+      case 'vents':
+        return { facts: { count: items.length }, refs: [] };
+      case 'ducts': {
+        const metres = Math.round(role('duct').reduce((s, m) => s + memberLength(m), 0) / 1000);
+        const valves = items.filter((i) => i.kind === 'part' && (i.part === 'valve-in' || i.part === 'valve-out')).length;
+        const fans = items.some((i) => i.kind === 'part' && (i.part === 'duct-fan' || i.part === 'air-unit')) ? 1 : 0;
+        return { facts: { metres, count: valves, ...(fans && { fans }) }, refs: [] };
+      }
       case 'windows':
         return { facts: { count: items.length }, refs: [] };
       case 'deckFrame':

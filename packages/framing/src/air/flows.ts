@@ -176,7 +176,7 @@ function holesOf({ vents, windows }: Openings, s: Situation): readonly Drawn[] {
   return [...inWalls, ...open];
 }
 /** Ducts that air rises in, and fans that move as much whatever the wind. */
-function ductsIn({ ducts, space }: Openings, run: number): readonly Drawn[] {
+function ductsIn({ ducts, space }: Openings, s: Situation, run: number): readonly Drawn[] {
   if (!ducts) return [];
   const back = undone(space.pose);
   const UP = vec(0, 0, 1);
@@ -189,8 +189,11 @@ function ductsIn({ ducts, space }: Openings, run: number): readonly Drawn[] {
     const mouth = d.way === 'in' ? ducts.intake : ducts.exhaust;
     const own = mouth ? posed(back, mouth) : ZERO;
     const ends = d.way === 'in' ? { from: 'still', to: 'rooms' } : { from: 'rooms', to: 'still' };
-    const by = { kind: 'steady', flow: Math.min(d.flow, run || d.flow) / 3600 } as const;
-    return { link: { id: `fan-${d.way}`, ...ends, at: own.z / M, by }, by: 'fan', own, way: own.z > space.top ? UP : SIDES[sideAt(space, own)] }; // prettier-ignore
+    // valves are set by the air of the rooms: cold air is less before it is warmed
+    const cold = d.way === 'in' ? (273.15 + s.outside) / (273.15 + s.inside) : 1;
+    const by = { kind: 'steady', flow: (Math.min(d.flow, run || d.flow) / 3600) * cold } as const;
+    const isInRoof = own.x > 0 && own.x < space.length && own.y > 0 && own.y < space.width;
+    return { link: { id: `fan-${d.way}`, ...ends, at: own.z / M, by }, by: 'fan', own, way: isInRoof ? UP : SIDES[sideAt(space, own)] }; // prettier-ignore
   });
   return [...risers, ...fans];
 }
@@ -221,7 +224,7 @@ function flowsFrom(o: Openings, s: Situation, from: number, site: Site, run: num
   const { space } = o;
   const turned = (v: Vec3) => sub(posed(space.pose, v), space.pose.by);
   const places = placesOf(o, s, from, site);
-  const drawn = [...leaksOf(o), ...holesOf(o, s), ...ductsIn(o, run)];
+  const drawn = [...leaksOf(o), ...holesOf(o, s), ...ductsIn(o, s, run)];
   const links = drawn.map((d) => d.link);
   const solved = airflows(places, links);
   const passages = solved.links.map((f, i): Passage => {

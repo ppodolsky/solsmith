@@ -110,6 +110,8 @@ export const project = {
       terrace: 'Terrace',
       loop: 'Ground loop',
       warmth: 'Heating and air',
+      ducts: 'Ducts and vents',
+      crawlVents: 'Vents under the floor',
       make: 'Made',
       remake: 'Made again',
       cheapen: 'Made cheaper',

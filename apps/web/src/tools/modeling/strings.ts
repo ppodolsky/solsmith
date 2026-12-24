@@ -1,4 +1,5 @@
 import i18n from '@/i18n';
+import { air as enAir } from '@/i18n/locales/en/air';
 import { assembly as enAssembly } from '@/i18n/locales/en/assembly';
 import { framing as enFraming } from '@/i18n/locales/en/framing';
 import { heat as enHeat } from '@/i18n/locales/en/heat';
@@ -7,6 +8,7 @@ import { print as enPrint } from '@/i18n/locales/en/print';
 import { site as enSite } from '@/i18n/locales/en/site';
 import { units as enUnits } from '@/i18n/locales/en/units';
 import { wood as enWood } from '@/i18n/locales/en/wood';
+import { air as ruAir } from '@/i18n/locales/ru/air';
 import { assembly as ruAssembly } from '@/i18n/locales/ru/assembly';
 import { framing as ruFraming } from '@/i18n/locales/ru/framing';
 import { heat as ruHeat } from '@/i18n/locales/ru/heat';
@@ -18,8 +20,8 @@ import { wood as ruWood } from '@/i18n/locales/ru/wood';
 
 /** Texts of this tool, loaded with it, so that the other tools do not carry them. */
 export const STRINGS = {
-  en: { assembly: enAssembly, framing: enFraming, heat: enHeat, loads: enLoads, print: enPrint, site: enSite, units: enUnits, wood: enWood }, // prettier-ignore
-  ru: { assembly: ruAssembly, framing: ruFraming, heat: ruHeat, loads: ruLoads, print: ruPrint, site: ruSite, units: ruUnits, wood: ruWood }, // prettier-ignore
+  en: { air: enAir, assembly: enAssembly, framing: enFraming, heat: enHeat, loads: enLoads, print: enPrint, site: enSite, units: enUnits, wood: enWood }, // prettier-ignore
+  ru: { air: ruAir, assembly: ruAssembly, framing: ruFraming, heat: ruHeat, loads: ruLoads, print: ruPrint, site: ruSite, units: ruUnits, wood: ruWood }, // prettier-ignore
 } as const;
 
 for (const [lang, spaces] of Object.entries(STRINGS))

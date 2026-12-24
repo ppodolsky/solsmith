@@ -60,6 +60,7 @@ export const framing: Translation<typeof en> = {
     rebar: 'Арматура',
     pipe: 'Труба',
     probe: 'Труба в скважине',
+    duct: 'Воздуховод',
     decking: 'Террасная доска',
     rail: 'Деталь ограждения',
     step: 'Деталь лестницы',
@@ -170,6 +171,7 @@ export const framing: Translation<typeof en> = {
     finish: 'Обшивка',
     base: 'Фундамент',
     pipes: 'Трубы',
+    ducts: 'Воздуховоды и клапаны',
   },
   menu: {
     copy: 'Копировать',
@@ -572,6 +574,9 @@ export const framing: Translation<typeof en> = {
     deckReach: 'Этим доскам нужны лаги не реже чем через {{value}}.',
     longBeam: 'Балки не состыковать над сваями. Поставьте сваи чаще.',
     longJoist: 'Лаги не состыковать над балками. Добавьте ряд балок.',
+    ductsOutside: 'Клапан или решётка оказались вне комнат.',
+    noAttic: 'Над этим домом нет холодного чердака: ведите трубы под потолком.',
+    ductsNone: 'Воздух некуда вести: добавьте комнату.',
     noRoomForSteps: 'С этой стороны нет места для лестницы.',
   },
   /** The settings: what the project is built in. */

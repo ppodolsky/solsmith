@@ -135,6 +135,7 @@ describe('ducts with a fan', () => {
       ['fans', 'ceiling'],
       ['fans', 'attic'],
       ['recuperator', 'ceiling'],
+      ['recuperator', 'attic'],
     ]) {
       const r = report(make(at, `${HOUSE} ducts({ kind: "${kind}", route: "${route}" });`));
       expect(r.ok, `${kind} ${route}`).toBe(true);
@@ -198,6 +199,8 @@ describe('a container', () => {
     const calm = day(r, 'calm').passages.filter((p) => p.by === 'vent');
     const [low, high] = [calm.filter((p) => p.in > 0), calm.filter((p) => p.out > 0)];
     expect([low.length, high.length]).toEqual([2, 2]);
+    // wind at a corner goes in on one side and out on the other
+    expect(day(r, 'wind').fresh).toBeGreaterThan(50);
     expect(Math.max(...low.map((p) => p.at.z))).toBeLessThan(Math.min(...high.map((p) => p.at.z)));
   });
 });

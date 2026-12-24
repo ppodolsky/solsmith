@@ -41,6 +41,8 @@ const LINES: Readonly<Record<StepKind, Readonly<Record<string, readonly Fact[]>>
   decking: { gap: ['gap', 'wall'], clips: ['clips'], first: [], metal: [] },
   stairs: { even: ['rise'], foot: [], ends: [] },
   railing: { posts: [], test: [] },
+  vents: { hole: ['count'], seal: [] },
+  ducts: { hang: ['metres'], holes: [], tape: [], set: ['fans', 'count'], run: ['count'] },
   insulation: { dry: [], fit: [] },
   vapour: { lap: ['lap', 'ends'], seal: [] },
   lining: { last: [] },
@@ -61,7 +63,7 @@ const WRITTEN: Readonly<Partial<Record<Fact, (v: number, u: Units) => string>>> 
   shade: years,
   wet: (v) => `${fmt(v * 100, 0)} %`,
 };
-const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards', 'posts', 'hung', 'girder', 'halved', 'twin', 'clips']; // prettier-ignore
+const NUMBERS: readonly Fact[] = ['count', 'pitch', 'spliced', 'brackets', 'hours', 'row', 'coats', 'apart', 'dry', 'primed', 'sealed', 'yard', 'boards', 'posts', 'hung', 'girder', 'halved', 'twin', 'clips', 'fans']; // prettier-ignore
 /** Rules of thumb. */
 const ABOUT: readonly Fact[] = ['edges', 'middle', 'slack', 'sag', 'lap', 'ends', 'layer', 'cover', 'bears', 'settles', 'braceOver'];
 

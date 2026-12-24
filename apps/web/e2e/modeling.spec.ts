@@ -1145,6 +1145,72 @@ test.describe('loads by building codes', () => {
   });
 });
 
+test.describe('air', () => {
+  test('a house without ducts has too little of it, and with them each room gets its own', async ({ page }) => {
+    await fresh(page, '/modeling/air');
+    await page.getByRole('button', { name: 'Add a house' }).click();
+    await page.getByRole('button', { name: 'Build the house' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Not enough fresh air' })).toBeVisible();
+    // without a place there is only a calm day
+    await expect(page.getByRole('radio', { name: 'Winter' })).toHaveCount(0);
+    await page.getByLabel('Building code').selectOption('ru');
+    await page.getByLabel('Nearest place').selectOption('Москва');
+    await page.getByRole('radio', { name: 'Winter' }).click();
+    await expect(page.getByText(/outside, wind .* windows closed/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Lay ducts and vents' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Enough fresh air' })).toBeVisible();
+    const units = async () => (await model(page)).items.filter((i: { part?: string }) => i.part === 'air-unit').length;
+    await expect.poll(units).toBe(1);
+
+    // an outlet goes where its room is
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Ducts/ })
+      .click();
+    const living = page.getByRole('button', { name: /^Living room, in/ });
+    const was = await living.getAttribute('aria-label');
+    await living.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(living).not.toHaveAttribute('aria-label', was!);
+    await expect.poll(units).toBe(1);
+
+    // by itself, up over the roof; one step back brings the unit again
+    await page.getByLabel('Fresh air comes').selectOption('natural');
+    await expect(page.getByText(/^3 ducts .* go up over the roof/)).toBeVisible();
+    await expect.poll(units).toBe(0);
+    await page.keyboard.press('Control+z');
+    await expect.poll(units).toBe(1);
+    await noHorizontalOverflow(page);
+
+    // it is ordered and put up like everything else
+    await page.goto('./#/modeling/order');
+    await expect(page.getByText('Heat recovery unit')).toBeVisible();
+    await page.goto('./#/modeling/assembly');
+    await page.getByRole('combobox', { name: 'Steps' }).selectOption('ducts');
+    await expect(page.getByText(/^Hang .* of duct so that/)).toBeVisible();
+  });
+
+  test('a container gets grilles, on a narrow phone in Russian', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await fresh(page, '/modeling/design', 'ru');
+    await page.waitForFunction(() => 'solsmith' in window);
+    await page.evaluate(() =>
+      (window as unknown as { solsmith: { run: (s: string) => Promise<unknown> } }).solsmith.run('container({ size: "20" })'),
+    );
+    await page.getByRole('link', { name: 'Воздух' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Нет вентиляции' })).toBeVisible();
+    await page.getByRole('button', { name: 'Поставить решётки' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Воздух проходит сам' })).toBeVisible();
+    const grilles = async () => (await model(page)).items.filter((i: { part?: string }) => i.part === 'grille').length;
+    await expect.poll(grilles).toBe(4);
+    for (const fold of await page.locator('section > details > summary').all()) await fold.click();
+    await noHorizontalOverflow(page);
+  });
+});
+
 test.describe('heat', () => {
   test('a warm house: its layers, its air, its pump in the ground, and a warm roof', async ({ page }) => {
     await fresh(page, '/modeling/heat');
@@ -1166,19 +1232,31 @@ test.describe('heat', () => {
     await expect(wall).toContainText('Facade mineral wool');
     await noHorizontalOverflow(page);
 
+    // people and air are asked in a tab of their own, one line here says how it is
+    await page.getByRole('link', { name: 'Fresh air: not enough' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Not enough fresh air' })).toBeVisible();
     // a recuperator keeps heat in, but in such frost it is itself kept from ice by a heater, unless it gives moisture back too
     const air = page.locator('summary').filter({ hasText: /^Air/ });
     const watts = async () => {
       const [, value, kilo] = /([\d.,]+)\s*(k?)W/.exec(await air.innerText())!;
       return Number(value!.replace(',', '')) * (kilo ? 1000 : 1);
     };
+    const chosen = async (label: string, value: string) => {
+      await page.goto('./#/modeling/air');
+      await page.getByRole('combobox', { name: label, exact: true }).selectOption(value);
+      await page.goto('./#/modeling/heat');
+    };
+    await page.goto('./#/modeling/heat');
     const before = await watts();
-    await page.getByLabel('Recuperator', { exact: true }).selectOption('wheel');
+    await chosen('Recuperator', 'wheel');
     await expect.poll(watts).toBeLessThan(before - 100);
     const least = await watts();
     // what is chosen stands out among the others, and wheels need little heating against ice
+    await page.goto('./#/modeling/air');
+    await page.locator('summary').filter({ hasText: 'Recuperator and damp' }).click();
     await page.getByText('Compare recuperators').click();
     await expect(page.locator('tr[aria-current]').first()).toContainText('Wheel');
+    await page.goto('./#/modeling/heat');
     // windows by their glass, and the sun at this latitude
     await page
       .locator('summary')
@@ -1188,9 +1266,9 @@ test.describe('heat', () => {
     await page.getByText('Sun at latitude 53.4°').click();
     await expect(page.getByText(/At noon the sun stands 60° high in June and 13° in December/)).toBeVisible();
     await noHorizontalOverflow(page);
-    await page.getByLabel('Fresh air comes').selectOption('natural');
+    await chosen('Fresh air comes', 'natural');
     await expect.poll(watts).toBeGreaterThan(least * 1.8);
-    await page.getByLabel('Fresh air comes').selectOption('recuperator');
+    await chosen('Fresh air comes', 'recuperator');
 
     await page.getByRole('button', { name: /^Deep holes/ }).click();
     await expect(page.getByRole('img', { name: 'Liquid in the pipes, month by month' })).toBeVisible();

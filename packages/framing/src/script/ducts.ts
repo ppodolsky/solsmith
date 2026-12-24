@@ -145,7 +145,7 @@ function dayOf(model: FramingModel, base: Base, given: Json, r: AirReport): Flow
 
 export const DUCT_QUERIES = {
   airflow: {
-    says: `where air goes in a house or a container and whether it is enough: \`has\` and \`needs\` m³/h all day (what airs by itself is judged on a calm day at 5 °C), \`days\` with all that goes in and out through windows, vents, ducts and leaks, the wind from where it airs least; \`ducts\` with Pa and W of the fans; \`holes\` that ducts need in walls and sticks; \`closed\` spaces that have to dry, m² or mm; \`faults\`. The rooms are one space, as no partitions are drawn. With a day of your own { outside?, inside?, wind?: m/s 10 m over a field, from?: ° clockwise from the far side, windows?: ${WINDOWS.map((w) => `"${w}"`).join(' | ')} } only that`,
+    says: `where air goes in a house or a container and whether it is enough: \`has\` and \`needs\` m³/h all day (what airs by itself is judged on a calm day at 5 °C), \`days\` with all that goes in and out through windows, vents, ducts and leaks, the wind from where it airs least, and at a corner of a container; \`ducts\` with Pa and W of the fans; \`holes\` that ducts need in walls and sticks; \`closed\` spaces that have to dry, m² or mm; \`faults\`. The rooms are one space, as no partitions are drawn. With a day of your own { outside?, inside?, wind?: m/s 10 m over a field, from?: ° clockwise from the far side, windows?: ${WINDOWS.map((w) => `"${w}"`).join(' | ')} } only that`,
     takes: 'house?, day?',
     example: 'airflow("House", { wind: 5, windows: "open" }).fresh',
     answer: ({ model }, [name, day]) => {

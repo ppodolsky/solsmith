@@ -58,6 +58,7 @@ export const framing = {
     rebar: 'Reinforcing bar',
     pipe: 'Pipe',
     probe: 'Pipe in a deep hole',
+    duct: 'Duct',
     decking: 'Decking board',
     rail: 'Part of the railing',
     step: 'Part of the stairs',
@@ -158,6 +159,7 @@ export const framing = {
     finish: 'Cladding and lining',
     base: 'Foundation',
     pipes: 'Pipes',
+    ducts: 'Ducts and vents',
     land: 'Land',
   },
   menu: {
@@ -553,6 +555,9 @@ export const framing = {
     deckReach: 'These boards need joists no more than {{value}} apart.',
     longBeam: 'The beams cannot be pieced together over the piles. Put the piles closer.',
     longJoist: 'The joists cannot be pieced together over the beams. Add a row of beams.',
+    ductsOutside: 'An outlet or a vent is outside the rooms.',
+    noAttic: 'There is no cold attic over this house: take the ducts under the ceiling.',
+    ductsNone: 'There is nothing to lead air to: add a room.',
     noRoomForSteps: 'There is no room for stairs on that side.',
   },
   /** The settings: what new projects and this one are built in. */

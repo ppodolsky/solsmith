@@ -49,6 +49,7 @@ export const common = {
     order: 'Order',
     loads: 'Loads',
     heat: 'Heat',
+    air: 'Air',
     print: '3D print',
   },
   error: {

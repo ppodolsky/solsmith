@@ -100,7 +100,7 @@ export const turnBy = (turn: Turn, by: number): Turn => ((((turn + by) % 4) + 4)
 export const screwLength = (depth: number): number => Math.floor((depth + WASHER + CLAMP.thickness) / 10) * 10;
 
 /** What is on ducts has its shape in a file of its own. */
-const isOnDucts = (id: PartId): id is DuctPart => id !== 'corner-clamp' && id !== 'rail-bracket' && id !== 'bolt-m12';
+export const isOnDucts = (id: PartId): id is DuctPart => id !== 'corner-clamp' && id !== 'rail-bracket' && id !== 'bolt-m12';
 
 export function partSolid(p: Pick<Part, 'part' | 'at' | 'turn' | 'length' | 'd' | 'd2' | 'down'>): Solid {
   const { part, down } = p;

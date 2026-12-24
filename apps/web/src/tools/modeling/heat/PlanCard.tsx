@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { RECUPERATORS, usualRecuperator, type RecuperatorKind } from '@buildkit/norms';
-import { AIR_WAYS, type AirWay, type HeatPlan, type HeatReport } from '@buildkit/framing';
-import { Field, FieldRow } from '@/components/field';
-import { Fold } from '@/components/fold';
+import type { HeatPlan, HeatReport } from '@buildkit/framing';
+import { Field } from '@/components/field';
 import { NativeSelect } from '@/components/native-select';
 import { NumberInput } from '@/components/number-input';
 import { doing } from '@/project/store';
@@ -13,17 +11,11 @@ import { useHeatUnits } from './report';
 const FLOWS = [35, 45, 55] as const;
 const set = (patch: { readonly [K in keyof HeatPlan]?: HeatPlan[K] | null }) => void doing.typed('warmth', patch);
 
-/** Who lives in it, how the air is changed, and what else the heating depends on. */
+/** How warm the rooms are, what heats them, and how the house stands to the sun. People and air are in the Air tab. */
 export function PlanCard({ r }: { r: HeatReport }) {
   const { t } = useTranslation('heat');
   const { plan } = r;
   const units = useHeatUnits(r.code);
-  const count = (k: 'people' | 'bedrooms' | 'baths' | 'toilets', min: number) => (
-    <Field label={t(`plan.${k}`)} htmlFor={`w-${k}`}>
-      <NumberInput id={`w-${k}`} value={plan[k]} min={min} max={20} digits={0} onValue={(v) => v != null && set({ [k]: Math.round(v) })} />
-    </Field>
-  );
-  const usual = usualRecuperator(plan.recuperator);
   const flow = FLOWS.find((f) => f === plan.flow);
   /** "warm floor, 35 °C". */
   const flowName = (c: number) => {
@@ -32,107 +24,36 @@ export function PlanCard({ r }: { r: HeatReport }) {
   };
   return (
     <Section title={t('plan.title')}>
-      <FieldRow cols={2}>
-        {count('people', 1)}
-        {count('bedrooms', 0)}
-      </FieldRow>
-      <FieldRow cols={2}>
-        {count('baths', 0)}
-        {count('toilets', 0)}
-      </FieldRow>
-      <Field label={t('plan.air')} htmlFor="w-air">
+      <Field label={`${t('plan.inside')}, ${units.field('temp').unit}`} htmlFor="w-inside">
+        <QuantityInput
+          id="w-inside"
+          quantity="temp"
+          value={plan.inside ?? null}
+          min={5}
+          max={30}
+          usual={r.inside}
+          allowEmpty
+          onValue={(v) => set({ inside: v })}
+        />
+      </Field>
+      <Field label={t('plan.flow')} htmlFor="w-flow">
         <NativeSelect
-          id="w-air"
+          id="w-flow"
           className="[&>select]:font-sans"
-          value={plan.air}
-          onChange={(e) => doing.now('warmth', { air: e.target.value as AirWay })}
+          value={plan.flow}
+          onChange={(e) => doing.now('warmth', { flow: Number(e.target.value) })}
         >
-          {AIR_WAYS.map((a) => (
-            <option key={a} value={a}>
-              {t(`plan.ways.${a}`)}
+          {!flow && <option value={plan.flow}>{flowName(plan.flow)}</option>}
+          {FLOWS.map((f) => (
+            <option key={f} value={f}>
+              {flowName(f)}
             </option>
           ))}
         </NativeSelect>
       </Field>
-      {plan.air === 'recuperator' && (
-        <>
-          <Field label={t('plan.kind')} htmlFor="w-kind">
-            <NativeSelect
-              id="w-kind"
-              className="[&>select]:font-sans"
-              value={plan.recuperator}
-              onChange={(e) => doing.now('warmth', { recuperator: e.target.value as RecuperatorKind })}
-            >
-              {RECUPERATORS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`plan.kinds.${k}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <FieldRow cols={2}>
-            <Field label={t('plan.back')} htmlFor="w-back">
-              <NumberInput
-                id="w-back"
-                value={plan.back == null ? null : plan.back * 100}
-                min={20}
-                max={98}
-                digits={0}
-                allowEmpty
-                placeholder={String(Math.round(usual.back * 100))}
-                onValue={(v) => set({ back: v == null ? null : v / 100 })}
-              />
-            </Field>
-            <Field label={`${t('plan.power')}, ${units.field('fan').unit}`} htmlFor="w-power">
-              <QuantityInput
-                quantity="fan"
-                id="w-power"
-                value={plan.power ?? null}
-                min={0.05}
-                max={2}
-                usual={usual.power}
-                allowEmpty
-                onValue={(v) => set({ power: v })}
-              />
-            </Field>
-          </FieldRow>
-        </>
-      )}
-      <Fold title={t('plan.more')} note={`${units.temp(r.inside)} · ${flowName(plan.flow)}`}>
-        <Field label={`${t('plan.inside')}, ${units.field('temp').unit}`} htmlFor="w-inside">
-          <QuantityInput
-            id="w-inside"
-            quantity="temp"
-            value={plan.inside ?? null}
-            min={5}
-            max={30}
-            usual={r.inside}
-            allowEmpty
-            onValue={(v) => set({ inside: v })}
-          />
-        </Field>
-        <Field label={t('plan.flow')} htmlFor="w-flow">
-          <NativeSelect
-            id="w-flow"
-            className="[&>select]:font-sans"
-            value={plan.flow}
-            onChange={(e) => doing.now('warmth', { flow: Number(e.target.value) })}
-          >
-            {!flow && <option value={plan.flow}>{flowName(plan.flow)}</option>}
-            {FLOWS.map((f) => (
-              <option key={f} value={f}>
-                {flowName(f)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field label={t('plan.leak')} htmlFor="w-leak">
-          <NumberInput id="w-leak" value={plan.leak} min={0.1} max={20} digits={1} onValue={(v) => v != null && set({ leak: v })} />
-        </Field>
-        <Field label={t('plan.north')} htmlFor="w-north">
-          <NumberInput id="w-north" value={plan.north} min={-360} max={360} digits={0} onValue={(v) => v != null && set({ north: v })} />
-        </Field>
-      </Fold>
+      <Field label={t('plan.north')} htmlFor="w-north">
+        <NumberInput id="w-north" value={plan.north} min={-360} max={360} digits={0} onValue={(v) => v != null && set({ north: v })} />
+      </Field>
     </Section>
   );
 }

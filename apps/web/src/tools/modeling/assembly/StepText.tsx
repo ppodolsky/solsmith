@@ -28,9 +28,9 @@ export function StepLines({ step }: { step: Step }) {
 export function StepPieces({ step }: { step: Step }) {
   const u = useUnits();
   const lang = useMaterialLanguage();
-  const name = ({ material, part, coat, yard, length }: Step['pieces'][number]) => {
+  const name = ({ material, part, coat, yard, length, d, d2 }: Step['pieces'][number]) => {
     if (coat) return PRODUCTS[coat].label[lang];
-    if (part) return partName(part as PartId, lang, length);
+    if (part) return partName({ part: part as PartId, ...(length && { length }), ...(d && { d }), ...(d2 && { d2 }) }, lang, u.units);
     const m = find(material!);
     return [m ? u.name(m) : material, yard?.[lang]].filter(Boolean).join(', ');
   };
@@ -38,7 +38,7 @@ export function StepPieces({ step }: { step: Step }) {
     <ul className="space-y-1 text-sm">
       {step.pieces.map((p) => (
         <li
-          key={`${p.material ?? p.part ?? p.coat} ${p.length ?? p.litres ?? 0} ${p.yard?.en ?? ''}`}
+          key={`${p.material ?? p.part ?? p.coat} ${p.length ?? p.litres ?? 0} ${p.d ?? 0}/${p.d2 ?? 0} ${p.yard?.en ?? ''}`}
           className="flex justify-between gap-3"
         >
           <span className="min-w-0">{name(p)}</span>

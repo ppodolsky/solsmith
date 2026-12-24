@@ -45,6 +45,8 @@ export const assembly = {
     decking: 'Decking',
     stairs: 'Stairs',
     railing: 'Railing',
+    vents: 'Vents in the walls',
+    ducts: 'Ducts',
     insulation: 'Insulation',
     vapour: 'Vapour barrier',
     lining: 'Inside of the rooms',
@@ -226,6 +228,17 @@ export const assembly = {
     railing: {
       posts: 'Bolt the posts to the frame, not to the boards.',
       test: 'Lean on it with your full weight: it must not give.',
+    },
+    vents: {
+      hole: 'Cut {{count}} holes between the studs, a little lower outside, so that rain runs out.',
+      seal: 'Seal every sleeve to the film outside and inside. A net keeps mice and insects out.',
+    },
+    ducts: {
+      hang: 'Hang {{metres}} of duct so that it does not sag, and bends and tees do not hang on each other.',
+      holes: 'Never cut a beam or a stud deeper than Air says is allowed: move the duct.',
+      tape: 'Tape every joint. Wrap ducts in insulation where it is cold: an attic, and next to the intake.',
+      set: 'Turn the fan on and set the {{count}} valves one after another, the furthest one open, until each room gets its share.',
+      run: 'Hold a strip of paper to each of the {{count}} valves: it has to stick or blow away.',
     },
     insulation: {
       dry: 'Only when the roof is on and everything is dry inside.',

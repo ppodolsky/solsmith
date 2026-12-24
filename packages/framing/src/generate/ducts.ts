@@ -112,6 +112,8 @@ interface Lot {
 class Laying {
   readonly b: Builder;
   private readonly bearing: Space['items'];
+  /** Level at which fresh air is taken in. */
+  private intake = 0;
   constructor(
     private readonly s: DuctSpec,
     private readonly space: Space,
@@ -209,6 +211,7 @@ class Laying {
     const gap = fresh ? (used.d + fresh.d) / 2 + SPACE : 0;
     const at = (c: number) => ({ used: c + (side * gap) / 2, fresh: c - (side * gap) / 2 });
     const z = this.levels(used, fresh, side, at(middle));
+    this.intake = z.fresh;
     const rooms = Math.max(0, space.width / 2 - space.wall - 900);
     const far = Math.max(...[...used.outlets, ...(fresh?.outlets ?? [])].map((o) => o.t));
     const through = (y: number, level: number, d: number) =>
@@ -248,12 +251,12 @@ class Laying {
   }
   /** Where a duct could go up over the roof, and what is wrong there: what it goes through, and fresh air taken in beside it. */
   private ups(used: Lot): readonly number[] {
-    return Array.from({ length: 31 }, (_, i) => this.space.wall + used.d / 2 + 150 + i * 50);
+    return Array.from({ length: 61 }, (_, i) => this.space.wall + used.d / 2 + 150 + i * 50);
   }
   private upHits(used: Lot, t: number, y: number, z: number): number {
     const x = this.x(t);
     const top = this.space.roofAt(x, y) + OVER;
-    const isClose = Math.hypot(t + this.space.out, top - z) < this.rules.apart;
+    const isClose = Math.hypot(t + this.space.out, top - this.intake) < this.rules.apart;
     return this.hits(vec(x, y, z), vec(x, y, top), used.d / 2) + (isClose ? 1 : 0);
   }
   private blowsOut(used: Lot, y: number, z: number, side: number, edge: number, at: number): void {
@@ -286,7 +289,9 @@ class Laying {
     const nodes = lot.outlets.map((o) => {
       const to = Math.abs(o.y - y) < SHORTEST ? y + (o.y < y ? -SHORTEST : SHORTEST) : o.y;
       const most = space.length - space.wall - o.d;
-      const spots = around(300).map((dt) => Math.min(most, Math.max(last, o.t + dt)));
+      const from = Math.max(last, o.t);
+      // down through a ceiling a way has to be found between its joists and the ties of the roof
+      const spots = around(this.s.route === 'attic' ? 800 : 300).map((dt) => Math.min(most, Math.max(last, from + dt)));
       const t = pick(spots, (v) => {
         const at = (y2: number, z2: number) => vec(this.x(v), y2, z2);
         const down = this.s.route === 'attic' ? this.hits(at(to, z), at(to, space.lid), o.d / 2) : 0;

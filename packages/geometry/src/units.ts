@@ -37,6 +37,8 @@ export const LBF = POUND * 9.80665;
 export const PSI = LBF / INCH ** 2;
 /** kPa. */
 export const PSF = LBF / FT2 / 1000;
+/** Pa, of an inch of water at 4 °C. */
+export const IN_WG = 249.08891;
 /** kN/m, of a pound of force to the foot. */
 export const PLF = LBF / FT / 1000;
 /** m/s. */

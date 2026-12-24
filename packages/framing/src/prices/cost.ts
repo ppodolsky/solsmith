@@ -59,7 +59,7 @@ function usualOf(l: OrderLine, find: Find, region: ReturnType<typeof regionOf>):
   if (l.kind === 'mortar') return null;
   const m = find(l.priceKey);
   if (m) return usualPrice(region, m, l.length);
-  return usualPart(region, l.id.split('@')[0]!, Number(l.id.split('@')[1] ?? 0), l.mass && l.mass / l.count);
+  return usualPart(region, l.id.split('@')[0]!, parseFloat(l.id.split('@')[1] ?? '0'), l.mass && l.mass / l.count);
 }
 
 /** Lines with the prices the user has typed, and where there is none with what the thing usually costs in the country of the project. */

@@ -1,5 +1,5 @@
 import { airWants, hoodsApart, usualInside, type AirWant, type CodeId, type Ref, type Weather } from '@buildkit/norms';
-import { dist } from '@buildkit/geometry/vec3';
+import { dist, vec } from '@buildkit/geometry/vec3';
 import { FANS } from '@buildkit/physics';
 import { roofBases, type Base } from '../generate/bases';
 import { spaceOf, type Space } from '../generate/space';
@@ -8,6 +8,7 @@ import { codeOf, heatPlanOf, weatherOf } from '../heat/report';
 import type { Material } from '../materials/materials';
 import type { AirWay, FramingModel, HeatPlan, Item } from '../model/model';
 import { panelFrame } from '../model/geometry';
+import { posed } from '../model/pose';
 import { atticOf, crawlOf, gapsOf, type ClosedSpace } from './closed';
 import { flowsOn, openingsOf, situationsOf, type Flows, type Openings, type Situation } from './flows';
 import { holesOf, type HoleNeeded } from './holes';
@@ -151,7 +152,9 @@ export function airReportOf(model: World, find: Find, key?: string): AirReport |
   const need = want?.always ?? 0;
   const site = { code, ...(model.site && { terrain: model.site.terrain }) };
   const inside = insideOf(model);
-  const days = daysOf(weather, inside, !!base.isBox).map((s) => flowsOn(openings, s, site, need));
+  // along a closed container wind draws hardly any air through: it is shown from a corner
+  const from = base.isBox ? cornerOf(space) : undefined;
+  const days = daysOf(weather, inside, !!base.isBox).map((s) => flowsOn(openings, s, site, need, from));
   const calm = days[0]!;
   // fans run as hard as it takes, and harder when somebody cooks or washes
   const has = drives.length ? Math.min(moved, Math.max(need, 0) || moved) : calm.fresh;
@@ -183,6 +186,11 @@ export function airReportOf(model: World, find: Find, key?: string): AirReport |
   };
 }
 
+/** Where wind comes from that blows at the front right corner of a thing, ° clockwise from the far side of the drawing. */
+function cornerOf({ pose }: Space): number {
+  const p = posed(pose, vec(1, -1, 0));
+  return ((Math.atan2(p.x - pose.by.x, p.y - pose.by.y) * 180) / Math.PI + 360) % 360;
+}
 /** A container is aired for what is in it: as cold as the street, by the usual wind. */
 function daysOf(w: Weather | null, inside: number, isBox: boolean): readonly Situation[] {
   const all = situationsOf(w, inside);

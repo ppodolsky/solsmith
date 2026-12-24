@@ -22,6 +22,8 @@ export interface GapWant {
   readonly low: number | null;
   readonly top: number | null;
   readonly refs: readonly Ref[];
+  /** Known from makers who go by the code, not read in it: less is no fault, only less than they advise. */
+  readonly isAdvised?: boolean;
 }
 const at = (doc: DocId, e: Entry<unknown>): Ref => ({ doc, clause: e.clause });
 const CM2 = 1e-4;
@@ -94,7 +96,7 @@ export function roofGapWant(code: CodeId, w: Weather | null, run: number, pitch:
 
 /** Of the air behind cladding; null where no number was found. */
 export function facadeWant(code: CodeId): GapWant | null {
-  if (code === 'ru') return { gap: SP522.gap.value.least, low: null, top: null, refs: [at('sp522', SP522.gap)] };
+  if (code === 'ru') return { gap: SP522.gap.value.least, low: null, top: null, refs: [at('sp522', SP522.gap)], isAdvised: true };
   if (code !== 'eu') return null;
   const { deep, ends } = FACADE_DE.gap.value;
   return { gap: deep, low: ends * CM2, top: ends * CM2, refs: [at('facadeDe', FACADE_DE.gap)] };

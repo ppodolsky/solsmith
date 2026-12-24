@@ -15,8 +15,8 @@ import { sideAt } from './flows';
 /** Closed spaces that have to be aired so as to stay dry: under the floor, in the attic, over insulation and behind cladding. */
 type Find = (id: string) => Material | undefined;
 
-/** `open`: nothing closes it. `later`: what the drawing does not show, and what to leave open when it is built. */
-export type ClosedState = 'ok' | 'less' | 'open' | 'later';
+/** `advice`: less than makers advise. `open`: nothing closes it. `later`: what the drawing does not show, and what to leave open when it is built. */
+export type ClosedState = 'ok' | 'less' | 'advice' | 'open' | 'later';
 export interface CrawlSpace {
   readonly kind: 'crawl';
   readonly state: ClosedState;
@@ -39,7 +39,7 @@ export interface AtticSpace {
 }
 export interface GapSpace {
   readonly kind: 'roof' | 'facade';
-  readonly state: 'ok' | 'less';
+  readonly state: 'ok' | 'less' | 'advice';
   readonly want: GapWant;
   /** mm, and m² for every metre across it, battens taken off. */
   readonly gap: number;
@@ -148,7 +148,9 @@ export function gapsOf(e: Envelope, code: CodeId, w: Weather | null, find: Find)
   const facade = facadeWant(code);
   const walls = e.faces.flatMap((face): GapSpace[] => {
     const own = face.kind === 'wall' && facade ? gapIn(face) : null;
-    return own?.gap && facade ? [{ kind: 'facade', ...own, want: facade, state: own.gap >= facade.gap - 0.5 ? 'ok' : 'less' }] : [];
+    return own?.gap && facade
+      ? [{ kind: 'facade', ...own, want: facade, state: own.gap >= facade.gap - 0.5 ? 'ok' : facade.isAdvised ? 'advice' : 'less' }]
+      : [];
   });
   return [...thinnest(roofs), ...thinnest(walls)];
 }

@@ -24,6 +24,8 @@ export const units: Translation<typeof en> = {
   kPa: 'кПа',
   psf: 'psf',
   MPa: 'МПа',
+  Pa: 'Па',
+  inWg: 'дюйм вод. ст.',
   bar: 'бар',
   psi: 'psi',
   kN: 'кН',

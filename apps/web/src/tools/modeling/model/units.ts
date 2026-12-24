@@ -6,6 +6,7 @@ import {
   FT2,
   FT3,
   GALLON,
+  IN_WG,
   INCH,
   LB_FT,
   LBF,
@@ -178,6 +179,11 @@ const SHOWN = {
   damp: [
     { unit: 'gPerM2', per: 1, digits: 0 },
     { unit: 'ozPerFt2', per: (OUNCE * 1000) / FT2, digits: 2 },
+  ],
+  /** Of air in ducts, Pa. */
+  draught: [
+    { unit: 'Pa', per: 1, digits: 0 },
+    { unit: 'inWg', per: IN_WG, digits: 2 },
   ],
   /** Of air, m³/h. */
   flow: [

@@ -69,6 +69,12 @@ a document in `norms/src/library` (each entry with its source), a size from a sh
   without a recuperator, its ice and fans counted (`airing.ts`), sun by latitude and in the rooms (`sunlight.ts`), and a heat pump on
   pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
   `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
+- **Air** — `physics/src/air` solves a network of openings, cracks, ducts and fans for pressures and flows, with wind
+  pressure by the angle and the land around. `framing/src/air` reads what is drawn (windows, vents, ducts, leaks) and says
+  whether fresh air is enough by the code, where it goes on a calm, a cold, a windy and a summer day, what a fan has to
+  push, which holes ducts need and whether closed spaces dry. `generate/ducts.ts` lays ducts in a house and grilles in a
+  container; rooms are a proposal, as no partitions are drawn: the house is one space. The laws of each country are in
+  `norms/src/vents.ts`, the wind by month in its climate tables.
 
 ### Units
 
