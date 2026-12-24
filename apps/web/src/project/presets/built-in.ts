@@ -31,7 +31,7 @@ const ROOF = `
 const on = ask("On", selected()[0], { thing: ["container", "house"] });
 const shape = ask("Shape", "gable", { of: { gable: "Two slopes", mono: "One slope", canopy: "Over the yard too" } });
 const pitch = ask("Pitch, °", shape === "gable" ? 30 : 8, { min: 3, max: 60 });
-roof({ on: on || "new:20-standard", shape, pitch });
+roof({ on: on || "new:20-standard", shape, pitch, cheapest: true });
 `;
 
 const HOUSE = `
@@ -39,8 +39,8 @@ const length = ask("Length", 6000, { unit: "mm", min: 2000, max: 20000 });
 const width = ask("Width", 4000, { unit: "mm", min: 2000, max: 12000 });
 const wall = ask("Walls", "frame", { of: { frame: "Frame", timber: "Timber", masonry: "Masonry" } });
 const warm = ask("With insulation", false);
-const { id } = house({ length, width, wall, warm });
-if (ask("With a roof", true)) roof({ on: id, shape: "gable" });
+const { id } = house({ length, width, wall, warm, cheapest: true });
+if (ask("With a roof", true)) roof({ on: id, shape: "gable", cheapest: true });
 `;
 
 const CONTAINERS = `
@@ -76,8 +76,9 @@ const shape = ask("Shape", "gable", { of: { gable: "Two slopes", mono: "One slop
 const above = ask("Above the ground", 300, { unit: "mm", min: 100, max: 1500 });
 const [x, y, z] = freeSpot();
 const box = container({ size, at: [x, y, z + above] });
-piles({ under: box });
-roof({ on: box, shape });
+roof({ on: box, shape, cheapest: true });
+// they carry the roof too
+piles({ under: box, cheapest: true });
 `;
 
 const WORKBENCH = `

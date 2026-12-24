@@ -61,10 +61,23 @@ function isLoaded(plan: Plan<Choice>, measure: Measure): boolean {
 export function* worked(wish: Wish, model: FramingModel, find: Find, looking?: Looking): Generator<void, Found<Choice> | null, void> {
   const plan = hasLoads(model) && wish.auto.length ? planOf(wish, model, find) : null;
   if (!plan) return null;
+  const key = keyOf(wish, plan, looking);
+  const known = lately.get(key);
+  if (known) return known;
   const measure = new Measure(plan.around, find, offered(model));
   if (wish.by === 'piles' && !isLoaded(plan, measure)) return null;
-  return yield* search(plan, measure, looking);
+  const found = yield* search(plan, measure, looking);
+  if (lately.size >= LATELY) lately.delete(lately.keys().next().value!);
+  lately.set(key, found);
+  return found;
 }
+
+const LATELY = 8;
+/** What was worked out last: a form tries what it is going to do, and does it then. */
+const lately = new Map<string, Found<Choice>>();
+/** All that an answer depends on. */
+const keyOf = ({ by, choice, auto, base, instead }: Wish, { around }: Plan<Choice>, looking?: Looking): string =>
+  JSON.stringify([by, choice, auto, base, instead, looking, { ...around, heat: null, protect: null }]);
 
 /** Runs something to its end in one go. */
 export function finished<R>(work: Generator<void, R, void>): R {
