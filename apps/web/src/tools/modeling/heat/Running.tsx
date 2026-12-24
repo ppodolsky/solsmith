@@ -48,7 +48,7 @@ export function Running({ r, energy }: { r: HeatReport; energy: EnergyReport }) 
         })}
       </dl>
       <p className="text-muted-foreground">
-        {energy.factor > 1.05 && `${t('ground.factor', { value: fmt(energy.factor, 1) })}. `}
+        {energy.warmer === 'air' && `${t('ground.factor', { value: fmt(energy.factor, 1) })}. `}
         {t('running.carbon', { value: fmt(energy.carbon / 1000, 1) })}
       </p>
       {rating && (

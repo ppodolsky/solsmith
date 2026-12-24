@@ -45,6 +45,8 @@ interface State {
 }
 /** Less of what it takes now is not worth a word. */
 const LITTLE = 0.002;
+/** Nobody changes what warms a house for less than this: machines differ by more than that. */
+const MUCH = 0.05;
 
 /** All that is counted of a house; in turns, for each part of it takes a while. */
 function* measured(project: Project, house: string | undefined): Work<State | null> {
@@ -162,8 +164,10 @@ const finderOf = (model: FramingModel): ((id: string) => Material | undefined) =
 const wrongIn = (r: HeatReport): number =>
   r.faces.filter((f) => f.damp?.state === 'wet' || (f.skin?.spare ?? 0) < 0).length + (r.ground && !r.ground.ok ? 1 : 0);
 
-const isWorth = (g: Pick<Improvement, 'saves' | 'kWh'>, now: EnergyReport): boolean =>
-  now.cost === null ? g.kWh > LITTLE * now.total : g.saves !== null && g.saves > LITTLE * now.cost;
+const isWorth = ({ saves, kWh, change }: Improvement, now: EnergyReport): boolean => {
+  const least = change.part === 'source' ? MUCH : LITTLE;
+  return now.cost === null ? kWh > least * now.total : saves !== null && saves > least * now.cost;
+};
 /** Soonest paid back first; without prices, what saves most. */
 const byPayback = (a: Improvement, b: Improvement): number =>
   less(a.payback ?? Infinity, b.payback ?? Infinity) || less(a.cost ?? 0, b.cost ?? 0) || less(b.kWh, a.kWh);
@@ -186,9 +190,9 @@ export function* improvementsOf(project: Project, house: string | undefined, lan
 
 const STEPS = 40;
 /** What a step is worth for its money: more is better, Infinity when it costs nothing. */
-function worth(goal: Goal, from: State, to: State, g: Pick<Improvement, 'cost' | 'saves'>): number {
+function worth(goal: Goal, from: State, to: State, g: Improvement): number {
   // a better class is no use when the house costs more to live in
-  if (g.cost === null || (g.saves !== null && g.saves <= 0)) return 0;
+  if (g.cost === null || !isWorth(g, from.energy)) return 0;
   const [a, b] = [from.energy.rating, to.energy.rating];
   const gain = goal === 'class' ? (a && b ? a.value - b.value : 0) : (g.saves ?? 0);
   if (gain <= 1e-6) return 0;
@@ -215,7 +219,7 @@ function* nextBest(trying: Trying, now: State, goal: Goal, known: Map<string, nu
     if (there) return { way, to: there };
     const to = yield* trying.after(now, way.commands);
     tried.set(way.key, to);
-    known.set(way.key, to ? worth(goal, now, to, trying.gain(now, to, way.commands)) : 0);
+    known.set(way.key, to ? worth(goal, now, to, { ...way, ...trying.gain(now, to, way.commands) }) : 0);
   }
 }
 

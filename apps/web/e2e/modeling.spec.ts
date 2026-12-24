@@ -1192,6 +1192,7 @@ test.describe('heat', () => {
     await expect.poll(watts).toBeGreaterThan(least * 1.8);
     await page.getByLabel('Fresh air comes').selectOption('recuperator');
 
+    await page.getByRole('heading', { name: 'Heat from the ground' }).click();
     await page.getByRole('button', { name: /^Deep holes/ }).click();
     await expect(page.getByRole('img', { name: 'Liquid in the pipes, month by month' })).toBeVisible();
     await expect(page.getByText(/1 kWh of electricity gives [\d.]+ kWh of heat/)).toBeVisible();
@@ -1207,6 +1208,48 @@ test.describe('heat', () => {
     await expect.poll(ceilings).toBe(0);
     await page.goto('./#/modeling/heat');
     await expect(page.locator('summary').filter({ hasText: /^Roof/ })).toBeVisible();
+  });
+
+  test('what a house costs to run, and what to improve first', async ({ page }) => {
+    await fresh(page, '/modeling/heat');
+    await page.getByLabel('Building code').selectOption('eu');
+    await page.getByLabel('Nearest place').selectOption('Zone II, Germany');
+    await page.getByRole('button', { name: 'Add a house' }).click();
+    await page.getByRole('button', { name: 'Build the house' }).click();
+    const card = (name: string) => page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const figure = (name: string) => page.locator('dl > div').filter({ hasText: name }).first();
+    await expect(figure('Energy class')).toContainText(/[A-H][+−]?\s*[\d,.]+ kWh\/m² a year/);
+
+    // money of the project is another one than that of Germany: a price has to be typed
+    await expect(figure('Energy in a year')).toContainText('heat pump, from the air');
+    await page.getByLabel(/^Electricity, /).fill('30');
+    const cost = async () =>
+      Number(/([\d,]+)/.exec((await figure('Costs in a year').locator('dd').first().innerText()).replace(/,/g, ''))![1]);
+    await expect.poll(cost).toBeGreaterThan(100);
+    const before = await cost();
+
+    // one tap does one thing, and one step back undoes it
+    const better = card('What to improve first');
+    const first = better.getByRole('button', { name: /^Do it: / }).first();
+    await expect(first).toBeVisible({ timeout: 20_000 });
+    await better.getByText('How it is counted').click();
+    await noHorizontalOverflow(page);
+    const was = await model(page);
+    await better.locator('summary').filter({ hasText: 'More ways' }).click();
+    await better.getByRole('button', { name: /^Do it: Walls/ }).click();
+    await expect.poll(cost, { timeout: 20_000 }).toBeLessThan(before);
+    expect((await model(page)).items).not.toEqual(was.items);
+    await page.keyboard.press('Control+z');
+    await expect.poll(cost).toBe(before);
+
+    // several together, up to a goal
+    await better.getByLabel('Best together').selectOption('30');
+    await expect(better.getByText(/Nothing pays for itself that soon|Do all of it/).first()).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel('Heat and hot water come from').selectOption('electric');
+    await expect.poll(cost).toBeGreaterThan(before * 1.5);
+    await page.getByText('What it goes for').click();
+    await expect(page.getByText('By the scale of Germany')).toBeVisible();
+    await noHorizontalOverflow(page);
   });
 
   test('fits a narrow phone in Russian', async ({ page, isMobile }) => {

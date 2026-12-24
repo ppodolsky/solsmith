@@ -254,6 +254,6 @@ export const heat = {
   engineer: 'A calculation by layers and months. The heating and the ventilation are for a designer to confirm.',
   about: {
     title: 'What is not counted',
-    text: 'Cold bridges at corners, balconies and window edges beyond the studs that are drawn; partitions; wind through badly laid insulation. Water inside is counted by monthly means (ISO 13788), without rain. Sun is counted from what stands in the model: add the house next door as a box. A field of pipe gets nothing for the heat that wet ground gives off as it freezes: a real one may be smaller.',
+    text: 'Cold bridges at corners, balconies and window edges beyond the studs that are drawn; partitions; wind through badly laid insulation. Water inside is counted by monthly means (ISO 13788), without rain. Sun is counted from what stands in the model: add the house next door as a box. A field of pipe gets nothing for the heat that wet ground gives off as it freezes: a real one may be smaller. Heat in summer is not judged: the model has no shades. Energy is without lamps, appliances and losses of pipes and tanks.',
   },
 } as const;

@@ -65,7 +65,7 @@ export function useChangeName(): (c: Change) => string {
       case 'window':
       case 'door': {
         const m = find(c.material);
-        return `${t(`part.${c.part}`)}: ${m ? units.name(m) : c.material}`;
+        return m ? units.name(m) : c.material;
       }
       case 'leaks':
         return t('better.leaks', { value: fmt(c.leak, 1) });

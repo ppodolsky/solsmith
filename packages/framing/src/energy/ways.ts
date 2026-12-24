@@ -2,6 +2,7 @@ import type { RecuperatorKind } from '@buildkit/norms';
 import { FRAMES } from '@buildkit/physics';
 import { command, type Command, type Json } from '@buildkit/script';
 import { boardsFor } from '../generate/pies';
+import { roundLength } from '../generate/round';
 import type { Coat } from '../generate/coats';
 import type { HouseSpec } from '../generate/walls';
 import { isBoard, withBoards } from '../heat/fit';
@@ -58,7 +59,8 @@ type Layered = Extract<Change, { readonly more: number }>['part'];
 function layerWays(model: FramingModel, r: HeatReport, house: MadeGroup, find: Find): readonly Way[] {
   const spec = house.made.with as unknown as HouseSpec;
   const materials = offered(model);
-  const { shell } = presetOf(model.preset);
+  const { shell, units } = presetOf(model.preset);
+  const pour = roundLength(POUR, units);
   const way = (part: Layered, more: number, ...commands: Command[]): Way => ({ key: part, change: { part, more }, commands });
   /** With the next thicker boards in place of those that are there. */
   const boards = (part: Layered, coats: readonly Coat[] = [], fallback: string, put: (c: readonly Coat[]) => Command[]): Way[] => {
@@ -77,7 +79,7 @@ function layerWays(model: FramingModel, r: HeatReport, house: MadeGroup, find: F
       roof
         ? boards('roof', roof.made.with.inside as readonly Coat[] | undefined, shell.thin, (inside) => [...free, again(roof, { inside })])
         : [],
-    ceiling: () => (spec.ceiling ? [way('ceiling', POUR, again(house, { ceiling: poured(spec.ceiling, shell.loose, find) }))] : []),
+    ceiling: () => (spec.ceiling ? [way('ceiling', pour, again(house, { ceiling: poured(spec.ceiling, shell.loose, pour, find) }))] : []),
     slab: () => {
       const foam = spec.base && find(spec.base.foam);
       if (!spec.base || foam?.kind !== 'slab' || spec.base.foamLayers >= MOST_LAYERS) return [];
@@ -87,10 +89,10 @@ function layerWays(model: FramingModel, r: HeatReport, house: MadeGroup, find: F
   return (Object.keys(of) as Layered[]).filter((k) => r.faces.some((f) => f.face.kind === k)).flatMap((k) => of[k]());
 }
 /** A ceiling with more poured over it. */
-function poured(ceiling: NonNullable<HouseSpec['ceiling']>, loose: string, find: Find): NonNullable<HouseSpec['ceiling']> {
+function poured(ceiling: NonNullable<HouseSpec['ceiling']>, loose: string, more: number, find: Find): NonNullable<HouseSpec['ceiling']> {
   const { above } = ceiling;
   const at = above.findIndex((c) => c.material !== null && isFree(find(c.material)));
-  const next = { material: above[at]?.material ?? loose, thickness: (above[at]?.thickness ?? 0) + POUR };
+  const next = { material: above[at]?.material ?? loose, thickness: (above[at]?.thickness ?? 0) + more };
   return { ...ceiling, above: at === -1 ? [next, ...above] : above.map((c, i) => (i === at ? next : c)) };
 }
 
