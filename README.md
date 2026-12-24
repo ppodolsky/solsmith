@@ -44,30 +44,6 @@ Each layer knows only those above it in this list; ESLint keeps it so (`LAYERS` 
 Numbers live in dictionaries, not in formulas: a law of nature or a property of matter in `physics/src/matter`, a clause of
 a document in `norms/src/library` (each entry with its source), a size from a shop in `framing/src/materials`.
 
-### Units
-
-Everything inside — code, files, commands, queries — is in SI units, one for each quantity:
-
-| Quantity                | In           | Quantity               | In                              |
-| ----------------------- | ------------ | ---------------------- | ------------------------------- |
-| length of a thing       | mm           | temperature            | °C                              |
-| depth of frost          | m            | heat flow, energy      | W, kWh                          |
-| area, volume            | m², m³       | heat resistance, U     | m²·K/W, W/(m²·K)                |
-| mass, mass along        | kg, kg/m     | air, water in a wall   | m³/h, g/m²                      |
-| force, pressure, stress | kN, kPa, MPa | wind, as a code has it | m/s (EU, USA), kPa (RU, Canada) |
-
-Feet, pounds, psf, °F and the like are met in three places only: where something typed, a foreign file or a standard is
-read; where something is shown; and in tables of `norms/src/library` that keep the units their standard prints (so they
-can be checked against it) and are converted where they are read out. Formulas quoted from such a standard (`how`) keep
-its units too, and name them.
-
-- `geometry/src/units.ts` has the exact size of every customary unit; ESLint refuses such a number anywhere else.
-- `useUnits()` (`tools/modeling/model/units.ts`) shows every quantity, in the units of the project's preset. How numbers
-  are rounded is written there: once, at the very end; what was typed comes back as typed. `QuantityInput` and
-  `LengthInput` are fields that keep SI.
-- Goods have their exact size (`inches(7 / 16)`), and what they are sold as (`2×6`, `R-19`) is their name.
-- The drawing tool and 3D printing are in millimetres for everybody, and say so.
-
 - **Loads** — `norms`: a surface is a roof, a canopy, a wall, a floor or a fence, and a code turns that and the site
   into loads. Built in: SP 20.13330 (Russia), Eurocode (recommended values), IBC with ASCE 7 (USA) and NBC (Canada).
   Every load carries its formula and its table or clause; `library/docs.ts` lists the documents, with the edition used
@@ -93,6 +69,30 @@ its units too, and name them.
   without a recuperator, its ice and fans counted (`airing.ts`), sun by latitude and in the rooms (`sunlight.ts`), and a heat pump on
   pipes in the ground over 25 years (`ground.ts`). The laws are in `physics/src/heat`, what a country asks for in
   `norms/src/warm.ts`, its weather in `norms/src/library/climate`.
+
+### Units
+
+Everything inside — code, files, commands, queries — is in SI units, one for each quantity:
+
+| Quantity                | In           | Quantity               | In                              |
+| ----------------------- | ------------ | ---------------------- | ------------------------------- |
+| length of a thing       | mm           | temperature            | °C                              |
+| depth of frost          | m            | heat flow, energy      | W, kWh                          |
+| area, volume            | m², m³       | heat resistance, U     | m²·K/W, W/(m²·K)                |
+| mass, mass along        | kg, kg/m     | air, water in a wall   | m³/h, g/m²                      |
+| force, pressure, stress | kN, kPa, MPa | wind, as a code has it | m/s (EU, USA), kPa (RU, Canada) |
+
+Feet, pounds, psf, °F and the like are met in three places only: where something typed, a foreign file or a standard is
+read; where something is shown; and in tables of `norms/src/library` that keep the units their standard prints (so they
+can be checked against it) and are converted where they are read out. Formulas quoted from such a standard (`how`) keep
+its units too, and name them.
+
+- `geometry/src/units.ts` has the exact size of every customary unit; ESLint refuses such a number anywhere else.
+- `useUnits()` (`tools/modeling/model/units.ts`) shows every quantity, in the units of the project's preset. How numbers
+  are rounded is written there: once, at the very end; what was typed comes back as typed. `QuantityInput` and
+  `LengthInput` are fields that keep SI.
+- Goods have their exact size (`inches(7 / 16)`), and what they are sold as (`2×6`, `R-19`) is their name.
+- The drawing tool and 3D printing are in millimetres for everybody, and say so.
 
 ## Repository layout
 
