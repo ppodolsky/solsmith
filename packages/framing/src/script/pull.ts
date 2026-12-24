@@ -1,5 +1,7 @@
 import { sub, vec, ZERO, type Vec3 } from '@buildkit/geometry/vec3';
 import { asMade } from '../generate/place';
+import { endsOf, type Side as SideName } from '../generate/region';
+import { TERRACE } from '../generate/terrace';
 import { boundsOf, itemPoints } from '../model/geometry';
 import type { FramingModel, Grip, Item, Made } from '../model/model';
 import { posed, posedItem, undone, type Pose } from '../model/pose';
@@ -19,6 +21,8 @@ export interface Pull extends Pick<Grip, 'name' | 'min' | 'max'> {
   readonly way: Vec3;
   /** How far it goes for a mm more. */
   readonly times: number;
+  /** The length to tell about a value, where that is not what people would call it. */
+  readonly reads: (value: number) => number;
   /** The outline of the thing with another value, edge by edge. */
   readonly outline: (value: number) => readonly (readonly [Vec3, Vec3])[];
 }
@@ -35,6 +39,8 @@ interface Side extends Grip {
   readonly isLow?: true;
   readonly times?: number;
   readonly value?: number;
+  /** It is what a deck stops short by: people are told how long that is. */
+  readonly isShort?: true;
 }
 
 /** Which way the sides of something face. */
@@ -44,6 +50,26 @@ const OUTWARD = [
   ['right', 'x', false],
   ['left', 'x', true],
 ] as const;
+/** Which way a deck along a side goes on past where it begins; past its end it goes the other way. */
+const BEGINS = {
+  front: { along: 'x', isLow: true },
+  right: { along: 'y', isLow: true },
+  back: { along: 'x' },
+  left: { along: 'y' },
+} as const satisfies Record<SideName, Pick<Side, 'along' | 'isLow'>>;
+/** A deck goes on past a corner no further, mm. */
+const PAST = 5000;
+
+/** Both ends of a deck that goes along a part of what is there. */
+function endsToPull(c: Made['with']): Side[] {
+  const ends = endsOf(c.sides as readonly SideName[]);
+  return (ends ?? []).map((side, i): Side => {
+    const { along, ...low } = BEGINS[side];
+    const name = i ? 'endGap' : 'startGap';
+    const isLow = 'isLow' in low !== !!i;
+    return { name, along, min: -PAST, max: 60_000, value: Number(c[name] ?? 0), times: -1, isShort: true, ...(isLow && { isLow }) };
+  });
+}
 
 /** Choices that are lengths of all of it one way. */
 function sidesOf({ by, with: c }: Made): readonly Side[] {
@@ -73,9 +99,12 @@ function sidesOf({ by, with: c }: Made): readonly Side[] {
           { name: 'length', along: 'x', min: 1000, max: 30_000 },
           { name: 'width', along: 'y', min: 700, max: 20_000 },
         ];
-      return OUTWARD.filter(([side]) => (c.sides as readonly string[]).includes(side))
-        .slice(0, 1)
-        .map(([, along, isLow]) => ({ name: 'width', along, min: 700, max: 10_000, ...(isLow && { isLow }) }));
+      return [
+        ...OUTWARD.filter(([side]) => (c.sides as readonly string[]).includes(side))
+          .slice(0, 1)
+          .map(([, along, isLow]): Side => ({ name: 'width', along, min: 700, max: 10_000, ...(isLow && { isLow }) })),
+        ...endsToPull(c),
+      ];
     case 'loop':
       return [];
   }
@@ -111,9 +140,12 @@ function pulls(model: FramingModel, items: readonly Item[], pose: Pose, sides: r
   if (!box) return [];
   const { min, max } = box;
   const there = (p: Vec3) => posed(pose, p);
+  // stairs and railings stick out of a deck
+  const boards = items.filter((i) => i.kind === 'member' && i.role === 'decking');
+  const deck = boundsOf(boards.flatMap((i) => [...itemPoints(posedItem(i, back, find), find)])) ?? box;
   return sides
     .filter(({ value }) => Number.isFinite(value))
-    .map(({ along, isLow = false, times = 1, value, ...s }): Pull => {
+    .map(({ along, isLow = false, times = 1, value, isShort, ...s }): Pull => {
       const sign = isLow ? -1 : 1;
       const one = vec(along === 'x' ? sign : 0, along === 'y' ? sign : 0, along === 'z' ? sign : 0);
       const middle = vec((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
@@ -126,7 +158,10 @@ function pulls(model: FramingModel, items: readonly Item[], pose: Pose, sides: r
         const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => there(vec(k & 1 ? b.x : a.x, k & 2 ? b.y : a.y, k & 4 ? b.z : a.z)));
         return EDGES.map(([p, q]) => [corners[p]!, corners[q]!] as const);
       };
-      const { name, min: least, max: most } = s;
-      return { name, min: least, max: most, value, at: there(at), way: sub(far, origin), times, outline };
+      const { name, min: least, max: furthest } = s;
+      const long = deck.max[along] - deck.min[along];
+      const reads = (v: number) => (isShort ? long + value - v : v);
+      const most = isShort ? Math.min(furthest, long + value - TERRACE.least) : furthest;
+      return { name, min: least, max: most, value, at: there(at), way: sub(far, origin), times, reads, outline };
     });
 }

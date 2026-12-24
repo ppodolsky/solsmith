@@ -12,6 +12,7 @@ import { protectionOf } from '../protect';
 import { judge } from '../strength';
 import { offered } from '../model/swap';
 import { BUILDING, type Project } from './index';
+import { pullsOf } from './pull';
 import { finder } from './read';
 
 const EMPTY: Project = { name: 'Test', model: emptyModel('ru') };
@@ -49,6 +50,56 @@ const at = (m: FramingModel, x: number, y: number) =>
     const { min, max } = boundsOf(itemPoints(b, finder(m)))!;
     return x > min.x && x < max.x && y > min.y && y < max.y && !b.notches;
   });
+
+describe('a terrace along a part of a side', () => {
+  const boardsIn = (m: FramingModel) => {
+    const { min, max } = boundsOf(sticks(m, 'decking').flatMap((b) => [...itemPoints(b, finder(m))]))!;
+    return [min.x, max.x, min.y, max.y].map(Math.round);
+  };
+  const of = (choices: string) => run(`${RAISED}terrace({ around: "20′", ${choices}, ${PLAIN} })`).state.model;
+
+  it.each([
+    ['the half on the left', 'sides: ["front"], endGap: 3029', 0, 3029],
+    ['the half on the right', 'sides: ["front"], startGap: 3029', 3029, 6058],
+    ['a piece in the middle', 'sides: ["front"], startGap: 1500, endGap: 1500', 1500, 4558],
+    ['past both corners', 'sides: ["front"], startGap: -1000, endGap: -500', -1000, 6558],
+    ['the back begins on the right', 'sides: ["back"], startGap: 2000', 0, 4058],
+  ])('takes %s', (_, choices, from, to) => {
+    const m = of(choices);
+    right(m);
+    expect(boardsIn(m).slice(0, 2)).toEqual([from, to]);
+  });
+
+  it('goes round a corner and stops short of the next ones', () => {
+    const m = of('sides: ["front", "left"], width: 1500, startGap: 1000, endGap: 2000');
+    right(m);
+    const [x0, x1, y0, y1] = boardsIn(m);
+    // it begins at the back on the left side, and ends on the front
+    expect([x1, y1]).toEqual([4058, 1438]);
+    expect(x0).toBeLessThan(-1400);
+    expect(y0).toBeLessThan(-1400);
+  });
+
+  it('says when too little is left of it', () => {
+    expect(says(`${RAISED}terrace({ around: "20′", sides: ["front"], endGap: 5600, ${PLAIN} })`)).toContain('terraceSmall 600');
+  });
+
+  it('can be pulled at both ends, and says how long it is', () => {
+    const m = of('sides: ["front"], endGap: 3029');
+    const pulls = pullsOf(
+      m,
+      deckIn(m).map((i) => i.id),
+    )!.pulls;
+    expect(pulls.map((p) => p.name)).toEqual(['width', 'startGap', 'endGap']);
+    const end = pulls[2]!;
+    expect([end.at.x, end.reads(end.value), end.reads(1029)].map(Math.round)).toEqual([expect.any(Number), 3029, 5029]);
+    expect(end.way.x * end.times).toBeLessThan(0);
+    expect(end.reads(end.max)).toBeCloseTo(600, 0);
+    // pulled out by two metres it is two metres longer there
+    const xs = end.outline(1029).flatMap(([a, b]) => [a.x, b.x]);
+    expect(Math.max(...xs) - Math.max(...end.outline(3029).flatMap(([a, b]) => [a.x, b.x]))).toBeCloseTo(2000, 0);
+  });
+});
 
 describe('a terrace beside what is there', () => {
   it('has its boards just under the doorstep of a container, and nothing where its doors swing', () => {

@@ -49,7 +49,7 @@ export * from './generate/carry';
 export { countOf } from './generate/byhand';
 export * from './generate/round';
 export * from './generate/bases';
-export { placeTerrace, usualTerrace, type TerraceChoice } from './generate/terrace-choice';
+export { lengthOf, placeTerrace, usualTerrace, type PlacedTerrace, type TerraceChoice } from './generate/terrace-choice';
 export { SIDES, type Side } from './generate/region';
 export * from './heat';
 export * from './protect';

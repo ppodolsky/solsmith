@@ -14,7 +14,7 @@ import { SpecError, type Generated, type Note } from './builder';
 import type { PileUnder } from './fixings';
 import { obstaclesIn, type Obstacle } from './obstacles';
 import { poseAt, standingOn, type PlacedAs } from './place';
-import { overlap, fieldsOf, isSquare, rectOf, fieldsAround, type Field, type Rect, type Side } from './region';
+import { endsOf, overlap, fieldsOf, isSquare, rectOf, fieldsAround, type Field, type Rect, type Side } from './region';
 import type { Base } from './bases';
 import { pileUnder, roundFor } from './start';
 import { boardsIn, generateTerrace, highest, lowest, TERRACE, turned, type TerraceSpec } from './terrace';
@@ -33,6 +33,13 @@ export interface TerraceChoice {
   readonly outline: readonly Flat[] | null;
   /** Beside something: which of its sides. */
   readonly sides: readonly Side[];
+  /**
+   * How far short of a corner it begins and ends there, mm; below zero it goes past the corner. Seen from
+   * above it goes round anticlockwise: along the front it begins on the left. Nothing when both ends are
+   * its own, or when it has none.
+   */
+  readonly startGap?: number;
+  readonly endGap?: number;
   /** From its front to its back, or away from what it is beside. */
   readonly width: number;
   /** Of its boards over the highest ground under it, mm; null: level with the doorstep of what it is beside. */
@@ -106,6 +113,8 @@ export function usualTerrace(
     length: size(4000),
     outline: null,
     sides: ['front'],
+    startGap: 0,
+    endGap: 0,
     width: size(isBeside ? 2000 : 3000),
     height: isBeside ? null : size(SPACES.height),
     decking,
@@ -139,6 +148,14 @@ export interface PlacedTerrace {
   readonly outline: Rect;
 }
 
+/** How long it is along the one side it is on; null when it is on more of them, or by itself. */
+export function lengthOf({ spec: { fields } }: PlacedTerrace): number | null {
+  const [field, ...more] = fields;
+  if (!field || more.length) return null;
+  const { rect: r, along } = field;
+  return along === 'x' ? r.x1 - r.x0 : r.y1 - r.y0;
+}
+
 type Site = Pick<FramingModel, 'items' | 'groups' | 'preset' | 'site' | 'land'>;
 
 /** Where a terrace is, what is in its way, and what the code wants of it. `own`: its group, which is not in its own way. */
@@ -165,7 +182,13 @@ export function placeTerrace(model: Site, find: Find, base: Base | null, c: Terr
     // foundations and what lies round them are wider than what stands on them
     const all = seen.filter((o) => o.ring.some(([x, y]) => o.to + level > land(...onLand(at, x, y)) + SPACES.lies));
     if (!all.length) throw new SpecError('terraceSides');
-    return fieldsAround(rectOf(all.flatMap((o) => o.ring)), c.sides, width, SPACES.gap, joint, TERRACE.least);
+    const short = [c.startGap ?? 0, c.endGap ?? 0] as const;
+    // a part of a side is what somebody asked for, however short: that it is too short has to be said
+    const least = endsOf(c.sides) && short.some(Boolean) ? 0 : TERRACE.least;
+    const fields = fieldsAround(rectOf(all.flatMap((o) => o.ring)), c.sides, { wide: width, gap: SPACES.gap, joint, least, short });
+    if (fields.some(({ rect: r }) => Math.min(r.x1 - r.x0, r.y1 - r.y0) < TERRACE.least))
+      throw new SpecError('terraceSmall', TERRACE.least);
+    return fields;
   };
   // whole boards, so that sides end alike where they meet
   const { width } = boardsIn(c.width, board);

@@ -125,7 +125,7 @@ describe('a deck of any outline', () => {
     (_, sides) => {
       for (const [l, w] of SIZES) {
         const inner = [block('thing', 0, 0, l, w)];
-        const fields = fieldsAround(rectOf(inner[0]!.ring), sides, WIDE, 25, 5);
+        const fields = fieldsAround(rectOf(inner[0]!.ring), sides, { wide: WIDE, gap: 25, joint: 5 });
         expect(wrong(deck({ fields, obstacles: inner, rail, steps }), inner)).toEqual(NOTHING);
         // joists between the beams, with the boards the other way: piles have no room right at a wall
         const other = turned(fields, board);
@@ -143,7 +143,10 @@ describe('a deck of any outline', () => {
   });
 
   it('with its boards the other way', () => {
-    const fields = turned(fieldsAround({ x0: 0, y0: 0, x1: 6058, y1: 2438 }, ['front', 'right'], WIDE, 25, 5), board)!;
+    const fields = turned(
+      fieldsAround({ x0: 0, y0: 0, x1: 6058, y1: 2438 }, ['front', 'right'], { wide: WIDE, gap: 25, joint: 5 }),
+      board,
+    )!;
     expect(fields.map((f) => f.along)).toEqual(['y', 'x']);
   });
 

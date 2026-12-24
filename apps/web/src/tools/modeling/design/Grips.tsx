@@ -95,7 +95,7 @@ function GripButton({
       aria-valuemin={p.min}
       aria-valuemax={p.max}
       aria-valuenow={Math.round(value)}
-      aria-valuetext={u.len(value)}
+      aria-valuetext={u.len(p.reads(value))}
       aria-busy={mine?.isDone}
       disabled={now?.isDone}
       className="group pointer-events-auto absolute grid size-11 -translate-1/2 cursor-grab touch-none place-items-center rounded-full outline-none active:cursor-grabbing disabled:opacity-60 [&[hidden]]:hidden"
@@ -121,7 +121,8 @@ function GripButton({
       }}
       onKeyDown={(e) => {
         const steps = KEYS[e.key];
-        if (steps) pull({ name: p.name, value: within(value + steps * step) });
+        // an arrow to the right makes the thing larger
+        if (steps) pull({ name: p.name, value: within(value + steps * step * Math.sign(p.times)) });
         else if (e.key === 'Enter' && mine) done(p.name, value);
         else if (e.key === 'Escape' && mine) pull(null);
         else return;
@@ -139,7 +140,7 @@ function GripButton({
           !mine && 'hidden group-hover:block group-focus-visible:block',
         )}
       >
-        {label} <span className="font-mono">{u.len(value)}</span>
+        {label} <span className="font-mono">{u.len(p.reads(value))}</span>
       </span>
     </button>
   );

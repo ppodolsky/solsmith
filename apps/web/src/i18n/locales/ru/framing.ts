@@ -319,6 +319,8 @@ export const framing: Translation<typeof en> = {
     side: { front: 'Спереди', right: 'Справа', back: 'Сзади', left: 'Слева' },
     doors: 'двери',
     length: 'Длина',
+    where: 'Где на стороне',
+    middle: 'Посередине',
     width: 'Ширина',
     height: 'Высота над землёй',
     isLevel: 'Чуть ниже порога. Нажмите, чтобы оставить эту высоту',
@@ -502,6 +504,8 @@ export const framing: Translation<typeof en> = {
   },
   grip: {
     length: 'Длина',
+    startGap: 'Длина',
+    endGap: 'Длина',
     width: 'Ширина',
     height: 'Высота стен',
     raise: 'Поднята на',

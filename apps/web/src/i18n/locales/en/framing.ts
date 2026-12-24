@@ -305,6 +305,8 @@ export const framing = {
     side: { front: 'Front', right: 'Right', back: 'Back', left: 'Left' },
     doors: 'doors',
     length: 'Length',
+    where: 'Where along it',
+    middle: 'Middle',
     width: 'Width',
     height: 'Height over the ground',
     isLevel: 'Just under the doorstep. Tap to keep this height',
@@ -487,6 +489,8 @@ export const framing = {
   /** What can be pulled at in the drawing. */
   grip: {
     length: 'Length',
+    startGap: 'Length',
+    endGap: 'Length',
     width: 'Width',
     height: 'Height of the walls',
     raise: 'Raised by',

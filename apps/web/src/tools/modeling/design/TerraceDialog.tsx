@@ -8,12 +8,14 @@ import {
   newBases,
   nextBase,
   placeTerrace,
+  lengthOf,
   roofBases,
   SpecError,
   usualTerrace,
   vec,
   wantsOf,
   type FramingModel,
+  type PlacedTerrace,
   type Group,
   type Base,
 } from '@buildkit/framing';
@@ -32,10 +34,10 @@ import { WorkedLine } from './WorkedLine';
 const ALONE = '';
 const NEW = 'new:20-standard';
 
-/** How high its boards come out over the ground, if they can be anywhere. */
-function heightOf(model: FramingModel, base: Base | null, spec: Spec, id: string): number | null {
+/** Where its boards come out, if they can be anywhere. */
+function placedAt(model: FramingModel, base: Base | null, spec: Spec, id: string): PlacedTerrace | null {
   try {
-    return placeTerrace(model, find, base, spec, id).height;
+    return placeTerrace(model, find, base, spec, id);
   } catch (e) {
     if (e instanceof SpecError) return null;
     throw e;
@@ -95,6 +97,11 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
     w.setAuto(without(w.auto, patch));
   };
 
+  const beside = (key: string) => {
+    setBaseKey(key);
+    put({ startGap: 0, endGap: 0 });
+  };
+
   const options = { ...difference(usual, spec), ...w.said };
   const command = group
     ? act('remake', group.id, { ...difference(group.made!.with, spec), ...w.said, ...byHand.said })
@@ -114,7 +121,10 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
   };
 
   const wants = base && around ? wantsOf(around.model, find, base) : null;
-  const height = spec.height ?? (around && heightOf(around.model, base, spec, group?.id ?? 'terrace')) ?? 0;
+  const own = group?.id ?? 'terrace';
+  const height = spec.height ?? (around && placedAt(around.model, base, spec, own)?.height) ?? 0;
+  // how long it is from corner to corner
+  const whole = base && around ? placedAt(around.model, base, { ...spec, startGap: 0, endGap: 0 }, own) : null;
   return (
     <FormDialog
       title={group ? group.name : t('terrace.title')}
@@ -125,8 +135,8 @@ export function TerraceDialog({ group, onClose }: { group?: Group; onClose: () =
       onSubmit={create}
       onClose={onClose}
     >
-      <TerracePlace spec={spec} onValue={put} wants={wants} height={height}>
-        {!group && <Choice id="t-around" label={t('terrace.around')} value={baseKey} onValue={setBaseKey} options={bases} />}
+      <TerracePlace spec={spec} onValue={put} wants={wants} height={height} whole={whole && lengthOf(whole)}>
+        {!group && <Choice id="t-around" label={t('terrace.around')} value={baseKey} onValue={beside} options={bases} />}
       </TerracePlace>
       <WorkedLine
         by="terrace"

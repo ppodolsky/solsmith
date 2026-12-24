@@ -9,7 +9,7 @@ describe('the surface round something', () => {
   it.each(EVERY.map((sides) => [sides.join(' '), sides] as const))(
     '%s: one part for each side, none over another or the thing',
     (_, sides) => {
-      const fields = fieldsAround(HOUSE, sides, 2000, 25, 5);
+      const fields = fieldsAround(HOUSE, sides, { wide: 2000, gap: 25, joint: 5 });
       expect(fields).toHaveLength(sides.length);
       fields.forEach((f, i) => {
         expect(overlap(f.rect, HOUSE)).toBe(false);
@@ -25,7 +25,7 @@ describe('the surface round something', () => {
   );
 
   it('has one line of edge round all of it, inside and out', () => {
-    const rects = fieldsAround(HOUSE, SIDES, 2000, 25, 5).map((f) => f.rect);
+    const rects = fieldsAround(HOUSE, SIDES, { wide: 2000, gap: 25, joint: 5 }).map((f) => f.rect);
     const edges = edgesOf(rects, []);
     expect(edges).toHaveLength(8);
     expect(edges.filter((e) => e.ends.every((c) => c === 'out'))).toHaveLength(4);
@@ -58,8 +58,8 @@ describe('an outline with square corners', () => {
 });
 
 it('something too small for parts of their own at its sides stands in one surface', () => {
-  const [one, ...more] = fieldsAround({ x0: 0, y0: 0, x1: 200, y1: 200 }, SIDES, 2000, 25, 5, 600);
+  const [one, ...more] = fieldsAround({ x0: 0, y0: 0, x1: 200, y1: 200 }, SIDES, { wide: 2000, gap: 25, joint: 5, least: 600 });
   expect(more).toEqual([]);
   expect(one!.rect).toEqual({ x0: -2025, y0: -2025, x1: 2225, y1: 2225 });
-  expect(fieldsAround(HOUSE, SIDES, 2000, 25, 5, 600)).toHaveLength(4);
+  expect(fieldsAround(HOUSE, SIDES, { wide: 2000, gap: 25, joint: 5, least: 600 })).toHaveLength(4);
 });

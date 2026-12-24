@@ -27,12 +27,30 @@ export interface Field {
   readonly from: 'low' | 'high';
 }
 
-/**
- * The surface round something: `wide` on each of the sides that are asked for, `gap` away from it,
- * with the corners where two of them meet. Fields are `joint` apart, and boards run along the thing.
- * Something shorter than `least` leaves no part of its own at its sides: it stands in one surface then.
- */
-export function fieldsAround(thing: Rect, sides: readonly Side[], wide: number, gap: number, joint: number, least = 0): Field[] {
+/** The two ends of a surface that goes along some sides in a row, anticlockwise from above; null when it has none, or more than two. */
+export function endsOf(sides: readonly Side[]): readonly [first: Side, last: Side] | null {
+  const next = (s: Side, by: 1 | 3) => SIDES[(SIDES.indexOf(s) + by) % 4]!;
+  const [firsts, lasts] = ([3, 1] as const).map((by) => sides.filter((s) => !sides.includes(next(s, by)))) as [Side[], Side[]];
+  return firsts.length === 1 ? [firsts[0]!, lasts[0]!] : null;
+}
+/** Which edge of the first side is where it all begins; the end of the last one is across from that. */
+const BEGINS = { front: 'x0', right: 'y0', back: 'x1', left: 'y1' } as const satisfies Record<Side, keyof Rect>;
+const ACROSS = { x0: 'x1', y0: 'y1', x1: 'x0', y1: 'y0' } as const satisfies Record<keyof Rect, keyof Rect>;
+
+export interface AroundIt {
+  /** Of it on every side, and from the thing. */
+  readonly wide: number;
+  readonly gap: number;
+  /** Between two parts. */
+  readonly joint: number;
+  /** Something shorter than this leaves no part of its own at its sides: it stands in one surface then. */
+  readonly least?: number;
+  /** How far short of the corner of the thing it begins and ends, see `endsOf`; below zero it goes past that. */
+  readonly short?: readonly [first: number, last: number];
+}
+
+/** The surface round something, on the sides that are asked for, with the corners where two of them meet. Boards run along the thing. */
+export function fieldsAround(thing: Rect, sides: readonly Side[], { wide, gap, joint, least = 0, short = [0, 0] }: AroundIt): Field[] {
   const has = (s: Side) => sides.includes(s);
   const inner = { x0: thing.x0 - gap, y0: thing.y0 - gap, x1: thing.x1 + gap, y1: thing.y1 + gap };
   // front and back go round the corners, left and right fit between them
@@ -44,7 +62,16 @@ export function fieldsAround(thing: Rect, sides: readonly Side[], wide: number, 
     left: { rect: { x0: inner.x0 - wide, x1: inner.x0, y0, y1 }, along: 'y', from: 'high' },
     right: { rect: { x0: inner.x1, x1: inner.x1 + wide, y0, y1 }, along: 'y', from: 'low' },
   };
-  const fields = SIDES.filter(has).map((s) => at[s]);
+  const ends = endsOf(sides);
+  const cut = (s: Side): Field => {
+    const rect = { ...at[s].rect };
+    ends?.forEach((end, i) => {
+      const edge = i ? ACROSS[BEGINS[s]] : BEGINS[s];
+      if (end === s) rect[edge] += (edge.endsWith('0') ? 1 : -1) * short[i]!;
+    });
+    return { ...at[s], rect };
+  };
+  const fields = SIDES.filter(has).map(cut);
   if (!fields.some(({ rect: r }) => Math.min(r.x1 - r.x0, r.y1 - r.y0) < least) || Math.min(wide, x1 - x0) < least) return fields;
   const all = rectOf(fields.flatMap(({ rect: r }): Flat[] => [[r.x0, r.y0], [r.x1, r.y1]])); // prettier-ignore
   return [{ rect: all, along: all.x1 - all.x0 >= all.y1 - all.y0 ? 'x' : 'y', from: 'low' }];

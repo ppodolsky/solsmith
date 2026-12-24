@@ -27,8 +27,14 @@ export function TerracePlace({
   onValue: put,
   wants,
   height,
+  whole,
   children,
-}: Chosen & { wants: Wants | null; height: number; children: ReactNode }) {
+}: Chosen & {
+  wants: Wants | null;
+  height: number;
+  /** From corner to corner, where it is on one side. */ whole: number | null;
+  children: ReactNode;
+}) {
   const { t } = useTranslation('framing');
   // the doorstep says how high it is, unless somebody does
   const isAtDoor = spec.height === null;
@@ -43,7 +49,7 @@ export function TerracePlace({
             className="w-full"
             aria-label={t('terrace.sides')}
             value={[...spec.sides]}
-            onValueChange={(on) => put({ sides: SIDES.filter((s) => on.includes(s)) })}
+            onValueChange={(on) => put({ sides: SIDES.filter((s) => on.includes(s)), startGap: 0, endGap: 0 })}
           >
             {SIDES.map((s: Side) => (
               <ToggleGroupItem key={s} value={s} className="min-w-0 flex-1 flex-col gap-0 px-1 leading-tight">
@@ -60,6 +66,7 @@ export function TerracePlace({
           <Len id="t-length" label={t('terrace.length')} value={spec.length} min={600} max={60_000} onValue={(length) => put({ length })} />
         )
       )}
+      {!!wants && whole !== null && <PartOfSide spec={spec} onValue={put} side={spec.sides[0]!} whole={whole} />}
       {(!!wants || !spec.outline) && (
         <Len id="t-width" label={t('terrace.width')} value={spec.width} min={600} max={20_000} onValue={(width) => put({ width })} />
       )}
@@ -89,6 +96,67 @@ export function TerracePlace({
         onValue={(decking) => decking && put({ decking })}
       />
     </Part>
+  );
+}
+
+/** The sides at both ends of one, as they are read from left to right, and whether a deck begins at the first of them. */
+const ENDS = {
+  front: { ends: ['left', 'right'], isBegun: true },
+  back: { ends: ['left', 'right'], isBegun: false },
+  right: { ends: ['front', 'back'], isBegun: true },
+  left: { ends: ['front', 'back'], isBegun: false },
+} as const satisfies Record<Side, { readonly ends: readonly [Side, Side]; readonly isBegun: boolean }>;
+type Where = Side | 'middle';
+
+/** How much of a side it takes and, when that is not all of it, where. */
+function PartOfSide({ spec, onValue: put, side, whole }: Chosen & { side: Side; whole: number }) {
+  const { t } = useTranslation('framing');
+  const { ends, isBegun } = ENDS[side];
+  const gaps = [spec.startGap ?? 0, spec.endGap ?? 0];
+  const [low, high] = (isBegun ? gaps : [...gaps].reverse()) as [number, number];
+  const left = low + high;
+  const isWhole = Math.abs(left) < 1;
+  const at: Where | '' = Math.abs(low) < 1 ? ends[0] : Math.abs(high) < 1 ? ends[1] : Math.abs(low - high) < 1 ? 'middle' : '';
+  const set = (first: number, second: number) => {
+    const [startGap, endGap] = isBegun ? [first, second] : [second, first];
+    put({ startGap, endGap });
+  };
+  /** As much of it left over, at the other end, at both, or where it is by hand. */
+  const leave = (over: number, where: Where | '') => {
+    if (where === ends[1]) set(over, 0);
+    else if (where === 'middle') set(over / 2, over / 2);
+    else if (where) set(0, over);
+    else set(low, over - low);
+  };
+  return (
+    <>
+      <Len
+        id="t-length"
+        label={t('terrace.length')}
+        value={whole - left}
+        min={600}
+        max={whole + 10_000}
+        onValue={(length) => Math.abs(length - whole + left) > 0.5 && leave(whole - length, at)}
+      />
+      {!isWhole && (
+        <Field label={t('terrace.where')}>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            className="w-full"
+            aria-label={t('terrace.where')}
+            value={at}
+            onValueChange={(v) => v && leave(left, v as Where)}
+          >
+            {[ends[0], 'middle' as const, ends[1]].map((v) => (
+              <ToggleGroupItem key={v} value={v} className="min-w-0 flex-1 px-1">
+                {v === 'middle' ? t('terrace.middle') : t(`terrace.side.${v}`)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+      )}
+    </>
   );
 }
 
