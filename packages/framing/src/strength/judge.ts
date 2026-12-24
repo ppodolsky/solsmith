@@ -7,6 +7,7 @@ import type { Box, FramingModel, LoadSite } from '../model/model';
 import { regulated, type Regulated } from './regulated';
 import { RUB, UNEVEN } from './assumed';
 import { bodiesOf, sticksOf, type Find, type Stick } from './bodies';
+import { cornerPiles, type OnBox } from './corners';
 import { containerPart, needsOf } from './needs';
 import { checkPile, type PileLoad, type PileSite } from './piles';
 import { StickChecks, type Brought, type Cases as Stressed, type Piece } from './sticks';
@@ -45,6 +46,8 @@ export const judge = (
 /** A verdict, and what would become of it with other sizes in the same places. */
 export interface Trial {
   readonly judged: Judged[];
+  /** Piles under containers without a roof, which no verdict of a roof has. */
+  readonly loose: readonly PartVerdict[];
   /**
    * How much of its strength a stick or a pile would use under the forces there are now if it were of
    * another material, and a pile of another length, mm; 1 is the limit. Null where the code has no
@@ -91,9 +94,14 @@ export function tried(
     verdicts.set(together[0]!, new Structure(together, contacts, model, site, find, catalogue, wallWind).verdict(uses));
     together.slice(1).forEach((x) => later.add(x));
   }
+  const under = new Set([...verdicts.values()].flatMap((v) => v.parts.flatMap((p) => (p.kind === 'box' ? [p.id] : []))));
+  const loose = model.items.flatMap((i) =>
+    i.kind === 'box' && !under.has(i.id) ? pilesOfBox(i, { model, site, find, catalogue }, uses) : [],
+  );
   const walls = [...verdicts.values()].some((v) => v.parts.some((p) => p.kind === 'wall' || p.kind === 'stud'));
   return {
     judged: all.map((x) => ({ ...x, v: verdicts.get(x) ?? null, withRoof: later.has(x) || (x.r.subject === 'wall' && walls) })),
+    loose,
     use: (id, mat, length, alone) => uses.get(id)?.of(mat, length, alone),
     distinct: (ids) => {
       const seen = new Set<string>();
@@ -103,6 +111,40 @@ export function tried(
       });
     },
   };
+}
+
+/** What `site` says of the soil, or null when nobody knows it or no pile holds in it. */
+const soilOf = (site: LoadSite): KnownSoil | null => (site.soil && site.soil !== 'bad' ? site.soil : null);
+const marginOf = (site: LoadSite) => 1 + (site.margin ?? 0);
+const cargoOf = (site: LoadSite) => site.cargo ?? ISO1496.rating.value;
+
+/** Judges piles, and leaves in `uses` what others would bear in their place. */
+function judgePiles(piles: readonly PileLoad[], ground: PileSite, catalogue: readonly Material[], uses: Map<string, Use>) {
+  const found = checkPile(piles, ground, catalogue);
+  for (const p of piles) {
+    const head = Math.max(p.m.start.z, p.m.end.z) - p.ground;
+    const load = loadName(p.down, p.up, p.weight, p.rests, head, ground.side);
+    uses.set(p.m.id, { of: (mat, length) => worstUse(found.other(p, mat, length)), load });
+  }
+  return found;
+}
+
+interface Where {
+  readonly model: Model;
+  readonly site: LoadSite;
+  readonly find: Find;
+  readonly catalogue: readonly Material[];
+}
+/**
+ * The piles under the corners of a container, with the roof on it if there is one; `side`: kN on one of
+ * them. None until somebody says what is in it: few piles would hold all that a container may weigh.
+ */
+function pilesOfBox(box: Box, { model, site, find, catalogue }: Where, uses: Map<string, Use>, roof?: OnBox, side = 0): PartVerdict[] {
+  const [soil, { cargo }] = [soilOf(site), site];
+  const margin = marginOf(site);
+  const piles = soil && cargo != null ? cornerPiles(model, find, box, { cargo, margin }, roof) : [];
+  if (!soil || !piles.length) return [];
+  return judgePiles(piles, { code: site.code, soil, frost: frostAt(site), side, margin }, catalogue, uses).parts;
 }
 
 const worstUse = (checks: readonly Check[] | null, alone = false) =>
@@ -173,7 +215,7 @@ class Structure {
     /** Wind on the walls of the building, kPa, safety factors included. */
     private readonly wallWind: number,
   ) {
-    this.margin = 1 + (site.margin ?? 0);
+    this.margin = marginOf(site);
     this.sticks = new Map(sticksOf(model, find).map((s) => [s.m.id, s]));
     this.cases = new Map(roofs.map((x) => [x.r.id, this.casesOf(x)]));
     const grain = site.code === 'eu' ? 30 : 0; // the Eurocode lets the grain past a support help, 6.1.5
@@ -277,9 +319,9 @@ class Structure {
     }
 
     // ---- what it stands on
-    const soil = site.soil && site.soil !== 'bad' ? (site.soil satisfies KnownSoil) : null;
+    const soil = soilOf(site);
     const frost = soil ? frostAt(site) : null;
-    const cargo = site.cargo ?? ISO1496.rating.value;
+    const cargo = cargoOf(site);
     const [piles, feet, boxEnds] = [this.piles(), this.ends('ground'), this.ends('box')];
     const boxes = boxEnds.flatMap((e) => {
       const box = model.items.find((i): i is Box => i.kind === 'box' && i.id === e.id)!;
@@ -290,14 +332,11 @@ class Structure {
     const posts = piles.length + feet.length;
     const side = onPosts && piles.length ? (sideways / posts) * (posts > 1 ? UNEVEN : 1) : 0;
     const ground: PileSite | null = soil && { code: site.code, soil, frost, side, margin };
-    const inSoil = ground && checkPile(piles, ground, catalogue);
-    if (inSoil)
-      for (const p of piles) {
-        const head = Math.max(p.m.start.z, p.m.end.z) - p.ground;
-        const load = loadName(p.down, p.up, p.weight, p.rests, head);
-        uses.set(p.m.id, { of: (mat, length) => worstUse(inSoil.other(p, mat, length)), load });
-      }
+    const inSoil = ground && judgePiles(piles, ground, catalogue, uses);
     parts.push(...(inSoil ? inSoil.parts : []));
+    const byBox = boxes.map((b) => ({ b, piles: pilesOfBox(b.box, { model, site, find, catalogue }, uses, b, (sideways / 4) * UNEVEN) }));
+    parts.push(...byBox.flatMap((x) => x.piles));
+    const footed = byBox.flatMap(({ b, piles: own }) => (own.length ? [] : [b]));
 
     const walls = lines.length
       ? {
@@ -328,6 +367,7 @@ class Structure {
         sideways,
         onPosts: (onPosts && pressing.sticks.some((s) => s.kind === 'post')) || this.isOnStilts(pressing),
         boxes,
+        footed,
         feet,
         walls,
       },
@@ -350,7 +390,10 @@ class Structure {
 
     const screwed = piles.some((p) => p.mat.pile?.helix);
     const asksSoil = screwed || feet.length > 0 || !!walls || boxes.length > 0;
-    const wants = !asksSoil || site.soil === 'bad' ? [] : !site.soil ? (['soil'] as const) : frost === null ? (['frost'] as const) : [];
+    const wants: Verdict['wants'][number][] =
+      !asksSoil || site.soil === 'bad' ? [] : !site.soil ? ['soil'] : frost === null ? ['frost'] : [];
+    const isOnPiles = ({ box }: { readonly box: Box }) => cornerPiles(model, find, box, { cargo, margin }).length > 0;
+    if (site.cargo == null && boxes.some(isOnPiles)) wants.push('cargo');
     parts.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.use - a.use);
     const failed = parts.some((p) => p.use > 1) || doubts.has('spread');
     return {

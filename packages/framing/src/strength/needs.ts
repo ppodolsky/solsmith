@@ -25,6 +25,8 @@ export interface Loads {
   /** It stands on nothing but its posts. */
   readonly onPosts: boolean;
   readonly boxes: readonly (Force & { readonly box: Box })[];
+  /** Those with nothing drawn under their corners yet. */
+  readonly footed: readonly (Force & { readonly box: Box })[];
   readonly feet: readonly Force[];
   /** Walls: on all of them, and how long they are, m. */
   readonly walls: (Force & { readonly run: number }) | null;
@@ -81,8 +83,8 @@ export function needsOf(l: Loads, model: Pick<FramingModel, 'items'>, on: On): N
       const down = (l.walls.down / l.walls.run) * UNEVEN + WALL_WEIGHT * 1.1 * margin;
       needs.push({ kind: 'strip', down, up: l.walls.up / l.walls.run, size: Math.max(200, roundUp((down / bears.kPa) * 1000)), ...deep });
     }
-    if (l.boxes.length) {
-      const corner = (on.cargo * G * 1.2 * margin + most(l.boxes, (b) => b.down).down * UNEVEN) / 4;
+    if (l.footed.length) {
+      const corner = (on.cargo * G * 1.2 * margin + most(l.footed, (b) => b.down).down * UNEVEN) / 4;
       needs.push({ kind: 'corner', down: corner, up: 0, size: square(corner), ...deep });
     }
   }

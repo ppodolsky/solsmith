@@ -1,5 +1,5 @@
 import { ScriptError, type Json } from '@buildkit/script';
-import { choices, finished, FREE, hasLoads, worked, type Choice, type Design, type Found, type Wish } from '../design';
+import { choices, finished, FREE, hasLoads, holds, worked, type Choice, type Design, type Found, type Wish } from '../design';
 import type { RoofBase } from '../generate/start';
 import type { FramingModel, Made } from '../model/model';
 import { moneyOf } from '../prices';
@@ -60,13 +60,17 @@ const cameOut = (before: Choice, after: Choice, fields: readonly string[]) => {
   return pick(after, [...new Set([...fields, ...others])]);
 };
 const UNLOADED = { holds: false, wants: ['site({ code, snow, wind })'] };
+/** Piles that nothing stands on, or walls of timbers and blocks. */
+const NOTHING_ON_IT = { holds: false, wants: ['nothing here says what loads this: its sizes are the usual ones'] };
+const nothingOn = (by: Made['by'], { site }: FramingModel) =>
+  by === 'piles' && (site?.cargo == null || !site.soil) ? { holds: false, wants: ['site({ cargo, soil })'] } : NOTHING_ON_IT;
 const round = (v: number, step = 0.01) => Math.round(v / step) / Math.round(1 / step);
 
 /** A design in a few numbers. */
 export function toldOf(model: FramingModel, d: Design<Choice>) {
   const { cost } = d;
   return {
-    holds: d.problems.length === 0,
+    holds: holds(d),
     cost: Math.round(cost.total),
     money: moneyOf(model),
     ...(cost.isAbout && { about: true }),
@@ -80,7 +84,13 @@ export function toldOf(model: FramingModel, d: Design<Choice>) {
 }
 
 /** Works out what is open about a choice; without loads the usual sizes stay. */
-export function solved(model: FramingModel, by: Made['by'], choice: Choice, auto: Auto, around: Pick<Wish, 'base' | 'instead'>): Solved {
+export function solved(
+  model: FramingModel,
+  by: Made['by'],
+  choice: Choice,
+  auto: Auto,
+  around: Pick<Wish, 'base' | 'instead'> = {},
+): Solved {
   const { fields, isAsked } = auto;
   const { auto: _, ...plain } = choice;
   const as = (c: Choice, design?: Json): Solved => {
@@ -92,7 +102,7 @@ export function solved(model: FramingModel, by: Made['by'], choice: Choice, auto
   if (!isAsked) return as(plain);
   if (!hasLoads(model)) return as(plain, UNLOADED);
   const best = bestOf(finished(worked({ by, choice: plain, auto: fields, ...around }, model, finder(model))));
-  return best ? as(best.choice, json(toldOf(model, best))) : as(plain);
+  return best ? as(best.choice, json(toldOf(model, best))) : as(plain, nothingOn(by, model));
 }
 function bestOf(found: Found<Choice> | null): Design<Choice> | null {
   if (!found) return null;

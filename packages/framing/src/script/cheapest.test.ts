@@ -78,4 +78,37 @@ describe('cheapest: true', () => {
     expect(wrong('remake("Roof", { pitch: "auto" })')).toMatch(/what can be worked out/);
     expect(act('roof', { cheapest: true }).args).toEqual([{ cheapest: true }]);
   });
+
+  it('works out piles for what a container weighs, and asks for that', () => {
+    const under = `container({ size: "20", at: [0, 0, 300] })\n`;
+    const piles = 'piles({ name: "Piles", under: "20′", cheapest: true })';
+    const early = run(`${SITE}${under}${piles}`).value as unknown as { design: { wants: string[] } };
+    expect(early.design.wants[0]).toMatch(/cargo/);
+    const { state, value } = run(`${SITE}site({ cargo: 6 })\n${under}${piles}`);
+    expect((value as unknown as Told).design.holds).toBe(true);
+    const ofPiles = state.model.groups.find((g) => g.name === 'Piles')!.made!.with;
+    expect(ofPiles).toMatchObject({ columns: 2, rows: 2, auto: ['material', 'length', 'columns'] });
+    const kept = run('remake("Piles", { columns: 3 })', state, 9).state;
+    expect(kept.model.groups.find((g) => g.name === 'Piles')!.made!.with).toMatchObject({ columns: 3, auto: ['material', 'length'] });
+  });
+
+  it('works out the frame of a house under its roof, and leaves alone what no verdict looks at', () => {
+    const { state, value } = run(`${SITE}house({ name: "House", cheapest: true })`);
+    expect((value as unknown as Told).design.holds).toBe(true);
+    const plain = withOf(run(`${SITE}house({ name: "House" })`).state);
+    const { auto, stud, studSpacing, plate, header, ...rest } = withOf(state);
+    expect(auto).toEqual(['stud', 'studSpacing', 'header']);
+    expect(plate).toBe(stud);
+    expect(plain).toMatchObject(rest);
+    // boards and wool are made for one distance between studs
+    expect(studSpacing).toBe(plain.studSpacing);
+    const both = run(`roof({ on: "House", name: "Roof", cheapest: true })\ncheck()`, state, 9);
+    expect((both.value as { state?: string }[]).flatMap((c) => c.state ?? [])).toEqual(['go']);
+    expect(header).toEqual(expect.any(String));
+  });
+
+  it('has nothing to say about walls of blocks', () => {
+    const { value } = run(`${SITE}house({ warm: true, wall: "masonry", cheapest: true })`);
+    expect((value as unknown as { design: { wants: string[] } }).design.wants).toHaveLength(1);
+  });
 });

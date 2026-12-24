@@ -20,6 +20,8 @@ export const HABITS = {
     ],
   ),
   post: entry('IRC, R407.3', 'mm of a side of a wooden post at least: 4×4 nominal', 88.9),
+  stud: entry('IRC, R602.3.1', 'mm of a stud at least: 2×4 nominal', { width: 38, height: 88.9 }),
+  studs: entry('IRC, T R602.3(5)', 'mm between studs at most', 610),
   rafter: entry('own estimate', 'mm of a rafter at least: thick to be nailed, high to bear a person', { width: 38, height: 88.9 }),
   beam: entry('own estimate', 'mm of a beam at least, for rafters to meet on it with a seat of 38 or of a piece each', {
     width: 44.9,

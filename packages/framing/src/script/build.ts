@@ -53,8 +53,8 @@ const CHEAPEST =
   'cheapest?: true works out the cheapest sizes that hold under the loads of the site, for all that is not said here; "auto" in place of a size does so for that one';
 const TAKES = {
   roof: 'shape?: "mono" | "gable" | "canopy", pitch?, raise?: how much higher than it could lie, eaves?, sides?, right?: overhang on the right when not as on the left, rafter?, rafterSpacing?, beam?, post?, postSpacing?, canopySpan?, fall?: "back" | "front", covering?, sheathing?, batten?, battenSpacing?, tie?, ridge?, piles?: { material, length, cap }, mountBy?: "top" | "posts", insulation?, inside?: layers under the rafters, ' + CHEAPEST, // prettier-ignore
-  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks', // prettier-ignore
-  piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?',
+  house: 'length?, width?, height?, at?, openings?, window?, door?, wall?: "frame" | "timber" | "masonry", stud?, studSpacing?, plate?, topPlates?, header?, log?, block?, thick?, lintel?, ring?, sheathing?, insulation?, outside?, inside?: layers from the wall on, joist?, joistSpacing?, subfloor?, floorFill?, under?, over?, base?: { kind: "swedish" | "finnish", plinth, slab, foam, foamLayers, … } | null, ceiling?: { joist, spacing, fill, below, above } | null, fit?: insulation as thick as the code asks, ' + CHEAPEST, // prettier-ignore
+  piles: 'columns?, rows?, stepX?, stepY?, at?, material?, length?, cap?, ' + CHEAPEST,
   loop: 'kind?: "holes" | "field", holes?, deep?, apart?, length?, width?, step?, depth?, pipe?, at?',
 };
 
@@ -265,6 +265,13 @@ export function madeGroup(m: FramingModel, what: Json | undefined): MadeGroup {
   throw new ScriptError(`what can be made again: ${can.map((g) => `"${g.name}"`).join(', ') || 'nothing here'}`);
 }
 
+const isCalled = (name: Json | undefined) => (b: RoofBase) => b.key === name || b.name === name;
+function baseNamed(model: FramingModel, name: Json): RoofBase {
+  const bases = roofBases(model);
+  const found = bases.find(isCalled(name));
+  if (!found) throw new ScriptError(`what can stand on piles: ${bases.map((b) => `"${b.name}"`).join(', ') || 'nothing here'}`);
+  return found;
+}
 /** What a roof stands on. */
 function baseOf(model: FramingModel, { with: { on } }: Made): RoofBase {
   const base = roofBases(model).find((b) => b.key === on);
@@ -285,7 +292,8 @@ function remade(
     const design = solved(model, 'roof', choice, auto, { base, instead: id });
     return { ...buildRoof(model, base, design.choice, { id, name }), solved: design };
   }
-  const design = solved(model, made.by, choice, auto, { instead: id });
+  const base = roofBases(model).find((b) => b.key === made.with.under);
+  const design = solved(model, made.by, choice, auto, { instead: id, ...(base && { base }) });
   const built = BUILDERS[made.by](model, design.choice, { id, name });
   const roof = roofOf(built.model, id);
   const above = roof && remade(built.model, roof);
@@ -337,7 +345,7 @@ export const BUILD = {
       const auto = autoIn('roof', sizes);
       const spot = freeSpot(model.items, finder(model));
       const bases = roofBases(model);
-      let base = on === undefined ? bases[0] : bases.find((b) => b.key === on || b.name === on);
+      let base = on === undefined ? bases[0] : bases.find(isCalled(on));
       const fresh = newBases(spot).find((b) => b.key === on);
       if (fresh) {
         const box = containerBox(id(), fresh.type, fresh.height, spot);
@@ -364,16 +372,20 @@ export const BUILD = {
     example: 'house({ warm: true, wall: "masonry", foot: "finnish", length: 9000, width: 7000 })',
     run: (p, [given], id) => {
       const { model } = p;
-      const { name, warm, foot, ...said } = optionsOf(given, [...CHOICES.house.names, 'name', 'warm', 'foot']);
+      const options = optionsOf(given, [...CHOICES.house.names, ...AUTO_NAMES, 'name', 'warm', 'foot']);
+      const { name, warm, foot, ...sizes } = options;
+      const auto = autoIn('house', sizes);
+      const { said } = auto;
       const find = finder(model);
       const wall: WallKind = said.wall === undefined ? 'frame' : oneOf(said.wall, WALL_KINDS, 'wall');
       const start =
         warm === true ? warmHouse(model, find, wall, foot === undefined ? undefined : oneOf(foot, HOUSE_FEET, 'foot')) : usualHouse(model);
       const usual = { ...start, origin: freeSpot(model.items, find) };
       const group = `house-${id()}`;
-      const choice = chosen(model, 'house', usual, said);
-      const built = buildHouse(model, choice, { id: group, name: textOf(name, 'name', 'House') });
-      return done(p, choice.fit ? fitted(built, group) : built, group);
+      const design = solved(model, 'house', chosen(model, 'house', usual, said), auto);
+      const built = buildHouse(model, design.choice, { id: group, name: textOf(name, 'name', 'House') });
+      const args = settled(options, auto, design);
+      return done(p, design.choice.fit ? fitted(built, group) : built, group, design.design, args && [args as Json]);
     },
   },
   loop: {
@@ -397,15 +409,21 @@ export const BUILD = {
     },
   },
   piles: {
-    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out. Sizes in mm',
-    takes: `{ ${TAKES.piles}, name? }`,
+    says: 'drives piles in rows; `at` is the head of the first. As deep as the frost and the soil of the site ask for when length is left out. `under`: a container or a house that stands on them; with `cheapest: true` under a container they are worked out for what it weighs (site cargo) and the roof on it',
+    takes: `{ under?, ${TAKES.piles}, name? }`,
     example: 'piles({ columns: 4, rows: 2, stepX: 2000, stepY: 2400, at: [0, 0, 300] })',
     run: (p, [given], id) => {
       const { model } = p;
-      const { name, ...said } = optionsOf(given, [...CHOICES.piles.names, 'name']);
-      const usual = plainChoice(usualPiles(model, finder(model)));
+      const options = optionsOf(given, [...CHOICES.piles.names, ...AUTO_NAMES, 'under', 'name']);
+      const { name, under, ...sizes } = options;
+      const auto = autoIn('piles', sizes);
+      const base = under === undefined ? null : baseNamed(model, under);
+      const usual = { ...usualPiles(model, finder(model), base), ...(base && { under: base.key }) };
       const group = `piles-${id()}`;
-      return done(p, buildPiles(model, chosen(model, 'piles', usual, said), { id: group, name: textOf(name, 'name', 'Piles') }), group);
+      const design = solved(model, 'piles', chosen(model, 'piles', usual, auto.said), auto, base ? { base } : {});
+      const built = buildPiles(model, design.choice, { id: group, name: textOf(name, 'name', 'Piles') });
+      const args = settled(options, auto, design);
+      return done(p, built, group, design.design, args && [args as Json]);
     },
   },
   remake: {
@@ -442,12 +460,16 @@ export const BUILD = {
 
 export const DESIGNS = {
   designs: {
-    says: 'other ways to make a roof that is there so that it holds the loads of the site: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
+    says: 'other ways to make a roof, a house or piles under a container that are there so that it holds the loads of the site: the cheapest, the one with the fewest pieces and the lightest, each { best, holds, cost, money, about, pieces, mass, volume, use, choice }; `about` when usual prices of the country were taken where you gave none; give `choice` to remake to have it. Sizes that were said for it stay',
     takes: 'name or id',
     example: 'designs("Roof").map((d) => d.best + " " + d.cost)',
     answer: ({ model }, [what]) => {
       const group = madeGroup(model, what);
-      return alternatives(model, group, group.made.by === 'roof' ? baseOf(model, group.made) : undefined);
+      return alternatives(
+        model,
+        group,
+        group.made.by === 'roof' ? baseOf(model, group.made) : roofBases(model).find((b) => b.key === group.made.with.under),
+      );
     },
   },
 } as const satisfies Readonly<Record<string, Query<Project>>>;

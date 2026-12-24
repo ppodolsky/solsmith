@@ -6,6 +6,8 @@
 export * from './plan';
 export * from './search';
 export * from './limits';
-export { Measure, type Design } from './measure';
+export { holds, Measure, type Design } from './measure';
 export * from './roof';
+export { HOUSE_FREE } from './house';
+export { PILES_FREE } from './piles';
 export * from './work';

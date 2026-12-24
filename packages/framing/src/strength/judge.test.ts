@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptySite, loadsOn } from '@buildkit/norms';
-import { emptyModel, generateHouse, PRESETS, regulated, vec, type HouseSpec, type LoadSite, type Member, type RoofSpec } from '../index';
+import { emptyModel, generateHouse, generatePiles, PRESETS, regulated, vec } from '../index';
+import type { HouseSpec, Item, LoadSite, Member, RoofSpec, Verdict } from '../index';
+import { FITTING } from '../materials/iso-container';
 import { ask, box, check, codes, finder, judgeOne as judge, need, part, roofItems as roof } from './fixture';
 import { judge as judgeAll } from './judge';
 
@@ -193,6 +195,35 @@ describe('verdict on a roof', () => {
     expect(check(at(0.5), 'rafter', 'bending').use / check(at(0), 'rafter', 'bending').use).toBeCloseTo(1.5, 5);
     expect(check(at(0.5), 'pile', 'heave').use).toBeGreaterThan(1.4 * check(at(0), 'pile', 'heave').use);
     expect(need(at(1), 'corner')!.size).toBeGreaterThan(need(at(0), 'corner')!.size!);
+  });
+
+  it('checks the piles under a container by what is in it, and asks for that', () => {
+    const under = (material: string, length: number): readonly Item[] =>
+      generatePiles(
+        {
+          ...{ material, length, cap: null, columns: 2, rows: 2 },
+          ...{ stepX: box.size.x - 2 * FITTING.x, stepY: box.size.y - 2 * FITTING.y },
+          origin: vec(box.origin.x + FITTING.x, box.origin.y + FITTING.y, box.origin.z),
+        },
+        finder('ru'),
+        'under',
+        'Piles',
+      ).items;
+    const low = roof('ru', { shape: 'gable', piles: null });
+    const on = (piles: readonly Item[], patch: Partial<LoadSite>) =>
+      judge('ru', [box, ...low, ...piles], { soil: 'sand', frost: 1, ...patch })!;
+    const ofPiles = (v: Verdict) => v.parts.filter((p) => p.kind === 'pile');
+    const some = under('ru-pile-screw-108x4', 2500);
+    expect(on(some, {}).wants).toEqual(['cargo']);
+    expect(ofPiles(on(some, {}))).toEqual([]);
+    expect(on([], {}).wants).toEqual([]);
+    const [light] = ofPiles(on(some, { cargo: 4 }));
+    const [heavy] = ofPiles(on(some, { cargo: 24 }));
+    expect(light).toMatchObject({ count: 4 });
+    expect(heavy!.use).toBeGreaterThan(light!.use * 2);
+    // no footing is asked for where there are piles
+    expect(need(on(some, { cargo: 4 }), 'corner')).toBeUndefined();
+    expect(need(on([], { cargo: 4 }), 'corner')).toBeDefined();
   });
 
   it('leaves driven piles to an engineer and sizes footings', () => {

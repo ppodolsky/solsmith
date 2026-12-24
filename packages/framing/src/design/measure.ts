@@ -8,7 +8,7 @@ import type { FramingModel, Item, Member } from '../model/model';
 import { takeoff, withFixings } from '../order/takeoff';
 import { costOf, type Cost } from '../prices';
 import { regulated } from '../strength/regulated';
-import { most, tried, type Judged, type Trial } from '../strength';
+import { most, tried, type Judged, type PartVerdict, type Trial } from '../strength';
 import type { Problem } from './plan';
 
 export type Find = (id: string) => Material | undefined;
@@ -29,35 +29,48 @@ export interface Design<C> {
   readonly use: number;
 }
 
-/** What is wrong with it, by the verdicts it has a part in; own things that fail first. */
-export function problemsOf(judged: readonly Judged[], items: readonly Item[]): Problem[] {
+/** What is wrong with it, by the verdicts it has a part in; without those of what is only `along`. */
+export function problemsOf(
+  { judged, loose }: Pick<Trial, 'judged' | 'loose'>,
+  items: readonly Item[],
+  along: readonly Item[] = [],
+): Problem[] {
   const own = new Set(items.map((i) => i.id));
-  return judged.flatMap(({ v, r }): Problem[] => {
+  const others = new Set(along.map((i) => i.id));
+  const failed = (parts: readonly PartVerdict[]) =>
+    parts
+      .filter((p) => p.use > 1 && !others.has(p.id))
+      .map(
+        (p) =>
+          ({
+            code: 'part',
+            kind: p.kind,
+            check: most(p.checks, (c) => c.use).kind,
+            use: p.use,
+            span: p.span,
+            isOwn: own.has(p.id),
+          }) as const,
+      );
+  const verdicts = judged.flatMap(({ v, r }): Problem[] => {
     if (!v || !(r.ids.some((id) => own.has(id)) || v.parts.some((p) => own.has(p.id)))) return [];
-    return [
-      ...v.parts
-        .filter((p) => p.use > 1)
-        .map(
-          (p) =>
-            ({
-              code: 'part',
-              kind: p.kind,
-              check: most(p.checks, (c) => c.use).kind,
-              use: p.use,
-              span: p.span,
-              isOwn: own.has(p.id),
-            }) as const,
-        ),
-      ...v.doubts.map((d) => ({ code: 'doubt', what: d.code }) as const),
-    ];
+    return [...failed(v.parts), ...v.doubts.map((d) => ({ code: 'doubt', what: d.code }) as const)];
   });
+  return [...verdicts, ...failed(loose.filter((p) => own.has(p.id)))];
 }
 
 /** What no other design would change: the ground is not known, or never thaws, or snow gathers in a valley. */
 const OF_THE_SITE: readonly string[] = ['soil', 'permafrost', 'valley'];
-/** How much is wrong with a design that another one might do better. */
-export const faults = (problems: readonly Problem[]): number =>
-  problems.filter((p) => !(p.code === 'doubt' && OF_THE_SITE.includes(p.what))).length;
+/** What nobody can follow is worse than anything that is known to be too weak. */
+const DOUBTFUL = 10;
+function weigh(p: Problem): number {
+  if (p.code === 'doubt') return OF_THE_SITE.includes(p.what) ? 0 : DOUBTFUL;
+  return p.code === 'part' && p.isOwn ? p.use : 1;
+}
+/** How much is wrong with a design that another one might do better: what nearly holds is better than what is far from it. */
+export const faults = (problems: readonly Problem[]): number => problems.reduce((sum, p) => sum + weigh(p), 0);
+
+/** Whether all of it stands up; a joint that wants more than its usual screws is said beside that. */
+export const holds = ({ problems }: Pick<Design<unknown>, 'problems'>): boolean => problems.every((p) => p.code === 'joint');
 
 export const specProblem = (e: SpecError): Problem => ({
   code: 'spec',
@@ -79,8 +92,8 @@ export class Measure {
   ) {}
 
   /** The verdicts with it in its place, and what other sizes would do there. */
-  tried(items: readonly Item[]): Trial {
-    const model = { ...this.around, items: [...this.around.items, ...items] };
+  tried(items: readonly Item[], along: readonly Item[] = []): Trial {
+    const model = { ...this.around, items: [...this.around.items, ...items, ...along] };
     return tried(model, this.around.site!, this.find, this.catalogue, regulated(model, this.find));
   }
 
@@ -114,33 +127,34 @@ export class Measure {
   }
 
   /** All of it: joints too, which have to hold what the verdict found. */
-  design<C>(choice: C, items: readonly Item[], judged: readonly Judged[]): Design<C> {
+  design<C>(choice: C, items: readonly Item[], trial: Pick<Trial, 'judged' | 'loose'>, along: readonly Item[] = []): Design<C> {
+    const { judged, loose } = trial;
     const { around, find } = this;
     const { code, timber } = around.site!;
     const own = new Set(items.map((i) => i.id));
-    const near = { ...around, items: [...around.items, ...items] };
+    const near = { ...around, items: [...around.items, ...items, ...along] };
     const joints = fixedJoints(near, find, { code, grade: gradeOf(code, timber) }, forcesOf(judged)).filter(
       ({ joint: j }) => own.has(j.first.id) || (j.second && own.has(j.second.id)),
     );
-    const loose = new Set(joints.filter((j) => j.state === 'weak' || j.state === 'short').map((j) => j.joint.kind));
+    const weak = new Set(joints.filter((j) => j.state === 'weak' || j.state === 'short').map((j) => j.joint.kind));
     const bought = takeoff({ items, settings: around.settings, preset: around.preset }, find);
     const all = around.settings.fasteners ? withFixings(bought, countFixings(joints)) : bought;
     const sticks = items.filter((i) => i.kind === 'member');
-    const uses = judged.flatMap(({ v }) => v?.parts.filter((p) => own.has(p.id)).map((p) => p.use) ?? []);
+    const parts = [...judged.flatMap(({ v }) => v?.parts ?? []), ...loose];
     return {
       choice,
       items,
       judged,
       cost: costOf(all, around, find),
       problems: [
-        ...problemsOf(judged, items),
+        ...problemsOf(trial, items, along),
         ...tooLong(items, bought.oversize),
-        ...[...loose].map((kind) => ({ code: 'joint', kind }) as const),
+        ...[...weak].map((kind) => ({ code: 'joint', kind }) as const),
       ],
       pieces: sticks.length,
       mass: sticks.reduce((s, i) => s + Object.values(itemMass(i, find)).reduce((a, b) => a + b, 0), 0),
       volume: bought.sticks.reduce((s, t) => s + (isWood(t.material) ? t.boughtVolume : 0), 0),
-      use: Math.max(0, ...uses),
+      use: Math.max(0, ...parts.filter((p) => own.has(p.id)).map((p) => p.use)),
     };
   }
 }

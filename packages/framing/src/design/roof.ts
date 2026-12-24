@@ -1,6 +1,7 @@
 import { boundsOf, itemPoints } from '../model/geometry';
 import { offered } from '../model/swap';
 import type { FramingModel, Item, Member } from '../model/model';
+import { SpecError } from '../generate/builder';
 import { fixingPlaces, MIN_POST_WIDTH } from '../generate/fixings';
 import { generateRoof } from '../generate/roof';
 import { pileDepth, roofOn, takesCap, PILE_CAP, type RoofBase, type RoofChoice } from '../generate/start';
@@ -140,7 +141,8 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
       base.clampable ? fixingPlaces(f.length, s, 0).length : Math.ceil((f.length - 100) / s),
     ).reverse();
   };
-  const hasPosts = start.shape === 'canopy' || isBeside || !!base.clampable;
+  const build = ({ ground: level = ground, ...c }: RoofWish) => generateRoof(roofOn(base, c, level), find, ID, ID);
+  const hasPosts = isBeside || !!base.clampable || standsOnPosts();
   const step = <K extends keyof RoofWish & string>(field: K, values: () => readonly RoofWish[K][]): OpenStep<RoofWish>[] => {
     if (!open(field)) return [];
     const list = values();
@@ -230,8 +232,18 @@ export function roofPlan(on: OnSite, base: RoofBase, start: RoofWish, without: R
     around: nearby(model, find, { x: f.origin.x, y: f.origin.y, length: f.length, width: wide }, without),
     steps: [...step('rafterSpacing', rafterSteps), ...(hasPosts ? step('postSpacing', postSteps) : [])],
     parts: parts.filter((p) => open(p.field)),
-    build: ({ ground: level = ground, ...c }) => generateRoof(roofOn(base, c, level), find, ID, ID),
+    build,
   };
+
+  /** Canopies do, and a slope on walls that are all of one height. */
+  function standsOnPosts(): boolean {
+    try {
+      return build(start).items.some((i) => i.kind === 'member' && i.role === 'post');
+    } catch (e) {
+      if (e instanceof SpecError) return true;
+      throw e;
+    }
+  }
 
   function insulationIn(c: RoofWish): string | null {
     return c.insulation;

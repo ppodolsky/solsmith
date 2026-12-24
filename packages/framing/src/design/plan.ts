@@ -20,6 +20,8 @@ export interface Plan<C extends object> {
   readonly around: FramingModel;
   /** Its items. Throws `SpecError` for what cannot be. */
   build(choice: C): { readonly items: readonly Item[]; readonly notes: readonly Note[] };
+  /** What is on it and loads it without being part of it, by its items: the roof of a house. */
+  along?(items: readonly Item[], choice: C): readonly Item[];
 }
 
 export interface OpenStep<C> {

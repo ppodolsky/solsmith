@@ -107,7 +107,11 @@ export const loads = {
       no: 'Do not build it like this.',
       unclear: 'Some parts could not be checked: this is not a yes.',
     },
-    wants: { soil: 'Choose the soil to check what stands in it', frost: 'Type the depth of frost to check what it does' },
+    wants: {
+      soil: 'Choose the soil to check what stands in it',
+      frost: 'Type the depth of frost to check what it does',
+      cargo: 'Type what the container weighs to check the piles under it',
+    },
     whole: { box: 'It needs posts beside it that take the roof', wall: 'They need more length without openings' },
     onlyRoofs: 'Loads only: there is no verdict for this yet.',
     withRoof: 'Checked together with the roof above.',

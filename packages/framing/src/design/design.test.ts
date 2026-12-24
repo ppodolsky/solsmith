@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { MPH, PSF } from '@buildkit/geometry/units';
 import { vec } from '@buildkit/geometry/vec3';
 import { containerBox } from '../generate/container';
-import { roofBases, usualRoof } from '../generate/start';
+import { roofBases, usualHouse, usualRoof } from '../generate/start';
+import { generateHouse } from '../generate/walls';
 import type { BuiltInId } from '../materials/presets';
 import { offered } from '../model/swap';
 import { emptyModel, type FramingModel, type LoadSite } from '../model/model';
@@ -40,11 +41,23 @@ describe('the cheapest roof', () => {
     expect(best!.cost.missing).toEqual([]);
     expect(best!.use).toBeLessThanOrEqual(1.000001);
     const { items } = plan.build(start);
-    const usual = measure.design(start, items, measure.tried(items).judged);
+    const usual = measure.design(start, items, measure.tried(items));
     if (!usual.problems.length) expect(best!.cost.total).toBeLessThanOrEqual(usual.cost.total);
   });
 
-  it('comes near the best of all combinations of a few sizes', () => {
+  it('does not rest beams on nothing: what no verdict can follow does not win for being cheap', () => {
+    const start = onBox('us', { code: 'us', snow: 0, wind: 76, frost: 0 });
+    const find = finder(start);
+    const house = generateHouse({ ...usualHouse(start), origin: vec(0, 0, 0) }, find, 'h', 'House');
+    const model: FramingModel = { ...start, items: house.items, groups: [house.group] };
+    const choice: RoofWish = { ...usualRoof(model, find), shape: 'mono', pitch: 12 };
+    const plan = roofPlan({ model, find, fixed: new Set() }, roofBases(model)[0]!, choice);
+    const { best } = finished(search(plan, new Measure(plan.around, find, offered(model))));
+    // the front wall is too short for such a wind, whatever roof is on it
+    expect(best!.problems).toEqual([expect.objectContaining({ code: 'part', kind: 'wall', isOwn: false })]);
+  });
+
+  it('comes near the best of all combinations of a few sizes', async () => {
     for (const [, model] of [PLACES[0]!, PLACES[2]!]) {
       const { find, start, plan } = planOn(model, { batten: null });
       // every third size, and the strongest one, on two spacings of each
@@ -64,6 +77,7 @@ describe('the cheapest roof', () => {
       for (const p of few.parts) all = all.flatMap((c) => (p.options(c).length ? p.options(c).map((o) => o.take(c)) : [c]));
       let least: Design<RoofWish> | null = null;
       for (const c of all) {
+        await new Promise(setImmediate); // a long test has to let the runner hear that it is alive
         let items;
         try {
           ({ items } = few.build(c));
@@ -71,7 +85,7 @@ describe('the cheapest roof', () => {
           continue;
         }
         if (least && !least.problems.length && measure.price(items).total >= least.cost.total) continue;
-        const d = measure.design(c, items, measure.tried(items).judged);
+        const d = measure.design(c, items, measure.tried(items));
         if (!least || better(d, least) < 0) least = d;
       }
       expect(least!.problems).toEqual([]);

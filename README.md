@@ -270,7 +270,8 @@ covered, and the pages say so: an engineer has to check the design before anybod
 - **Cheapest design** — `packages/framing/src/design`: a `Plan` says in one place what is open about a thing (steps that repeat,
   sizes that follow from forces) and `search` finds the cheapest that holds. Whether it holds is asked of the same judge as
   everywhere (`tried()` in `strength/judge.ts` finds the forces once and tries other sizes under them); what no force would
-  forbid but nobody would build is in `limits.ts`. In a script: `roof({ cheapest: true })`, `"auto"` for one size, `designs("Roof")`
+  forbid but nobody would build is in `limits.ts`. In a script: `cheapest: true` for a
+  roof, a frame house, or piles under a container, `"auto"` for one size, `designs("Roof")`
   to compare. The history keeps the sizes that came out and which of them were worked out (`auto`), not the wish, so it leads
   to the same thing when prices change.
 - **Order** — `takeoff()`: cut lengths are packed into stock lengths with the saw cut counted; surfaces

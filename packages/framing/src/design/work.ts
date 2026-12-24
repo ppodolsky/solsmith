@@ -1,8 +1,12 @@
 import type { FramingModel, Made } from '../model/model';
 import { offered } from '../model/swap';
+import type { PileFieldSpec } from '../generate/piles';
 import type { RoofBase } from '../generate/start';
+import type { HouseSpec } from '../generate/walls';
 import { Measure, type Design, type Find } from './measure';
 import type { Plan } from './plan';
+import { HOUSE_FREE, housePlan } from './house';
+import { PILES_FREE, pilesPlan } from './piles';
 import { ROOF_FREE, roofPlan, type RoofWish } from './roof';
 import { search, type Found, type Looking } from './search';
 
@@ -12,8 +16,8 @@ export type Choice = Readonly<Record<string, unknown>>;
 /** What can be worked out about each thing that is made as a whole; the rest is for people to say. */
 export const FREE: Readonly<Record<Made['by'], readonly string[]>> = {
   roof: ROOF_FREE,
-  house: [],
-  piles: [],
+  house: HOUSE_FREE,
+  piles: PILES_FREE,
   loop: [],
 };
 
@@ -23,7 +27,7 @@ export interface Wish {
   readonly choice: Choice;
   /** Fields the search decides; all others stay as they are. */
   readonly auto: readonly string[];
-  /** What a roof goes on. */
+  /** What a roof goes on, or piles stand under. */
   readonly base?: RoofBase;
   /** Id of an earlier version of it, which is not to be there with it. */
   readonly instead?: string;
@@ -36,8 +40,18 @@ function planOf({ by, choice, auto, base, instead }: Wish, model: FramingModel, 
   const fixed = new Set(FREE[by].filter((f) => !auto.includes(f)));
   const without = new Set(instead ? [instead] : []);
   const on = { model, find, fixed };
-  if (by === 'roof' && base) return roofPlan(on, base, choice as unknown as RoofWish, without) as unknown as Plan<Choice>;
-  return null;
+  const of = (): unknown => {
+    if (by === 'roof') return base ? roofPlan(on, base, choice as unknown as RoofWish, without) : null;
+    if (by === 'house') return housePlan(on, choice as unknown as HouseSpec, instead ?? null, without);
+    return by === 'piles' ? pilesPlan(on, choice as unknown as PileFieldSpec, !!base?.isBox, without) : null;
+  };
+  return of() as Plan<Choice> | null;
+}
+
+/** Whether anything comes to piles as they are chosen: what carries nothing cannot be worked out. */
+function isLoaded(plan: Plan<Choice>, measure: Measure): boolean {
+  const { items } = plan.build(plan.start);
+  return measure.tried(items).distinct(items.map((i) => i.id)).length > 0;
 }
 
 /**
@@ -47,7 +61,9 @@ function planOf({ by, choice, auto, base, instead }: Wish, model: FramingModel, 
 export function* worked(wish: Wish, model: FramingModel, find: Find, looking?: Looking): Generator<void, Found<Choice> | null, void> {
   const plan = hasLoads(model) && wish.auto.length ? planOf(wish, model, find) : null;
   if (!plan) return null;
-  return yield* search(plan, new Measure(plan.around, find, offered(model)), looking);
+  const measure = new Measure(plan.around, find, offered(model));
+  if (wish.by === 'piles' && !isLoaded(plan, measure)) return null;
+  return yield* search(plan, measure, looking);
 }
 
 /** Runs something to its end in one go. */
