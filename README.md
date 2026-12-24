@@ -92,6 +92,8 @@ its units too, and name them.
   are rounded is written there: once, at the very end; what was typed comes back as typed. `QuantityInput` and
   `LengthInput` are fields that keep SI.
 - Goods have their exact size (`inches(7 / 16)`), and what they are sold as (`2×6`, `R-19`) is their name.
+- What a dialog offers in feet is round in inches (`generate/round.ts`) and is said in its command; a command by itself
+  keeps its millimetres, because stored histories replay it.
 - The drawing tool and 3D printing are in millimetres for everybody, and say so.
 
 ## Repository layout

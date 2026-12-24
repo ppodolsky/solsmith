@@ -6,6 +6,8 @@ import {
   footOf,
   HOUSE_FEET,
   layersFrom,
+  presetOf,
+  roundHouse,
   usualHouse,
   WALL_KINDS,
   warmed,
@@ -65,20 +67,24 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
   const tried = useTrial();
   const model = useProject((s) => s.model);
   const { preset } = model;
+  const { units } = presetOf(preset);
   const [{ warm, spec }, setDraft] = useState<Draft>(() => {
     const old = group?.made?.with as HouseChoice | undefined;
     if (old) return { warm: isWarm(old), spec: old };
     return remembered?.preset === preset && remembered.place === model.site?.place
       ? remembered.draft
-      : { warm: true, spec: warmHouse(model, find) };
+      : { warm: true, spec: roundHouse(warmHouse(model, find), units) };
   });
   const draft = { warm, spec };
   const set = (patch: Partial<HouseChoice>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
   const [wall, foot] = [wallOf(spec), footOf(spec)];
   const rebuild = (nextWall: WallKind, nextFoot: HouseFoot) =>
-    set({ ...layersFrom(model, spec, nextWall, nextFoot), ...(spec.ceiling && { ceiling: spec.ceiling }) });
+    set({ ...roundHouse(layersFrom(model, spec, nextWall, nextFoot), units), ...(spec.ceiling && { ceiling: spec.ceiling }) });
   const setWarm = (next: boolean) =>
-    setDraft({ warm: next, spec: next ? { ...spec, ...warmed(model, spec as HouseSpec, 'frame', foot) } : { ...spec, ...BARE } });
+    setDraft({
+      warm: next,
+      spec: next ? { ...spec, ...roundHouse(warmed(model, spec as HouseSpec, 'frame', foot), units) } : { ...spec, ...BARE },
+    });
 
   const n = model.groups.filter((g) => g.footprint).length + 1;
   const name = n > 1 ? `${t('house.name')} ${n}` : t('house.name');
@@ -144,7 +150,7 @@ export function HouseDialog({ group, onClose }: { group?: Group; onClose: () => 
       <WallsPart {...parts} />
       {warm && <LayersPart {...parts} />}
       <FloorPart {...parts} isWarm={warm} />
-      {warm && <CeilingPart {...parts} usual={warmHouse(model, find).ceiling!} />}
+      {warm && <CeilingPart {...parts} usual={roundHouse(warmHouse(model, find), units).ceiling!} />}
     </FormDialog>
   );
 }

@@ -39,6 +39,7 @@ export * from './generate/base';
 export * from './generate/walls';
 export * from './generate/loop';
 export * from './generate/pies';
+export * from './generate/round';
 export * from './heat';
 export * from './strength/regulated';
 export * from './strength';

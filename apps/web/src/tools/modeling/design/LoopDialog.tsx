@@ -3,26 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { act, at, difference, LOOP_KINDS, type Group, type LoopKind, type LoopSpec } from '@buildkit/framing';
 import { Button } from '@/components/ui/button';
 import { fmt } from '@/lib/format';
-import { find, history, useProject } from '@/project/store';
+import { find, useProject } from '@/project/store';
+import { offeredLoop, usualLoopOf } from '../heat/loop';
 import { heatIn, useHeatUnits } from '../heat/report';
 import { useEditor } from '../model/editor';
 import { useTrial } from './attempt';
 import { Choice, FormDialog, Len, Mat, Num, Part } from './form';
 
-/** What the command makes when only the kind is said: as long as the house needs. */
-const usualOf = (kind: LoopKind): LoopSpec => {
-  const { state } = history.do(useProject.getState().log, [act('loop', { kind })]);
-  return state.model.groups.find((g) => g.made?.by === 'loop')!.made!.with as unknown as LoopSpec;
-};
-
 /** Pipes in the ground for a heat pump; with `group` other ones in place of those that are there. */
 export function LoopDialog({ group, onClose }: { group?: Group; onClose: () => void }) {
   const { t } = useTranslation('framing');
   const tried = useTrial();
-  const [spec, setSpec] = useState<LoopSpec>(() => (group?.made?.with as unknown as LoopSpec | undefined) ?? usualOf('holes'));
+  const [spec, setSpec] = useState<LoopSpec>(() => (group?.made?.with as unknown as LoopSpec | undefined) ?? offeredLoop('holes'));
   const set = (patch: Partial<LoopSpec>) => setSpec((s) => ({ ...s, ...patch }));
-  const refit = (kind: LoopKind) => setSpec({ ...usualOf(kind), origin: spec.origin });
-  const { origin, ...said } = difference(usualOf(spec.kind), spec) as Partial<LoopSpec>;
+  const refit = (kind: LoopKind) => setSpec({ ...offeredLoop(kind), origin: spec.origin });
+  const { origin, ...said } = difference(usualLoopOf(spec.kind), spec) as Partial<LoopSpec>;
   const command = act('loop', {
     kind: spec.kind,
     name: group?.name ?? t('loop.title'),

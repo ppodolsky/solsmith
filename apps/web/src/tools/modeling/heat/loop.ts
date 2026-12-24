@@ -1,17 +1,24 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  act,
+  difference,
   fitLoop,
+  groundHeat,
   groundOfSoil,
   LOOP_KINDS,
   loopOf,
+  presetOf,
   pumpHouse,
+  roundLoop,
   usualLoop,
   type GroundHeat,
   type HeatReport,
   type LoopKind,
+  type LoopSpec,
 } from '@buildkit/framing';
-import { doing, find, useProject } from '@/project/store';
+import type { Command } from '@buildkit/script';
+import { find, history, useProject } from '@/project/store';
 import { useUnits } from '../model/derived';
 
 /** "2 × 100 m", or "1,480 m of pipe, 37 m × 40 m". */
@@ -32,7 +39,12 @@ export function useFits(r: HeatReport): readonly (GroundHeat & { readonly kind: 
     const pipe = find(usualLoop(model).pipe);
     if (pipe?.kind !== 'stick') return [];
     const ground = groundOfSoil(model.site?.soil);
-    return LOOP_KINDS.map((kind) => ({ ...fitLoop(kind, pipe, ground, pumpHouse(r), r.plan), kind }));
+    const house = pumpHouse(r);
+    const { units } = presetOf(model.preset);
+    return LOOP_KINDS.map((kind) => {
+      const { loop } = fitLoop(kind, pipe, ground, house, r.plan);
+      return { ...groundHeat(roundLoop(loop, units), pipe, ground, house, r.plan), kind };
+    });
   }, [model, r]);
 }
 
@@ -40,5 +52,15 @@ export function useFits(r: HeatReport): readonly (GroundHeat & { readonly kind: 
 export function useRefit(): (g: Pick<GroundHeat, 'loop'>) => void {
   const { t } = useTranslation('heat');
   const loop = loopOf(useProject((s) => s.model));
-  return (g) => doing.now('loop', { kind: g.loop.kind, name: loop?.name ?? t('ground.title') });
+  return (g) => useProject.getState().do([loopCommand(g.loop.kind, loop?.name ?? t('ground.title'))]);
 }
+
+/** What the command makes when only the kind is said: as long as the house needs. */
+export function usualLoopOf(kind: LoopKind): LoopSpec {
+  const { state } = history.do(useProject.getState().log, [act('loop', { kind })]);
+  return loopOf(state.model)!.made.with as unknown as LoopSpec;
+}
+/** The same in sizes round in the units of the project. */
+export const offeredLoop = (kind: LoopKind): LoopSpec => roundLoop(usualLoopOf(kind), presetOf(useProject.getState().model.preset).units);
+export const loopCommand = (kind: LoopKind, name: string): Command =>
+  act('loop', { kind, name, ...difference(usualLoopOf(kind), offeredLoop(kind)) });
