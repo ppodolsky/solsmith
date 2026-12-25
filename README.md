@@ -1,5 +1,8 @@
 # Solsmith
 
+> **Solsmith has moved to https://solsmith.machinelibrary.ai.** This repository is the last version from before the move and is
+> not developed any more; its address shows only `moved/`, which takes along what a browser keeps here.
+
 CAD and simulation for building, by **Martian Forge Company**: draw what is to be built, stand it on the real land,
 and see beforehand what the builders would meet — whether it holds, how deep the piles go, how much soil is moved,
 what to order, and how to put it together step by step. It runs in the browser. **2D drawing** makes dimensioned plans — lines, rectangles, circles, texts, piles, all held by geometric constraints — from a
